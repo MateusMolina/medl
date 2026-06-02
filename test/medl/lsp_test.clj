@@ -1,0 +1,45 @@
+(ns medl.lsp-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [medl.analyze :as a]
+            [medl.lsp :as lsp]))
+
+(defn- open [state uri path]
+  (first (lsp/process state {:method "textDocument/didOpen"
+                             :params {:textDocument {:uri uri :text (slurp path)}}})))
+
+(deftest initialize-advertises-capabilities
+  (let [[_ [r]] (lsp/process {:docs {}} {:id 1 :method "initialize" :params {}})]
+    (is (true? (get-in r [:result :capabilities :definitionProvider])))
+    (is (true? (get-in r [:result :capabilities :hoverProvider])))))
+
+(deftest didopen-publishes-diagnostics
+  (let [[_ outs] (lsp/process {:docs {}}
+                              {:method "textDocument/didOpen"
+                               :params {:textDocument {:uri "file:///d.md"
+                                                       :text "{:title \"D\"}\n\nbad [[nope]]."}}})]
+    (is (= "textDocument/publishDiagnostics" (:method (first outs))))
+    (is (seq (get-in (first outs) [:params :diagnostics])))))
+
+(deftest end-to-end-cross-document-definition
+  (testing "open the real specs and jump from a [[proposal/...]] ref into proposal.md"
+    (let [s (-> {:docs {}}
+                (open "file:///proposal.md" "spec/proposal.md")
+                (open "file:///lsp.medl" "spec/lsp.medl"))
+          ;; locate a cross-document ref token in lsp.medl
+          lsp-idx (a/index "file:///lsp.medl" (slurp "spec/lsp.medl"))
+          xref (first (filter #(some (fn [t] (= "proposal" (namespace t))) (:targets %))
+                              (:refs lsp-idx)))
+          [_ [r]] (lsp/process s {:id 7 :method "textDocument/definition"
+                                  :params {:textDocument {:uri "file:///lsp.medl"}
+                                           :position (:start (:range xref))}})]
+      (is (= "file:///proposal.md" (-> r :result first :uri))))))
+
+(deftest hover-over-real-ref
+  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.md")
+        idx (get-in s [:docs "file:///proposal.md" :index])
+        ;; first ref whose single target is the same-doc :blocks section
+        r (first (filter #(= [:blocks] (:targets %)) (:refs idx)))
+        [_ [resp]] (lsp/process s {:id 9 :method "textDocument/hover"
+                                   :params {:textDocument {:uri "file:///proposal.md"}
+                                            :position (:start (:range r))}})]
+    (is (re-find #"Blocks" (get-in resp [:result :contents :value])))))

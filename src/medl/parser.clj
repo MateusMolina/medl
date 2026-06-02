@@ -65,16 +65,19 @@
               (= c \`)
               (let [m     (count (take-while #(= % \`) (subs s i)))
                     fence (apply str (repeat m \`))
-                    end   (.indexOf s fence (+ i m))
-                    raw   (subs s (+ i m) end)
-                    body  (if (and (> (count raw) 1)
-                                   (str/starts-with? raw " ")
-                                   (str/ends-with? raw " ")
-                                   (not (str/blank? raw)))
-                            (subs raw 1 (dec (count raw)))
-                            raw)]
-                (recur (+ end m) (StringBuilder.)
-                       (conj (flush) [:code body])))
+                    end   (.indexOf s fence (+ i m))]
+                (if (neg? end)
+                  ;; unterminated run (e.g. a partial buffer): keep as text
+                  (recur (+ i m) (doto run (.append fence)) out)
+                  (let [raw  (subs s (+ i m) end)
+                        body (if (and (> (count raw) 1)
+                                      (str/starts-with? raw " ")
+                                      (str/ends-with? raw " ")
+                                      (not (str/blank? raw)))
+                               (subs raw 1 (dec (count raw)))
+                               raw)]
+                    (recur (+ end m) (StringBuilder.)
+                           (conj (flush) [:code body])))))
 
               ;; math $...$
               (= c \$)

@@ -1,0 +1,47 @@
+{
+  "name": "medl",
+  "displayName": "medl",
+  "description": "Language support for medl (.medl): goto definition, references, hover, document symbols, completion, diagnostics, and rename.",
+  "version": "0.1.0",
+  "publisher": "medl",
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Programming Languages"],
+  "activationEvents": ["onLanguage:medl"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "medl",
+        "aliases": ["medl"],
+        "extensions": [".medl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "medl",
+        "scopeName": "source.medl",
+        "path": "./syntaxes/medl.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "medl",
+      "properties": {
+        "medl.server.path": {
+          "type": "string",
+          "default": "medl-lsp",
+          "description": "Path to the medl-lsp launcher (e.g. <medl-repo>/bin/medl-lsp). Defaults to `medl-lsp` on PATH."
+        },
+        "medl.server.args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Extra arguments passed to the server command."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

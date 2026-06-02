@@ -1,0 +1,16 @@
+
+
+# This is a Medl file
+{:id :lsp-spec}
+
+[[proposal/block-shape|:plural]] is *nice*.
+
+[:figure
+  {:id "fig1"}
+  "A figure block, with a caption."]
+
+[:activity
+  {:id "act1"}
+  "An activity block, with a caption."]
+
+## This inside

@@ -1,0 +1,16 @@
+{:paths ["src" "test"]
+ :tasks
+ {test
+  {:doc "Run the medl test suite"
+   ;; Run in a fresh `bb` (not inside the task's own SCI) so :eval contexts
+   ;; behave exactly as they do for a user at a `bb`/`clojure` REPL.
+   :task (shell "bb" "-e"
+                "(require '[clojure.test :as t]
+                          'medl.parser-test 'medl.eval-test
+                          'medl.analyze-test 'medl.lsp-test)
+                 (let [nss '[medl.parser-test medl.eval-test medl.analyze-test medl.lsp-test]
+                       r (mapv t/run-tests nss)]
+                   (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
+  lsp
+  {:doc "Start the medl language server on stdio"
+   :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}}}

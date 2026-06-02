@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# medl-lsp — launch the medl language server on stdio, independent of cwd.
+#
+# Resolves the repo's src/ from this script's own location, so editors can
+# invoke it from anywhere. Requires `bb` (babashka) on PATH.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec bb --classpath "$here/src" -m medl.lsp

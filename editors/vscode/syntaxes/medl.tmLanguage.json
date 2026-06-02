@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "medl",
+  "scopeName": "source.medl",
+  "patterns": [
+    { "include": "#fenced-code" },
+    { "include": "#heading" },
+    { "include": "#inline" }
+  ],
+  "repository": {
+    "heading": {
+      "match": "^(#{1,6})\\s+(.*)$",
+      "captures": {
+        "1": { "name": "punctuation.definition.heading.medl" },
+        "2": { "name": "markup.heading.medl entity.name.section.medl" }
+      }
+    },
+    "fenced-code": {
+      "begin": "^\\s*(`{3,})\\s*([A-Za-z0-9_-]+)?\\s*$",
+      "end": "^\\s*`{3,}\\s*$",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.markup.medl" },
+        "2": { "name": "fenced_code.block.language.medl entity.name.type.medl" }
+      },
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.markup.medl" }
+      },
+      "name": "markup.raw.block.medl"
+    },
+    "inline": {
+      "patterns": [
+        { "name": "markup.inline.raw.string.medl", "match": "``[^\\n]*?``" },
+        { "name": "markup.inline.raw.string.medl", "match": "`[^`\\n]+`" },
+        { "name": "markup.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
+        {
+          "name": "markup.link.reference.medl",
+          "match": "(\\[\\[)([^\\]|\\n]+)(\\|[^\\]\\n]+)?(\\]\\])",
+          "captures": {
+            "1": { "name": "punctuation.definition.reference.medl" },
+            "2": { "name": "entity.name.reference.medl" },
+            "3": { "name": "markup.italic.reference.display.medl" },
+            "4": { "name": "punctuation.definition.reference.medl" }
+          }
+        },
+        {
+          "name": "meta.link.inline.medl",
+          "match": "(\\[)([^\\]\\n]+)(\\])(\\()([^)\\n]+)(\\))",
+          "captures": {
+            "2": { "name": "string.other.link.title.medl" },
+            "5": { "name": "markup.underline.link.medl" }
+          }
+        },
+        { "name": "meta.eval.medl", "match": "!\\((?:[^()\\n]|\\([^()\\n]*\\))*\\)" },
+        { "name": "markup.bold.medl", "match": "\\*\\*[^*\\n]+\\*\\*" },
+        { "name": "markup.strikethrough.medl", "match": "~~[^~\\n]+~~" },
+        { "name": "markup.italic.medl", "match": "(?<!\\*)\\*(?!\\*)[^*\\n]+\\*(?!\\*)" },
+        { "include": "#edn" }
+      ]
+    },
+    "edn": {
+      "patterns": [
+        { "name": "string.quoted.double.medl", "match": "\"(?:[^\"\\\\]|\\\\.)*\"" },
+        { "name": "constant.other.keyword.medl", "match": ":[A-Za-z][\\w.*+!?/-]*" },
+        { "name": "comment.line.semicolon.medl", "match": ";.*$" }
+      ]
+    }
+  }
+}
