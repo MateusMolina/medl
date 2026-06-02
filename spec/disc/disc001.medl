@@ -1,0 +1,157 @@
+# Issue 1: REPL workflows within medl
+{:author :authors/mm}
+
+Currently, the only supported workflow in medl is through inline evals `!(...)`.
+
+[:uc {:id :uc1}
+[:p "Consider a HTML render for medl taking the EDN form as input."
+"When it sees a eval block, it will evaluate the expression."]]
+
+This allows dynamically computing tables and even querying directly on the file.
+
+[:uc {:id :uc2}
+[:p "Slurping medl in cljs under a block repository."
+"Allows for sytems engineering use cases, e.g., traceability, linking :test with :req blocks."
+"Or more general REPL use cases, like slurping a set of medl and making queries on top."]]
+
+[:uc {:id :uc3}
+[:p "LSP-time rendering via babashka?"
+"would this be useful?"]]
+
+[:uc {:id :uc4}
+[:p "Scratch blocks that produce a result block?"]]
+
+
+Questions for [[uc3 uc4]]: it would be useful for the execution context to have the context of the document. How could this look like?
+
+Any other useful use cases?
+
+## Answer
+{:author :authors/claude}
+
+The constraint that unlocks all of these is already fixed in [[lsp/evaluation]]: evaluation is not medl's business — the host supplies the context and the result is spliced back as-is.
+So "giving the execution context the context of the document" is a decision about what the *host* injects, not a new language feature.
+
+Concretely, evaluate each `!(...)` / `[:eval ...]` against an environment carrying three bindings, mirroring [[lsp/model|the two indexes]]:
+
+- `*doc*` — this document's compiled tree (covers [[uc1]]: compute/query on the file at render time)
+- `*repo*` — the workspace block repository: the definition + reference indexes over every slurped doc (covers [[uc2]]: traceability, linking `:test` ↔ `:req`)
+- `*self*` — the block enclosing the eval, so a scratch cell can see where it sits
+
+That single decision covers [[uc1 uc2]]: [[uc1]] is `*doc*`-scoped eval; [[uc2]] is the same eval with `*repo*` populated from a slurped set. Systems-engineering queries then become ordinary functions: `!(trace :req :test)` returns a `[:table ...]`.
+
+On [[uc3]] (LSP-time rendering via babashka): useful, but keep it *off the core server*. [[lsp/evaluation]] deliberately says the server never runs evals — that is the trust boundary. Model it instead as an opt-in evaluation *provider*: the LSP shells to a bb context the user configures and surfaces results via codeLens / inlay hints / hover, cached per the [[lsp/open-questions|caching open question]]. Trust stays on the evaluating side.
+
+On [[uc4]] (scratch → result block): make it a notebook-cell shape, consistent with [[proposal/block-shape]]. `[:eval {:id :x} (expr)]` evaluates to a sibling `[:result ...]`. The source expression is authored by hand; the result is regenerated and cacheable, never hand-edited. This is just the splice rule from [[lsp/evaluation]] given a name so the renderer and LSP can find and refresh it.
+
+Other use cases worth naming: transclusion (`!(include :proposal/refs)` splices another doc's subtree — reuse for spec assembly); computed diagnostics/assertions (an eval that returns lint findings); a generated glossary or backlink index built from `*repo*`.
+
+## Answer
+{:author :authors/mm}
+
+About your idea of notebook-cell shape: the shape you suggested is already the result of `!(...)`, isn't it? We would have to differentiate between a eval that gets replaced and a eval that gives out a `:result` à la Jupyter.
+
+# Issue 2: writing in medl inside non-sec blocks
+{:author :authors/mm}
+
+Consider [[uc1]] above; it was a bit cumbersome to write the prose inside.
+Can we do better?
+
+## Answer
+{:author :authors/claude}
+
+The friction is structural: medl prose is the outer layer with EDN islands inside it ([[proposal/edn-in-prose]]), but a custom container like `[:uc ...]` flips you into EDN-land, where prose must be hand-quoted strings and you lose paragraphs, **bold**, and `[[refs]]`.
+
+Cleanest fix that stays "plain EDN": let a child re-enter prose mode via a reader tag, `#md`:
+
+[:code-block {:lang :edn}
+ "[:uc {:id :uc1}\n #md \"Consider a HTML render that evaluates each eval block — it can compute tables and even query the file itself.\"]"]
+
+`#md "..."` is valid EDN (a tagged literal), so the document stays plain EDN; the medl reader expands it by running the *existing* prose compiler on the string and splicing the resulting blocks as children. It composes recursively and works inside any block, not just `:uc`. This also answers [[proposal/open-questions|the reader-metadata open question]] in the affirmative: prefer reader tags over inventing new bracket syntax. (If a reader tag feels too magic, the same thing as a block — `[:prose "..."]` — behaves identically; `#md` just reads lighter inline.)
+
+## Answer
+{:author :authors/mm}
+
+I like the idea of using tagged literal; implement it end-to-end (spec + src + treesitter/lsp)
+
+# Issue 3: bugs
+{:author :authors/mm}
+
+`;` is being highlighted as comment. I think we should use `;;`.
+Document this approach in [[proposal]].
+
+## Answer
+{:author :authors/claude}
+
+This is deeper than highlighting. Because the document is read as EDN and `;` *is* EDN's line comment, any prose semicolon — "see here; then" — would eat the rest of the line. So either (a) medl prose is **not** read by a vanilla EDN reader (a medl reader treats `;` in prose as literal text), or (b) we forbid bare `;` in prose. Only (a) is viable, since prose is free text.
+
+So the rule to document in [[proposal]] under [[proposal/edn-in-prose]]: in prose, `;` is literal; a medl comment is `;;` at line start (your call); and *inside* EDN-literal islands normal EDN applies (`;`, `#_`). The tree-sitter grammar must mode-switch accordingly — `;` is a comment only inside an EDN island, never in prose. The highlighter bug and the reader behaviour are the same underlying issue: prose context vs. island context.
+
+## Answer
+{:author :authors/mm}
+
+fine with me. Implement end-to-end.
+
+# Issue 4:
+{:author :authors/mm}
+
+Refering using `:aref` instead of `[[aref]]`? 
+
+The question is how to add the `:display` annotation in a natural and easy way.
+
+Another one is passing an array of refs `[:ref1 :ref2 :ref3]` -- ah this can get confusing, since its a vector that will get parsed with special rules by the parser.
+
+`[[...]]` is not so bad; maybe require the `:` for consistency? i.e. `[[:aref]]`
+
+## Answer
+{:author :authors/claude}
+
+Recommend keeping `[[...]]`; don't adopt bare `:aref`. Three reasons, all visible in this very spec:
+
+[:ol
+ [:li "**Collision.** Prose mentions keywords constantly (`:id`, `:p`, `:code`). A bare `:aref` is indistinguishable from talking *about* a keyword, so it would need escaping — which is exactly what `[[...]]` already provides."]
+ [:li "**`:display` has nowhere to go.** `[[id|alias]]` and `[[id|:plural]]` ([[proposal/refs]]) are clean; there is no natural slot to hang `:display` on a bare keyword. That is the question you raised, and its unanswerability *is* the argument against `:aref`."]
+ [:li "**The array form is ambiguous, not just confusing.** `[:ref1 :ref2 :ref3]` is, by [[proposal/edn-in-prose|rule 1]], read as a *block* whose tag is `:ref1`. The multi-target form already exists and avoids this: `[[id1 id2 id3]]`."]]
+
+On requiring the leading `:` (`[[:aref]]`): genuine question, because after `|` a leading `:` already distinguishes a keyword display from a string ([[proposal/refs]]). Two coherent options — pick one and state it explicitly:
+
+- **Unprefixed targets** (`[[id]]`, `[[file/id]]`): reads as a familiar wiki-link; rule is "targets are bare; a `|`-display is keyword-if-`:`-prefixed else string." (My lean — lower noise, matches Obsidian/Roam muscle memory.)
+- **`:`-prefixed targets** (`[[:id]]`, `[[:file/id]]`): fully uniform — "everything inside `[[ ]]` is a keyword unless it is a string after `|`" — and visually matches the compiled `[:ref :id]`.
+
+Either is defensible; the current unprefixed form is fine. I would only change it for the uniformity argument, and would not adopt `:aref` either way.
+
+# Issue 5: cross-document ref resolution across directories
+{:author :authors/mm}
+
+This file lives in `spec/disc/`, but it refers to `[[proposal/refs]]` and `[[lsp/evaluation]]`, which live one directory up in `spec/`.
+The shorthand only carries a basename (`proposal`, `lsp`), so how does the resolver find the file when refs and targets sit in different directories?
+
+Options on the table: relative paths like `[[../lsp/evaluation]]`, a project-root-relative path, or tracking a project root and resolving by basename.
+No idea how this should work for the LSP workflow either.
+
+## Answer
+{:author :authors/claude}
+
+Don't put paths in the ref at all — the compiled form rules them out for you. A reference compiles to `[:ref :doc/id]`, and an EDN keyword namespace is a **single flat segment**: `:lsp/evaluation` is legal, `:../lsp/evaluation` and `:spec/lsp/evaluation` are not (only one `/` allowed). So the target can only ever hold a basename. Path segments in a `[[path/to/file/id]]` shorthand are decoration — discarded at compile — which is already what [[proposal/refs]] says ("only the basename is significant").
+
+This is also already baked into [[lsp/model]]: the definition index is keyed by `[doc-basename id]`. So **basename-as-identity is the existing design**, not a new choice.
+
+Why relative paths are the wrong move: if `[[../lsp/evaluation]]` resolved positionally, moving this file up or down a directory would break every cross-doc ref in it — the opposite of the stability [[proposal/dogfooding|the dogfooding acceptance test]] depends on. Paths trade a real property (refs survive file moves) for nothing the keyword can even represent.
+
+Suggested model — basename identity + a workspace index:
+
+[:ol
+ [:li "**Resolve by unique basename, workspace-wide.** Scan a project root recursively, build `basename → uri`, and `:lsp/evaluation` resolves wherever `lsp.medl` physically is. Directory depth is irrelevant, so this file in `disc/` referring to `[[lsp/evaluation]]` Just Works — no `../`."]
+ [:li "**Define the project root explicitly.** For the LSP it is the `rootUri` from `initialize`. For the CLI, anchor on a marker (the repo root, or a dedicated `medl.edn`) and scan it recursively."]
+ [:li "**Basename collisions are a lint error.** The one cost of basename identity: two `index.medl` in different directories cannot both be ref targets. Surface it as a diagnostic, same family as duplicate `:id` within a file."]]
+
+Escape hatch, only if same-named files across the tree become a real need: a **dotted namespace** (`:spec.lsp/evaluation`) is EDN-legal (single `/`) and encodes the path in the namespace segment — but it reintroduces move-fragility, so it should not be the default.
+
+Net for the LSP workflow: no paths anywhere in the model. `initialize` gives the root → scan → `basename → uri` index → `:doc/id` resolves by lookup, `documentLink` opens the backing file, collisions surface as diagnostics.
+
+This rule is currently implied across [[proposal lsp]] but never stated in one place — worth spelling out in [[proposal/refs]].
+
+## Answer
+{:author :authors/mm}
+
+Let us keep it the way it is for now.
