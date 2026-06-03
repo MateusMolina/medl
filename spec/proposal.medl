@@ -182,6 +182,14 @@ compiles to:
  ...]
 ```
 
+This behavior is generalizable everywhere. For example
+
+
+This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.
+{:id :a-par}
+
+[[:a-par]] has [[:bold-text]] and a java code block that is not referentiable.
+
 # Internal references
 {:id :refs}
 

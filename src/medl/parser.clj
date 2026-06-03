@@ -55,12 +55,56 @@
       [:ref {:display display} target]
       [:ref target])))
 
+(defn- balanced-brace-end
+  "Index of the `}` closing the `{` at `start` in `s`, honouring strings; nil if
+  unbalanced."
+  [s start]
+  (let [n (count s)]
+    (loop [i start, depth 0, in-str false]
+      (when (< i n)
+        (let [c (.charAt s i)]
+          (cond
+            in-str   (cond (= c \\) (recur (+ i 2) depth true)
+                           (= c \") (recur (inc i) depth false)
+                           :else    (recur (inc i) depth true))
+            (= c \") (recur (inc i) depth true)
+            (= c \{) (recur (inc i) (inc depth) false)
+            (= c \}) (if (= depth 1) i (recur (inc i) (dec depth) false))
+            :else    (recur (inc i) depth false)))))))
+
+(defn- with-attrs
+  "Attach (merge) `attrs` as `node`'s attribute map."
+  [node attrs]
+  (if (map? (second node))
+    (into [(first node) (merge (second node) attrs)] (drop 2 node))
+    (into [(first node) attrs] (rest node))))
+
+(defn- read-attrs-at
+  "If `s` from index `i` is optional spaces/tabs then a balanced `{...}` that
+  reads as an EDN map, return [attrs end-index]; else nil. This is rule 2 of
+  [[edn-in-prose]] — an attribute map adjacent to a block — applied inline."
+  [s i]
+  (let [n (count s)
+        j (loop [k i] (if (and (< k n) (#{\space \tab} (.charAt s k))) (recur (inc k)) k))]
+    (when (and (< j n) (= \{ (.charAt s j)))
+      (when-let [end (balanced-brace-end s j)]
+        (let [m (try (edn/read-string (subs s j (inc end))) (catch Exception _ nil))]
+          (when (map? m) [m (inc end)]))))))
+
 (defn inline-parse
-  "Parse a run of prose into a vector of inline children (strings + blocks)."
+  "Parse a run of prose into a vector of inline children (strings + blocks).
+  A balanced `{...}` adjacent to an inline block is read as its attribute map."
   [s]
   (let [n (count s)]
     (loop [i 0, run (StringBuilder.), out []]
-      (let [flush (fn [] (if (pos? (.length run)) (conj out (.toString run)) out))]
+      (let [flush (fn [] (if (pos? (.length run)) (conj out (.toString run)) out))
+            ;; emit a block parsed from [_, raw-end); attach an adjacent {...}
+            ;; attribute map if present, then continue. Returns [after out'].
+            emit  (fn [node raw-end]
+                    (let [[node after] (if-let [[m e] (read-attrs-at s raw-end)]
+                                         [(with-attrs node m) e]
+                                         [node raw-end])]
+                      [after (conj (flush) node)]))]
         (if (>= i n)
           (vec (flush))
           (let [c (.charAt s i)
@@ -80,39 +124,39 @@
                                       (str/ends-with? raw " ")
                                       (not (str/blank? raw)))
                                (subs raw 1 (dec (count raw)))
-                               raw)]
-                    (recur (+ end m) (StringBuilder.)
-                           (conj (flush) [:code body])))))
+                               raw)
+                        [after out'] (emit [:code body] (+ end m))]
+                    (recur after (StringBuilder.) out'))))
 
               ;; math $...$
               (= c \$)
-              (let [end (.indexOf s "$" (inc i))]
-                (recur (inc end) (StringBuilder.)
-                       (conj (flush) [:code {:lang :math} (subs s (inc i) end)])))
+              (let [end (.indexOf s "$" (inc i))
+                    [after out'] (emit [:code {:lang :math} (subs s (inc i) end)] (inc end))]
+                (recur after (StringBuilder.) out'))
 
               ;; bold **...**
               (and (= c \*) (= nxt \*))
-              (let [end (.indexOf s "**" (+ i 2))]
-                (recur (+ end 2) (StringBuilder.)
-                       (conj (flush) (into [:b] (inline-parse (subs s (+ i 2) end))))))
+              (let [end (.indexOf s "**" (+ i 2))
+                    [after out'] (emit (into [:b] (inline-parse (subs s (+ i 2) end))) (+ end 2))]
+                (recur after (StringBuilder.) out'))
 
               ;; italic *...*
               (= c \*)
-              (let [end (.indexOf s "*" (inc i))]
-                (recur (inc end) (StringBuilder.)
-                       (conj (flush) (into [:i] (inline-parse (subs s (inc i) end))))))
+              (let [end (.indexOf s "*" (inc i))
+                    [after out'] (emit (into [:i] (inline-parse (subs s (inc i) end))) (inc end))]
+                (recur after (StringBuilder.) out'))
 
               ;; strikethrough ~~...~~
               (and (= c \~) (= nxt \~))
-              (let [end (.indexOf s "~~" (+ i 2))]
-                (recur (+ end 2) (StringBuilder.)
-                       (conj (flush) (into [:s] (inline-parse (subs s (+ i 2) end))))))
+              (let [end (.indexOf s "~~" (+ i 2))
+                    [after out'] (emit (into [:s] (inline-parse (subs s (+ i 2) end))) (+ end 2))]
+                (recur after (StringBuilder.) out'))
 
               ;; reference [[...]]
               (and (= c \[) (= nxt \[))
-              (let [end (.indexOf s "]]" (+ i 2))]
-                (recur (+ end 2) (StringBuilder.)
-                       (conj (flush) (parse-ref (subs s (+ i 2) end)))))
+              (let [end (.indexOf s "]]" (+ i 2))
+                    [after out'] (emit (parse-ref (subs s (+ i 2) end)) (+ end 2))]
+                (recur after (StringBuilder.) out'))
 
               ;; link [text](url)
               (= c \[)
@@ -120,16 +164,17 @@
                     lp (when (and (pos? rb) (< (inc rb) n) (= (.charAt s (inc rb)) \()) (inc rb))
                     rp (when lp (.indexOf s ")" (inc lp)))]
                 (if (and lp rp)
-                  (recur (inc rp) (StringBuilder.)
-                         (conj (flush) (into [:link {:href (subs s (inc lp) rp)}]
-                                             (inline-parse (subs s (inc i) rb)))))
+                  (let [[after out'] (emit (into [:link {:href (subs s (inc lp) rp)}]
+                                                 (inline-parse (subs s (inc i) rb)))
+                                           (inc rp))]
+                    (recur after (StringBuilder.) out'))
                   (recur (inc i) (doto run (.append c)) out)))
 
               ;; eval !(...)
               (and (= c \!) (= nxt \())
-              (let [close (balanced-paren-end s (inc i))]
-                (recur (inc close) (StringBuilder.)
-                       (conj (flush) [:eval (edn/read-string (subs s (inc i) (inc close)))])))
+              (let [close (balanced-paren-end s (inc i))
+                    [after out'] (emit [:eval (edn/read-string (subs s (inc i) (inc close)))] (inc close))]
+                (recur after (StringBuilder.) out'))
 
               :else
               (recur (inc i) (doto run (.append c)) out))))))))
@@ -249,7 +294,10 @@
             end  (loop [k (inc i)]
                    (if (str/starts-with? (str/triml (nth lines k)) "```") k (recur (inc k))))
             body (str/join "\n" (subvec lines (inc i) end))]
-        [[:code-block {:lang (keyword lang)} body] (inc end)])
+        ;; an untagged fence has no language — omit :lang rather than emit the
+        ;; empty keyword `:`, which is not readable EDN
+        [(if (str/blank? lang) [:code-block body] [:code-block {:lang (keyword lang)} body])
+         (inc end)])
 
       (str/starts-with? lt "$$")
       (let [rest-of (subs lt 2)
@@ -298,10 +346,24 @@
                    (if (or (>= k n)
                            (str/blank? (nth lines k))
                            (block-start? (nth lines k))
-                           (not= (leading-indent (nth lines k)) ci))
+                           (not= (leading-indent (nth lines k)) ci)
+                           ;; a {...} line after the paragraph is its attribute
+                           ;; map (attached by parse-region), not prose
+                           (and (> k i) (str/starts-with? (str/triml (nth lines k)) "{")))
                      k (recur (inc k))))
             text (str/join " " (map str/triml (subvec lines i end)))]
         [(into [:p] (inline-parse text)) end]))))
+
+(defn- attach-block-attrs
+  "Rule 2 of [[edn-in-prose]] at block level: a balanced `{...}` on the line
+  right after a block reads as its attribute map. Returns [node next-i]."
+  [lines ev j]
+  (if (and (vector? ev) (keyword? (first ev))
+           (< j (count lines))
+           (str/starts-with? (str/triml (nth lines j)) "{"))
+    (let [[m j2] (try (read-edn-from lines j) (catch Exception _ [nil j]))]
+      (if (map? m) [(with-attrs ev m) j2] [ev j]))
+    [ev j]))
 
 (defn- parse-region
   "Parse blocks whose indentation exceeds `min-indent`, starting at line `i`.
@@ -324,7 +386,8 @@
                 (let [[ev j] (read-one-block lines i)]
                   (if (:heading ev)
                     (recur j (conj evs ev))
-                    (let [[kids k] (parse-region lines j ci)]
+                    (let [[ev j]   (attach-block-attrs lines ev j)
+                          [kids k] (parse-region lines j ci)]
                       (recur k (conj evs (into ev kids))))))))))))))
 
 (defn- parse-blocks

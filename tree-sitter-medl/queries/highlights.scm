@@ -1,6 +1,11 @@
 ; Highlight queries for tree-sitter-medl.
 (comment)        @comment
-(heading)        @markup.heading
+(h1)             @markup.heading.1
+(h2)             @markup.heading.2
+(h3)             @markup.heading.3
+(h4)             @markup.heading.4
+(h5)             @markup.heading.5
+(h6)             @markup.heading.6
 (bold)           @markup.bold
 (italic)         @markup.italic
 (strikethrough)  @markup.strikethrough

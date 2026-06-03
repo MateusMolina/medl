@@ -1,16 +1,22 @@
 /**
  * Tree-sitter grammar for medl.
  *
- * Portable grammar for editors that highlight via Tree-sitter (Neovim, Helix,
- * Zed, Emacs). VS Code highlights via the TextMate grammar in
+ * Portable grammar for editors that highlight, fold, and indent via Tree-sitter
+ * (Neovim, Helix, Zed, Emacs). VS Code uses the TextMate grammar in
  * editors/vscode/syntaxes/ instead — this grammar is not used there.
  *
- * Inline constructs are defined as whole `token(...)`s so the lexer (not the
- * parser) disambiguates them, which keeps the grammar conflict-free. Block
- * structure is intentionally shallow; precise list/table parsing would need an
- * external scanner (as tree-sitter-markdown uses).
+ * Sections nest by heading depth (an h1 section contains h2…h6 subsections and
+ * blocks, an h2 section contains h3…h6, and so on), so an editor can fold a
+ * whole section as one unit — see queries/folds.scm. Heading levels are
+ * distinct `h1`…`h6` tokens, mutually exclusive by the run of `#` before the
+ * space, so no external scanner is needed for section nesting.
  *
- * NOT yet validated locally — run `tree-sitter generate && tree-sitter test`.
+ * Inline constructs are whole `token(...)`s so the lexer (not the parser)
+ * disambiguates them, which keeps the grammar conflict-free. Finer block
+ * structure — EDN-island indentation children, precise list/table parsing —
+ * would need an external scanner (as tree-sitter-markdown uses).
+ *
+ * Validate with `tree-sitter generate && tree-sitter test`.
  */
 module.exports = grammar({
   name: "medl",
@@ -18,18 +24,50 @@ module.exports = grammar({
   extras: ($) => [/[ \t]/],
 
   rules: {
-    document: ($) =>
-      repeat(choice($.comment, $.heading, $.fenced_code, $._inline, $._newline)),
+    document: ($) => repeat($._node),
+
+    _node: ($) =>
+      choice(
+        $._block,
+        $.section1,
+        $.section2,
+        $.section3,
+        $.section4,
+        $.section5,
+        $.section6
+      ),
+
+    // Sections nest by heading depth so each folds as a unit. prec.right makes
+    // a section greedily absorb following blocks/subsections until a heading of
+    // the same-or-shallower level (which its choice does not include) ends it.
+    section1: ($) =>
+      prec.right(
+        seq($.h1, repeat(choice($._block, $.section2, $.section3, $.section4, $.section5, $.section6)))
+      ),
+    section2: ($) =>
+      prec.right(seq($.h2, repeat(choice($._block, $.section3, $.section4, $.section5, $.section6)))),
+    section3: ($) =>
+      prec.right(seq($.h3, repeat(choice($._block, $.section4, $.section5, $.section6)))),
+    section4: ($) => prec.right(seq($.h4, repeat(choice($._block, $.section5, $.section6)))),
+    section5: ($) => prec.right(seq($.h5, repeat(choice($._block, $.section6)))),
+    section6: ($) => prec.right(seq($.h6, repeat($._block))),
+
+    // Heading tokens, mutually exclusive by the run of `#` before the space.
+    h1: ($) => token(prec(6, /#[ \t]+[^\n]*/)),
+    h2: ($) => token(prec(6, /##[ \t]+[^\n]*/)),
+    h3: ($) => token(prec(6, /###[ \t]+[^\n]*/)),
+    h4: ($) => token(prec(6, /####[ \t]+[^\n]*/)),
+    h5: ($) => token(prec(6, /#####[ \t]+[^\n]*/)),
+    h6: ($) => token(prec(6, /######[ \t]+[^\n]*/)),
+
+    _block: ($) => choice($.comment, $.fenced_code, $._inline, $._newline),
 
     _newline: ($) => token(/\r?\n/),
 
-    // `;;` line comment in prose. A single `;` is literal text in prose;
-    // inside an EDN island normal EDN applies (this shallow grammar does not
-    // model islands separately).
+    // `;;` line comment in prose. A single `;` is literal text in prose; inside
+    // an EDN island normal EDN applies (this shallow grammar does not model
+    // islands separately).
     comment: ($) => token(prec(2, /;;[^\n]*/)),
-
-    // whole-line heading: "## Title"
-    heading: ($) => token(/#{1,6}[ \t]+[^\n]*/),
 
     // ```lang ... ``` — greedy; an external scanner would make this robust
     fenced_code: ($) =>
@@ -55,7 +93,7 @@ module.exports = grammar({
     code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
     math: ($) => token(seq("$", /[^$\n]+/, "$")),
 
-    // [[targets|display]] reference shorthand
+    // [[:targets|display]] reference shorthand
     reference: ($) => token(seq("[[", /[^\]\n]+/, "]]")),
 
     // [text](url) markdown link

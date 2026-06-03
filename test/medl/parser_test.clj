@@ -75,6 +75,33 @@
     (is (= [:doc {} [:ul [:task {:status :open} "see " [:ref :x]]]]
            (p/parse "- [ ] see [[x]]")))))
 
+(deftest inline-attribute-maps
+  (testing "a {...} adjacent to an inline block attaches as its attributes"
+    (is (= [[:b {:id :bold-text} "paragraph"]] (inlines "**paragraph** {:id :bold-text}")))
+    (is (= [[:code {:lang :java} "code()"]] (inlines "`code()` {:lang :java}")))
+    (is (= ["x " [:ref {:class :nav} :a] " y"] (inlines "x [[:a]] {:class :nav} y"))))
+  (testing "the {...} is merged into an existing attribute map"
+    (is (= [[:code {:lang :math :id :e} "e=mc^2"]] (inlines "$e=mc^2$ {:id :e}"))))
+  (testing "a {...} not adjacent to a block stays literal text"
+    (is (= ["just {a b} text"] (inlines "just {a b} text"))))
+  (testing "an invalid map after a block is left as text"
+    (is (= [[:b "x"] " {not a map"] (inlines "**x** {not a map")))))
+
+(deftest block-attribute-maps
+  (testing "a {...} line after a paragraph attaches to the paragraph"
+    (is (= [:doc {} [:p {:id :a-par} "hello " [:b "world"]]]
+           (p/parse "hello **world**\n{:id :a-par}"))))
+  (testing "the user's worked example from the spec"
+    (is (= [:doc {}
+            [:p {:id :a-par}
+             "This is a " [:b {:id :bold-text} "paragraph"] " and this is a "
+             [:code {:lang :java} "code()"] "."]
+            [:p [:ref :a-par] " has " [:ref :bold-text]
+             " and a java code block that is not referentiable."]]
+           (p/parse (str "This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.\n"
+                         "{:id :a-par}\n\n"
+                         "[[:a-par]] has [[:bold-text]] and a java code block that is not referentiable."))))))
+
 (deftest semicolon-comments
   (testing "`;;` at line start is a medl comment, dropped from the tree"
     (is (= [:doc {} [:p "before"] [:p "after"]]

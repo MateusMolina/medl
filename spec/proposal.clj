@@ -260,7 +260,11 @@
   [:p "compiles to:"]
 
   [:code-block {:lang :edn}
-   "[:sec {:id :methodology\n       :author \"grace\"\n       :revised #inst \"2026-05-12\"\n       :tags #{:draft :rfc-pending}\n       :title \"Methodology\"}\n ...]"]]
+   "[:sec {:id :methodology\n       :author \"grace\"\n       :revised #inst \"2026-05-12\"\n       :tags #{:draft :rfc-pending}\n       :title \"Methodology\"}\n ...]"]
+
+  [:p "This behavior is generalizable everywhere. For example"]
+
+  [:p {:id :a-par} "This is a " [:b {:id :bold-text} "paragraph"] " and this is a " [:code {:lang :java} "code()"] "."] [:p [:ref :a-par] " has " [:ref :bold-text] " and a java code block that is not referentiable."]]
 
  [:sec {:id :refs :title "Internal references"}
 

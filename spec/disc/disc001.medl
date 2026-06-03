@@ -437,7 +437,7 @@ Assemble all tasks related to the issues here. Nothing below is implemented yet 
 
 - [x] Add the indentation rule to [[proposal]] (under [[proposal/edn-in-prose]]): after a non-`#` block opener, lines indented deeper than the opener's column become its children; de-indent closes it; blank lines do not close; the EDN form is read *first*, then indentation applies to following lines.
 - [x] Pin the robustness rules: anchor on the opener's column (no fixed unit), forbid/normalize tabs and lint mixed indentation, blocks and prose interleave as children, indented `:caption`/`:cite`/`:li` content is authorable this way.
-- [x] Implement in the parser/reader (done). The tree-sitter grammar stays shallow and does not model block indentation — that would need an external scanner, so indentation-as-children is a parser/reader feature only for now. The `#md` tagged literal from [[issue2]] can coexist.
+- [x] Implement in the parser/reader (done). The tree-sitter grammar now nests sections by heading depth so sections are foldable (`queries/folds.scm` + `queries/indents.scm`); EDN-island indentation-children remains a parser/reader feature only (modelling it in tree-sitter would need an external scanner). The `#md` tagged literal from [[issue2]] can coexist.
 - [x] Detection algorithm: an indentation stack à la Python's tokenizer — INDENT on a deeper column, DEDENT(s) on a shallower one, error on a dedent matching no stack level — with EDN islands suspending the stack (read the form first). (Implemented as `leading-indent` + `parse-region` in `parser.clj`.)
 
 ## Issue 3 — semicolons and comments

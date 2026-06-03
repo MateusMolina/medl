@@ -9,8 +9,8 @@ Tree-sitter (Neovim, Helix, Zed, Emacs).
 
 ## Status
 
-Written but **not yet validated locally** (no `tree-sitter` CLI / network in
-the authoring environment). Generate and test it before relying on it:
+`tree-sitter generate` succeeds (conflict-free) and parses nested sections
+correctly. Regenerate after editing the grammar:
 
 ```sh
 cd tree-sitter-medl
@@ -24,15 +24,27 @@ If `generate` reports conflicts, they'll be in the inline tokens — adjust the
 
 ## Design
 
+- **Sections nest by heading depth.** An `h1` section contains its `h2`…`h6`
+  subsections and blocks, an `h2` section contains `h3`…`h6`, and so on. The
+  heading levels are distinct `h1`…`h6` tokens (mutually exclusive by the run
+  of `#`), so the nesting needs no external scanner. This is what makes a whole
+  section foldable as a unit.
 - Inline constructs (`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``,
-  `$math$`, `[[ref]]`, `[text](url)`, `!(eval)`, `:keyword`) are whole
-  `token(...)`s, so the lexer disambiguates them and the grammar stays
-  conflict-free.
-- Block structure is shallow: `heading`, `fenced_code`, and inline runs.
-  Precise list/table/blockquote parsing would need an external scanner, as
+  `$math$`, `[[:ref]]`, `[text](url)`, `!(eval)`, `:keyword`, `;;` comments)
+  are whole `token(...)`s, so the lexer disambiguates them and the grammar
+  stays conflict-free.
+- Finer block structure — EDN-island indentation children, precise
+  list/table/blockquote parsing — would need an external scanner, as
   `tree-sitter-markdown` does.
 
-## Highlights
+## Queries
 
-`queries/highlights.scm` maps nodes to standard capture names
-(`@markup.bold`, `@markup.link`, `@function.macro` for `!(...)`, …).
+- `queries/highlights.scm` — maps nodes to standard capture names
+  (`@markup.heading.N`, `@markup.bold`, `@markup.link`, `@function.macro` for
+  `!(...)`, `@comment` for `;;`, …).
+- `queries/folds.scm` — folds each `section1`…`section6` (heading + body +
+  subsections) and `fenced_code` as a unit. This is what fixes section
+  folding.
+- `queries/indents.scm` — keeps headings at column zero and leaves fenced code
+  un-reindented. (Source-level indentation of block children is a reader
+  feature the shallow grammar does not model.)

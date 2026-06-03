@@ -2,3 +2,6 @@
 {:author :authors/mm}
 
 Code blocks defined through EDN are being interpreted as valid medl-- at least by the lsp.
+
+Testing a few things `hey`{:lang :java} this is nice if I could this.
+{:id :a-par}
