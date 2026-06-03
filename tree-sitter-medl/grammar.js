@@ -18,9 +18,15 @@ module.exports = grammar({
   extras: ($) => [/[ \t]/],
 
   rules: {
-    document: ($) => repeat(choice($.heading, $.fenced_code, $._inline, $._newline)),
+    document: ($) =>
+      repeat(choice($.comment, $.heading, $.fenced_code, $._inline, $._newline)),
 
     _newline: ($) => token(/\r?\n/),
+
+    // `;;` line comment in prose. A single `;` is literal text in prose;
+    // inside an EDN island normal EDN applies (this shallow grammar does not
+    // model islands separately).
+    comment: ($) => token(prec(2, /;;[^\n]*/)),
 
     // whole-line heading: "## Title"
     heading: ($) => token(/#{1,6}[ \t]+[^\n]*/),

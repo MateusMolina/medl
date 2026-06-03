@@ -16,14 +16,14 @@
   (let [[_ outs] (lsp/process {:docs {}}
                               {:method "textDocument/didOpen"
                                :params {:textDocument {:uri "file:///d.md"
-                                                       :text "{:title \"D\"}\n\nbad [[nope]]."}}})]
+                                                       :text "{:title \"D\"}\n\nbad [[:nope]]."}}})]
     (is (= "textDocument/publishDiagnostics" (:method (first outs))))
     (is (seq (get-in (first outs) [:params :diagnostics])))))
 
 (deftest end-to-end-cross-document-definition
   (testing "open the real specs and jump from a [[proposal/...]] ref into proposal.md"
     (let [s (-> {:docs {}}
-                (open "file:///proposal.md" "spec/proposal.md")
+                (open "file:///proposal.md" "spec/proposal.medl")
                 (open "file:///lsp.medl" "spec/lsp.medl"))
           ;; locate a cross-document ref token in lsp.medl
           lsp-idx (a/index "file:///lsp.medl" (slurp "spec/lsp.medl"))
@@ -34,8 +34,23 @@
                                            :position (:start (:range xref))}})]
       (is (= "file:///proposal.md" (-> r :result first :uri))))))
 
+(deftest rooturi-scan-resolves-unopened-doc
+  (testing "a [[:proposal/...]] ref resolves against the scanned root, target never opened"
+    (let [root (.toString (.toURI (java.io.File. "spec")))
+          s0   (first (lsp/process {:docs {}}
+                                   {:id 1 :method "initialize" :params {:rootUri root}}))
+          s    (open s0 "file:///lsp.medl" "spec/lsp.medl")
+          lsp-idx (a/index "file:///lsp.medl" (slurp "spec/lsp.medl"))
+          xref (first (filter #(some (fn [t] (= "proposal" (namespace t))) (:targets %))
+                              (:refs lsp-idx)))
+          [_ [r]] (lsp/process s {:id 7 :method "textDocument/definition"
+                                  :params {:textDocument {:uri "file:///lsp.medl"}
+                                           :position (:start (:range xref))}})]
+      (is (seq (:result r)) "resolves even though proposal.medl was never opened")
+      (is (re-find #"proposal" (-> r :result first :uri))))))
+
 (deftest hover-over-real-ref
-  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.md")
+  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.medl")
         idx (get-in s [:docs "file:///proposal.md" :index])
         ;; first ref whose single target is the same-doc :blocks section
         r (first (filter #(= [:blocks] (:targets %)) (:refs idx)))

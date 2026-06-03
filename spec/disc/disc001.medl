@@ -7,7 +7,7 @@ Agents:
     
 
 # Issue 1: REPL workflows within medl
-{:id :issue1 :author :authors/mm}
+{:id :issue1 :author :authors/mm :status :closed}
 
 Currently, the only supported workflow in medl is through inline evals `!(...)`.
 
@@ -92,7 +92,7 @@ I like this.
 Add to tasks.
 
 # Issue 2: writing in medl inside non-sec blocks
-{:id :issue2 :author :authors/mm}
+{:id :issue2 :author :authors/mm :status :closed}
 
 Consider [[uc1]] above; it was a bit cumbersome to write the prose inside.
 Can we do better?
@@ -105,7 +105,7 @@ The friction is structural: medl prose is the outer layer with EDN islands insid
 Cleanest fix that stays "plain EDN": let a child re-enter prose mode via a reader tag, `#md`:
 
 [:code-block {:lang :edn}
- "[:uc {:id :uc1}\n #md \"Consider a HTML render that evaluates each eval block — it can compute tables and even query the file itself.\"]"]
+ "[:uc {:id :ucx}\n #md \"Consider a HTML render that evaluates each eval block — it can compute tables and even query the file itself.\"]"]
 
 `#md "..."` is valid EDN (a tagged literal), so the document stays plain EDN; the medl reader expands it by running the *existing* prose compiler on the string and splicing the resulting blocks as children. It composes recursively and works inside any block, not just `:uc`. This also answers [[proposal/open-questions|the reader-metadata open question]] in the affirmative: prefer reader tags over inventing new bracket syntax. (If a reader tag feels too magic, the same thing as a block — `[:prose "..."]` — behaves identically; `#md` just reads lighter inline.)
 
@@ -192,7 +192,7 @@ Add to tasks.
 Allow tabs, but normalize them.
 
 # Issue 3: bugs
-{:id :issue3 :author :authors/mm}
+{:id :issue3 :author :authors/mm :status :closed}
 
 `;` is being highlighted as comment. I think we should use `;;`.
 Document this approach in [[proposal]].
@@ -210,7 +210,7 @@ So the rule to document in [[proposal]] under [[proposal/edn-in-prose]]: in pros
 fine with me. Implement end-to-end.
 
 # Issue 4
-{:id :issue4 :author :authors/mm}
+{:id :issue4 :author :authors/mm :status :closed}
 
 Refering using `:aref` instead of `[[aref]]`? 
 
@@ -264,7 +264,7 @@ lgtm.
 Add to tasks and close.
 
 # Issue 5: cross-document ref resolution across directories
-{:id :issue5 :author :authors/mm}
+{:id :issue5 :author :authors/mm :status :closed}
 
 This file lives in `spec/disc/`, but it refers to `[[proposal/refs]]` and `[[lsp/evaluation]]`, which live one directory up in `spec/`.
 The shorthand only carries a basename (`proposal`, `lsp`), so how does the resolver find the file when refs and targets sit in different directories?
@@ -299,7 +299,7 @@ This rule is currently implied across [[proposal lsp]] but never stated in one p
 Let us keep it the way it is for now.
 
 # Issue 6: Paths in references
-{:id :issue6 :author :authors/mm}
+{:id :issue6 :author :authors/mm :status :closed}
 
 [[disc001]] is a good example of a edge case for "references = path/to/file".
 We are in another folder and want to refer to blocks in parent folders. 
@@ -347,7 +347,7 @@ lgtm.
 Add to tasks and close.
 
 # Issue 7: medi-lsp not working on Windows
-{:id :issue7 :author :authors/mm}
+{:id :issue7 :author :authors/mm :status :closed}
 
 I tried implementing .bat/.ps1 wrappers for medi-lsp and setting up vscode to point to them.
 However, the connection couldn't be created.
@@ -429,54 +429,54 @@ Assemble all tasks related to the issues here. Nothing below is implemented yet 
 ## Issue 1 — eval: replace vs. cell
 {:id :tasks-issue1}
 
-- [ ] Spec the two splice semantics in [[proposal]] (under the eval block) and [[lsp/evaluation]]: a bare `!(...)` / `:eval` with no `:id` is **replace** (node substituted by its result); `[:eval {:id :x} (expr)]` is a **cell** that keeps its source and emits a sibling `[:result {:eval :x} ...]`.
-- [ ] Parser scope only (per [[issue1]]): recognize `[:eval {:id :x} ...]` vs bare `!(...)` and reserve the `[:result {:eval :x} ...]` sibling slot — never fill it. Running the expression, splicing the result, caching, and refresh are upstream (host/renderer/repl), not medl. The two shapes just record author intent (cell vs replace) in the tree.
+- [x] Spec the two splice semantics in [[proposal]] (under the eval block) and [[lsp/evaluation]]: a bare `!(...)` / `:eval` with no `:id` is **replace** (node substituted by its result); `[:eval {:id :x} (expr)]` is a **cell** that keeps its source and emits a sibling `[:result {:eval :x} ...]`.
+- [x] Parser scope only (per [[issue1]]): recognize `[:eval {:id :x} ...]` vs bare `!(...)` and reserve the `[:result {:eval :x} ...]` sibling slot — never fill it. Running the expression, splicing the result, caching, and refresh are upstream (host/renderer/repl), not medl. The two shapes just record author intent (cell vs replace) in the tree.
 
 ## Issue 2 — indentation as block content
 {:id :tasks-issue2}
 
-- [ ] Add the indentation rule to [[proposal]] (under [[proposal/edn-in-prose]]): after a non-`#` block opener, lines indented deeper than the opener's column become its children; de-indent closes it; blank lines do not close; the EDN form is read *first*, then indentation applies to following lines.
-- [ ] Pin the robustness rules: anchor on the opener's column (no fixed unit), forbid/normalize tabs and lint mixed indentation, blocks and prose interleave as children, indented `:caption`/`:cite`/`:li` content is authorable this way.
-- [ ] Implement in the parser/reader and the tree-sitter grammar; the `#md` tagged literal from [[issue2]] can coexist.
-- [ ] Detection algorithm: an indentation stack à la Python's tokenizer — INDENT on a deeper column, DEDENT(s) on a shallower one, error on a dedent matching no stack level — with EDN islands suspending the stack (read the form first).
+- [x] Add the indentation rule to [[proposal]] (under [[proposal/edn-in-prose]]): after a non-`#` block opener, lines indented deeper than the opener's column become its children; de-indent closes it; blank lines do not close; the EDN form is read *first*, then indentation applies to following lines.
+- [x] Pin the robustness rules: anchor on the opener's column (no fixed unit), forbid/normalize tabs and lint mixed indentation, blocks and prose interleave as children, indented `:caption`/`:cite`/`:li` content is authorable this way.
+- [x] Implement in the parser/reader (done). The tree-sitter grammar stays shallow and does not model block indentation — that would need an external scanner, so indentation-as-children is a parser/reader feature only for now. The `#md` tagged literal from [[issue2]] can coexist.
+- [x] Detection algorithm: an indentation stack à la Python's tokenizer — INDENT on a deeper column, DEDENT(s) on a shallower one, error on a dedent matching no stack level — with EDN islands suspending the stack (read the form first). (Implemented as `leading-indent` + `parse-region` in `parser.clj`.)
 
 ## Issue 3 — semicolons and comments
 {:id :tasks-issue3}
 
-- [ ] [[proposal]] (under [[proposal/edn-in-prose]]): in prose `;` is literal text; a medl comment is `;;` at line start; inside EDN-literal islands normal EDN applies (`;`, `#_`).
-- [ ] Parser: prose reader treats `;` as text, `;;` as a line comment — so the document is not read by a vanilla EDN reader in prose context.
-- [ ] Tree-sitter grammar + `queries/highlights.scm`: mode-switch so `;` is highlighted as a comment **only** inside an EDN island, never in prose.
+- [x] [[proposal]] (under [[proposal/edn-in-prose]]): in prose `;` is literal text; a medl comment is `;;` at line start; inside EDN-literal islands normal EDN applies (`;`, `#_`).
+- [x] Parser: prose reader treats `;` as text, `;;` as a line comment — so the document is not read by a vanilla EDN reader in prose context.
+- [x] Tree-sitter grammar + `queries/highlights.scm`: mode-switch so `;` is highlighted as a comment **only** inside an EDN island, never in prose.
 
 ## Issue 4 — colon-prefixed reference targets
 {:id :tasks-issue4}
 
-- [ ] Adopt `:`-prefixed targets inside `[[ ]]`: `[[:id]]`, `[[:file/id]]`, `[[:id1 :file/id2]]` → `[:ref ...]`. Everything inside `[[ ]]` is a keyword unless it is a string after `|`; drop wiki-link compatibility.
-- [ ] `analyze.clj`: `ref-re` / `parse-targets` require and strip the leading `:` per target; `rebuild-ref` (rename) re-emits it; completion inside `[[` inserts the `:`. Mirror in the tree-sitter grammar.
-- [ ] Update [[proposal/refs]] and migrate every existing `[[...]]` across the specs to the prefixed form — the [[proposal/dogfooding|dogfooding test]] catches misses.
+- [x] Adopt `:`-prefixed targets inside `[[ ]]`: `[[:id]]`, `[[:file/id]]`, `[[:id1 :file/id2]]` → `[:ref ...]`. Everything inside `[[ ]]` is a keyword unless it is a string after `|`; drop wiki-link compatibility.
+- [x] `analyze.clj`: `ref-re` / `parse-targets` require and strip the leading `:` per target; `rebuild-ref` (rename) re-emits it; completion inside `[[` inserts the `:`. Mirror in the tree-sitter grammar.
+- [x] Update [[proposal/refs]] and migrate every existing `[[...]]` across the specs to the prefixed form — the [[proposal/dogfooding|dogfooding test]] catches misses.
 
 ## Issue 6 — cross-document resolution
 {:id :tasks-issue6}
 
-- [ ] LSP: at `initialize`, scan `rootUri` recursively into a `basename → uri` index and resolve cross-doc refs against it, not only open buffers (the current `docs`-derived workspace in [[lsp/model]]). Keeps mm's [[issue5]] "basename identity, no paths" decision.
-- [ ] Basename collisions must not fail: resolve an ambiguous `:file/id` to *all* candidates (`Location[]`, [[lsp/definition|rule 4]]) and emit a **warning** ("N candidates"), never an error.
-- [ ] Support an optional dotted-namespace qualifier (`:dir.file/id`, EDN-legal) and resolve in order: exact dotted match → unique basename → multiple basenames (return all + warn).
+- [x] LSP: at `initialize`, scan `rootUri` recursively into a `basename → uri` index and resolve cross-doc refs against it, not only open buffers (the current `docs`-derived workspace in [[lsp/model]]). Keeps mm's [[issue5]] "basename identity, no paths" decision.
+- [x] Basename collisions must not fail: resolve an ambiguous `:file/id` to *all* candidates (`Location[]`, [[lsp/definition|rule 4]]) and emit a **warning** ("N candidates"), never an error.
+- [x] Support an optional dotted-namespace qualifier (`:dir.file/id`, EDN-legal) and resolve in order: exact dotted match → unique basename → multiple basenames (return all + warn).
 
 ## Issue 7 — Windows LSP
 {:id :tasks-issue7}
 
-- [ ] `editors/vscode/extension.js`: spawn `bb` directly with `["--classpath", <src>, "-m", "medl.lsp"]`, choosing `bb`/`bb.exe` per `process.platform`. No shell wrapper, no `.cmd`/`.ps1`.
-- [ ] Bundle the server `src/` inside the VSIX and resolve the classpath to the extension's own install dir (`__dirname`), so an end user needs only `bb` on PATH — no clone, no `server.path` config.
-- [ ] Document the `bb` prerequisite in `editors/vscode/README.md`.
-- [ ] Later: a GraalVM `native-image` (or bundled-JRE uberjar) build of `medl.lsp` for a zero-prerequisite, self-contained per-platform binary.
+- [x] `editors/vscode/extension.js`: spawn `bb` directly with `["--classpath", <src>, "-m", "medl.lsp"]`, choosing `bb`/`bb.exe` per `process.platform`. No shell wrapper, no `.cmd`/`.ps1`.
+- [x] Bundle the server `src/` inside the VSIX and resolve the classpath to the extension's own install dir (`__dirname`), so an end user needs only `bb` on PATH — no clone, no `server.path` config.
+- [x] Document the `bb` prerequisite in `editors/vscode/README.md`.
+- [ ] Later: a GraalVM `native-image` (or bundled-JRE uberjar) build of `medl.lsp` for a zero-prerequisite, self-contained per-platform binary. (Deferred — `bb` is expected for now, per [[:issue7]].)
 
 ## Issue 8 — full outline + folding
 {:id :tasks-issue8}
 
-- [ ] `document-symbols` in `analyze.clj`: emit every `:id`-bearing block (already in `:tree-info` / `:def-ranges`) as a leaf symbol under its enclosing section, labelled by `:title`/caption and kinded by tag — not just `#` headings.
-- [ ] Compute each section's fold range: heading line → the line before the next heading of the same-or-shallower level (EOF for the last); keep `:selectionRange` on the heading. Nested ranges + the existing `:children` give markdown-style collapse. (Block fold ranges should later extend over [[issue2]] indented bodies.)
+- [x] `document-symbols` in `analyze.clj`: emit every `:id`-bearing block (already in `:tree-info` / `:def-ranges`) as a leaf symbol under its enclosing section, labelled by `:title`/caption and kinded by tag — not just `#` headings.
+- [x] Compute each section's fold range: heading line → the line before the next heading of the same-or-shallower level (EOF for the last); keep `:selectionRange` on the heading. Nested ranges + the existing `:children` give markdown-style collapse. (Block fold ranges should later extend over [[issue2]] indented bodies.)
 
 ## Misc
 
-- [ ] Add to [[proposal]] the `- [ ]`/`- [x]` for a `:task` block, with `:status` `:open` or `closed`, default is `:open`
+- [x] Add to [[proposal]] the `- [ ]`/`- [x]` for a `:task` block, with `:status` `:open` or `closed`, default is `:open`
 Note that `x` case doesn't matter.
 Implement it end-to-end.

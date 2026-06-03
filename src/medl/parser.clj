@@ -28,11 +28,16 @@
         (= c \)) (if (= depth 1) i (recur (inc i) (dec depth) false))
         :else    (recur (inc i) depth false)))))
 
-(defn- target->kw [s]
-  (if (str/includes? s "/")
-    (let [segs (str/split s #"/")]
-      (keyword (last (butlast segs)) (last segs)))
-    (keyword s)))
+(defn- target->kw
+  "A `[[ ]]` target is a keyword: canonically `:`-prefixed (`:id`, `:file/id`).
+  Only the basename of a `path/to/file/id` shorthand is significant. A leading
+  `:` is stripped if present; a bare target is still accepted leniently."
+  [s]
+  (let [s (cond-> s (str/starts-with? s ":") (subs 1))]
+    (if (str/includes? s "/")
+      (let [segs (str/split s #"/")]
+        (keyword (last (butlast segs)) (last segs)))
+      (keyword s))))
 
 (defn- parse-ref
   "Build a [:ref ...] node from the inside of a [[...]] shorthand."
@@ -134,12 +139,16 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- list-line
-  "Describe a list-item line, or nil."
+  "Describe a list-item line, or nil. A `[ ]`/`[x]` checkbox prefix marks the
+  item as a task; the captured `:status` is `:open` or `:closed` (the `x` is
+  case-insensitive)."
   [l]
   (when-let [[_ sp marker text] (re-matches #"(\s*)([-*]|\d+\.)\s+(.*)" l)]
-    {:indent (count sp)
-     :type   (if (re-matches #"\d+\." marker) :ol :ul)
-     :text   text}))
+    (let [[_ box body :as task] (re-matches #"\[([ xX])\]\s+(.*)" text)]
+      (merge {:indent (count sp)
+              :type   (if (re-matches #"\d+\." marker) :ol :ul)
+              :text   (if task body text)}
+             (when task {:status (if (= box " ") :open :closed)})))))
 
 (defn- parse-list
   "Parse a (possibly nested) list starting at line `i`; return [node next-i]."
@@ -156,7 +165,10 @@
                                      (recur j (conj (pop items) (conj (peek items) sub))))
           (not= (:type li) ltype) [(into [ltype] items) i]
           :else                   (recur (inc i)
-                                         (conj items (into [:li] (inline-parse (:text li))))))))))
+                                         (conj items
+                                               (if-let [st (:status li)]
+                                                 (into [:task {:status st}] (inline-parse (:text li)))
+                                                 (into [:li] (inline-parse (:text li)))))))))))
 
 (defn- read-edn-from
   "Read one EDN form beginning at line `i`; return [form next-i]."
@@ -176,6 +188,13 @@
 (defn- sep-row? [cells]
   (every? #(re-matches #":?-+:?" (str/trim %)) cells))
 
+(defn- comment-line?
+  "A medl line comment: `;;` at the start of the (trimmed) line. A single `;`
+  in prose is literal text; inside EDN-literal islands normal EDN applies and
+  the island reader handles `;`/`#_` itself."
+  [l]
+  (str/starts-with? (str/triml l) ";;"))
+
 (defn- block-start? [l]
   (let [lt (str/triml l)]
     (or (re-matches #"#+\s+.*" l)
@@ -184,91 +203,134 @@
         (str/starts-with? lt "|")
         (str/starts-with? lt ">")
         (str/starts-with? lt "[:")
+        (comment-line? l)
         (some? (list-line l)))))
 
 ;; ---------------------------------------------------------------------------
 ;; block scanning
 ;; ---------------------------------------------------------------------------
 
+(def ^:private tab-width 4)
+
+(defn- leading-indent
+  "Visual indentation column of `l`, expanding leading tabs to the next
+  multiple of `tab-width` (tabs are allowed but normalized, never guessed at).
+  nil for a blank line."
+  [l]
+  (when-not (str/blank? l)
+    (let [n (count l)]
+      (loop [i 0, col 0]
+        (if (>= i n)
+          col
+          (case (.charAt l i)
+            \space (recur (inc i) (inc col))
+            \tab   (recur (inc i) (* tab-width (inc (quot col tab-width))))
+            col))))))
+
+(defn- read-one-block
+  "Read a single block beginning at content line `i` (assumed non-blank and not
+  a comment). Returns [event next-i], where `event` is a heading map or a block
+  node. Indentation/children handling is the caller's ([[parse-region]])."
+  [lines i]
+  (let [n  (count lines)
+        l  (nth lines i)
+        lt (str/triml l)]
+    (cond
+      (re-matches #"#+\s+.*" l)
+      (let [[_ hashes title] (re-matches #"(#+)\s+(.*)" l)
+            [attrs j] (if (and (< (inc i) n)
+                               (str/starts-with? (str/triml (nth lines (inc i))) "{"))
+                        (read-edn-from lines (inc i))
+                        [nil (inc i)])]
+        [{:heading {:level (count hashes) :title (str/trim title) :attrs attrs}} j])
+
+      (str/starts-with? lt "```")
+      (let [lang (str/trim (subs lt 3))
+            end  (loop [k (inc i)]
+                   (if (str/starts-with? (str/triml (nth lines k)) "```") k (recur (inc k))))
+            body (str/join "\n" (subvec lines (inc i) end))]
+        [[:code-block {:lang (keyword lang)} body] (inc end)])
+
+      (str/starts-with? lt "$$")
+      (let [rest-of (subs lt 2)
+            end     (str/index-of rest-of "$$")
+            content (str/trim (subs rest-of 0 end))]
+        [[:code-block {:lang :math} content] (inc i)])
+
+      (str/starts-with? lt "|")
+      (let [end   (loop [k i]
+                    (if (and (< k n) (str/starts-with? (str/triml (nth lines k)) "|"))
+                      (recur (inc k)) k))
+            rows  (mapv split-row (subvec lines i end))
+            rows  (remove sep-row? rows)
+            [attrs j] (if (and (< end n) (str/starts-with? (str/triml (nth lines end)) "{"))
+                        (read-edn-from lines end)
+                        [nil end])
+            head  (into [:tr] (map #(into [:th] (inline-parse %)) (first rows)))
+            body  (into [:tbody] (map (fn [r] (into [:tr] (map #(into [:td] (inline-parse %)) r)))
+                                      (rest rows)))
+            table (if attrs
+                    [:table attrs [:thead head] body]
+                    [:table [:thead head] body])]
+        [table j])
+
+      (str/starts-with? lt ">")
+      (let [end   (loop [k i]
+                    (if (and (< k n) (str/starts-with? (str/triml (nth lines k)) ">"))
+                      (recur (inc k)) k))
+            text  (->> (subvec lines i end)
+                       (map #(str/replace-first (str/triml %) #">\s?" ""))
+                       (str/join "\n"))
+            [attrs j] (if (and (< end n) (str/starts-with? (str/triml (nth lines end)) "{"))
+                        (read-edn-from lines end)
+                        [nil end])]
+        [(into (if attrs [:quote attrs] [:quote]) (inline-parse text)) j])
+
+      (list-line l)
+      (parse-list lines i)
+
+      (str/starts-with? lt "[:")
+      (read-edn-from lines i)
+
+      :else
+      (let [ci   (leading-indent l)
+            end  (loop [k i]
+                   (if (or (>= k n)
+                           (str/blank? (nth lines k))
+                           (block-start? (nth lines k))
+                           (not= (leading-indent (nth lines k)) ci))
+                     k (recur (inc k))))
+            text (str/join " " (map str/triml (subvec lines i end)))]
+        [(into [:p] (inline-parse text)) end]))))
+
+(defn- parse-region
+  "Parse blocks whose indentation exceeds `min-indent`, starting at line `i`.
+  After a non-`#` block opener, following lines indented deeper than that
+  opener's own column are parsed recursively and attached as its children;
+  blank and comment lines never close a block. Returns [events next-i]."
+  [lines i min-indent]
+  (let [n (count lines)]
+    (loop [i i, evs []]
+      (if (>= i n)
+        [evs i]
+        (let [l (nth lines i)]
+          (cond
+            (str/blank? l)    (recur (inc i) evs)
+            (comment-line? l) (recur (inc i) evs)
+            :else
+            (let [ci (leading-indent l)]
+              (if (<= ci min-indent)
+                [evs i]
+                (let [[ev j] (read-one-block lines i)]
+                  (if (:heading ev)
+                    (recur j (conj evs ev))
+                    (let [[kids k] (parse-region lines j ci)]
+                      (recur k (conj evs (into ev kids))))))))))))))
+
 (defn- parse-blocks
   "Scan lines into a flat vector of events: heading maps and block nodes."
   [lines start]
-  (let [n (count lines)]
-    (loop [i start, evs []]
-      (if (>= i n)
-        evs
-        (let [l  (nth lines i)
-              lt (str/triml l)]
-          (cond
-            (str/blank? l)
-            (recur (inc i) evs)
-
-            (re-matches #"#+\s+.*" l)
-            (let [[_ hashes title] (re-matches #"(#+)\s+(.*)" l)
-                  [attrs j] (if (and (< (inc i) n)
-                                     (str/starts-with? (str/triml (nth lines (inc i))) "{"))
-                              (read-edn-from lines (inc i))
-                              [nil (inc i)])]
-              (recur j (conj evs {:heading {:level (count hashes)
-                                            :title (str/trim title)
-                                            :attrs attrs}})))
-
-            (str/starts-with? lt "```")
-            (let [lang (str/trim (subs lt 3))
-                  end  (loop [k (inc i)]
-                         (if (str/starts-with? (str/triml (nth lines k)) "```") k (recur (inc k))))
-                  body (str/join "\n" (subvec lines (inc i) end))]
-              (recur (inc end) (conj evs [:code-block {:lang (keyword lang)} body])))
-
-            (str/starts-with? lt "$$")
-            (let [rest-of (subs lt 2)
-                  end     (str/index-of rest-of "$$")
-                  content (str/trim (subs rest-of 0 end))]
-              (recur (inc i) (conj evs [:code-block {:lang :math} content])))
-
-            (str/starts-with? lt "|")
-            (let [end   (loop [k i]
-                          (if (and (< k n) (str/starts-with? (str/triml (nth lines k)) "|"))
-                            (recur (inc k)) k))
-                  rows  (mapv split-row (subvec lines i end))
-                  rows  (remove sep-row? rows)
-                  [attrs j] (if (and (< end n) (str/starts-with? (str/triml (nth lines end)) "{"))
-                              (read-edn-from lines end)
-                              [nil end])
-                  head  (into [:tr] (map #(into [:th] (inline-parse %)) (first rows)))
-                  body  (into [:tbody] (map (fn [r] (into [:tr] (map #(into [:td] (inline-parse %)) r)))
-                                            (rest rows)))
-                  table (if attrs
-                          [:table attrs [:thead head] body]
-                          [:table [:thead head] body])]
-              (recur j (conj evs table)))
-
-            (str/starts-with? lt ">")
-            (let [end   (loop [k i]
-                          (if (and (< k n) (str/starts-with? (str/triml (nth lines k)) ">"))
-                            (recur (inc k)) k))
-                  text  (->> (subvec lines i end)
-                             (map #(str/replace-first (str/triml %) #">\s?" ""))
-                             (str/join "\n"))
-                  [attrs j] (if (and (< end n) (str/starts-with? (str/triml (nth lines end)) "{"))
-                              (read-edn-from lines end)
-                              [nil end])]
-              (recur j (conj evs (into (if attrs [:quote attrs] [:quote]) (inline-parse text)))))
-
-            (list-line l)
-            (let [[node j] (parse-list lines i)]
-              (recur j (conj evs node)))
-
-            (str/starts-with? lt "[:")
-            (let [[form j] (read-edn-from lines i)]
-              (recur j (conj evs form)))
-
-            :else
-            (let [end  (loop [k i]
-                         (if (or (>= k n) (str/blank? (nth lines k)) (block-start? (nth lines k)))
-                           k (recur (inc k))))
-                  text (str/join " " (subvec lines i end))]
-              (recur end (conj evs (into [:p] (inline-parse text)))))))))))
+  (first (parse-region lines start -1)))
 
 ;; ---------------------------------------------------------------------------
 ;; section nesting
@@ -307,7 +369,10 @@
   "Compile a medl markdown string into its EDN block tree."
   [src]
   (let [lines (vec (str/split-lines src))
-        i0    (or (first (keep-indexed (fn [i l] (when-not (str/blank? l) i)) lines)) 0)
+        i0    (or (first (keep-indexed
+                           (fn [i l] (when-not (or (str/blank? l) (comment-line? l)) i))
+                           lines))
+                  0)
         [doc-attrs start] (if (str/starts-with? (str/triml (nth lines i0 "")) "{")
                             (read-edn-from lines i0)
                             [{} i0])]

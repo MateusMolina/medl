@@ -3,22 +3,22 @@
             [medl.analyze :as a]))
 
 (def src
-  (str "{:title \"Demo\"}\n"          ; 0
-       "\n"                            ; 1
-       "See [[b]] and [[missing]].\n" ; 2
-       "\n"                            ; 3
-       "# Alpha\n"                     ; 4
-       "{:id :a}\n"                    ; 5
-       "\n"                            ; 6
-       "body links [[a]].\n"          ; 7
-       "\n"                            ; 8
-       "# Beta\n"                      ; 9
-       "{:id :b}\n"                    ; 10
-       "\n"                            ; 11
-       "an example `{:id :ignored}` and `[[also-ignored]]` in code"))           ; 12
+  (str "{:title \"Demo\"}\n"            ; 0
+       "\n"                              ; 1
+       "See [[:b]] and [[:missing]].\n" ; 2
+       "\n"                              ; 3
+       "# Alpha\n"                       ; 4
+       "{:id :a}\n"                      ; 5
+       "\n"                              ; 6
+       "body links [[:a]].\n"           ; 7
+       "\n"                              ; 8
+       "# Beta\n"                        ; 9
+       "{:id :b}\n"                      ; 10
+       "\n"                              ; 11
+       "an example `{:id :ignored}` and `[[:also-ignored]]` in code"))           ; 12
 
 (def idx (a/index "file:///demo.md" src))
-(def ws {"demo" {:uri "file:///demo.md" :index idx}})
+(def ws {"demo" [{:uri "file:///demo.md" :index idx}]})
 
 (deftest scan-ignores-code-spans
   (is (= #{:a :b} (set (keys (:def-ranges idx))))
@@ -45,24 +45,73 @@
 
 (deftest completion-in-ref-context
   (let [items (a/completion idx ws {:line 2 :character 7})] ; just after "[["
-    (is (some #(= "a" (:label %)) items))
-    (is (some #(= "b" (:label %)) items))))
+    (is (some #(= ":a" (:label %)) items))
+    (is (some #(= ":b" (:label %)) items))))
 
 (deftest document-outline
-  (is (= ["Alpha" "Beta"] (map :name (a/document-symbols idx)))))
+  (is (= ["Alpha" "Beta"] (map :name (a/document-symbols idx))))
+  (testing "sections fold over their body, not a single line"
+    (let [alpha (first (a/document-symbols idx))]
+      (is (= 4 (-> alpha :range :start :line)))
+      (is (< 4 (-> alpha :range :end :line))
+          "Alpha's range extends past its heading line so it can collapse"))))
+
+(deftest outline-includes-id-bearing-blocks
+  (let [src2 (str "{:title \"D\"}\n"                                  ; 0
+                  "\n"                                                ; 1
+                  "# Alpha\n"                                         ; 2
+                  "{:id :a}\n"                                        ; 3
+                  "\n"                                                ; 4
+                  "[:figure {:id :fig :src \"p\"} \"A caption\"]\n"   ; 5
+                  "\n"                                                ; 6
+                  "[:table {:id :tbl}\n"                              ; 7
+                  " [:caption \"Some table\"]\n"                      ; 8
+                  " [:tbody [:tr [:td \"x\"]]]]\n")                   ; 9
+        i2  (a/index "file:///d.md" src2)
+        alpha (first (a/document-symbols i2))
+        kids (set (map :name (:children alpha)))]
+    (is (contains? kids "A caption") "figure appears as a leaf, labelled by its caption")
+    (is (contains? kids "Some table") "table appears as a leaf, labelled by its caption")
+    (is (not (some #(= "Alpha" (:name %)) (:children alpha)))
+        "the section's own id is not duplicated as a child leaf")))
 
 (deftest rename-edits-def-and-refs
   (let [edits (a/rename idx ws {:line 5 :character 6} "alpha")
         my    (get edits "file:///demo.md")]
-    (is (some #(= ":alpha" (:newText %)) my))       ; the declaration
-    (is (some #(= "[[alpha]]" (:newText %)) my))))   ; the [[a]] reference
+    (is (some #(= ":alpha" (:newText %)) my))         ; the declaration
+    (is (some #(= "[[:alpha]]" (:newText %)) my))))    ; the [[:a]] reference
 
 (deftest cross-document-resolution
   (testing "namespaced target resolves into another open document"
     (let [other (a/index "file:///other.md" "{:title \"Other\"}\n\n# X\n{:id :x}\n")
-          ws2   (assoc ws "other" {:uri "file:///other.md" :index other})
+          ws2   (assoc ws "other" [{:uri "file:///other.md" :index other}])
           ;; a doc that references other/x
-          ref-doc (a/index "file:///r.md" "{:title \"R\"}\n\nsee [[other/x]].\n")
-          ws3   (assoc ws2 "r" {:uri "file:///r.md" :index ref-doc})
+          ref-doc (a/index "file:///r.md" "{:title \"R\"}\n\nsee [[:other/x]].\n")
+          ws3   (assoc ws2 "r" [{:uri "file:///r.md" :index ref-doc}])
           loc   (first (a/definition ref-doc ws3 {:line 2 :character 6}))]
       (is (= "file:///other.md" (:uri loc))))))
+
+(deftest basename-collision-resolves-not-fails
+  (testing "two same-named docs in different dirs resolve to all candidates + a warning"
+    (let [a1   (a/index "file:///x/index.medl" "{:title \"A\"}\n\n# T\n{:id :t}\n")
+          a2   (a/index "file:///y/index.medl" "{:title \"B\"}\n\n# T\n{:id :t}\n")
+          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee [[:index/t]].\n")
+          ws*  {"index" [{:uri "file:///x/index.medl" :index a1}
+                         {:uri "file:///y/index.medl" :index a2}]
+                "r"     [{:uri "file:///r.medl" :index rd}]}
+          locs (a/definition rd ws* {:line 2 :character 6})
+          ds   (a/diagnostics rd ws*)]
+      (is (= 2 (count locs)) "ambiguous ref resolves to both candidates, no failure")
+      (is (some #(and (= 2 (:severity %)) (re-find #"ambiguous" (:message %))) ds)
+          "ambiguity surfaces as a warning, not an error"))))
+
+(deftest dotted-namespace-disambiguates
+  (testing "a dotted qualifier :dir.file/id narrows to the matching directory"
+    (let [a1   (a/index "file:///x/index.medl" "{:title \"A\"}\n\n# T\n{:id :t}\n")
+          a2   (a/index "file:///y/index.medl" "{:title \"B\"}\n\n# T\n{:id :t}\n")
+          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee [[:y.index/t]].\n")
+          ws*  {"index" [{:uri "file:///x/index.medl" :index a1}
+                         {:uri "file:///y/index.medl" :index a2}]
+                "r"     [{:uri "file:///r.medl" :index rd}]}
+          locs (a/definition rd ws* {:line 2 :character 6})]
+      (is (= ["file:///y/index.medl"] (map :uri locs))))))

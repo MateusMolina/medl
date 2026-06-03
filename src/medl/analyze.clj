@@ -17,11 +17,27 @@
 (defn basename [uri]
   (-> (str uri) (str/replace #"\\" "/") (str/split #"/") last (str/replace #"\.[^.]*$" "")))
 
-(defn- seg->kw [s]
-  (if (str/includes? s "/")
-    (let [segs (str/split s #"/")]
-      (keyword (last (butlast segs)) (last segs)))
-    (keyword s)))
+(defn path-segs
+  "Path segments of a doc uri — scheme and drive stripped, extension dropped —
+  used to match a dotted-namespace qualifier like `:dir.file/id`. The last
+  segment is the basename."
+  [uri]
+  (->> (-> (str uri) (str/replace #"\\" "/") (str/split #"/"))
+       (remove str/blank?)
+       (remove #(re-matches #"[A-Za-z][A-Za-z0-9+.-]*:" %))   ; file:
+       (remove #(re-matches #"[A-Za-z]:" %))                   ; drive C:
+       (mapv #(str/replace % #"\.[^.]*$" ""))))
+
+(defn- seg->kw
+  "A `[[ ]]` target keyword: `:`-prefixed canonically (a leading `:` is stripped
+  if present, a bare target accepted leniently). Only the basename of a
+  `path/to/file/id` shorthand is significant."
+  [s]
+  (let [s (cond-> s (str/starts-with? s ":") (subs 1))]
+    (if (str/includes? s "/")
+      (let [segs (str/split s #"/")]
+        (keyword (last (butlast segs)) (last segs)))
+      (keyword s))))
 
 (defn parse-targets
   "Parse the inside of a [[...]] shorthand into {:targets [kw...] :display d}."
@@ -122,7 +138,8 @@
         tree  (try (p/parse src) (catch Exception _ nil))
         tinfo (if tree (tree-defs tree) {})
         title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
-    {:uri uri :basename (basename uri) :lines lines :refs refs :headings headings
+    {:uri uri :basename (basename uri) :segs (path-segs uri)
+     :lines lines :refs refs :headings headings
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
      :tree-info tinfo :doc-title title}))
 
@@ -140,24 +157,56 @@
 
 (defn- location [uri range] {:uri uri :range range})
 
+(def ^:private doc-top {:start {:line 0 :character 0} :end {:line 0 :character 0}})
+
+;; The workspace is `basename -> [{:uri :index} ...]`; a basename may hold more
+;; than one doc (same-named files in different directories), which must resolve,
+;; not fail (see disc001 issue 6).
+
+(defn- all-docs [workspace] (mapcat val workspace))
+
+(defn- ns-matches?
+  "Does `segs` (a doc's path segments) satisfy the target namespace `ns*`?
+  A plain `file` matches by basename; a dotted `dir.file` matches a path suffix."
+  [segs ns*]
+  (let [want (str/split ns* #"\.")]
+    (= want (vec (take-last (count want) segs)))))
+
+(defn- candidate-docs
+  "Workspace docs whose path matches the (possibly dotted) namespace `ns*`,
+  resolved in order: an exact dotted match narrows; a plain name matches every
+  doc sharing that basename."
+  [workspace ns*]
+  (let [base (last (str/split ns* #"\."))]
+    (->> (get workspace base)
+         (filter #(ns-matches? (:segs (:index %)) ns*)))))
+
 (defn- resolve-target
-  "Resolve a target keyword against this index + workspace (basename->{:uri :index}).
-  Returns {:status :ok :locations [..]} | {:status :error} | {:status :missing-doc}."
+  "Resolve a target keyword against this index + workspace.
+  Returns {:status :ok|:ambiguous|:error|:missing-doc :locations [..] :candidates n}."
   [idx workspace target]
   (if-let [ns* (namespace target)]
-    (if-let [doc (get workspace ns*)]
-      (let [rs (get (:def-ranges (:index doc)) (keyword (name target)))]
-        (if (seq rs)
-          {:status :ok :locations (mapv #(location (:uri doc) %) rs)}
-          {:status :error}))
-      {:status :missing-doc})
+    (let [cands (candidate-docs workspace ns*)
+          id    (keyword (name target))]
+      (if (empty? cands)
+        {:status :missing-doc}
+        (let [locs (vec (mapcat (fn [{:keys [uri index]}]
+                                  (map #(location uri %) (get (:def-ranges index) id)))
+                                cands))]
+          (cond
+            (empty? locs)       {:status :error}
+            (> (count cands) 1) {:status :ambiguous :candidates (count cands) :locations locs}
+            :else               {:status :ok :locations locs}))))
     (let [rs (get (:def-ranges idx) target)]
-      (cond
-        (seq rs) {:status :ok :locations (mapv #(location (:uri idx) %) rs)}
-        (get workspace (name target))
-        {:status :ok :locations [(location (:uri (get workspace (name target)))
-                                           {:start {:line 0 :character 0} :end {:line 0 :character 0}})]}
-        :else {:status :error}))))
+      (if (seq rs)
+        {:status :ok :locations (mapv #(location (:uri idx) %) rs)}
+        (let [cands (candidate-docs workspace (name target))]   ; bare doc keyword
+          (cond
+            (empty? cands)      {:status :error}
+            (> (count cands) 1) {:status :ambiguous :candidates (count cands)
+                                 :locations (mapv #(location (:uri (:index %)) doc-top) cands)}
+            :else               {:status :ok
+                                 :locations (mapv #(location (:uri (:index %)) doc-top) cands)}))))))
 
 ;; ---------------------------------------------------------------------------
 ;; LSP requests
@@ -177,7 +226,7 @@
 
 (defn references [idx workspace pos]
   (when-let [{:keys [basename id]} (cursor-symbol idx pos)]
-    (->> (vals workspace)
+    (->> (all-docs workspace)
          (mapcat (fn [{:keys [uri index]}]
                    (for [r (:refs index)
                          t (:targets r)
@@ -188,14 +237,16 @@
 
 (defn- describe [idx workspace target]
   (if-let [ns* (namespace target)]
-    (if-let [doc (get workspace ns*)]
-      (if-let [info (get (:tree-info (:index doc)) (keyword (name target)))]
-        (str "**" (or (:label info) (name target)) "** — `" (:tag info) "` `" target "`")
-        (str "`" target "` — _unresolved in " ns* "_"))
-      (str "`" target "` — _document " ns* " not open_"))
+    (let [cands (candidate-docs workspace ns*)
+          amb   (when (> (count cands) 1) (str " _(" (count cands) " candidates)_"))]
+      (if (empty? cands)
+        (str "`" target "` — _document " ns* " not in workspace_")
+        (if-let [info (some #(get (:tree-info (:index %)) (keyword (name target))) cands)]
+          (str "**" (or (:label info) (name target)) "** — `" (:tag info) "` `" target "`" amb)
+          (str "`" target "` — _unresolved in " ns* "_" amb))))
     (if-let [info (get (:tree-info idx) target)]
       (str "**" (or (:label info) (name target)) "** — `" (:tag info) "` `" target "`")
-      (if-let [doc (get workspace (name target))]
+      (if-let [doc (first (candidate-docs workspace (name target)))]
         (str "**" (or (:doc-title (:index doc)) (name target)) "** — document `" target "`")
         (str "`" target "` — _unresolved_")))))
 
@@ -204,26 +255,71 @@
     {:contents {:kind "markdown"
                 :value (str/join "\n\n" (map #(describe idx workspace %) (:targets r)))}}))
 
-(defn- forest [items min-level]
+(defn- forest
+  "Nest a flat, document-ordered list of {:level :sym} section items by heading
+  level. Each `:sym` may arrive with `:children` already seeded (its leaf
+  blocks); nested subsections are merged in and the combined children sorted by
+  source line, so the outline mirrors document order."
+  [items min-level]
   (loop [items items, acc []]
     (if (or (empty? items) (< (:level (first items)) min-level))
       [acc items]
       (let [{:keys [level sym]} (first items)
-            [children rest*] (forest (rest items) (inc level))]
-        (recur rest* (conj acc (assoc sym :children (vec children))))))))
+            [children rest*] (forest (rest items) (inc level))
+            kids (->> (concat (:children sym) children)
+                      (sort-by #(get-in % [:range :start :line])))]
+        (recur rest* (conj acc (assoc sym :children (vec kids))))))))
 
-(defn document-symbols [idx]
-  (let [lr (fn [ln] (let [t (nth (:lines idx) ln "")]
-                      {:start {:line ln :character 0}
-                       :end   {:line ln :character (max 1 (count t))}}))
-        items (map (fn [h] {:level (:level h)
-                            :sym {:name (:title h) :kind 3
-                                  :range (lr (:line h)) :selectionRange (lr (:line h))}})
-                   (:headings idx))]
-    (first (forest items 1))))
+;; LSP SymbolKind numbers for the block tags we surface as symbols.
+(def ^:private block-symbol-kind
+  {:sec 3 :figure 23 :table 23 :code-block 15 :quote 10
+   :uc 23 :task 23 :result 12 :eval 12 :ol 18 :ul 18})
+
+(defn document-symbols
+  "`textDocument/documentSymbol`: the `:sec` outline plus every other
+  `:id`-bearing block as a leaf under the section it falls in. Section ranges
+  span the whole section body so editors can fold them; leaf ranges are the
+  line that introduced the block."
+  [idx]
+  (let [lines    (:lines idx)
+        nlines   (count lines)
+        headings (vec (:headings idx))
+        lr       (fn [ln] {:start {:line ln :character 0}
+                           :end   {:line ln :character (max 1 (count (nth lines ln "")))}})
+        sec-range (fn [i]
+                    (let [{:keys [level line]} (nth headings i)
+                          nxt (some (fn [j] (when (<= (:level (nth headings j)) level)
+                                              (:line (nth headings j))))
+                                    (range (inc i) (count headings)))
+                          endln (dec (or nxt nlines))]
+                      {:start {:line line :character 0}
+                       :end   {:line endln :character (max 1 (count (nth lines endln "")))}}))
+        ;; index of the deepest section containing a line = last heading at/before it
+        enclosing (fn [ln] (last (keep-indexed (fn [i h] (when (<= (:line h) ln) i)) headings)))
+        leaves   (for [[id ranges] (:def-ranges idx)
+                       :let [ln   (->> ranges (map #(get-in % [:start :line])) (apply min))
+                             info (get (:tree-info idx) id)
+                             tag  (:tag info)]
+                       :when (not= tag :sec)]      ; section ids are the headings themselves
+                   {:line ln
+                    :name (str (or (:label info) (name id)))
+                    :kind (get block-symbol-kind tag 13)
+                    :detail (str (when tag (str (name tag) " ")) ":" (name id))
+                    :range (lr ln) :selectionRange (lr ln)})
+        sec-items (map-indexed
+                    (fn [i h]
+                      {:level (:level h)
+                       :sym {:name (:title h) :kind 3
+                             :range (sec-range i) :selectionRange (lr (:line h))
+                             :children (->> leaves
+                                            (filter #(= i (enclosing (:line %))))
+                                            (mapv #(dissoc % :line)))}})
+                    headings)
+        orphans  (->> leaves (filter #(nil? (enclosing (:line %)))) (mapv #(dissoc % :line)))]
+    (vec (concat orphans (first (forest sec-items 1))))))
 
 (def ^:private tags
-  ["b" "i" "s" "code" "link" "ref" "eval" "p" "ul" "ol" "li"
+  ["b" "i" "s" "code" "link" "ref" "eval" "result" "p" "ul" "ol" "li" "task"
    "table" "thead" "tbody" "tr" "th" "td" "caption" "quote" "cite"
    "figure" "code-block" "sec"])
 
@@ -233,12 +329,13 @@
         lb     (str/last-index-of before "[[")]
     (if (and lb (not (str/index-of (subs before lb) "]]")))
       (vec (concat
-             (map (fn [id] {:label (name id) :kind 18 :detail "id (this document)"})
+             (map (fn [id] {:label (str ":" (name id)) :kind 18 :detail "id (this document)"})
                   (keys (:def-ranges idx)))
-             (for [{:keys [index]} (vals workspace)
-                   :when (not= (:basename index) (:basename idx))
-                   id (keys (:def-ranges index))]
-               {:label (str (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"})))
+             (distinct
+               (for [{:keys [index]} (all-docs workspace)
+                     :when (not= (:basename index) (:basename idx))
+                     id (keys (:def-ranges index))]
+                 {:label (str ":" (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"}))))
       (mapv (fn [t] {:label t :kind 14 :detail "block tag"}) tags))))
 
 (defn diagnostics [idx workspace]
@@ -248,23 +345,24 @@
                             (map (fn [r] {:range r :severity 1 :source "medl"
                                           :message (str "duplicate :id " id)}) rs))))
         unresolved (for [r (:refs idx), t (:targets r)
-                         :let [{:keys [status]} (resolve-target idx workspace t)]
+                         :let [{:keys [status candidates]} (resolve-target idx workspace t)]
                          :when (not= :ok status)]
                      {:range (:range r) :source "medl"
-                      :severity (if (= :missing-doc status) 2 1)
-                      :message (if (= :missing-doc status)
-                                 (str "referenced document not open: " t)
+                      :severity (if (= :error status) 1 2)   ; missing-doc/ambiguous are warnings
+                      :message (case status
+                                 :missing-doc (str "referenced document not in workspace: " t)
+                                 :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
                                  (str "unresolved reference: " t))})]
     (vec (concat dups unresolved))))
 
-(defn- target->src [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
+(defn- target->src [t] (str ":" (if (namespace t) (str (namespace t) "/" (name t)) (name t))))
 
 (defn- rebuild-ref [r id new-name base-of target-base]
   (let [body (->> (:targets r)
                   (map (fn [t]
                          (let [tb (or (namespace t) base-of)]
                            (if (and (= (keyword (name t)) id) (= tb target-base))
-                             (if (namespace t) (str (namespace t) "/" new-name) new-name)
+                             (str ":" (if (namespace t) (str (namespace t) "/" new-name) new-name))
                              (target->src t)))))
                   (str/join " "))
         disp (when-let [d (:display r)] (str "|" (if (keyword? d) d d)))]
@@ -274,7 +372,7 @@
   "WorkspaceEdit changes-map {uri [{:range :newText}]} renaming the symbol at pos."
   [idx workspace pos new-name]
   (when-let [{:keys [basename id]} (cursor-symbol idx pos)]
-    (->> (vals workspace)
+    (->> (all-docs workspace)
          (keep (fn [{:keys [uri index]}]
                  (let [def-edits (when (= (:basename index) basename)
                                    (map (fn [r] {:range r :newText (str ":" new-name)})

@@ -3,11 +3,16 @@
   "name": "medl",
   "scopeName": "source.medl",
   "patterns": [
+    { "include": "#comment" },
     { "include": "#fenced-code" },
     { "include": "#heading" },
     { "include": "#inline" }
   ],
   "repository": {
+    "comment": {
+      "name": "comment.line.double-semicolon.medl",
+      "match": "^\\s*;;.*$"
+    },
     "heading": {
       "match": "^(#{1,6})\\s+(.*)$",
       "captures": {
@@ -60,8 +65,7 @@
     "edn": {
       "patterns": [
         { "name": "string.quoted.double.medl", "match": "\"(?:[^\"\\\\]|\\\\.)*\"" },
-        { "name": "constant.other.keyword.medl", "match": ":[A-Za-z][\\w.*+!?/-]*" },
-        { "name": "comment.line.semicolon.medl", "match": ";.*$" }
+        { "name": "constant.other.keyword.medl", "match": ":[A-Za-z][\\w.*+!?/-]*" }
       ]
     }
   }

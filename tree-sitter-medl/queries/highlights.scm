@@ -1,4 +1,5 @@
 ; Highlight queries for tree-sitter-medl.
+(comment)        @comment
 (heading)        @markup.heading
 (bold)           @markup.bold
 (italic)         @markup.italic

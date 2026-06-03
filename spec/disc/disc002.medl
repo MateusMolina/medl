@@ -1,0 +1,16 @@
+# Issue 1
+{:author :authors/mm}
+
+Code blocks defined through EDN are being interpreted as valid medl-- at least by the lsp.
+
+
+
+[:comment {
+    :title "asdasd"
+    :id :acomment
+    :this ""
+}]
+    abc
+
+[[:acomment]] is nice.
+

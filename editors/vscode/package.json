@@ -27,19 +27,21 @@
     "configuration": {
       "title": "medl",
       "properties": {
-        "medl.server.path": {
+        "medl.server.bb": {
           "type": "string",
-          "default": "medl-lsp",
-          "description": "Path to the medl-lsp launcher (e.g. <medl-repo>/bin/medl-lsp). Defaults to `medl-lsp` on PATH."
+          "default": "",
+          "description": "Path to the babashka executable. Empty = `bb` (`bb.exe` on Windows) on PATH."
         },
-        "medl.server.args": {
-          "type": "array",
-          "items": { "type": "string" },
-          "default": [],
-          "description": "Extra arguments passed to the server command."
+        "medl.server.classpath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the medl server source (the repo's `src/`). Empty = the `src/` bundled in the extension, falling back to `../../src` when running from the repo."
         }
       }
     }
+  },
+  "scripts": {
+    "vscode:prepublish": "node ./copy-src.js"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

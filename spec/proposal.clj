@@ -14,7 +14,7 @@
   [:ul
    [:li [:b "easy referentiability"] " — every block accepts an "
         [:code ":id"] " and can be linked with " [:code "[:ref ...]"]
-        " or the " [:code "[[...]]"] " shorthand."]
+        " or the " [:code "[[:...]]"] " shorthand."]
    [:li [:b "consistent blocks"] " — every block has the shape "
         [:code "[tag attrs? & children]"] ", no special cases."]
    [:li [:b "write EDN anywhere"] " — a medl document is plain EDN, so "
@@ -150,7 +150,33 @@
    [:p [:code "[:eval (f & args)]"] " — its only child is an EDN list, "
        "handed unevaluated to an upstream component that understands EDN. "
        "The inline shorthand " [:code "!(...)"] " writes one in prose; see "
-       "the computed value under " [:ref :inlines] "."]]]
+       "the computed value under " [:ref :inlines] "."]
+   [:p "medl never evaluates; it only records the author's intent in the "
+       "shape, and an upstream host (renderer or REPL) decides what to run. "
+       "The " [:code ":id"] " selects between two splice semantics:"]
+   [:ul
+    [:li [:b "replace"] " — a bare " [:code "!(...)"] " or " [:code ":eval"]
+         " " [:i "without"] " an " [:code ":id"]
+         " is substituted by its value; the source does not survive in the tree."]
+    [:li [:b "cell"] " — " [:code "[:eval {:id :x} (expr)]"]
+         " keeps its source and the host splices a sibling "
+         [:code "[:result {:eval :x} value]"]
+         " next to it, à la a notebook cell. The result is regenerated and "
+         "cached, never hand-edited."]]
+   [:p "So no id means replace, an id means cell — the same referentiability "
+       "principle that names every other block."]]
+
+  [:sec {:title "Task" :id :task-block}
+   [:p [:code "[:task {:status :open|:closed} & children]"] " is a checklist "
+       "item. The markdown shorthand is a checkbox bullet: " [:code "- [ ]"]
+       " opens a task with " [:code ":status :open"] " and " [:code "- [x]"]
+       " (the " [:code "x"] " is case-insensitive) one with "
+       [:code ":status :closed"] ". With no checkbox the bullet is an ordinary "
+       [:code ":li"] ". " [:code ":status"] " defaults to " [:code ":open"] "."]
+   [:ul
+    [:task {:status :open} "an open task — " [:code "[:task {:status :open} ...]"]]
+    [:task {:status :closed} "a closed task — "
+     [:code "[:task {:status :closed} ...]"]]]]]
 
  [:sec {:id :inlines :title "Inline blocks"}
 
@@ -167,7 +193,7 @@
          [:td "inline code (backticks); " [:code "$...$"] " sets " [:code ":lang :math"]]]
     [:tr [:td [:code ":link"]] [:td [:code "[text](url)"]]
          [:td "external link with " [:code ":href"]]]
-    [:tr [:td [:code ":ref"]]  [:td [:code "[[id]]"]]
+    [:tr [:td [:code ":ref"]]  [:td [:code "[[:id]]"]]
          [:td "internal reference; see " [:ref :refs]]]
     [:tr [:td [:code ":eval"]] [:td [:code "!(...)"]]
          [:td "inline eval; the list goes to an upstream component"]]]]
@@ -195,11 +221,35 @@
         "(e.g. " [:code "{:id :intro :author \"ada\"}"] " after a heading)"]]
 
   [:p "Besides those, markdown links " [:code "[text](url)"] ", the "
-      [:code "[[...]]"] " reference shorthand, and the " [:code "!(...)"]
+      [:code "[[:...]]"] " reference shorthand, and the " [:code "!(...)"]
       " eval shorthand are recognised; anything else inside brackets or "
       "braces is left as text. To write a literal "
       "bracket or brace in prose, escape it: " [:code "\\["] ", "
       [:code "\\]"] ", " [:code "\\{"] ", " [:code "\\}"] "."]
+
+  [:p "A line whose first non-space characters are " [:code ";;"]
+      " is a comment and is dropped. A single " [:code ";"]
+      " in prose is literal text — prose is " [:b "not"]
+      " read by a vanilla EDN reader, so a semicolon never eats the rest of "
+      "the line. Inside an EDN-literal island normal EDN applies, where "
+      [:code ";"] " and " [:code "#_"] " are the comment forms."]
+
+  [:p "Indentation adds children. After a non-" [:code "#"]
+      " block opener, every following line indented deeper than that "
+      "opener's own column becomes its child — the EDN form is read first, "
+      "then indentation applies to what follows. A line at the opener's "
+      "column or shallower closes it; blank lines do not close. Deeper bare "
+      "text becomes " [:code ":p"] " children and a deeper block opener "
+      "nests, so a caption, a list of sub-items, or a whole subtree can be "
+      "written by indentation instead of nesting EDN by hand:"]
+
+  [:code-block {:lang :edn}
+   "[:activity {:id :a}]\n    This prose is a child of :a.\n\n    [:figure {:id :f :src \"x.png\"}]\n        And this caption is a child of :f."]
+
+  [:p "Indentation detection uses a Python-style indent stack (one "
+      [:code "INDENT"] " per deeper column, " [:code "DEDENT"]
+      " on the way out); tabs are allowed but normalized to a fixed width "
+      "so mixed tabs and spaces never mislead it."]
 
   [:p "EDN attribute maps are arbitrary, so authors can tag sections "
       "with whatever they want:"]
@@ -228,23 +278,27 @@
         " — a keyword " [:code ":display"] " is a presentation hint, "
         "carried through unchanged for downstream impls"]]
 
-  [:p "The " [:code "[[...]]"] " shorthand covers all of these. Targets are "
-      "space-separated, and an optional " [:code "|"] " introduces the "
-      [:code ":display"] " value (a leading " [:code ":"] " makes it a "
-      "keyword, otherwise it is a string):"]
+  [:p "The " [:code "[[:...]]"] " shorthand covers all of these. Every target "
+      "inside " [:code "[[ ]]"] " is a " [:code ":"] "-prefixed keyword ("
+      [:code "[[:id]]"] ", " [:code "[[:file/id]]"]
+      ") — refs " [:i "are"] " keywords, so they look like keywords, with no "
+      "wiki-link special casing. Targets are space-separated, and an optional "
+      [:code "|"] " introduces the " [:code ":display"]
+      " value (a leading " [:code ":"] " makes it a keyword, otherwise it is "
+      "a string):"]
 
   [:ul
-   [:li [:code "[[id]]"] " → " [:code "[:ref :id]"]
+   [:li [:code "[[:id]]"] " → " [:code "[:ref :id]"]
         " — a target in the current document"]
-   [:li [:code "[[file/id]]"] " → " [:code "[:ref :file/id]"]
+   [:li [:code "[[:file/id]]"] " → " [:code "[:ref :file/id]"]
         " — the target " [:code "id"] " in " [:code "file.md"]]
-   [:li [:code "[[path/to/file]]"] " → " [:code "[:ref :file]"]
+   [:li [:code "[[:path/to/file]]"] " → " [:code "[:ref :file]"]
         " — that document as a whole"]
-   [:li [:code "[[id1 file/id2 otherfile/id3]]"] " → "
+   [:li [:code "[[:id1 :file/id2 :otherfile/id3]]"] " → "
         [:code "[:ref [:id1 :file/id2 :otherfile/id3]]"] " — several targets"]
-   [:li [:code "[[id|alias text]]"] " → "
+   [:li [:code "[[:id|alias text]]"] " → "
         [:code "[:ref {:display \"alias text\"} :id]"] " — string alias"]
-   [:li [:code "[[id|:plural]]"] " → "
+   [:li [:code "[[:id|:plural]]"] " → "
         [:code "[:ref {:display :plural} :id]"] " — keyword hint"]]
 
   [:p "Rules:"]
@@ -257,7 +311,7 @@
    [:li "cross-document references use a " [:b "namespaced keyword"]
         " of the form " [:code ":doc/id"] " — the namespace is the target "
         "doc's basename, so only the basename of a "
-        [:code "[[path/to/file/id]]"] " shorthand is significant "
+        [:code "[[:path/to/file/id]]"] " shorthand is significant "
         "(e.g. " [:code ":about/principles"] " resolves to "
         [:code "principles"] " in " [:code "about.md"] ")"]
    [:li "a bare doc keyword (" [:code ":about"] ", " [:code ":proposal"]

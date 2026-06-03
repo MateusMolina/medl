@@ -5,6 +5,7 @@
 
   Run: bb -m medl.lsp"
   (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [medl.analyze :as a])
   (:gen-class))
@@ -14,17 +15,41 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- workspace
-  "docs (uri -> {:text :index}) -> basename -> {:uri :index}."
-  [docs]
-  (reduce-kv (fn [m uri {:keys [index]}] (assoc m (:basename index) {:uri uri :index index}))
-             {} docs))
+  "Build `basename -> [{:uri :index} ...]` from open buffers (`:docs`) and the
+  files scanned at `initialize` (`:scanned`). An open buffer overrides a scanned
+  file with the same path; same-named files in different directories coexist in
+  one basename bucket (resolved, not failed — see disc001 issue 6)."
+  [{:keys [docs scanned]}]
+  (let [entry  (fn [open?] (fn [[uri {:keys [index]}]] (cond-> {:uri uri :index index} open? (assoc :open true))))
+        deduped (->> (concat (map (entry false) scanned) (map (entry true) docs))
+                     (reduce (fn [m e]
+                               (let [k (:segs (:index e))]
+                                 (if (and (contains? m k) (not (:open e))) m (assoc m k e))))
+                             {})
+                     vals)]
+    (reduce (fn [m e] (update m (:basename (:index e)) (fnil conj []) e)) {} deduped)))
+
+(defn- scan-root
+  "Index every .medl/.md file under the workspace root uri, as `uri -> {:index}`,
+  so cross-document refs resolve even before the target buffer is opened."
+  [root-uri]
+  (when root-uri
+    (let [dir (java.io.File. (java.net.URI. root-uri))]
+      (when (.isDirectory dir)
+        (reduce (fn [m ^java.io.File f]
+                  (let [uri (.toString (.toURI f))]
+                    (assoc m uri {:index (a/index uri (slurp f))})))
+                {}
+                (->> (file-seq dir)
+                     (filter #(.isFile ^java.io.File %))
+                     (filter #(re-find #"(?i)\.(medl|md)$" (.getName ^java.io.File %)))))))))
 
 (defn- resp [id result] {:jsonrpc "2.0" :id id :result result})
 (defn- notify [method params] {:jsonrpc "2.0" :method method :params params})
 
-(defn- diagnostics-notif [docs uri]
+(defn- diagnostics-notif [state uri]
   (notify "textDocument/publishDiagnostics"
-          {:uri uri :diagnostics (a/diagnostics (get-in docs [uri :index]) (workspace docs))}))
+          {:uri uri :diagnostics (a/diagnostics (get-in state [:docs uri :index]) (workspace state))}))
 
 (def server-capabilities
   {:textDocumentSync 1
@@ -42,13 +67,16 @@
   [state {:keys [id method params]}]
   (let [docs (:docs state)
         uri  (get-in params [:textDocument :uri])
-        ws   (workspace docs)
+        ws   (workspace state)
         idx  (get-in docs [uri :index])
         pos  (:position params)]
     (case method
       "initialize"
-      [state [(resp id {:capabilities server-capabilities
-                        :serverInfo {:name "medl-lsp" :version "0.1.0"}})]]
+      (let [root (or (:rootUri params) (some-> params :workspaceFolders first :uri))
+            scanned (try (scan-root root) (catch Exception _ nil))]
+        [(assoc state :scanned (or scanned {}))
+         [(resp id {:capabilities server-capabilities
+                    :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
 
       ("initialized" "exit") [state []]
       "shutdown" [state [(resp id nil)]]
@@ -56,12 +84,12 @@
       "textDocument/didOpen"
       (let [text  (get-in params [:textDocument :text])
             state (assoc-in state [:docs uri] {:text text :index (a/index uri text)})]
-        [state [(diagnostics-notif (:docs state) uri)]])
+        [state [(diagnostics-notif state uri)]])
 
       "textDocument/didChange"
       (let [text  (-> params :contentChanges last :text)
             state (assoc-in state [:docs uri] {:text text :index (a/index uri text)})]
-        [state [(diagnostics-notif (:docs state) uri)]])
+        [state [(diagnostics-notif state uri)]])
 
       "textDocument/didClose"
       [(update state :docs dissoc uri) []]

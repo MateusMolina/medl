@@ -10,8 +10,7 @@
   SCI is a built-in in babashka and an ordinary dependency (org.babashka/sci)
   on the JVM, so this namespace loads unchanged in both a `bb` and a `clojure`
   REPL."
-  (:require [sci.core :as sci]
-            [clojure.walk :as walk]))
+  (:require [sci.core :as sci]))
 
 (defn context
   "Build an evaluation context.
@@ -33,21 +32,63 @@
     (catch Exception e
       {:error {:form form :message (or (ex-message e) (str e))}})))
 
-(defn eval-tree
-  "Replace every [:eval form] in `tree` with the evaluation of `form` in `ctx`.
+;; An :eval block has two splice semantics, selected by its `:id` (see the
+;; disc001 discussion and lsp/evaluation). Whether and how a result is spliced
+;; back is the *host's* job, not the parser's — this namespace is that host
+;; pass:
+;;
+;;   replace  `[:eval form]`            no :id  -> the node becomes its value
+;;   cell     `[:eval {:id :x} form]`   has :id -> source is kept and a sibling
+;;                                                 `[:result {:eval :x} value]`
+;;                                                 is spliced/refreshed after it
 
-  The evaluated value is spliced in verbatim — caller decides its shape. A
-  failed form becomes [:eval-error {:form .. :message ..}], unless an
-  `:on-error` fn is supplied to map the error map to a replacement node."
+(defn- cell-eval? [x]
+  (and (vector? x) (= :eval (first x)) (map? (second x)) (:id (second x))))
+
+(defn- result-for? [x id]
+  (and (vector? x) (= :result (first x)) (= id (:eval (second x)))))
+
+(declare eval-node)
+
+(defn- splice-results
+  "Walk an already-evaluated child seq; after each cell eval, splice or refresh
+  its `[:result {:eval id} value]` sibling, replacing any stale one."
+  [ctx children {:keys [on-error]}]
+  (loop [cs (seq children), out []]
+    (if (empty? cs)
+      out
+      (let [c (first cs)]
+        (if (cell-eval? c)
+          (let [id   (:id (second c))
+                {:keys [ok error]} (eval-form ctx (last c))
+                res  (if error (if on-error (on-error error) [:eval-error error])
+                         [:result {:eval id} ok])
+                tail (if (result-for? (second cs) id) (nnext cs) (next cs))]
+            (recur tail (conj out c res)))
+          (recur (next cs) (conj out c)))))))
+
+(defn- eval-node
+  [ctx x {:keys [on-error] :as opts}]
+  (if (and (vector? x) (keyword? (first x)))
+    (let [tag   (first x)
+          attrs (when (map? (second x)) (second x))]
+      (if (and (= tag :eval) (not (:id attrs)))
+        ;; replace-mode: the node becomes its value
+        (let [{:keys [ok error]} (eval-form ctx (last x))]
+          (if error (if on-error (on-error error) [:eval-error error]) ok))
+        (let [body (if attrs (drop 2 x) (rest x))
+              kids (splice-results ctx (mapv #(eval-node ctx % opts) body) opts)]
+          (into (if attrs [tag attrs] [tag]) kids))))
+    x))
+
+(defn eval-tree
+  "Evaluate the `:eval` blocks in `tree` against `ctx`.
+
+  Replace-mode evals (no `:id`) are substituted by their value, spliced in
+  verbatim — the caller decides the value's shape. Cell evals (`:id` present)
+  keep their source and gain a refreshed `[:result {:eval id} value]` sibling.
+  A failed form becomes `[:eval-error {:form .. :message ..}]`, unless an
+  `:on-error` fn maps the error map to a replacement node."
   ([tree] (eval-tree (context) tree))
   ([ctx tree] (eval-tree ctx tree nil))
-  ([ctx tree {:keys [on-error]}]
-   (walk/postwalk
-     (fn [x]
-       (if (and (vector? x) (= :eval (first x)))
-         (let [{:keys [ok error]} (eval-form ctx (second x))]
-           (cond
-             error (if on-error (on-error error) [:eval-error error])
-             :else ok))
-         x))
-     tree)))
+  ([ctx tree opts] (eval-node ctx tree opts)))
