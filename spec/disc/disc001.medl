@@ -7,7 +7,7 @@ Agents:
     
 
 # Issue 1: REPL workflows within medl
-{:id :issue1 :author :authors/mm :status :closed}
+{:id :issue1 :author :authors/mm :status :closed }
 
 Currently, the only supported workflow in medl is through inline evals `!(...)`.
 
