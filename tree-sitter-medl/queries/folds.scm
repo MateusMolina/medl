@@ -8,4 +8,5 @@
   (section5)
   (section6)
   (fenced_code)
+  (math_block)
 ] @fold

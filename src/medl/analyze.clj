@@ -82,23 +82,61 @@
 (def ^:private id-re      #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
 (def ^:private heading-re #"^(#+)\s+(.+?)\s*$")
 
+(defn- scan-to
+  "Index after the first line at/after `from` whose trimmed text starts with
+  `marker` (EOF if none); used to skip fenced-code and `$$` blocks."
+  [lines n from marker]
+  (loop [k from]
+    (cond
+      (>= k n)                                            k
+      (str/starts-with? (str/triml (nth lines k)) marker) (inc k)
+      :else                                               (recur (inc k)))))
+
+(defn- edn-island-end
+  "When line `i` opens a balanced EDN form, index after its last line; else nil.
+  Trials `edn/read-string` line by line, like the parser's reader."
+  [lines n i]
+  (loop [acc "", j i]
+    (when (< j n)
+      (let [acc' (str acc (nth lines j) "\n")]
+        (if (try (edn/read-string acc') true (catch Exception _ false))
+          (inc j)
+          (recur acc' (inc j)))))))
+
+;; A `[:code-block …]` / `[:code …]` EDN-literal block: its string body is code,
+;; not live medl, so ids/refs inside it must be ignored (disc002 issue 1).
+(def ^:private code-island-re #"^\[:code(-block)?(\s|\]|$)")
+
 (defn- scan [src]
-  (let [lines (vec (str/split-lines src))]
-    (loop [i 0, fence false, refs [], defs [], headings []]
-      (if (>= i (count lines))
+  (let [lines (vec (str/split-lines src))
+        n     (count lines)]
+    (loop [i 0, refs [], defs [], headings []]
+      (if (>= i n)
         {:lines lines :refs refs :defs defs :headings headings}
-        (let [l     (nth lines i)
-              tl    (str/triml l)
-              fopen (str/starts-with? tl "```")]
+        (let [l  (nth lines i)
+              tl (str/triml l)]
           (cond
-            fence (recur (inc i) (not fopen) refs defs headings)
-            fopen (recur (inc i) true refs defs headings)
+            ;; fenced code block — skip to the closing ```
+            (str/starts-with? tl "```")
+            (recur (scan-to lines n (inc i) "```") refs defs headings)
+
+            ;; `$$ … $$` display math — skip the block (single- or multi-line)
+            (str/starts-with? tl "$$")
+            (recur (if (str/index-of (subs tl 2) "$$")
+                     (inc i)                              ; closes on the same line
+                     (scan-to lines n (inc i) "$$"))
+                   refs defs headings)
+
+            ;; [:code-block …] / [:code …] EDN island — skip its body so example
+            ;; ids/refs in code are not indexed as real definitions/references
+            (re-find code-island-re tl)
+            (recur (or (edn-island-end lines n i) (inc i)) refs defs headings)
+
             :else
             (let [hm  (re-matches heading-re l)
                   ml  (mask-inline-code l)
                   rng (fn [s e] {:start {:line i :character s} :end {:line i :character e}})]
               (recur (inc i)
-                     false
                      (into refs (map (fn [mt]
                                        (merge (parse-targets (:g1 mt))
                                               {:range (rng (:start mt) (:end mt))}))
@@ -317,6 +355,25 @@
                     headings)
         orphans  (->> leaves (filter #(nil? (enclosing (:line %)))) (mapv #(dissoc % :line)))]
     (vec (concat orphans (first (forest sec-items 1))))))
+
+(defn folding-ranges
+  "`textDocument/foldingRange`: one foldable range per section, spanning the
+  heading line to the last line of its body (the line before the next heading of
+  the same-or-shallower level, EOF for the last). VS Code does not derive folding
+  from `documentSymbol` ranges, so the server must publish these explicitly;
+  tree-sitter `queries/folds.scm` covers the non-VS Code editors."
+  [idx]
+  (let [headings (vec (:headings idx))
+        nlines   (count (:lines idx))]
+    (vec (keep-indexed
+           (fn [i {:keys [level line]}]
+             (let [nxt   (some (fn [j] (when (<= (:level (nth headings j)) level)
+                                         (:line (nth headings j))))
+                               (range (inc i) (count headings)))
+                   endln (dec (or nxt nlines))]
+               (when (> endln line)
+                 {:startLine line :endLine endln :kind "region"})))
+           headings))))
 
 (def ^:private tags
   ["b" "i" "s" "code" "link" "ref" "eval" "result" "p" "ul" "ol" "li" "task"

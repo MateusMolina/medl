@@ -26,6 +26,40 @@
   (is (= 3 (count (:refs idx)))
       "[[...]] inside inline code is not a reference"))
 
+(deftest scan-ignores-edn-code-blocks-and-math
+  (testing "ids/refs inside [:code-block …] and $$ blocks are not indexed (disc002 issue 1)"
+    (let [s2  (str "{:title \"D\"}\n"                                       ; 0
+                   "\n"                                                     ; 1
+                   "real [[:keep]] here.\n"                                 ; 2  (a real prose ref)
+                   "\n"                                                     ; 3
+                   "[:code-block {:lang :edn}\n"                            ; 4
+                   " \"[:p {:id :fake}] and a [[:fakeref]]\"]\n"            ; 5
+                   "\n"                                                     ; 6
+                   "$$\n"                                                   ; 7
+                   ":id :alsofake and [[:alsoref]]\n"                       ; 8
+                   "$$\n"                                                   ; 9
+                   "\n"                                                     ; 10
+                   "# H\n"                                                  ; 11
+                   "{:id :keep}\n")                                         ; 12
+          i2  (a/index "file:///d2.md" s2)
+          ref-targets (set (mapcat :targets (:refs i2)))
+          def-ids     (set (keys (:def-ranges i2)))]
+      (is (contains? ref-targets :keep) "a real prose ref is still indexed")
+      (is (not (contains? ref-targets :fakeref)) "a ref inside an EDN code-block string is ignored")
+      (is (not (contains? ref-targets :alsoref)) "a ref inside a $$ block is ignored")
+      (is (contains? def-ids :keep) "a real :id under a heading is still indexed")
+      (is (not (contains? def-ids :fake)) ":id inside an EDN code-block string is ignored")
+      (is (not (contains? def-ids :alsofake)) ":id inside a $$ block is ignored"))))
+
+(deftest folding-covers-sections
+  (testing "one folding range per section, spanning its body (disc002 issue 1.2)"
+    (let [frs (a/folding-ranges idx)]
+      (is (seq frs) "sections produce fold ranges")
+      (is (every? #(< (:startLine %) (:endLine %)) frs)
+          "each range spans more than one line so it can collapse")
+      (let [alpha (first (filter #(= 4 (:startLine %)) frs))]
+        (is (some? alpha) "Alpha (heading on line 4) is foldable")))))
+
 (deftest goto-definition
   (let [pos {:line 2 :character 6}]                 ; inside [[b]]
     (is (= 10 (-> (a/definition idx ws pos) first :range :start :line)))))

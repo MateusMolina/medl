@@ -60,7 +60,7 @@ module.exports = grammar({
     h5: ($) => token(prec(6, /#####[ \t]+[^\n]*/)),
     h6: ($) => token(prec(6, /######[ \t]+[^\n]*/)),
 
-    _block: ($) => choice($.comment, $.fenced_code, $._inline, $._newline),
+    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $._inline, $._newline),
 
     _newline: ($) => token(/\r?\n/),
 
@@ -72,6 +72,10 @@ module.exports = grammar({
     // ```lang ... ``` — greedy; an external scanner would make this robust
     fenced_code: ($) =>
       token(prec(1, seq("```", /[^\n]*\n/, repeat(/[^\n]*\n/), "```"))),
+
+    // $$ ... $$ display math; the body spans lines (LaTeX rarely nests a bare
+    // `$`), mirroring the fenced_code block. Inline `$…$` is the `math` token.
+    math_block: ($) => token(prec(2, seq("$$", /[^$]*/, "$$"))),
 
     _inline: ($) =>
       choice(

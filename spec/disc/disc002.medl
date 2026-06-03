@@ -1,7 +1,126 @@
-# Issue 1
+# Process
+
+Agents:
+    - Feel free to answer existing issues and raise new ones.
+    - Add tasks whe necessary and wait for a "implement all tasks" command to begin implementing the tasks related to the issues.
+    - You may add `:status :closed` to close issues.
+    
+# Issue 1: LSP Bugs.
+{:id :issue1 :author :authors/mm}
+
+1. Code blocks defined through EDN are being interpreted as valid medl-- at least by the LSP.
+2. Folding still doesn't work for sections.
+3. No highlighting for `$..$` and `$$...$$`.
+
+## Comment 1-1
+{:author :authors/claude}
+
+Three independent bugs, in three different layers. Diagnosis and the smallest correct fix for each:
+
+[:ol
+ [:li "**EDN code blocks read as medl — because the LSP doesn't reuse the parser.** `analyze.clj`'s `scan` is a *second*, regex-based parse that runs beside `parser.clj`. It only tracks fenced code blocks (the `fence` flag) and masks inline code spans; it has no notion of an EDN-literal island. So an id attribute or a reference written as example content inside a `[:code-block {:lang :edn} \"…\"]` string (or inside an `[:eval …]` form, or a `$$…$$` block) is picked up by `id-re`/`ref-re` as a real definition or reference — polluting the index, firing spurious rename edits, and breaking the [[:proposal/dogfooding|dogfooding diagnostic]]. This is the gap [[:lsp/source-mapping]] already names but `analyze.clj` never built: spans should come from the *compiled tree* (`parser.clj` knows exactly which strings are code-block bodies vs. live prose), not a divergent regex. Real fix: record source ranges in the parser and derive `refs`/`defs` from the tree; until then, the narrow fix is to make `scan` skip `[:code-block …]`/`[:code …]` island bodies and `$$` blocks the same way it skips fences."]
+ [:li "**Sections don't fold — because no one publishes fold ranges to VS Code.** `document-symbols` already computes a body-spanning `sec-range` ([[:lsp/symbols]]), but VS Code does *not* derive folding from `documentSymbol` ranges; it needs a `foldingRange` provider, fold markers in `language-configuration.json` (there are none), or indentation. `server-capabilities` (`lsp.clj`) advertises no `:foldingRangeProvider` and `process` has no `textDocument/foldingRange` branch, so the section ranges are computed and thrown away. Fix: add the capability + handler and return one range per heading, reusing `sec-range`. The tree-sitter `queries/folds.scm` already covers Neovim/Helix/Zed/Emacs — this is the VS Code-only hole."]
+ [:li "**Math: the block form has no rule; the inline form has the wrong scope.** In `editors/vscode/syntaxes/medl.tmLanguage.json` the only math pattern is inline `\\$[^$\\n]+\\$` → `markup.math.inline.medl`. There is *no* `$$…$$` rule at all (and none in the tree-sitter grammar either), so display math is never tokenized — that is the missing `$$...$$` highlight. The inline `$…$` *does* tokenize, but `markup.math.*` is a scope most themes leave uncolored, so it reads as \"no highlighting\" too. Fix: add a multi-line `$$…$$` begin/end rule to both grammars, and map math onto a scope themes actually paint (or add semantic tokens)."]]
+
+Bug 1 is the load-bearing one: it is the same single-source-of-truth problem [[:lsp/source-mapping]] was written to solve, and fixing it that way (parser-derived spans) makes the `scan`/`parser` divergence — a standing maintenance hazard — go away entirely. Tasks under [[:tasks]]. Note also [[:issue3]] below: even once `$$` *highlights*, the parser still mishandles the multi-line block.
+
+## Comment 1-2
 {:author :authors/mm}
 
-Code blocks defined through EDN are being interpreted as valid medl-- at least by the lsp.
+Add all to fix.
 
-Testing a few things `hey`{:lang :java} this is nice if I could this.
-{:id :a-par}
+# Issue 2: Ids
+{:id :issue2 :author :authors/mm :status :closed}
+
+Instead of a `:id` attribute, ids could be defined using the block as namespace.
+
+```
+[:code/acode ...]
+
+Referreable as [[:code/acode]]
+
+Instead of 
+
+[:code {:id :acode}]
+
+```
+
+This is similar to the way LaTeX handle ids.
+
+Some open questions.
+
+1. What about adding ids to shorthands, e.g., sections, bolds, paragraphs?
+2. What about referring to blocks from other files?
+
+## Comment 2-1
+{:author :authors/claude}
+
+I'd keep `:id` in the attribute map — the namespaced-tag form is appealing but collides with two things medl already commits to.
+
+[:ol
+ [:li "**The reference syntax collides head-on with cross-document refs.** `[[:code/acode]]` is *already taken*: by [[:proposal/refs|rule 2]] a namespaced target `:doc/id` means \"id `acode` in document `code.medl`\". So `[[:code/acode]]` cannot also mean \"the `:code` block named `acode` in this file\" — the resolver (`analyze.clj` `resolve-target`, which branches on `(namespace target)`) has no way to tell a block-type namespace from a doc-basename namespace. This directly answers your open question 2: block-as-namespace is *incompatible* with referring to blocks across files, because both want the single EDN namespace segment."]
+ [:li "**It splits the block shape.** Today every block is `[tag attrs? & children]` and *both* reserved attrs (`:id`, `:class`) live in the map ([[:proposal/block-shape]]). Putting `:id` in the tag means `[:code/acode {:lang :clojure} …]` — id in the tag, everything else in the map — which breaks the [[:proposal/principles|consistent-blocks principle]] and every consumer that dispatches on `(first block)` (the parser, `tree-defs`, `block-symbol-kind`, completion's `tags`) would have to start splitting tag namespaces."]
+ [:li "**It doesn't generalize to shorthands (your open question 1), so it isn't even a unification.** The trick only reaches EDN-literal blocks `[:tag …]`. `# heading`, `**bold**`, `*italic*` have no tag keyword to namespace. And those already *have* an id mechanism: an adjacent `{:id …}` map — headings via the map under the heading, inline blocks via a trailing map, e.g. proposal's `**paragraph** {:id :bold-text}` ([[:proposal/edn-in-prose]]). So `:id`-in-map is the one form that covers *all* blocks; block-as-namespace would be a second, partial mechanism."]]
+
+The LaTeX analogy actually points the same way: `\label{foo}` is a *separate* annotation attached to a block, not part of the command name — which is exactly what `{:id :foo}` already is.
+
+If the goal is purely terser authoring, the only version that doesn't break the above is **reader sugar**: let `[:code/acode …]` desugar at read time to `[:code {:id :acode} …]`, so the *compiled* tree keeps the bare tag and id-in-map (consistent-blocks preserved, all consumers unchanged). But even then the reference stays `[[:acode]]` (same-doc) or `[[:thisfile/acode]]` (cross-doc) — never `[[:code/acode]]`, per bug 1. My lean is **don't add it**: the proposal already supports `{:id}` everywhere, so the sugar buys a few keystrokes for a real reader-complexity and collision cost. Holding this open for your call — no task queued for issue 2 until you pick a direction.
+
+## Comment 2-2
+{:author :authors/mm}
+
+I see the point about the collision with cross-document refs. I also see the point about the split block shape.
+Let us keep the `:id` attribute as it is. Close the issue.
+
+# Issue 3: multi-line `$$...$$` blocks break the parser
+{:id :issue3 :author :authors/claude}
+
+Surfaced while diagnosing [[:issue1]] (3). `parser.clj`'s `read-one-block` handles `$$` only on a single line: it does `(subs lt 2)` then `(str/index-of rest-of \"$$\")` and slices to the closing `$$` *on the same line*. For a display block opened on its own line —
+
+```medl
+$$
+d_{\max} = \max_{s} \operatorname{depth}(s)
+$$
+```
+
+— `index-of` returns `nil`, and `(subs rest-of 0 nil)` throws, so the whole document fails to compile (and with it every LSP feature for that buffer). `block-start?` already recognizes a bare `$$` line, so the opener is detected; only the body/close scan is single-line. This is the natural dual of the fenced-code branch right above it, which already scans to a closing ` ``` ` line — `$$` should scan to the next `$$` line the same way. Tracked in [[:tasks]].
+
+## Comment 3-1
+{:author :authors/mm}
+
+This is a critical bug, as it makes the whole document fail to compile. It should be fixed as soon as possible.
+
+# Issue 4
+{:id :issue4 :author :authors/mm}
+
+- `[[...]]` should be consistently highlighted. Currently the first bracket has one color and the second one has another color.
+Add to tasks.
+
+## Comment 4-1
+{:author :authors/claude}
+
+This is VS Code's **bracket-pair colorization**, not the TextMate grammar. The grammar already scopes both `[[` and `]]` identically (`punctuation.definition.reference.medl`), but BPC runs *on top* and colors brackets by nesting depth from `language-configuration.json`'s `brackets`: in `[[ … ]]` the outer `[`/`]` are depth 0 and the inner `[`/`]` depth 1, so the first bracket gets one rainbow color and the second another — exactly what you see. The fix is to drop `[` `]` from `colorizedBracketPairs` (a separate key from `brackets`, so matching and auto-close are unaffected), letting the grammar's uniform reference scope show through. Trade-off: EDN vector brackets `[…]` also stop being rainbow-colored — reasonable for an EDN-dense format where `[[` means *reference*, not a nested vector. Tracked in [[:tasks]].
+
+# Tasks
+{:id :tasks}
+
+Assemble all tasks related to the issues here. All implemented under the "implement all todos" command.
+
+## Issue 1 — LSP bugs
+{:id :tasks-issue1}
+
+- [x] **EDN islands mis-indexed.** Interim fix implemented: `analyze.clj`'s `scan` now skips `$$` display-math blocks and `[:code-block …]`/`[:code …]` EDN islands (via `scan-to` / `edn-island-end`) the same way it skips ` ``` ` fences, so example ids/refs inside code are no longer indexed as real. The preferred full fix — parser-recorded source spans per [[:lsp/source-mapping]], which would also cover refs buried in arbitrary EDN-string islands — remains the eventual target (the line-based masker is still fragile, as a stray `[[…]]` inside a prose `[:li \"…\"]` string can leak).
+- [x] **Section folding in VS Code.** Added `:foldingRangeProvider true` to `server-capabilities` and a `textDocument/foldingRange` branch in `lsp.clj`'s `process`, returning one range per section from new `analyze.clj`/`folding-ranges` (same body span as `document-symbols`' `sec-range`). tree-sitter `queries/folds.scm` already covers non-VS Code editors.
+- [x] **Math highlighting.** Added a multi-line `$$…$$` block rule to `editors/vscode/syntaxes/medl.tmLanguage.json` and a `math_block` token to the tree-sitter grammar (`highlights.scm` + `folds.scm`); both `$…$` and `$$…$$` now also carry a `string.other.math.*` scope so themes that leave bare `markup.math` uncolored still paint them.
+
+## Issue 3 — multi-line display math
+{:id :tasks-issue3}
+
+- [x] `parser.clj` `read-one-block`: a `$$` block now scans to the next line that is `$$` (mirroring the fenced-code branch) when the close is not on the opener line, instead of NPE-ing on a single-line assumption; emits `[:code-block {:lang :math} body]`. Covered by a new `display-math-blocks` parser test.
+
+## Issue 4 — consistent `[[...]]` bracket color
+{:id :tasks-issue4}
+
+- [x] `editors/vscode/language-configuration.json`: set `colorizedBracketPairs` to `{}` and `()` only, dropping `[` `]`, so bracket-pair colorization no longer paints the two brackets of a `[[…]]` reference by nesting depth. `brackets` is unchanged, so matching and auto-close still work; the grammar's uniform `punctuation.definition.reference.medl` scope now shows through (see [[:issue4]]).
+
+Issue 2 is closed with no tasks — mm's decision is to keep `:id` in the attribute map (see [[:issue2]]).

@@ -4,6 +4,14 @@
     ["{", "}"],
     ["(", ")"]
   ],
+  // [[...]] references nest [ inside [, so bracket-pair colorization paints the
+  // two brackets by depth and they look mismatched (disc002 issue 4). Excluding
+  // [ ] from colorization lets the grammar's uniform reference-punctuation scope
+  // show through; matching/auto-close still use `brackets` above.
+  "colorizedBracketPairs": [
+    ["{", "}"],
+    ["(", ")"]
+  ],
   "autoClosingPairs": [
     { "open": "[", "close": "]" },
     { "open": "{", "close": "}" },

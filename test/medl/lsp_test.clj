@@ -10,7 +10,17 @@
 (deftest initialize-advertises-capabilities
   (let [[_ [r]] (lsp/process {:docs {}} {:id 1 :method "initialize" :params {}})]
     (is (true? (get-in r [:result :capabilities :definitionProvider])))
-    (is (true? (get-in r [:result :capabilities :hoverProvider])))))
+    (is (true? (get-in r [:result :capabilities :hoverProvider])))
+    (is (true? (get-in r [:result :capabilities :foldingRangeProvider]))
+        "folding is advertised so VS Code can collapse sections (disc002 issue 1.2)")))
+
+(deftest folding-range-request
+  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.medl")
+        [_ [r]] (lsp/process s {:id 11 :method "textDocument/foldingRange"
+                                :params {:textDocument {:uri "file:///proposal.md"}}})]
+    (is (seq (:result r)) "the real proposal yields foldable section ranges")
+    (is (every? #(and (contains? % :startLine) (< (:startLine %) (:endLine %)))
+                (:result r)))))
 
 (deftest didopen-publishes-diagnostics
   (let [[_ outs] (lsp/process {:docs {}}

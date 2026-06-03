@@ -12,6 +12,7 @@
 (code)           @markup.raw.inline
 (fenced_code)    @markup.raw.block
 (math)           @markup.math
+(math_block)     @markup.math
 (reference)      @markup.link
 (link)           @markup.link.url
 (eval)           @function.macro

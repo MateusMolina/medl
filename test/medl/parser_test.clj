@@ -113,6 +113,19 @@
     (is (= [:doc {} [:p "one"] [:p "two"]]
            (p/parse "one\n\n;; note\n\ntwo")))))
 
+(deftest display-math-blocks
+  (testing "single-line $$ … $$ is a math code-block"
+    (is (= [:doc {} [:code-block {:lang :math} "x^2 = y"]]
+           (p/parse "$$ x^2 = y $$"))))
+  (testing "multi-line $$ block scans to the closing $$ line (disc002 issue 3)"
+    (is (= [:doc {} [:code-block {:lang :math} "d_{\\max} = \\max_s d(s)"]]
+           (p/parse "$$\nd_{\\max} = \\max_s d(s)\n$$"))))
+  (testing "a multi-line $$ block does not crash and prose after it is a sibling"
+    (is (= [:doc {}
+            [:code-block {:lang :math} "a + b"]
+            [:p "after the block."]]
+           (p/parse "$$\na + b\n$$\n\nafter the block.")))))
+
 (deftest literal-edn-passes-through
   (is (= [:doc {} [:figure {:id :f :src "p" :alt "a"} "cap " [:code ".x"]]]
          (p/parse "[:figure {:id :f :src \"p\" :alt \"a\"}\n \"cap \" [:code \".x\"]]"))))

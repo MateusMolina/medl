@@ -5,6 +5,7 @@
   "patterns": [
     { "include": "#comment" },
     { "include": "#fenced-code" },
+    { "include": "#math-block" },
     { "include": "#heading" },
     { "include": "#inline" }
   ],
@@ -12,6 +13,13 @@
     "comment": {
       "name": "comment.line.double-semicolon.medl",
       "match": "^\\s*;;.*$"
+    },
+    "math-block": {
+      "begin": "\\$\\$",
+      "end": "\\$\\$",
+      "name": "markup.math.block.medl string.other.math.block.medl",
+      "beginCaptures": { "0": { "name": "punctuation.definition.math.begin.medl" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.math.end.medl" } }
     },
     "heading": {
       "match": "^(#{1,6})\\s+(.*)$",
@@ -36,7 +44,7 @@
       "patterns": [
         { "name": "markup.inline.raw.string.medl", "match": "``[^\\n]*?``" },
         { "name": "markup.inline.raw.string.medl", "match": "`[^`\\n]+`" },
-        { "name": "markup.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
+        { "name": "markup.math.inline.medl string.other.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
         {
           "name": "markup.link.reference.medl",
           "match": "(\\[\\[)([^\\]|\\n]+)(\\|[^\\]\\n]+)?(\\]\\])",

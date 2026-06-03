@@ -300,10 +300,23 @@
          (inc end)])
 
       (str/starts-with? lt "$$")
-      (let [rest-of (subs lt 2)
-            end     (str/index-of rest-of "$$")
-            content (str/trim (subs rest-of 0 end))]
-        [[:code-block {:lang :math} content] (inc i)])
+      (let [rest-of    (subs lt 2)
+            inline-end (str/index-of rest-of "$$")]
+        (if inline-end
+          ;; single-line `$$ … $$`
+          [[:code-block {:lang :math} (str/trim (subs rest-of 0 inline-end))] (inc i)]
+          ;; multi-line display block: scan to the next line that is `$$`,
+          ;; mirroring the fenced-code branch above
+          (let [end  (loop [k (inc i)]
+                       (cond
+                         (>= k n) (throw (ex-info "unbalanced $$ block" {:from i}))
+                         (str/starts-with? (str/triml (nth lines k)) "$$") k
+                         :else    (recur (inc k))))
+                body (->> (cond->> (subvec lines (inc i) end)
+                            (not (str/blank? rest-of)) (into [rest-of]))
+                          (str/join "\n")
+                          str/trim)]
+            [[:code-block {:lang :math} body] (inc end)])))
 
       (str/starts-with? lt "|")
       (let [end   (loop [k i]

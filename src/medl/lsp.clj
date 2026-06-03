@@ -57,6 +57,7 @@
    :referencesProvider true
    :hoverProvider true
    :documentSymbolProvider true
+   :foldingRangeProvider true
    :renameProvider true
    :documentLinkProvider {:resolveProvider false}
    :completionProvider {:triggerCharacters ["[" "/" "|"]}})
@@ -98,6 +99,7 @@
       "textDocument/references"     [state [(resp id (or (a/references idx ws pos) []))]]
       "textDocument/hover"          [state [(resp id (a/hover idx ws pos))]]
       "textDocument/documentSymbol" [state [(resp id (a/document-symbols idx))]]
+      "textDocument/foldingRange"   [state [(resp id (a/folding-ranges idx))]]
       "textDocument/completion"     [state [(resp id (a/completion idx ws pos))]]
       "textDocument/rename"         [state [(resp id {:changes (a/rename idx ws pos (:newName params))})]]
 
