@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80" width="200" height="80" role="img" aria-label=":medl">
+  <style>
+    .kw   { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+    .colon{ fill: #5eead4; }
+    .word { fill: #e6edf3; }
+    .bracket { fill: #6b7688; }
+  </style>
+  <text x="6"  y="56" class="kw bracket" font-size="52">[</text>
+  <text x="26" y="56" class="kw colon"   font-size="52">:</text>
+  <text x="42" y="56" class="kw word"    font-size="52">medl</text>
+  <text x="168" y="56" class="kw bracket" font-size="52">]</text>
+</svg>

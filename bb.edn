@@ -13,4 +13,8 @@
                    (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
   lsp
   {:doc "Start the medl language server on stdio"
-   :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}}}
+   :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}
+  render
+  {:doc "Render a medl doc to HTML: bb render <in.clj|in.medl> [out.html]"
+   :task (do (require 'medl.render)
+             (apply (resolve 'medl.render/-main) *command-line-args*))}}}

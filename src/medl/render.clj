@@ -1,0 +1,265 @@
+(ns medl.render
+  "A small, dependency-light HTML renderer for a compiled medl tree.
+
+  The input is the pure-EDN document tree — the shape medl.parser emits and
+  spec/proposal.clj stores — so rendering is just a fold over data. A `.medl`
+  source is accepted too and parsed first (see `-main`).
+
+  `:eval` blocks are run first through medl.eval so replace-mode evals become
+  their value and cell evals gain their `[:result …]` sibling; pass
+  `{:eval? false}` to render the source tree verbatim. References resolve to
+  in-document anchors from a single pre-pass that maps every `:id` to its label."
+  (:require [clojure.string :as str]
+            [clojure.edn :as edn]
+            [clojure.walk :as walk]
+            [medl.eval :as ev]))
+
+;; ---------------------------------------------------------------------------
+;; escaping + small helpers
+;; ---------------------------------------------------------------------------
+
+(defn- esc [s]
+  (-> (str s)
+      (str/replace "&" "&amp;")
+      (str/replace "<" "&lt;")
+      (str/replace ">" "&gt;")
+      (str/replace "\"" "&quot;")))
+
+(defn- attrs-of [x] (when (map? (second x)) (second x)))
+(defn- kids-of  [x] (if (map? (second x)) (drop 2 x) (rest x)))
+
+(defn- id-attr [attrs]
+  (if-let [id (:id attrs)] (str " id=\"" (name id) "\"") ""))
+
+(defn- lang-class [attrs]
+  (if-let [l (:lang attrs)]
+    (if (= l :math) "" (str " class=\"lang-" (name l) "\""))
+    ""))
+
+(defn- text-of
+  "Flatten the string content of a node's children, for figure/table labels."
+  [nodes]
+  (-> (->> nodes (filter string?) (apply str)) str/trim not-empty))
+
+;; ---------------------------------------------------------------------------
+;; reference labels — one pre-pass over the tree
+;; ---------------------------------------------------------------------------
+
+(defn collect-labels
+  "Map every `:id` in the tree to {:tag .. :label ..}. The label is the section
+  title, the figure/table caption text, or the id name as a last resort — the
+  same rule the language server uses for hover."
+  [tree]
+  (let [acc (atom {})]
+    (walk/postwalk
+      (fn [x]
+        (when (and (vector? x) (keyword? (first x))
+                   (map? (second x)) (:id (second x)))
+          (let [tag   (first x)
+                attrs (second x)
+                label (cond
+                        (:title attrs) (:title attrs)
+                        (= tag :figure) (text-of (drop 2 x))
+                        (= tag :table)  (some #(when (and (vector? %) (= :caption (first %)))
+                                                 (text-of (rest %)))
+                                              (drop 2 x))
+                        :else nil)]
+            (swap! acc assoc (:id attrs)
+                   {:tag tag :label (or label (name (:id attrs)))})))
+        x)
+      tree)
+    @acc))
+
+;; ---------------------------------------------------------------------------
+;; the fold
+;; ---------------------------------------------------------------------------
+
+(declare emit)
+
+(defn- emit-seq [ctx level nodes]
+  (apply str (map #(emit ctx level %) nodes)))
+
+(defn- emit-ref
+  "Render `[:ref target]` where `target` is one keyword or a vector of them.
+  A string `:display` overrides the label; a keyword `:display` is a hint and
+  ignored here. In-document ids become anchors; anything else (cross-document
+  refs, since we render one file) is shown as plain, marked-unresolved text."
+  [labels attrs target]
+  (let [targets (if (vector? target) target [target])
+        display (:display attrs)]
+    (->> targets
+         (map (fn [t]
+                (let [info  (get labels t)
+                      label (cond (string? display) display
+                                  info              (:label info)
+                                  :else             (name t))]
+                  (if info
+                    (str "<a class=\"ref\" href=\"#" (name t) "\">" (esc label) "</a>")
+                    (str "<span class=\"ref unresolved\" title=\"unresolved: " (esc t) "\">"
+                         (esc label) "</span>")))))
+         (str/join ", "))))
+
+(defn- emit-quote [ctx level kids]
+  (let [cite? #(and (vector? %) (= :cite (first %)))
+        cites (filter cite? kids)
+        body  (remove cite? kids)
+        block? (some #(and (vector? %) (#{:p :ul :ol :table :figure :code-block :quote} (first %))) body)
+        inner (if block? (emit-seq ctx level body)
+                  (str "<p>" (emit-seq ctx level body) "</p>"))]
+    (str inner (emit-seq ctx level cites))))
+
+(defn emit
+  "Render one node (string, number, or `[tag attrs? & children]`) to HTML.
+  `level` is the heading depth used when a `:sec` is opened."
+  [ctx level node]
+  (cond
+    (string? node) (esc node)
+    (number? node) (str node)
+    (nil? node)    ""
+    (vector? node)
+    (let [tag   (first node)
+          attrs (attrs-of node)
+          kids  (kids-of node)
+          id    (id-attr attrs)
+          labels (:labels ctx)]
+      (case tag
+        :doc  (emit-seq ctx level kids)
+        :sec  (let [h (min 6 level)]
+                (str "<section" id "><h" h ">" (esc (:title attrs)) "</h" h ">"
+                     (emit-seq ctx (inc level) kids) "</section>"))
+        :p    (str "<p" id ">" (emit-seq ctx level kids) "</p>")
+        :b    (str "<strong" id ">" (emit-seq ctx level kids) "</strong>")
+        :i    (str "<em" id ">" (emit-seq ctx level kids) "</em>")
+        :s    (str "<s" id ">" (emit-seq ctx level kids) "</s>")
+        :ul   (str "<ul" id ">" (emit-seq ctx level kids) "</ul>")
+        :ol   (str "<ol" id ">" (emit-seq ctx level kids) "</ol>")
+        :li   (str "<li" id ">" (emit-seq ctx level kids) "</li>")
+        :task (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
+                   (when (= :closed (:status attrs)) " checked") "> "
+                   (emit-seq ctx level kids) "</li>")
+        :quote (str "<blockquote" id ">" (emit-quote ctx level kids) "</blockquote>")
+        :cite  (str "<cite" id ">" (emit-seq ctx level kids) "</cite>")
+        :link  (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
+                    (emit-seq ctx level kids) "</a>")
+        :ref   (emit-ref labels attrs (last node))
+        :code  (let [body (apply str kids)]
+                 (if (= :math (:lang attrs))
+                   (str "<span class=\"math\">\\(" (esc body) "\\)</span>")
+                   (str "<code" id (lang-class attrs) ">" (esc body) "</code>")))
+        :code-block (let [body (apply str kids)]
+                      (if (= :math (:lang attrs))
+                        (str "<div class=\"math-block\">\\[" (esc body) "\\]</div>")
+                        (str "<pre" id "><code" (lang-class attrs) ">" (esc body) "</code></pre>")))
+        :figure (str "<figure" id "><img src=\"" (esc (:src attrs)) "\" alt=\""
+                     (esc (:alt attrs)) "\">"
+                     (when (seq kids) (str "<figcaption>" (emit-seq ctx level kids) "</figcaption>"))
+                     "</figure>")
+        :table   (str "<table" id ">" (emit-seq ctx level kids) "</table>")
+        :thead   (str "<thead>" (emit-seq ctx level kids) "</thead>")
+        :tbody   (str "<tbody>" (emit-seq ctx level kids) "</tbody>")
+        :tr      (str "<tr>" (emit-seq ctx level kids) "</tr>")
+        :th      (str "<th>" (emit-seq ctx level kids) "</th>")
+        :td      (str "<td>" (emit-seq ctx level kids) "</td>")
+        :caption (str "<caption>" (emit-seq ctx level kids) "</caption>")
+        ;; a cell eval's spliced value — render whatever it holds
+        :result  (emit-seq ctx level kids)
+        ;; a surviving :eval is a not-yet-run cell (or eval? was false):
+        ;; show its source rather than drop it silently
+        :eval    (if (:id attrs) ""
+                     (str "<code class=\"eval\">!" (esc (pr-str (last node))) "</code>"))
+        ;; unknown tag: keep the content, lose the wrapper
+        (emit-seq ctx level kids)))
+    :else (esc node)))
+
+;; ---------------------------------------------------------------------------
+;; page
+;; ---------------------------------------------------------------------------
+
+(def ^:private css "
+:root{--ink:#1a1d24;--dim:#5b6472;--rule:#e3e7ee;--accent:#0d7a6e;--bg:#fbfbf9;--code:#f2f4f7}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:17px/1.7 Charter,'Iowan Old Style',Georgia,'Times New Roman',serif}
+.medl{max-width:44rem;margin:0 auto;padding:4rem 1.4rem 8rem;counter-reset:c2}
+h1,h2,h3,h4,h5,h6{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  line-height:1.25;font-weight:700;color:#12141a;letter-spacing:-.01em;margin:2.4em 0 .6em}
+h1{font-size:2.35rem;margin:0 0 1.2rem;letter-spacing:-.025em}
+h2{font-size:1.55rem;border-bottom:1px solid var(--rule);padding-bottom:.28em}
+h3{font-size:1.24rem}h4{font-size:1.08rem}h5,h6{font-size:1rem}
+h2{counter-reset:c3}h3{counter-reset:c4}h4{counter-reset:c5}
+h2::before{counter-increment:c2;content:counter(c2) '\\2002';color:var(--accent);font-weight:600}
+h3::before{counter-increment:c3;content:counter(c2) '.' counter(c3) '\\2002';color:var(--accent);font-weight:600}
+h4::before{counter-increment:c4;content:counter(c2) '.' counter(c3) '.' counter(c4) '\\2002';color:var(--accent);font-weight:600}
+p{margin:0 0 1.05em}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(13,122,110,.28)}
+a:hover{border-bottom-color:var(--accent)}
+a.ref{border-bottom-style:dotted}
+.ref.unresolved{color:#b23b3b;border-bottom:1px dashed #b23b3b;cursor:help}
+strong{font-weight:700}em{font-style:italic}s{color:var(--dim)}
+code{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:.86em;background:var(--code);border:1px solid var(--rule);border-radius:4px;padding:.06em .34em}
+pre{background:#0f1420;color:#e6edf3;border-radius:10px;padding:1rem 1.15rem;overflow:auto;
+  font-size:.85rem;line-height:1.6;margin:0 0 1.4em;border:1px solid #1e2635}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+ul,ol{margin:0 0 1.05em;padding-left:1.5em}li{margin:.28em 0}
+li.task{list-style:none;margin-left:-1.3em}li.task input{margin-right:.5em}
+blockquote{margin:0 0 1.4em;padding:.2em 1.1em;border-left:3px solid var(--accent);
+  color:#333;background:#f6f8f7;border-radius:0 6px 6px 0}
+blockquote cite{display:block;margin-top:.4em;font-size:.9em;color:var(--dim);font-style:normal}
+blockquote cite::before{content:'— '}
+table{border-collapse:collapse;width:100%;margin:0 0 1.5em;font-size:.94rem}
+caption{caption-side:top;text-align:left;color:var(--dim);font-size:.9em;margin-bottom:.5em;font-style:italic}
+th,td{border:1px solid var(--rule);padding:.5em .7em;text-align:left}
+th{background:#f0f3f6;font-family:'Inter',sans-serif;font-size:.86em;letter-spacing:.02em}
+tbody tr:nth-child(even){background:#f8faf9}
+figure{margin:0 0 1.6em;text-align:center}
+figure img{max-width:100%;border:1px solid var(--rule);border-radius:8px;background:#fff}
+figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
+.math-block{overflow-x:auto;margin:0 0 1.3em}
+@media(max-width:640px){.medl{padding:2.2rem 1.1rem 5rem}h1{font-size:1.9rem}}
+")
+
+(defn- page [title body]
+  (str "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n"
+       "<meta charset=\"UTF-8\">\n"
+       "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+       "<title>" (esc title) "</title>\n"
+       "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
+       "<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap\" rel=\"stylesheet\">\n"
+       "<script>window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']],displayMath:[['\\\\[','\\\\]']]}};</script>\n"
+       "<script async src=\"https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js\"></script>\n"
+       "<style>" css "</style>\n</head>\n<body>\n"
+       "<article class=\"medl\">" body "</article>\n"
+       "</body>\n</html>\n"))
+
+(defn render
+  "Render a compiled medl tree to a standalone HTML string."
+  ([tree] (render tree {}))
+  ([tree {:keys [eval?] :or {eval? true}}]
+   (let [tree   (if eval? (ev/eval-tree tree) tree)
+         labels (collect-labels tree)
+         title  (or (:title (attrs-of tree)) "medl document")
+         ctx    {:labels labels}
+         body   (str "<h1>" (esc title) "</h1>"
+                     (emit-seq ctx 2 (kids-of tree)))]
+     (page title body))))
+
+;; ---------------------------------------------------------------------------
+;; entry point
+;; ---------------------------------------------------------------------------
+
+(defn -main
+  "Render a medl document to HTML. `in` is a `.clj`/`.edn` tree or a `.medl`
+  source; `out` defaults to the input path with an `.html` extension."
+  [& [in out]]
+  (when-not in
+    (println "usage: render <in.clj|in.edn|in.medl> [out.html]")
+    (System/exit 2))
+  (let [src  (slurp in)
+        tree (if (re-find #"\.(medl|md)$" in)
+               ((requiring-resolve 'medl.parser/parse) src)
+               (edn/read-string src))
+        out  (or out (str/replace in #"\.[^.]+$" ".html"))]
+    (spit out (render tree))
+    (println "wrote" out)))
