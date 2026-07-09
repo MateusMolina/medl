@@ -1,0 +1,11 @@
+# Process
+
+Agents:
+    - Feel free to answer existing issues and raise new ones.
+    - Add tasks whe necessary to [[:tasks]] and wait for a "perform tasks" command to begin implementing the tasks related to the issues.
+    - You may add `:status :closed` to close issues.
+
+# Tasks
+{:id :tasks}
+
+Assemble all tasks related to the issues here. 

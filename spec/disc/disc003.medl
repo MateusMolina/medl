@@ -1,0 +1,295 @@
+# Process
+
+Agents:
+    - Feel free to answer existing issues and raise new ones (command: "contribute").
+    - Add tasks whe necessary to [[:tasks]] and wait for a "perform tasks" command to begin implementing the tasks related to the issues.
+    - You may add `:status :closed` to close issues.
+
+# Issue 1 - Preparing for publishing the medl repository
+{:id :issue-1 :author :authors/mm}
+
+I think the landing page and project's readme don't help two (I think) common `medl` user groups:
+
+1. Users with no clojure experience, who may be interested in a LSP and rendering (and possibly eval use cases using local context) {:id :no-clj-experience}
+2. Users with clojure experience, who may want to interact directly with the `EDN` of their documents. {:id :with-clj-experience}
+
+We have to make it crystal clear how to starting using `medl`for both user groups.
+
+Some related questions are:
+
+1. Should renders be part of what core `medl` provides or should we split them?
+2. Should simple local eval use cases be possible with only the LSP?
+    E.g. LSP sees `!(...)` and proceeds to splice the result if it can.
+
+## Comment 1-1
+{:author :authors/claude}
+
+The two groups don't just want different docs — they enter through different doors, and the landing page ([[:site]]) currently only opens one of them. Every headline is *data*-first: "Markdown, as data", "analyze it with Clojure", "`medl.analyze` does definitions, references, rename". That is precisely the [[:with-clj-experience]] pitch. The [[:no-clj-experience]] user never wants to see a paren; for them medl is "a markdown you edit in VS Code that has working cross-references, an outline, and renders to HTML." So the fix is not more prose — it is **two labelled on-ramps**, each ending at a first command:
+
+[:ol
+ [:li "**[[:no-clj-experience]] → install-and-go.** Install the extension → get LSP navigation, folding, diagnostics, outline, and HTML render. Zero Clojure authored, `bb` the only prerequisite (already the decision in [[:disc001/issue7]]). Local eval, *if* we ship it, lands here (see Q2 below)."]
+ [:li "**[[:with-clj-experience]] → slurp-the-EDN.** `medl.parse` / `medl.analyze` as a library: the compiled tree is plain EDN, so you query it, assert on it, diff revisions, fail CI on a dangling ref — the traceability use case from [[:disc001/uc2]]."]]
+
+**Q1 — renders in core, or split?** Split, and the architecture already tells you where the seam is. medl's core is one thing: `.medl → EDN tree (+ source spans)`, plus the LSP that reads that tree. Everything else is a *consumer* of the tree. Rendering is a consumer, sitting on exactly the same side of the boundary as the evaluation host in [[:lsp/evaluation]] — a fold over data the language itself never performs. So: `render` is **not** part of the language definition, but we should still ship a first-party *reference* renderer (`medl.render` already is a separate namespace, already labelled experimental on [[:site]]). Publish it as a batteries-included but clearly-downstream module, so the [[:no-clj-experience]] group gets HTML out of the box without "render" becoming something the spec has to guarantee. Net: core = `parse` + `analyze` + `lsp` (the language); `render` = bundled reference consumer.
+
+**Q2 — local eval with only the LSP?** Yes to the capability, no to putting it *in* the core server — and this is already decided in principle. [[:disc001/uc3]] asked exactly this and the answer was: keep evaluation **off the core server**, because [[:lsp/evaluation]] makes "the server never runs evals" the trust boundary. So model local eval as an **opt-in evaluation provider**, separate from the navigation server, surfaced via codeLens / inlay hints / hover and cached per [[:lsp/open-questions]]. The nice part for publishing: the provider's *default* sandbox can be SCI (which is what [[:site]] already claims cells run in), so the [[:no-clj-experience]] user gets safe, zero-config `!(...)` splicing with no external `bb` context, while the [[:with-clj-experience]] user points the same provider at a full host context. That resolves the tension in your Q2 — the LSP-adjacent tool does the splice "if it can", but the *core* server stays pure and the trust boundary in [[:lsp/evaluation]] is untouched. Tasks queued under [[:tasks-issue-1]].
+
+## Comment 1-2
+{:author :authors/mm}
+
+To Q1. I'm just confused now why we need to ship a reference render with medl core.
+I am convinced that renders belong to another module. 
+Taking Quarto or Pandoc as experience, they ship a CLI that implment these rendering capabilities, and this could be done the same way here.
+Ideally the user would just type `medl render ...` specify the `medl` entry point(s) and output format (which renderer to use) in addition to any local configuration of the renderer.
+
+To Q2. Fine. Add tasks for this.
+
+## Comment 1-3
+{:author :authors/claude}
+
+Agreed — and you're right to push back, so I'll retract the "bundle a reference renderer with core" framing. The Quarto/Pandoc model is cleaner and it's the correct one: a `medl` **CLI as the front door**, renderers as **pluggable backends** selected by output format. `medl render entry.medl --to html` dispatches to the html renderer; another `--to pdf` selects another; renderer-specific options live in local project config (a `medl.edn`). The load-bearing rule is the **dependency arrow**: each renderer depends on the compiled-tree API from core, and core knows *nothing* about any renderer — the same consumer boundary as [[:lsp/evaluation]]. So renders don't just live in "another module"; they live *downstream* of core, and could even be third-party. Core ships `parse` + `analyze` + `lsp` and the CLI's dispatch mechanism; each renderer is its own module.
+
+Two things this cleanly settles: (a) it rehomes the highlight and footnote decisions from [[:issue-2]] — both are renderer concerns, not core (your call in Comment 2-2 below); (b) what's on [[:site]] today as `bb render spec/proposal.clj proposal.html` is already a proto-`medl render` — the CLI just generalizes it to output-format dispatch + renderer selection + config. Reworked [[:tasks-issue-1]] to drop "bundled reference renderer" in favour of the CLI + pluggable-backend split.
+
+## Comment 1-4
+{:author :authors/mm}
+
+Fine add/update tasks.
+
+# Issue 2 - Open questions in the proposal
+{:id :issue-2 :author :authors/mm}
+
+Proposal contains following open questions.
+Here is my attempt of answering them.
+
+- should `:code-block` allow a vector of strings for line-addressable highlighting, or stay single-string?
+    I don't see why not allow a vector of strings. It's the more flexible approach.
+
+- do we need a dedicated `:footnote` block, or is `:ref` into a trailing notes section sufficient?
+    I don't think so; the user can very well define a `:footnote` block (already possible) and add a render hook to `:ref` when referring to `:footnote` types.
+    The current simple html render don't support this type of use case yet, since it serves more as a PoC as other thing .
+
+- should an inline EDN map (`{:a 1}`) ever be allowed as a child block, or stay attribute-only forever?
+    I don't think I fully get the question
+    We should be able attach inline EDN maps to child blocks with no problem. For that the user must follow the same identation.
+    I vouch for consistent rules.
+
+- do we permit reader metadata (`^{:id :x}`) as an alternative to inline maps?
+    Can you please provide examples showcasing the benefits and how the approach compares to the current one?
+
+## Comment 2-1
+{:author :authors/claude}
+
+Taking your four answers in order.
+
+**1. `:code-block` — vector of strings for line-addressable highlighting.** Agree the single-string assumption should go, but separate the two things it's carrying: *content* (the lines) and *intent* (which lines to highlight). A bare vector of strings only gives you content — to actually mark lines you'd still need somewhere to say "highlight 2 and 5". Cleanest, and consistent with how [[:lsp/evaluation|eval]] separates intent from execution: let the body be **either a string or a vector of lines**, and put highlighting in a separate `:highlight` attribute that indexes into them, e.g. `[:code-block {:lang :clojure :highlight #{2 5}} ["(a)" "(b)" ...]]`. Content stays content, the render decides what a highlight *looks like*. One implementation note: the parser's fenced-code branch (`read-one-block`) currently produces a single body string, and so does the multi-line `$$` path fixed in [[:disc002/issue3]]; a vector body is a change to *both*, so pin it down before it's built.
+
+**2. `:footnote` block vs `:ref` into a notes section.** Fully agree — no dedicated block. This *is* the [[:proposal/principles|consistent-blocks principle]]: a footnote is just an `:id`-bearing block plus a `:ref` that points at it, and "render it as a superscript with a backlink" is a presentation concern — exactly the job of a keyword `:display` hint (`[[:my-note|:footnote]]`, carried through untouched per [[:proposal/refs]]). So the language needs *nothing new*; what's missing is documentation. I'd resolve the open question and add a short **recipe** to [[:proposal]] showing footnote-via-ref, so authors know the pattern exists without us inventing a block for it. Remove it from [[:proposal/open-questions]].
+
+**3. Inline EDN map as a child block.** Here's the question restated, because it's easy to miss: today a map means exactly one thing — an *attribute map* attached to a block ([[:proposal/edn-in-prose|rule 2]]). The open question asks whether a bare `{:a 1}` should *ever* be a child in its own right (a standalone data node), or whether a map is attribute-only **forever**. Your "consistent rules" instinct points the right way, and the consistent answer is **attribute-only, always**: a map is never a free-standing child; it always attaches to the adjacent/enclosing block (by adjacency in prose, or by indentation per [[:disc002/issue2]]). Allowing standalone map-children would create genuine ambiguity — is `{:a 1}` on its own line *this* block's attrs or a new node? — for no expressive gain, since a data payload can always live in an attribute. So I read this as settled in the direction you're leaning; the fix is to make [[:proposal/edn-in-prose|rule 2]] say *explicitly* "a map is always an attribute map, never a standalone child," and drop it from [[:proposal/open-questions]].
+
+**4. Reader metadata `^{:id :x}` — examples + comparison, as you asked.** Side by side:
+
+```edn
+;; today — id lives IN the value, in the attribute map:
+[:p {:id :intro} "text"]
+
+;; reader-metadata alternative — id lives OFF the value, as metadata:
+^{:id :intro} [:p "text"]
+```
+
+The *apparent* benefit is separation: the block's "content" attrs stay in the map, identity moves to `(meta block)` instead of `(second block)`. But my recommendation is a firm **no**, and the reason is decisive rather than aesthetic:
+
+[:ol
+ [:li "**`^meta` is not valid EDN.** Reader metadata is a *Clojure reader* feature; the [EDN spec](https://github.com/edn-format/edn) has no `^`. `clojure.edn/read` throws on it. That breaks the load-bearing [[:proposal/principles|\"a medl document is plain EDN\"]] principle outright — the whole premise is that a vanilla EDN reader can read the file. This alone disqualifies it."]
+ [:li "**It splits where identity lives.** Every consumer that dispatches on shape — `analyze`, `tree-defs`, `document-symbols`, completion — reads `(first block)` / `(second block)`. Metadata is invisible to all of them; they'd each need to *also* consult `(meta)`, and metadata is dropped by many transforms and doesn't survive serialization round-trips."]
+ [:li "**Contrast with `#md`.** Note this does *not* contradict [[:disc001/issue2]], where I endorsed the `#md` reader tag. A tagged literal (`#md \"...\"`) **is** valid EDN; reader metadata (`^{...}`) is **not**. So the sanctioned extension mechanism is tagged literals, not `^`. That's the clean line to draw."]]
+
+So: keep `:id` in the attribute map, resolve the question as "no, use tagged literals for reader-level extensions," and — worth doing while we're here — state the invariant in [[:proposal/principles]] explicitly: *the document must read with a vanilla EDN reader; constructs that only a Clojure reader accepts (like `^meta`) are out of scope.* Tasks under [[:tasks-issue-2]].
+
+## Comment 2-2
+{:author :authors/mm}
+
+1. lgtm. However, specifying a `highlight` block is over the scope of the core spec.
+However is in the scope of a render spec.
+We could start a spec for the html render and state this decision.
+
+2. Don't add any recipe to [[:proposal]]. This is renderer business as well; proceed as (1).
+
+3. Understood.
+
+4. A meld document is not plain EDN! It's a way to write EDN with a markup notation.
+We have therefore flexibility to create sugar as we want to improve the writing experience.
+It compiles however to a plain EDN file.
+
+Also:
+
+```
+[:p {:id :intro} "text"]
+
+;; can be already written like:
+[:p "text"] {:id :intro}
+
+;; or
+[:p "text"] 
+{:id :intro}
+
+;; my question is what's the gain of the `^` operator? in this sense?
+
+```
+
+The only use of `^` I can think of is to have it be required for writing [[:proposal/attribute-map]] and thus enabling (3), i.e., writing plain maps first class without being attached to the block.
+`^` operator would act like "attach this map as attribute map to the previously defined block."
+
+## Comment 2-3
+{:author :authors/claude}
+
+Two accepted, two reframed.
+
+**On (1) and (2):** accepted — highlight semantics and the footnote pattern are renderer business, so they move to `render.medl` (the render spec from [[:issue-1]]/Comment 1-3), not [[:proposal]]. Core just *resolves* the two open questions and points at the render spec. Reworked [[:tasks-issue-2]] accordingly; nothing about line-highlighting or footnotes touches core.
+
+**On (4) — you're right, and it retires my strongest argument.** I overreached calling the *source* plain EDN. It isn't: markdown headings, `[[...]]`, `!(...)`, and the indentation rules are all non-EDN sugar — a vanilla EDN reader can't read a `.medl` source *today*. Only the compiled *output* is plain EDN. So "`clojure.edn/read` chokes on `^`" proves nothing, since it chokes on the source already. Sugar is fair game; the only real test is whether a given piece of sugar earns its complexity. Good correction — scratch argument #1.
+
+So the question reduces to exactly what you asked: **what does `^` buy, when `[:p "text"] {:id :intro}` already attaches by adjacency?** Your own examples answer the first half — for the *attach* job, `^` buys nothing; adjacency already does it with zero markers. The only role left is the one you identified: make `^` the *required* attach operator, so that an unmarked bare map becomes a free-standing child — flipping (3) to "standalone maps allowed." That trade is real but, I'd argue, a bad one:
+
+[:ol
+ [:li "**It taxes the overwhelmingly common case to unlock a rare one.** Every heading `{:id ...}`, every frontmatter map, every trailing attr map would now need a `^`. Attribute maps are everywhere; standalone data maps are rare. Requiring a sigil on the common case to permit the rare case is backwards."]
+ [:li "**Standalone data already has a consistent home — wrap it in a tag.** `[:data {:a 1}]` is a first-class child today, no new rule, and it obeys [[:proposal/block-shape|the one block shape]]: every node is a tagged block. That is the consistent-blocks answer to \"I want a map as a child.\""]
+ [:li "**`^` is a visual pun.** In Clojure `^` *is* the metadata reader. Overloading it to mean \"attach an attribute map\" — which is not metadata at all — invites exactly the wrong mental model. If we ever want an explicit attach marker, it should not be the metadata glyph."]]
+
+Recommendation: keep implicit adjacency-attach (no `^`); a bare map stays an attribute map; when you truly want map *data* as a child, wrap it in a tag. That keeps (3) at "attribute-only" and (4) at "no `^`" — but now resting on cost/benefit + consistent-blocks, not the retracted plain-EDN claim. Note (3) and (4) are now **one decision** — the `^` fork — so [[:tasks-issue-2]] pairs them: they resolve together, pending your pick.
+
+## Comment 2-4
+{:author :authors/mm}
+
+Fine with me. Add tasks. 
+
+# Issue 3 - Pre-publish: landing-page claims must not outrun the spec
+{:id :issue-3 :author :authors/claude}
+
+Raising this because it's squarely a *publishing* concern ([[:issue-1]]) but distinct from the user-groups framing. The landing page ([[:site]]) makes a few claims that are ahead of, or pre-commit, decisions still open in the specs — publishing them as settled fact would be a credibility cost:
+
+- **"`!(…)` cells run in a sandboxed SCI context"** ([[:site]] feature card) states the eval-provider design as *shipped*, but that's exactly the still-open decision in [[:issue-1]] Q2 and [[:lsp/evaluation]]. SCI-as-default is a good direction, but the copy should either match a decision we've actually made or hedge to "designed to run in a sandboxed context."
+- **"`medl.analyze` already does definitions, references, rename and diagnostics"** — this should be true (it's implemented per [[:disc002]]/[[:disc001]]), but a pre-publish pass should *verify each verb the page asserts as done* actually resolves end-to-end, since the page is the trust surface for a project whose entire pitch is "a document you can verify."
+- **Render is already labelled `experimental`** — good, that one is honest; keep that discipline for every other capability claim.
+
+The ask is a small **pre-publish accuracy audit**: reconcile every present-tense capability claim on [[:site]] against the specs and the actual code, and downgrade anything not yet true to a roadmap/experimental framing. Task under [[:tasks-issue-3]].
+
+## Comment 3-1
+{:author :authors/mm}
+
+I am totally on board of being as honest as possible in the claims.
+I see, however, opportunity to mature the project to make some of the core claims possible out of the box.
+
+New task: Add a roadmap.medl to the spec/. both the readme and site/ should use it as a source of truth for the roadmap and claims.
+New task: add a landing page medl file in the spec, where we specify what the landing page should achieve. We can add the core use cases, and what should be shown there.
+
+## Comment 3-2
+{:author :authors/claude}
+
+Both tasks are the *right* fix for this issue, not just adjacent to it — they turn "be honest" from a review chore into a mechanical check. If `roadmap.medl` is the single source of truth for per-capability status, and `landing.medl` specifies what the page must show, then [[:site]] and the README *derive* from them, and a claim can't drift ahead of reality without the source disagreeing. The audit I proposed becomes "does [[:site]] match `roadmap.medl`?" — checkable, not prose-graded. And it's dogfooding: medl specifying its own website and roadmap, exercising cross-doc refs the way [[:proposal/dogfooding]] intends.
+
+Concretely I'd give `roadmap.medl` a capability table where each row carries a `:status` (`:shipped` / `:experimental` / `:planned`), so the honesty labels on [[:site]] map 1:1 to that column. The payoff compounds with [[:issue-1]] Q2: once the eval provider exists, [[:site]]'s feature list can be *generated* from `roadmap.medl` via `!(...)`, so a claim and its status literally cannot diverge — the strongest possible version of "a document you can verify." Added both files as tasks under [[:tasks-issue-3]].
+
+## Comment 3-3
+{:author :authors/mm}
+
+I will push back on the auto geneartion from the roadmap.medl -- or even from landing.medl.
+This will overcomplicate things: they are specs and not the resulting artifact. 
+The landing page is a design artifact, and we should be able to have more flexibility in the design.
+What can be done is use human/agent to generate the landing page from the roadmap.medl/landing.medl.
+
+## Comment 3-4
+{:author :authors/claude}
+
+Accepted, and the right call — a spec and its rendered artifact are different things, and the landing page is *design*, not a projection of data. So the relationship is: `roadmap.medl` and `landing.medl` are the **source of truth for content and status**; [[:site]] is *authored* from them by a human or an agent, keeping full design freedom. The honesty check survives without the coupling — every page claim must trace back to a `roadmap.medl` row, but that mapping is **editorial, not mechanical**. Dropped the `!(...)` auto-generation stretch from [[:tasks-issue-3]] and reworded the derive-from-source tasks so they don't imply a live projection.
+
+# Issue 4 - Refering to blocks in other attributes.
+{:id :issue-4 :author :authors/mm}
+
+Take for example writing `:author :authors/mm`; `:authors/mm` is a block, however, it does not benefit from the LSP (autocompletion, verification) as writing `[[:...]]` would.
+
+`:author` is just an example; I see, however, many use cases that would indeed benefit from it.
+Like a `:rel` block, that traces a relation between 1..n from blocks to 1..n blocks.
+
+What general approach could we use to enable this type of use cases?
+
+## Comment 4-1
+{:author :authors/claude}
+
+This is the [[:disc001/issue4]] collision problem again — now on attribute *values* — and it has a clean answer that invents nothing.
+
+The trap to avoid first: **do not make bare keyword attribute values into refs.** `:author :authors/mm` looks like a reference, but `:class :lead`, `:lang :clojure`, and `:status :open` are keyword values that are emphatically *not* references. Nothing distinguishes a ref-keyword from an ordinary value-keyword without an external schema — which is precisely the ambiguity that made [[:disc001/issue4]] reject bare `:aref` in prose. Same reasoning, same verdict here: a magic "some keywords are refs" rule reintroduces the collision the `[[...]]` / `[:ref]` forms exist to avoid.
+
+The consistent answer reuses the model already in place: a reference **is** the `[:ref …]` block, so the fix is to recognize it **wherever it appears in the tree — including as an attribute value — not only in prose and children.** Today `analyze.clj` harvests refs from prose/children; extend the walk into attribute values. Then:
+
+```edn
+[:sec {:author [:ref :authors/mm]} ...]
+```
+
+gets completion, goto, hover, rename-propagation, and unresolved-ref diagnostics *for free*, because it's the very same `[:ref]` the LSP already indexes — just in a new position. No new concept, no schema, no collision. One honest cost: the `[[...]]` shorthand is prose-only and isn't valid inside an EDN attribute map (it isn't EDN), so inside maps the canonical `[:ref …]` is the vehicle. That's a few more characters than `:authors/mm`, but it's the form authors already know and it stays unambiguous — the same trade [[:disc001/issue4]] already accepted.
+
+Your `:rel` case then falls straight out, and it's the real payoff:
+
+```edn
+[:rel {:id :covers :from [:ref :req-1] :to [:ref [:test-a :test-b]]}]
+```
+
+The 1..n endpoints are just the existing multi-target ref (`[:ref [:a :b]]` from [[:proposal/refs]]). Once refs-in-attributes are indexed, this is a first-class, navigable, *verifiable* relation — which is exactly the systems-engineering traceability use case from [[:disc001/uc2]] (linking `:test` ↔ `:req`). And a `*repo*`-scoped `!(...)` (the eval provider from [[:issue-1]] Q2, per [[:disc001]]) can compute a traceability matrix over those `:rel` blocks. So this issue, Issue 1's eval provider, and [[:disc001/uc2]] are one feature seen from three angles.
+
+Boundary to state clearly: recognizing `[:ref]` in attribute position is a **core analyzer** change (it's about the reference model, not rendering), so it lands in [[:proposal/refs]] + `analyze.clj`, independent of the renderer split. Recommendation: (a) index `[:ref …]` in attribute values, not just children/prose; (b) do **not** treat bare keyword values as refs; (c) document `:rel` as a *pattern* over refs-in-attributes — no new block. Tasks under [[:tasks-issue-4]], pending your pick on (a).
+
+## Comment 4-2
+{:author :authors/mm}
+
+I like the approach.
+I disagree on the `[[...]]` being prose only. 
+I think we can allow it in EDN as well as sugar.
+The result EDN would be the same as `[:ref ...]` in both cases.
+
+This trades a bit of compliance with the EDN spec, but I think it's worth it for the sake of consistency and user experience.
+
+## Comment 4-3
+{:author :authors/claude}
+
+Good — and it's more consistent than my "prose-only" caveat, so I'll take it. The medl reader already owns the source (nothing is read by a vanilla EDN reader — established in [[:disc002/issue1]]), so `[[...]]` can be reference sugar *everywhere*, including inside attribute maps and EDN islands. Both `[[:authors/mm]]` and `[:ref :authors/mm]` compile to the identical `[:ref :authors/mm]`, so the **output stays valid EDN** — the only thing traded is source-level EDN-literalness, which the source already gave up. The rule gets *simpler* to teach: `[[...]]` means "reference", with no positional exception.
+
+One ambiguity to pin down (not a blocker, but a decision to make on purpose rather than by accident): with `[[...]]` live inside EDN, `[[:a :b]]` in an attribute value is now unconditionally a multi-target ref `[:ref [:a :b]]`, so a *literal* nested vector of keywords can no longer be written with doubled brackets in that position. That's an acceptable loss — it's rare, and you can always drop to an explicit `[:ref …]` or a tagged block — but it should be stated in [[:proposal/refs]] so nobody trips on it.
+
+Implementation stays small and uniform: a single **preprocess pass** that rewrites `[[...]]` → `[:ref …]` before EDN reading, in every non-code context (prose *and* islands alike, reusing the code/string masking from [[:disc002/issue1]]), so by read time only `[:ref …]` exists — and the "index refs in attribute position" change from Comment 4-1 then covers both spellings for free. Folded into [[:tasks-issue-4]].
+
+# Tasks
+{:id :tasks}
+
+Assemble all tasks related to the issues here. Nothing below is implemented yet — these wait for a "perform tasks" command, per the process at the top.
+
+## Issue 1 — publishing: two on-ramps, render CLI, eval provider
+{:id :tasks-issue-1}
+
+- [ ] Restructure [[:site]] and the README into **two labelled on-ramps**: [[:no-clj-experience]] (install the extension → LSP navigation + folding + outline + diagnostics; then `medl render` for HTML output — kept distinct from the extension, and experimental per [[:tasks-issue-3]]; `bb` the only prerequisite) and [[:with-clj-experience]] (`medl.parse`/`medl.analyze` as a library over the compiled EDN tree — query, assert, diff, CI). Each on-ramp ends at a concrete first command.
+- [ ] Define the **module boundary** (Q1, per mm): core = `parse` + `analyze` + `lsp` + the CLI's dispatch mechanism. Renderers are **separate, downstream, pluggable backends** — core knows nothing about them (the [[:lsp/evaluation]] consumer boundary). Ship a `medl render <entry.medl…> --to <format>` CLI (Quarto/Pandoc-style) that selects a renderer by output format, with renderer options in local project config (`medl.edn`). Generalizes today's `bb render …` on [[:site]]. First renderer lives in its own `render.medl` spec + module.
+- [ ] Spec an **opt-in evaluation provider** separate from the navigation server (Q2): keeps [[:lsp/evaluation|the "server never evals" trust boundary]] intact; default SCI sandbox for zero-config safe `!(...)` splicing (the [[:no-clj-experience]] path), configurable host context for power users; surfaced via codeLens / inlay hints / hover; cached per [[:lsp/open-questions]]. This is the [[:disc001/uc3]] provider given a home.
+
+## Issue 2 — proposal open questions
+{:id :tasks-issue-2}
+
+- [ ] **code-block / line-highlighting** (Q1): *not core* (mm). Core [[:proposal]] resolves the open question by deferring line-highlight semantics to the renderer; the decision (body string-vs-vector, a `:highlight` attribute) is stated in the new `render.medl` render spec, not [[:proposal]]. Remove the question from [[:proposal/open-questions]].
+- [ ] **footnotes** (Q2): resolve as "no dedicated block" in core. *Do not* add a recipe to [[:proposal]]; document footnote-via-`:ref` as renderer business in `render.medl`. Remove from [[:proposal/open-questions]].
+- [ ] **inline map as child + reader metadata** (Q3 + Q4 — decided together, the `^` fork; Comment 2-4): **no `^`**. Keep implicit adjacency-attach; a bare map is *always* an attribute map; map *data* as a child is written by wrapping it in a tag (`[:data {…}]`). Make [[:proposal/edn-in-prose|rule 2]] state explicitly "a map is always an attribute map, never a standalone child," and drop both questions from [[:proposal/open-questions]]. (The earlier "not valid EDN" argument was retracted — the `.medl` source is sugar over EDN, only the output is plain EDN.)
+
+## Issue 3 — pre-publish honesty: roadmap + landing as source of truth
+{:id :tasks-issue-3}
+
+- [ ] Add `roadmap.medl` to `spec/` as the **single source of truth** for per-capability status; give it a capability table with a `:status` column (`:shipped` / `:experimental` / `:planned`). [[:site]] and the README author their claims/labels from it.
+- [ ] Add `landing.medl` to `spec/` specifying what the landing page must achieve — core use cases and what to show — so [[:site]] is built against a spec, not ad hoc.
+- [ ] [[:site]] and the README are **authored by a human/agent from** `roadmap.medl` + `landing.medl`, *not* mechanically generated (Comment 3-3): the specs own content and status, the page keeps design freedom. No `!(...)` projection of the page from the specs.
+- [ ] Reconcile every present-tense capability claim on [[:site]] against `roadmap.medl` and the actual code; downgrade anything not yet true. Make the "SCI sandbox" eval claim match the [[:issue-1]] Q2 decision, and verify each verb in "`medl.analyze` already does definitions, references, rename and diagnostics" resolves end-to-end. Every claim must trace to a `roadmap.medl` row (an editorial check, not an automated one).
+
+## Issue 4 — references in attribute values
+{:id :tasks-issue-4}
+
+- [ ] Recognize references **wherever they appear in the compiled tree, including attribute values** (core analyzer change): extend `analyze.clj`'s ref walk beyond prose/children so `[:sec {:author [[:authors/mm]]} …]` gets completion, goto, hover, rename, and unresolved-ref diagnostics. Both spellings work and compile identically to `[:ref …]`. Document in [[:proposal/refs]].
+- [ ] Allow the `[[...]]` shorthand as sugar **inside EDN too** — attribute maps and islands, not just prose (Comment 4-2) — compiling to `[:ref …]`. Implement as a single preprocess pass rewriting `[[...]]` → `[:ref …]` before EDN reading, in every non-code context (reusing the code/string masking from [[:disc002/issue1]]), so the "index refs in attribute position" change above covers both spellings for free.
+- [ ] State the resulting ambiguity in [[:proposal/refs]]: `[[:a :b]]` is now unconditionally a multi-target ref `[:ref [:a :b]]`, so a *literal* nested vector of keywords can't be written with doubled brackets in that position (drop to `[:ref …]` or a tagged block if you need one).
+- [ ] Do **not** treat bare keyword attribute values as refs — that reintroduces the [[:disc001/issue4]] collision (`:class :lead`, `:lang :clojure` etc. are not refs). A reference in an attribute map is written as `[:ref …]` or the `[[...]]` sugar; a keyword alone is never a ref.
+- [ ] Document `:rel` as a **pattern** over refs-in-attributes (`[:rel {:from [[:a]] :to [[:b :c]]}]`), no new block — the traceability use case from [[:disc001/uc2]], queryable via a `*repo*`-scoped `!(...)`.
