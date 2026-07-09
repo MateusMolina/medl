@@ -17,4 +17,9 @@
   render
   {:doc "Render a medl doc to HTML: bb render <in.clj|in.medl> [out.html]"
    :task (do (require 'medl.render)
-             (apply (resolve 'medl.render/-main) *command-line-args*))}}}
+             (apply (resolve 'medl.render/-main) *command-line-args*))}
+
+  medl
+  {:doc "The medl CLI front door: bb medl <render|parse> … (see medl.cli)"
+   :task (do (require 'medl.cli)
+             (apply (resolve 'medl.cli/-main) *command-line-args*))}}}

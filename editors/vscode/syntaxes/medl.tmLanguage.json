@@ -47,7 +47,7 @@
         { "name": "markup.math.inline.medl string.other.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
         {
           "name": "markup.link.reference.medl",
-          "match": "(\\[\\[)([^\\]|\\n]+)(\\|[^\\]\\n]+)?(\\]\\])",
+          "match": "(@\\[)([^\\]|\\n]+)(\\|[^\\]\\n]+)?(\\])",
           "captures": {
             "1": { "name": "punctuation.definition.reference.medl" },
             "2": { "name": "entity.name.reference.medl" },

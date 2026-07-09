@@ -1,0 +1,49 @@
+{:title "medl — render backends"}
+
+This document specifies how a compiled medl document becomes an output artifact (HTML, and later others). Rendering is **not** part of the language: it is a *downstream consumer* of the EDN tree, on the same side of the boundary as the evaluation host in @[:lsp/evaluation]. The core (`parse` + `analyze` + `lsp`) never depends on a renderer — the dependency arrow points one way, from backend to core. This is the split settled in the disc003 discussion (issue 1).
+
+# The CLI front door
+{:id :cli}
+
+A single `medl` command selects a renderer **backend** by output format, in the spirit of Pandoc/Quarto:
+
+```sh
+medl render spec/proposal.medl --to html -o proposal.html
+medl render doc.medl                       ;; defaults to --to html
+medl render a.medl b.medl --to html        ;; many inputs at once
+```
+
+`--to <format>` looks the format up in a registry (`medl.cli/renderers`); an unknown format is an error, never a silent fallback. Backends are resolved lazily, so `medl parse` needs neither a renderer nor its dependencies. A new format is added by registering a `(fn [tree opts] -> string)` — the parser and analyzer are untouched.
+
+# Backends
+{:id :backends}
+
+A backend takes a compiled tree (the shape @[:proposal] emits) and returns a string. Because the document is data, a backend is just a fold over the tree; `:eval` blocks are run first through the host pass (see @[:lsp/evaluation]) so replace-mode evals become their value and cell evals gain their `[:result …]` sibling.
+
+## HTML (reference backend)
+{:id :html}
+
+`medl.render` is the reference backend: it folds the tree into a single self-contained HTML file — numbered sections, `@[…]` references resolved to in-page anchors, tables, figures, tasks, and MathJax-typeset math. It is deliberately dependency-light and doubles as the proof that a medl tree carries enough structure to render itself. It is **experimental**; see the roadmap for its status.
+
+# Code highlighting
+{:id :highlighting}
+
+Line-addressable code highlighting is a **render concern**, not core syntax (the disc003 issue 2 decision). The core @[:proposal] says nothing about it; a backend that supports it reads two things off a `:code-block`:
+
+- the **body**, which may be a single string or a vector of lines (`["(a)" "(b)" …]`) so lines are individually addressable
+- an optional **`:highlight`** attribute — a set of 1-based line indices to emphasize, e.g. `{:lang :clojure :highlight #{2 5}}`
+
+Content stays content; *what* a highlight looks like is entirely the backend's decision. A backend free to ignore `:highlight` renders the body verbatim.
+
+# Footnotes
+{:id :footnotes}
+
+medl has no dedicated `:footnote` block, and needs none — a footnote is the @[:proposal/principles|consistent-blocks principle] at work: an `:id`-bearing block plus a `@[…]` reference that points at it. Rendering it as a superscript marker with a backlink is a **backend concern**, keyed off a keyword `:display` hint carried through unchanged per @[:proposal/refs]:
+
+```medl
+A claim worth qualifying. @[:note-1|:footnote]
+
+[:note {:id :note-1} "The qualification lives here as an ordinary block."]
+```
+
+A backend that recognizes the `:footnote` display hint collects such references into a notes section and links them; a backend that does not simply renders the reference inline. No new language feature is required.

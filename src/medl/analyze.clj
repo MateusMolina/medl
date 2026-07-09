@@ -29,7 +29,7 @@
        (mapv #(str/replace % #"\.[^.]*$" ""))))
 
 (defn- seg->kw
-  "A `[[ ]]` target keyword: `:`-prefixed canonically (a leading `:` is stripped
+  "An `@[ ]` target keyword: `:`-prefixed canonically (a leading `:` is stripped
   if present, a bare target accepted leniently). Only the basename of a
   `path/to/file/id` shorthand is significant."
   [s]
@@ -40,7 +40,7 @@
       (keyword s))))
 
 (defn parse-targets
-  "Parse the inside of a [[...]] shorthand into {:targets [kw...] :display d}."
+  "Parse the inside of an @[...] shorthand into {:targets [kw...] :display d}."
   [content]
   (let [[tpart dpart] (str/split content #"\|" 2)
         targets (->> (str/split (str/trim tpart) #"\s+") (remove str/blank?) (mapv seg->kw))
@@ -78,7 +78,7 @@
                           :g1 (.group m 1) :g1-start (.start m 1)}))
         acc))))
 
-(def ^:private ref-re     #"\[\[([^\]]+)\]\]")
+(def ^:private ref-re     #"@\[([^\]]+)\]")
 (def ^:private id-re      #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
 (def ^:private heading-re #"^(#+)\s+(.+?)\s*$")
 
@@ -383,8 +383,8 @@
 (defn completion [idx workspace pos]
   (let [line   (nth (:lines idx) (:line pos) "")
         before (subs line 0 (min (count line) (:character pos)))
-        lb     (str/last-index-of before "[[")]
-    (if (and lb (not (str/index-of (subs before lb) "]]")))
+        lb     (str/last-index-of before "@[")]
+    (if (and lb (not (str/index-of (subs before lb) "]")))
       (vec (concat
              (map (fn [id] {:label (str ":" (name id)) :kind 18 :detail "id (this document)"})
                   (keys (:def-ranges idx)))
@@ -423,7 +423,7 @@
                              (target->src t)))))
                   (str/join " "))
         disp (when-let [d (:display r)] (str "|" (if (keyword? d) d d)))]
-    (str "[[" body disp "]]")))
+    (str "@[" body disp "]")))
 
 (defn rename
   "WorkspaceEdit changes-map {uri [{:range :newText}]} renaming the symbol at pos."

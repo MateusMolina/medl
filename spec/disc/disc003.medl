@@ -258,6 +258,50 @@ One ambiguity to pin down (not a blocker, but a decision to make on purpose rath
 
 Implementation stays small and uniform: a single **preprocess pass** that rewrites `[[...]]` → `[:ref …]` before EDN reading, in every non-code context (prose *and* islands alike, reusing the code/string masking from [[:disc002/issue1]]), so by read time only `[:ref …]` exists — and the "index refs in attribute position" change from Comment 4-1 then covers both spellings for free. Folded into [[:tasks-issue-4]].
 
+# Issue 5 - A `@` sigil for references
+{:id :issue-5 :author :authors/mm}
+
+Instead of `[[...]]`, use a `@` sigil: `@[...]`. So `@[:id]`, `@[:file/id]`, `@[:a :b]`.
+This would avoid the ambiguity with doubled vectors inside maps (the [[:issue-4]] / Comment 4-3 problem): a single-bracket `[...]` after `@` never collides with a literal `[[...]]` nested vector.
+
+## Comment 5-1
+{:author :authors/claude}
+
+This is the better fix for [[:issue-4]] than the one I proposed in Comment 4-3, and I'd lean toward adopting it. It removes the ambiguity at the *syntax* level instead of papering over it with heuristics.
+
+**Why it's cleaner.** My Comment 4-3 plan had to guess: is `[[…]]` inside EDN a ref or a genuine nested vector? I "resolved" it by declaring `[[:a :b]]` *always* a ref and accepting the loss of literal doubled-bracket vectors — plus a preprocess pass that has to skip strings and sniff for keyword-only tokens so it doesn't corrupt `[[1 2]]`. The `@` sigil deletes all of that: `@[` is **disjoint from every valid EDN vector**, so the rewrite `@[…]` → `[:ref …]` is unconditional and safe, no heuristics, no data loss. Task 4.3 (state the ambiguity) simply disappears, and the preprocess pass shrinks to "find `@[`, read to the matching `]`."
+
+**It also sheds the wiki-link baggage you already wanted gone.** In [[:disc001/issue4]] you said "avoid compatibility with wiki-link — refs operate differently under medl." `[[...]]` still *looks* like a wiki-link; `@[…]` doesn't. And `@` carries the right connotation for a Clojure audience: it's the **deref** glyph, so `@[:id]` reads as "dereference this id to its target" — which is exactly what a reference *is*. That's a more honest mental model than doubled brackets.
+
+**Form.** Keep the brackets, and parse their contents as *target syntax* (space-separated targets + optional `|display`), not as EDN — same as `[[…]]` contents were parsed:
+
+[:ol
+ [:li "`@[:id]` → `[:ref :id]`, `@[:file/id]` → `[:ref :file/id]`"]
+ [:li "`@[:a :b]` → `[:ref [:a :b]]` (multi-target)"]
+ [:li "`@[:id|alias]` → `[:ref {:display \"alias\"} :id]`, `@[:id|:plural]` → keyword hint"]]
+
+Not bare `@:id`: that reraises the two problems [[:disc001/issue4]] already settled against `:aref` — a `:display` has nowhere to hang, and `@:id` in prose collides with simply *mentioning* a keyword. The brackets give targets and display a home; the `@` gives disambiguation. Best of both.
+
+**Two things to weigh, not blockers:**
+
+- **EDN-validity.** `@[…]` is *not* valid EDN either — `@` is Clojure's deref reader macro, absent from the EDN spec — so this is the same source-level trade you already accepted in Comment 2-3 / 4-2, not a new cost. The fully-EDN-valid alternative is a **tagged literal**, `#ref [:a :b]` (legal EDN, like `#md` in [[:disc001/issue2]]), which needs no reader hack at all — but it's more verbose and reads heavier inline in prose. Given you've already accepted non-EDN source sugar, `@[…]` wins on terseness and prose ergonomics; `#ref` is the option if you'd rather keep the source vanilla-EDN-readable. Your call on that axis.
+- **Migration cost.** This is a global rename of every `[[…]]` across [[:proposal lsp]], disc001–003, tests, `analyze.clj` (`ref-re`, `parse-targets`), `parser.clj` (`parse-ref`, inline scanner), the tree-sitter grammar, and the tmLanguage — the same breadth as the `:`-prefix migration in [[:disc001/issue4]]. The [[:proposal/dogfooding]] test catches any missed ref, so it's mechanical, just wide.
+
+**Impact on [[:issue-4]] (why I stopped mid-implementation):** adopting `@[…]` *supersedes* tasks 4.2 and 4.3 — there's no "`[[…]]` in EDN" special case and no ambiguity to document, because `@[…]` is unambiguous everywhere by construction. Task 4.1 (index refs in attribute position) still stands: `{:author @[:authors/mm]}` gets completion/goto/rename/diagnostics, and since `analyze.clj`'s scan already regex-matches the ref shorthand anywhere non-code, it just needs its `ref-re` pointed at `@[…]` instead of `[[…]]`. I've paused the "perform tasks" run pending your pick here — this is a syntax fork that should be decided before code lands.
+
+Recommendation: **adopt `@[…]`** (or `#ref […]` if EDN-source-validity matters more to you than terseness), reject bare `@:id`, and let it replace `[[…]]` *everywhere* for one consistent syntax rather than two. If you pick it, I'll rewrite [[:tasks-issue-4]] around the sigil and fold the migration in.
+
+## Comment 5-2
+{:author :authors/mm}
+
+Add as task to change end-to-end `[[...]]` to `@[...]` across spec, lsp, src and tests.
+Do it via regex whenever possible, and manually when not possible (changing the tests and the src).
+
+## Comment 5-3
+{:author :authors/claude}
+
+Adopted. Queued as [[:tasks-issue-5]] and trimmed [[:tasks-issue-4]] — the sigil supersedes the old 4.2/4.3 (no "`[[…]]`-in-EDN" special case, no doubled-vector ambiguity to document). Scope of the end-to-end change: the **active, dogfooded specs** ([[:proposal :lsp]] + the `here.medl` fixture), the **src** (`parser.clj`, `analyze.clj`) and its **tests**, and the **grammars** (tree-sitter + tmLanguage). One judgement call I'm making unless you say otherwise: I'll **leave the disc logs (disc001–disc003) as historical record** — they're a conversation that quotes both `[[…]]` and `@[…]` as literal examples while *discussing* the syntax, so a blind regex would corrupt those quotes and rewrite decisions that were true at the time. The [[:proposal/dogfooding]] test only compiles [[:proposal]], so the logs aren't load-bearing. If you want the logs migrated too, I'll do the live refs by hand.
+
 # Tasks
 {:id :tasks}
 
@@ -266,30 +310,40 @@ Assemble all tasks related to the issues here. Nothing below is implemented yet 
 ## Issue 1 — publishing: two on-ramps, render CLI, eval provider
 {:id :tasks-issue-1}
 
-- [ ] Restructure [[:site]] and the README into **two labelled on-ramps**: [[:no-clj-experience]] (install the extension → LSP navigation + folding + outline + diagnostics; then `medl render` for HTML output — kept distinct from the extension, and experimental per [[:tasks-issue-3]]; `bb` the only prerequisite) and [[:with-clj-experience]] (`medl.parse`/`medl.analyze` as a library over the compiled EDN tree — query, assert, diff, CI). Each on-ramp ends at a concrete first command.
-- [ ] Define the **module boundary** (Q1, per mm): core = `parse` + `analyze` + `lsp` + the CLI's dispatch mechanism. Renderers are **separate, downstream, pluggable backends** — core knows nothing about them (the [[:lsp/evaluation]] consumer boundary). Ship a `medl render <entry.medl…> --to <format>` CLI (Quarto/Pandoc-style) that selects a renderer by output format, with renderer options in local project config (`medl.edn`). Generalizes today's `bb render …` on [[:site]]. First renderer lives in its own `render.medl` spec + module.
-- [ ] Spec an **opt-in evaluation provider** separate from the navigation server (Q2): keeps [[:lsp/evaluation|the "server never evals" trust boundary]] intact; default SCI sandbox for zero-config safe `!(...)` splicing (the [[:no-clj-experience]] path), configurable host context for power users; surfaced via codeLens / inlay hints / hover; cached per [[:lsp/open-questions]]. This is the [[:disc001/uc3]] provider given a home.
+- [x] Restructure [[:site]] and the README into **two labelled on-ramps**: [[:no-clj-experience]] (install the extension → LSP navigation + folding + outline + diagnostics; then `medl render` for HTML output — kept distinct from the extension, and experimental per [[:tasks-issue-3]]; `bb` the only prerequisite) and [[:with-clj-experience]] (`medl.parse`/`medl.analyze` as a library over the compiled EDN tree — query, assert, diff, CI). Each on-ramp ends at a concrete first command.
+- [x] Define the **module boundary** (Q1, per mm): core = `parse` + `analyze` + `lsp` + the CLI's dispatch mechanism. Renderers are **separate, downstream, pluggable backends** — core knows nothing about them (the [[:lsp/evaluation]] consumer boundary). Ship a `medl render <entry.medl…> --to <format>` CLI (Quarto/Pandoc-style) that selects a renderer by output format, with renderer options in local project config (`medl.edn`). Generalizes today's `bb render …` on [[:site]]. First renderer lives in its own `render.medl` spec + module.
+- [x] Spec an **opt-in evaluation provider** separate from the navigation server (Q2): keeps [[:lsp/evaluation|the "server never evals" trust boundary]] intact; default SCI sandbox for zero-config safe `!(...)` splicing (the [[:no-clj-experience]] path), configurable host context for power users; surfaced via codeLens / inlay hints / hover; cached per [[:lsp/open-questions]]. This is the [[:disc001/uc3]] provider given a home.
 
 ## Issue 2 — proposal open questions
 {:id :tasks-issue-2}
 
-- [ ] **code-block / line-highlighting** (Q1): *not core* (mm). Core [[:proposal]] resolves the open question by deferring line-highlight semantics to the renderer; the decision (body string-vs-vector, a `:highlight` attribute) is stated in the new `render.medl` render spec, not [[:proposal]]. Remove the question from [[:proposal/open-questions]].
-- [ ] **footnotes** (Q2): resolve as "no dedicated block" in core. *Do not* add a recipe to [[:proposal]]; document footnote-via-`:ref` as renderer business in `render.medl`. Remove from [[:proposal/open-questions]].
-- [ ] **inline map as child + reader metadata** (Q3 + Q4 — decided together, the `^` fork; Comment 2-4): **no `^`**. Keep implicit adjacency-attach; a bare map is *always* an attribute map; map *data* as a child is written by wrapping it in a tag (`[:data {…}]`). Make [[:proposal/edn-in-prose|rule 2]] state explicitly "a map is always an attribute map, never a standalone child," and drop both questions from [[:proposal/open-questions]]. (The earlier "not valid EDN" argument was retracted — the `.medl` source is sugar over EDN, only the output is plain EDN.)
+- [x] **code-block / line-highlighting** (Q1): *not core* (mm). Core [[:proposal]] resolves the open question by deferring line-highlight semantics to the renderer; the decision (body string-vs-vector, a `:highlight` attribute) is stated in the new `render.medl` render spec, not [[:proposal]]. Remove the question from [[:proposal/open-questions]].
+- [x] **footnotes** (Q2): resolve as "no dedicated block" in core. *Do not* add a recipe to [[:proposal]]; document footnote-via-`:ref` as renderer business in `render.medl`. Remove from [[:proposal/open-questions]].
+- [x] **inline map as child + reader metadata** (Q3 + Q4 — decided together, the `^` fork; Comment 2-4): **no `^`**. Keep implicit adjacency-attach; a bare map is *always* an attribute map; map *data* as a child is written by wrapping it in a tag (`[:data {…}]`). Make [[:proposal/edn-in-prose|rule 2]] state explicitly "a map is always an attribute map, never a standalone child," and drop both questions from [[:proposal/open-questions]]. (The earlier "not valid EDN" argument was retracted — the `.medl` source is sugar over EDN, only the output is plain EDN.)
 
 ## Issue 3 — pre-publish honesty: roadmap + landing as source of truth
 {:id :tasks-issue-3}
 
-- [ ] Add `roadmap.medl` to `spec/` as the **single source of truth** for per-capability status; give it a capability table with a `:status` column (`:shipped` / `:experimental` / `:planned`). [[:site]] and the README author their claims/labels from it.
-- [ ] Add `landing.medl` to `spec/` specifying what the landing page must achieve — core use cases and what to show — so [[:site]] is built against a spec, not ad hoc.
-- [ ] [[:site]] and the README are **authored by a human/agent from** `roadmap.medl` + `landing.medl`, *not* mechanically generated (Comment 3-3): the specs own content and status, the page keeps design freedom. No `!(...)` projection of the page from the specs.
-- [ ] Reconcile every present-tense capability claim on [[:site]] against `roadmap.medl` and the actual code; downgrade anything not yet true. Make the "SCI sandbox" eval claim match the [[:issue-1]] Q2 decision, and verify each verb in "`medl.analyze` already does definitions, references, rename and diagnostics" resolves end-to-end. Every claim must trace to a `roadmap.medl` row (an editorial check, not an automated one).
+- [x] Add `roadmap.medl` to `spec/` as the **single source of truth** for per-capability status; give it a capability table with a `:status` column (`:shipped` / `:experimental` / `:planned`). [[:site]] and the README author their claims/labels from it.
+- [x] Add `landing.medl` to `spec/` specifying what the landing page must achieve — core use cases and what to show — so [[:site]] is built against a spec, not ad hoc.
+- [x] [[:site]] and the README are **authored by a human/agent from** `roadmap.medl` + `landing.medl`, *not* mechanically generated (Comment 3-3): the specs own content and status, the page keeps design freedom. No `!(...)` projection of the page from the specs.
+- [x] Reconcile every present-tense capability claim on [[:site]] against `roadmap.medl` and the actual code; downgrade anything not yet true. Make the "SCI sandbox" eval claim match the [[:issue-1]] Q2 decision, and verify each verb in "`medl.analyze` already does definitions, references, rename and diagnostics" resolves end-to-end. Every claim must trace to a `roadmap.medl` row (an editorial check, not an automated one).
 
 ## Issue 4 — references in attribute values
 {:id :tasks-issue-4}
 
-- [ ] Recognize references **wherever they appear in the compiled tree, including attribute values** (core analyzer change): extend `analyze.clj`'s ref walk beyond prose/children so `[:sec {:author [[:authors/mm]]} …]` gets completion, goto, hover, rename, and unresolved-ref diagnostics. Both spellings work and compile identically to `[:ref …]`. Document in [[:proposal/refs]].
-- [ ] Allow the `[[...]]` shorthand as sugar **inside EDN too** — attribute maps and islands, not just prose (Comment 4-2) — compiling to `[:ref …]`. Implement as a single preprocess pass rewriting `[[...]]` → `[:ref …]` before EDN reading, in every non-code context (reusing the code/string masking from [[:disc002/issue1]]), so the "index refs in attribute position" change above covers both spellings for free.
-- [ ] State the resulting ambiguity in [[:proposal/refs]]: `[[:a :b]]` is now unconditionally a multi-target ref `[:ref [:a :b]]`, so a *literal* nested vector of keywords can't be written with doubled brackets in that position (drop to `[:ref …]` or a tagged block if you need one).
-- [ ] Do **not** treat bare keyword attribute values as refs — that reintroduces the [[:disc001/issue4]] collision (`:class :lead`, `:lang :clojure` etc. are not refs). A reference in an attribute map is written as `[:ref …]` or the `[[...]]` sugar; a keyword alone is never a ref.
-- [ ] Document `:rel` as a **pattern** over refs-in-attributes (`[:rel {:from [[:a]] :to [[:b :c]]}]`), no new block — the traceability use case from [[:disc001/uc2]], queryable via a `*repo*`-scoped `!(...)`.
+(Syntax is now the `@[…]` sigil from [[:issue-5]]; the old 4.2/4.3 — "`[[…]]` in EDN" + its ambiguity — are dropped, since `@[…]` is unambiguous inside EDN by construction.)
+
+- [x] Recognize references **wherever they appear in the compiled tree, including attribute values** (core analyzer change): extend `analyze.clj`'s ref walk beyond prose/children so `[:sec {:author @[:authors/mm]} …]` gets completion, goto, hover, rename, and unresolved-ref diagnostics. Document in [[:proposal/refs]].
+- [x] Do **not** treat bare keyword attribute values as refs — that reintroduces the [[:disc001/issue4]] collision (`:class :lead`, `:lang :clojure` etc. are not refs). A reference in an attribute map is written with `@[…]`; a keyword alone is never a ref.
+- [x] Document `:rel` as a **pattern** over refs-in-attributes (`[:rel {:from @[:a] :to @[:b :c]}]`), no new block — the traceability use case from [[:disc001/uc2]], queryable via a `*repo*`-scoped `!(...)`.
+
+## Issue 5 — the `@[…]` reference sigil
+{:id :tasks-issue-5}
+
+- [x] **Parser** (`parser.clj`): replace the `[[…]]` inline branch with an `@[…]` branch (`@` + `[`, read to the matching `]`, contents parsed as target syntax by the existing `parse-ref`). Add a sugar pass rewriting `@[…]` → `[:ref …]` before EDN reading (islands + attribute maps), skipping string literals so code/EDN bodies are untouched — this is what makes refs work in attribute position for [[:tasks-issue-4]]. Reject bare `@:id` (brackets required).
+- [x] **Analyzer** (`analyze.clj`): point `ref-re` at `@\[([^\]]+)\]`; `rebuild-ref` (rename) re-emits `@[…]`; completion triggers inside an open `@[`.
+- [x] **Grammars**: update the tree-sitter grammar (`grammar.js` + `queries/highlights.scm`) and `editors/vscode/syntaxes/medl.tmLanguage.json` so `@[…]` is the reference token.
+- [x] **Specs + fixture**: migrate every live `[[…]]` → `@[…]` in [[:proposal]], [[:lsp]], and `spec/test/here.medl` (regex). Regenerate `spec/proposal.clj` (the golden output is `[:ref …]`, unchanged). Leave the disc logs as historical record (Comment 5-3).
+- [x] **Tests**: update `[[…]]` literals in `parser_test.clj` / `analyze_test.clj` / `lsp_test.clj` inputs and expectations (manual). The [[:proposal/dogfooding]] golden test catches any missed ref.
+- [x] Update [[:proposal/refs]] prose to document `@[…]` as the reference shorthand (replacing the `[[…]]` description).

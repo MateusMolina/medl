@@ -21,16 +21,16 @@
   (is (= ["see " [:link {:href "u"} "here"] "."] (inlines "see [here](u)."))))
 
 (deftest references
-  (is (= [[:ref :id]] (inlines "[[:id]]")))
-  (is (= [[:ref :file/id]] (inlines "[[:file/id]]")))
-  (is (= [[:ref [:a :b :c]]] (inlines "[[:a :b :c]]"))
+  (is (= [[:ref :id]] (inlines "@[:id]")))
+  (is (= [[:ref :file/id]] (inlines "@[:file/id]")))
+  (is (= [[:ref [:a :b :c]]] (inlines "@[:a :b :c]"))
       "several space-separated targets become a vector")
-  (is (= [[:ref {:display "alias text"} :id]] (inlines "[[:id|alias text]]"))
+  (is (= [[:ref {:display "alias text"} :id]] (inlines "@[:id|alias text]"))
       "a string after | is an alias")
-  (is (= [[:ref {:display :plural} :id]] (inlines "[[:id|:plural]]"))
+  (is (= [[:ref {:display :plural} :id]] (inlines "@[:id|:plural]"))
       "a keyword after | is a presentation hint")
-  (is (= [[:ref [:about :proposal]]] (inlines "[[:about :proposal]]")))
-  (is (= [[:ref :id]] (inlines "[[id]]"))
+  (is (= [[:ref [:about :proposal]]] (inlines "@[:about :proposal]")))
+  (is (= [[:ref :id]] (inlines "@[id]"))
       "a bare (un-prefixed) target is still accepted leniently"))
 
 (deftest eval-shorthand
@@ -73,13 +73,13 @@
            (p/parse "- plain"))))
   (testing "refs inside a task are parsed as inlines"
     (is (= [:doc {} [:ul [:task {:status :open} "see " [:ref :x]]]]
-           (p/parse "- [ ] see [[x]]")))))
+           (p/parse "- [ ] see @[x]")))))
 
 (deftest inline-attribute-maps
   (testing "a {...} adjacent to an inline block attaches as its attributes"
     (is (= [[:b {:id :bold-text} "paragraph"]] (inlines "**paragraph** {:id :bold-text}")))
     (is (= [[:code {:lang :java} "code()"]] (inlines "`code()` {:lang :java}")))
-    (is (= ["x " [:ref {:class :nav} :a] " y"] (inlines "x [[:a]] {:class :nav} y"))))
+    (is (= ["x " [:ref {:class :nav} :a] " y"] (inlines "x @[:a] {:class :nav} y"))))
   (testing "the {...} is merged into an existing attribute map"
     (is (= [[:code {:lang :math :id :e} "e=mc^2"]] (inlines "$e=mc^2$ {:id :e}"))))
   (testing "a {...} not adjacent to a block stays literal text"
@@ -100,7 +100,7 @@
              " and a java code block that is not referentiable."]]
            (p/parse (str "This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.\n"
                          "{:id :a-par}\n\n"
-                         "[[:a-par]] has [[:bold-text]] and a java code block that is not referentiable."))))))
+                         "@[:a-par] has @[:bold-text] and a java code block that is not referentiable."))))))
 
 (deftest semicolon-comments
   (testing "`;;` at line start is a medl comment, dropped from the tree"

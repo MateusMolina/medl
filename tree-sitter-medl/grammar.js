@@ -97,8 +97,8 @@ module.exports = grammar({
     code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
     math: ($) => token(seq("$", /[^$\n]+/, "$")),
 
-    // [[:targets|display]] reference shorthand
-    reference: ($) => token(seq("[[", /[^\]\n]+/, "]]")),
+    // @[:targets|display] reference shorthand
+    reference: ($) => token(seq("@[", /[^\]\n]+/, "]")),
 
     // [text](url) markdown link
     link: ($) => token(seq("[", /[^\]\n]+/, "](", /[^)\n]+/, ")")),

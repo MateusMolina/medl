@@ -29,7 +29,7 @@
         :else    (recur (inc i) depth false)))))
 
 (defn- target->kw
-  "A `[[ ]]` target is a keyword: canonically `:`-prefixed (`:id`, `:file/id`).
+  "An `@[ ]` target is a keyword: canonically `:`-prefixed (`:id`, `:file/id`).
   Only the basename of a `path/to/file/id` shorthand is significant. A leading
   `:` is stripped if present; a bare target is still accepted leniently."
   [s]
@@ -40,7 +40,7 @@
       (keyword s))))
 
 (defn- parse-ref
-  "Build a [:ref ...] node from the inside of a [[...]] shorthand."
+  "Build a [:ref ...] node from the inside of an @[...] shorthand."
   [content]
   (let [[targets-part display-part] (str/split content #"\|" 2)
         targets (->> (str/split (str/trim targets-part) #"\s+")
@@ -54,6 +54,38 @@
     (if display
       [:ref {:display display} target]
       [:ref target])))
+
+(defn- sugar-refs
+  "Rewrite the `@[…]` reference sigil to `[:ref …]` EDN forms in `s`, so refs
+  work inside EDN islands and attribute maps too, not only prose (disc003
+  issues 4 & 5). String literals are skipped, so an `@[…]` written inside a
+  code or EDN string body stays literal text. `@` disjoint from any valid EDN
+  vector makes the rewrite unconditional — no heuristics needed."
+  [s]
+  (let [n (count s), sb (StringBuilder.)]
+    (loop [i 0, in-str false]
+      (if (>= i n)
+        (.toString sb)
+        (let [c (.charAt s i)]
+          (cond
+            in-str
+            (cond
+              (= c \\) (do (.append sb c)
+                           (when (< (inc i) n) (.append sb (.charAt s (inc i))))
+                           (recur (+ i 2) true))
+              (= c \") (do (.append sb c) (recur (inc i) false))
+              :else    (do (.append sb c) (recur (inc i) true)))
+
+            (= c \") (do (.append sb c) (recur (inc i) true))
+
+            (and (= c \@) (< (inc i) n) (= (.charAt s (inc i)) \[))
+            (let [end (.indexOf s "]" (+ i 2))]
+              (if (neg? end)
+                (do (.append sb c) (recur (inc i) false))
+                (do (.append sb (pr-str (parse-ref (subs s (+ i 2) end))))
+                    (recur (inc end) false))))
+
+            :else (do (.append sb c) (recur (inc i) false))))))))
 
 (defn- balanced-brace-end
   "Index of the `}` closing the `{` at `start` in `s`, honouring strings; nil if
@@ -82,13 +114,13 @@
 (defn- read-attrs-at
   "If `s` from index `i` is optional spaces/tabs then a balanced `{...}` that
   reads as an EDN map, return [attrs end-index]; else nil. This is rule 2 of
-  [[edn-in-prose]] — an attribute map adjacent to a block — applied inline."
+  @[edn-in-prose] — an attribute map adjacent to a block — applied inline."
   [s i]
   (let [n (count s)
         j (loop [k i] (if (and (< k n) (#{\space \tab} (.charAt s k))) (recur (inc k)) k))]
     (when (and (< j n) (= \{ (.charAt s j)))
       (when-let [end (balanced-brace-end s j)]
-        (let [m (try (edn/read-string (subs s j (inc end))) (catch Exception _ nil))]
+        (let [m (try (edn/read-string (sugar-refs (subs s j (inc end)))) (catch Exception _ nil))]
           (when (map? m) [m (inc end)]))))))
 
 (defn inline-parse
@@ -152,11 +184,13 @@
                     [after out'] (emit (into [:s] (inline-parse (subs s (+ i 2) end))) (+ end 2))]
                 (recur after (StringBuilder.) out'))
 
-              ;; reference [[...]]
-              (and (= c \[) (= nxt \[))
-              (let [end (.indexOf s "]]" (+ i 2))
-                    [after out'] (emit (parse-ref (subs s (+ i 2) end)) (+ end 2))]
-                (recur after (StringBuilder.) out'))
+              ;; reference @[...]
+              (and (= c \@) (= nxt \[))
+              (let [end (.indexOf s "]" (+ i 2))]
+                (if (neg? end)
+                  (recur (inc i) (doto run (.append c)) out)
+                  (let [[after out'] (emit (parse-ref (subs s (+ i 2) end)) (inc end))]
+                    (recur after (StringBuilder.) out'))))
 
               ;; link [text](url)
               (= c \[)
@@ -222,7 +256,7 @@
     (when (>= j (count lines))
       (throw (ex-info "unbalanced EDN block" {:from i})))
     (let [acc' (str acc (nth lines j) "\n")
-          ok   (try {:v (edn/read-string acc')} (catch Exception _ nil))]
+          ok   (try {:v (edn/read-string (sugar-refs acc'))} (catch Exception _ nil))]
       (if ok [(:v ok) (inc j)] (recur acc' (inc j))))))
 
 (defn- split-row [l]
@@ -275,7 +309,7 @@
 (defn- read-one-block
   "Read a single block beginning at content line `i` (assumed non-blank and not
   a comment). Returns [event next-i], where `event` is a heading map or a block
-  node. Indentation/children handling is the caller's ([[parse-region]])."
+  node. Indentation/children handling is the caller's (@[parse-region])."
   [lines i]
   (let [n  (count lines)
         l  (nth lines i)
@@ -368,7 +402,7 @@
         [(into [:p] (inline-parse text)) end]))))
 
 (defn- attach-block-attrs
-  "Rule 2 of [[edn-in-prose]] at block level: a balanced `{...}` on the line
+  "Rule 2 of @[edn-in-prose] at block level: a balanced `{...}` on the line
   right after a block reads as its attribute map. Returns [node next-i]."
   [lines ev j]
   (if (and (vector? ev) (keyword? (first ev))

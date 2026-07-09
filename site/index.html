@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>:medl — Markdown in EDN</title>
-  <meta name="description" content="medl is Markdown in EDN. Write plain CommonMark, drop to EDN exactly where Markdown runs out, and get a document that is data — referentiable, analyzable with Clojure, and renderable to HTML." />
+  <title>medl — Markdown in EDN</title>
+  <meta name="description" content="medl is Markdown you write in EDN: plain CommonMark up front, drop to EDN where Markdown runs out, and get a document that is data — referentiable, analyzable with Clojure, and renderable." />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,9 +18,9 @@
       <span class="brk">[</span><span class="colon">:</span><span class="word">medl</span><span class="brk">]</span>
     </a>
     <nav class="nav-links">
-      <a href="#story">How it works</a>
-      <a href="#features">Features</a>
-      <a href="#render">Render</a>
+      <a href="#start">Get started</a>
+      <a href="#shape">The shape</a>
+      <a href="#status">Status</a>
       <a href="proposal.html">Spec</a>
       <a class="ghost" href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
@@ -35,144 +35,81 @@
           <span class="brk">[</span><span class="colon">:</span><span class="word">medl</span><span class="brk">]</span>
         </h1>
         <p class="tagline">
-          Write the <em>Markdown you already know</em> — then drop to
-          <a href="https://github.com/edn-format/edn" target="_blank" rel="noopener">EDN</a>
-          exactly where Markdown runs out. The result is a document that is
-          <em>data</em>: every block referentiable, analyzable with plain Clojure,
-          and renderable to HTML.
+          Markdown you write in <a href="https://github.com/edn-format/edn" target="_blank" rel="noopener">EDN</a>.
+          Write plain CommonMark, drop to EDN exactly where Markdown runs out, and get a
+          document that is <em>data</em> — every block referentiable, analyzable with
+          Clojure, and renderable.
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="proposal.html">Read the spec ↗</a>
-          <a class="btn" href="#story">See how it works ↓</a>
-          <a class="btn ghost-btn" href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub ↗</a>
+          <a class="btn primary" href="#start">Get started ↓</a>
+          <a class="btn" href="proposal.html">Read the spec ↗</a>
         </div>
-        <p class="micro">CommonMark front door · EDN escape hatch · LSP + tree-sitter included</p>
+        <p class="micro">One block shape · <code>@[:id]</code> references · LSP + tree-sitter included</p>
       </div>
 
-      <div class="hero-panel">
-        <div class="win">
-          <div class="win-bar"><span></span><span></span><span></span><i>spec.medl</i></div>
-          <pre class="win-body"><code id="heroCode"></code></pre>
-        </div>
+      <div class="win">
+        <div class="win-bar"><span></span><span></span><span></span><i>spec.medl</i></div>
+        <pre class="win-body"><code><span class="md-h">## Session tokens</span>
+<span class="p">{</span><span class="k">:id</span> <span class="k">:token-ttl</span><span class="p">}</span>
+
+A token expires after <span class="md-b">**30 minutes**</span>,
+referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.
+
+<span class="c">;; drop to EDN when Markdown runs out:</span>
+<span class="p">[</span><span class="t">:req</span> <span class="p">{</span><span class="k">:id</span> <span class="k">:lockout</span><span class="p">}]</span>
+    Lock the account after 5 failed tries.</code></pre>
       </div>
     </div>
-    <a class="scroll-hint" href="#story" aria-label="scroll to story">▽</a>
   </section>
 
-  <!-- ── the argument, as a vertical scroll ──────────────── -->
-  <section id="story" class="story">
-    <div class="story-head">
-      <h2>Start in Markdown.<br />Add power only where you need it.</h2>
-      <p class="lede">
-        Markdown is perfect for prose — until a document has to be
-        <strong>trusted</strong>: a spec, a standard, a book of requirements.
-        medl doesn't replace Markdown; it lets you reach for EDN one block at a
-        time, without ever leaving the file. Scroll through the same document as
-        it grows up.
-      </p>
-    </div>
+  <!-- ── two doors ───────────────────────────────────────── -->
+  <section id="start" class="doors">
+    <h2 class="section-title">Two ways in</h2>
+    <p class="section-lede">Pick the door that fits how you work. Both need only
+      <a href="https://babashka.org" target="_blank" rel="noopener"><code>bb</code></a> on your PATH.</p>
 
-    <!-- steps are generated from data in app.js -->
-    <div class="steps" id="steps"></div>
-  </section>
-
-  <!-- ── feature cards ───────────────────────────────────── -->
-  <section id="features" class="features">
-    <h2 class="section-title">What being <em>data</em> buys you</h2>
-    <div class="grid">
-      <article class="card">
-        <div class="card-ic">⟨:id⟩</div>
-        <h3>Reuse concepts, don't hallucinate them</h3>
-        <p>Any block can take an <code>:id</code>; <code>[[:ref]]</code> points at it. Prose
-           references concepts that <em>exist</em> — an unresolved reference is a lint error,
-           not a plausible-looking invention. That's how agents stop inventing new terms.</p>
-      </article>
-      <article class="card">
-        <div class="card-ic">( )</div>
-        <h3>It's EDN — analyze it with Clojure</h3>
-        <p>A medl document is a data structure. Count requirements, assert invariants, diff two
-           revisions, fail CI on a dangling reference. <code>medl.analyze</code> already does
-           definitions, references, rename and diagnostics.</p>
-      </article>
-      <article class="card">
-        <div class="card-ic">λ</div>
-        <h3>Compute inside the document</h3>
-        <p><code>!(…)</code> cells run in a sandboxed SCI context and splice a
-           <code>[:result …]</code> sibling back in — notebook-style. The prose and the number it
-           quotes can never drift apart.</p>
-      </article>
-      <article class="card">
-        <div class="card-ic">⇄</div>
-        <h3>Embed medl into your code</h3>
-        <p>Carry a requirement's <code>:id</code> straight into a test's metadata. Now a
-           requirement knows which test proves it, and a test knows which requirement it serves —
-           traceability that lives in the source.</p>
-      </article>
-      <article class="card">
-        <div class="card-ic">↗</div>
-        <h3>Scale from a README to a standard</h3>
-        <p>One shape — <code>[tag attrs? &amp; children]</code> — with no special cases. The same
-           notation holds a three-line note, a 600-page specification, or a book.</p>
-      </article>
-      <article class="card soon">
-        <div class="card-ic">◑</div>
-        <h3>Render to HTML <span class="pill">experimental</span></h3>
-        <p>An early <code>medl.render</code> folds the EDN tree into a standalone
-           <strong>HTML file</strong> — numbered sections, resolved cross-links, tables, and
-           MathJax-typeset math. <a href="#render">See it below ↓</a></p>
-      </article>
-    </div>
-  </section>
-
-  <!-- ── render section ──────────────────────────────────── -->
-  <section id="render" class="render">
-    <div class="render-inner">
-      <div class="render-copy">
-        <div class="badge-row">
-          <span class="tag-badge">HTML render</span>
-          <span class="tag-badge warn">experimental</span>
-        </div>
-        <h2>Render a medl document to HTML</h2>
-        <p>
-          Because the document is an EDN tree, rendering is just a fold over data.
-          <code>medl.render</code> takes the compiled tree (or the <code>.medl</code> source) and
-          emits a single, self-contained <strong>HTML file</strong>: automatic section numbering,
-          <code>[[:ref]]</code> links resolved to in-page anchors, tables, figures, tasks, and
-          math typeset with MathJax.
-        </p>
-        <p class="warn-note">
-          ⚠ This is an <strong>experimental</strong> HTML renderer — an early proof that a medl
-          tree carries enough structure to render itself. Expect rough edges.
-        </p>
+    <div class="door-grid">
+      <!-- door 1 -->
+      <article class="door">
+        <span class="door-tag">If you don't write Clojure</span>
+        <h3>Install &amp; go</h3>
+        <p>A better Markdown: working cross-references, an outline, folding, live
+           diagnostics, and an HTML render — edited in VS Code, never writing a paren.</p>
+        <ol class="steps-list">
+          <li>Install <code>bb</code> and the VS Code extension.</li>
+          <li>Open a <code>.medl</code> file — goto-definition, hover, rename, and diagnostics just work.</li>
+          <li>Render to HTML when you want output:</li>
+        </ol>
         <div class="win term">
           <div class="win-bar"><span></span><span></span><span></span><i>shell</i></div>
-          <pre class="win-body"><code><span class="p">$</span> bb render spec/proposal.clj proposal.html
-<span class="c">wrote proposal.html</span></code></pre>
+          <pre class="win-body"><code><span class="p">$</span> bb medl render spec.medl <span class="k">--to</span> html
+<span class="c">wrote spec.html</span></code></pre>
         </div>
-        <div class="cta-row">
-          <a class="btn primary" href="proposal.html">View the rendered spec ↗</a>
-          <a class="btn" href="https://github.com/mateusmolina/medl/blob/main/src/medl/render.clj" target="_blank" rel="noopener">render.clj on GitHub ↗</a>
-        </div>
-      </div>
+        <p class="foot-note">Local <code>!(…)</code> eval in the editor is on the
+          <a href="#status">roadmap</a>.</p>
+      </article>
 
-      <a class="render-shot" href="proposal.html" aria-label="open the rendered spec">
-        <div class="shot-frame">
-          <div class="shot-bar"><span></span><span></span><span></span><i>proposal.html</i></div>
-          <div class="shot-body">
-            <div class="sh-h1">medl — initial syntax proposal</div>
-            <div class="sh-p"></div>
-            <div class="sh-p short"></div>
-            <div class="sh-h2"><b>2</b> Document</div>
-            <div class="sh-p"></div>
-            <div class="sh-p"></div>
-            <div class="sh-code"></div>
-            <div class="sh-h2"><b>4.4</b> Table</div>
-            <div class="sh-p short"></div>
-            <div class="sh-table"><i></i><i></i><i></i><i></i></div>
-            <div class="sh-open">open ↗</div>
-          </div>
+      <!-- door 2 -->
+      <article class="door">
+        <span class="door-tag">If you write Clojure</span>
+        <h3>Slurp the EDN</h3>
+        <p>A compiled medl document is plain EDN, so you query it, assert on it, diff two
+           revisions, and fail CI on a dangling reference.</p>
+        <ol class="steps-list">
+          <li>Require <code>medl.parser</code> / <code>medl.analyze</code>.</li>
+          <li>Parse a document to its EDN block tree.</li>
+          <li>Analyze it — definitions, references, diagnostics, symbols:</li>
+        </ol>
+        <div class="win term">
+          <div class="win-bar"><span></span><span></span><span></span><i>repl</i></div>
+          <pre class="win-body"><code><span class="p">(</span><span class="t">require</span> <span class="s">'[medl.parser :as p]</span><span class="p">)</span>
+
+<span class="p">(</span><span class="t">p/parse</span> <span class="p">(</span><span class="t">slurp</span> <span class="s">"spec.medl"</span><span class="p">))</span>
+<span class="c">;=> [:doc {…} [:sec {:id :token-ttl} …]]</span></code></pre>
         </div>
-      </a>
+        <p class="foot-note">Carry a requirement's <code>:id</code> into a test's metadata —
+          traceability that lives in the source.</p>
+      </article>
     </div>
   </section>
 
@@ -183,45 +120,54 @@
         <h2>One shape. No special cases.</h2>
         <p>Every block is a vector: a keyword tag, an optional attribute map, then children.
            Two attributes are reserved everywhere — <code>:id</code> to name a block and
-           <code>:class</code> to classify it. Everything else is your metadata, carried through
-           untouched. And you rarely write it by hand: <code>#</code> is sugar for <code>:sec</code>,
-           <code>**…**</code> for <code>:b</code>, <code>|…|</code> for a table.</p>
+           <code>:class</code> to classify it. Everything else is your metadata, carried
+           through untouched. And you rarely write it by hand: <code>#</code> is sugar for a
+           section, <code>**…**</code> for bold, <code>|…|</code> for a table.</p>
         <ul class="checklist">
           <li><strong>Markdown first</strong> — headings, lists, tables, quotes, math: all CommonMark.</li>
-          <li><strong>EDN anywhere</strong> — drop a literal <code>[:req {:id :x} …]</code> straight into prose; it's read as-is.</li>
-          <li><strong>Referentiable</strong> — <code>[[:id]]</code> and <code>[[:file/id]]</code> across documents.</li>
+          <li><strong>EDN anywhere</strong> — drop a literal <code>[:req {:id :x} …]</code> into prose; it's read as-is.</li>
+          <li><strong>Referentiable</strong> — <code>@[:id]</code> and <code>@[:file/id]</code>, in prose and inside EDN alike.</li>
         </ul>
       </div>
       <div class="win">
         <div class="win-bar"><span></span><span></span><span></span><i>shape.edn</i></div>
-        <pre class="win-body"><code class="static-code">[<span class="t">tag</span> <span class="p">{</span><span class="k">:id</span> <span class="k">:x</span> <span class="k">:class</span> <span class="k">:lead</span><span class="p">}</span>? &amp; children]
+        <pre class="win-body"><code><span class="p">[</span><span class="t">tag</span> <span class="p">{</span><span class="k">:id</span> <span class="k">:x</span> <span class="k">:class</span> <span class="k">:lead</span><span class="p">}</span>? &amp; children<span class="p">]</span>
 
 <span class="c">;; markdown you'd actually type:</span>
-<span class="t">## Session tokens</span>
+<span class="md-h">## Session tokens</span>
 <span class="p">{</span><span class="k">:id</span> <span class="k">:token-ttl</span><span class="p">}</span>
 
-A token expires after <span class="mdb">**30 minutes**</span>,
-referenced from <span class="mdref">[[:token-ttl]]</span> anywhere.</code></pre>
+A token expires after <span class="md-b">**30 minutes**</span>,
+referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.</code></pre>
       </div>
     </div>
   </section>
 
-  <!-- ── close ───────────────────────────────────────────── -->
-  <section class="closer">
-    <h2>A document you can <span class="grad">verify</span>.</h2>
-    <p>Write the Markdown. Keep the data. Let Clojure check the rest.</p>
-    <div class="cta-row center">
-      <a class="btn primary big" href="proposal.html">Read the spec ↗</a>
-      <a class="btn big" href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub ↗</a>
-    </div>
+  <!-- ── status ──────────────────────────────────────────── -->
+  <section id="status" class="status">
+    <h2 class="section-title">What works today</h2>
+    <p class="section-lede">Honest status, straight from the
+      <a href="https://github.com/mateusmolina/medl/blob/main/spec/roadmap.medl" target="_blank" rel="noopener">roadmap</a>.</p>
+    <ul class="cap-list">
+      <li><span class="badge ok">shipped</span> Parser — <code>.medl</code> → EDN tree</li>
+      <li><span class="badge ok">shipped</span> <code>@[:id]</code> references, in prose and inside EDN</li>
+      <li><span class="badge ok">shipped</span> Static analysis — definitions, references, rename, diagnostics</li>
+      <li><span class="badge ok">shipped</span> Language server — goto, hover, outline, folding, rename</li>
+      <li><span class="badge ok">shipped</span> VS Code extension &amp; tree-sitter grammar</li>
+      <li><span class="badge ok">shipped</span> <code>medl</code> CLI — <code>render</code> / <code>parse</code></li>
+      <li><span class="badge warn">experimental</span> HTML render backend (<code>medl.render</code>)</li>
+      <li><span class="badge warn">experimental</span> Sandboxed <code>!(…)</code> eval pass (SCI)</li>
+      <li><span class="badge soon">planned</span> LSP-integrated eval provider</li>
+      <li><span class="badge soon">planned</span> More render backends · zero-prerequisite install</li>
+    </ul>
   </section>
 
   <footer class="foot">
     <span class="brand small"><span class="brk">[</span><span class="colon">:</span><span class="word">medl</span><span class="brk">]</span></span>
-    <span>Markdown in EDN · prose that is data</span>
-    <a href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">mateusmolina/medl</a>
+    <span class="foot-links">
+      <a href="proposal.html">Spec</a>
+      <a href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub</a>
+    </span>
   </footer>
-
-  <script src="app.js"></script>
 </body>
 </html>
