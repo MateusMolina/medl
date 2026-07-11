@@ -5,42 +5,42 @@
 (def src
   (str "{:title \"Demo\"}\n"            ; 0
        "\n"                              ; 1
-       "See @[:b] and @[:missing].\n" ; 2
+       "See @b and @missing.\n"          ; 2
        "\n"                              ; 3
        "# Alpha\n"                       ; 4
-       "{:id :a}\n"                      ; 5
+       "{#a}\n"                          ; 5
        "\n"                              ; 6
-       "body links @[:a].\n"           ; 7
+       "body links @a.\n"                ; 7
        "\n"                              ; 8
        "# Beta\n"                        ; 9
-       "{:id :b}\n"                      ; 10
+       "{#b}\n"                          ; 10
        "\n"                              ; 11
-       "an example `{:id :ignored}` and `@[:also-ignored]` in code"))           ; 12
+       "an example `{:id :ignored}` and `@also-ignored` in code"))           ; 12
 
 (def idx (a/index "file:///demo.md" src))
 (def ws {"demo" [{:uri "file:///demo.md" :index idx}]})
 
 (deftest scan-ignores-code-spans
   (is (= #{:a :b} (set (keys (:def-ranges idx))))
-      ":id inside inline code is not a definition")
+      "an id inside inline code is not a definition")
   (is (= 3 (count (:refs idx)))
-      "@[...] inside inline code is not a reference"))
+      "an `@…` inside inline code is not a reference"))
 
 (deftest scan-ignores-edn-code-blocks-and-math
   (testing "ids/refs inside [:code-block …] and $$ blocks are not indexed (disc002 issue 1)"
     (let [s2  (str "{:title \"D\"}\n"                                       ; 0
                    "\n"                                                     ; 1
-                   "real @[:keep] here.\n"                                 ; 2  (a real prose ref)
+                   "real @keep here.\n"                                     ; 2  (a real prose ref)
                    "\n"                                                     ; 3
                    "[:code-block {:lang :edn}\n"                            ; 4
-                   " \"[:p {:id :fake}] and a @[:fakeref]\"]\n"            ; 5
+                   " \"[:p {:id :fake}] and a @fakeref\"]\n"                ; 5
                    "\n"                                                     ; 6
                    "$$\n"                                                   ; 7
-                   ":id :alsofake and @[:alsoref]\n"                       ; 8
+                   ":id :alsofake and @alsoref\n"                          ; 8
                    "$$\n"                                                   ; 9
                    "\n"                                                     ; 10
                    "# H\n"                                                  ; 11
-                   "{:id :keep}\n")                                         ; 12
+                   "{#keep}\n")                                             ; 12
           i2  (a/index "file:///d2.md" s2)
           ref-targets (set (mapcat :targets (:refs i2)))
           def-ids     (set (keys (:def-ranges i2)))]
@@ -61,15 +61,15 @@
         (is (some? alpha) "Alpha (heading on line 4) is foldable")))))
 
 (deftest goto-definition
-  (let [pos {:line 2 :character 6}]                 ; inside @[b]
+  (let [pos {:line 2 :character 5}]                 ; inside @b
     (is (= 10 (-> (a/definition idx ws pos) first :range :start :line)))))
 
 (deftest find-references
-  (let [pos {:line 5 :character 6}]                 ; on :a's declaration
+  (let [pos {:line 5 :character 2}]                 ; on :a's declaration ({#a})
     (is (= [7] (map #(-> % :range :start :line) (a/references idx ws pos))))))
 
 (deftest hover-shows-kind
-  (let [pos {:line 2 :character 6}]                 ; @[b] -> section Beta
+  (let [pos {:line 2 :character 5}]                 ; @b -> section Beta
     (is (re-find #"Beta" (get-in (a/hover idx ws pos) [:contents :value])))))
 
 (deftest diagnostics-flag-unresolved
@@ -77,10 +77,21 @@
     (is (some #(re-find #"missing" (:message %)) ds))
     (is (not (some #(re-find #":a" (:message %)) ds)))))
 
+(deftest id-shorthand-tag-clash-warns
+  (testing "a `{#inst}` id (colliding with the #inst reader tag) warns, not silently"
+    (let [i  (a/index "file:///t.md" "{:title \"T\"}\n\n# H\n{#inst}\n")
+          ws* {"t" [{:uri "file:///t.md" :index i}]}
+          ds (a/diagnostics i ws*)]
+      (is (some #(and (= 2 (:severity %)) (re-find #"shadows the reader tag" (:message %))) ds))))
+  (testing "an ordinary `{#intro}` id does not warn"
+    (let [i  (a/index "file:///t.md" "{:title \"T\"}\n\n# H\n{#intro}\n")
+          ws* {"t" [{:uri "file:///t.md" :index i}]}]
+      (is (not (some #(re-find #"shadows" (:message %)) (a/diagnostics i ws*)))))))
+
 (deftest completion-in-ref-context
-  (let [items (a/completion idx ws {:line 2 :character 7})] ; just after "@["
-    (is (some #(= ":a" (:label %)) items))
-    (is (some #(= ":b" (:label %)) items))))
+  (let [items (a/completion idx ws {:line 2 :character 6})] ; mid-typing "@b"
+    (is (some #(= "a" (:label %)) items))
+    (is (some #(= "b" (:label %)) items))))
 
 (deftest document-outline
   (is (= ["Alpha" "Beta"] (map :name (a/document-symbols idx))))
@@ -110,17 +121,17 @@
         "the section's own id is not duplicated as a child leaf")))
 
 (deftest rename-edits-def-and-refs
-  (let [edits (a/rename idx ws {:line 5 :character 6} "alpha")
+  (let [edits (a/rename idx ws {:line 5 :character 2} "alpha")
         my    (get edits "file:///demo.md")]
-    (is (some #(= ":alpha" (:newText %)) my))         ; the declaration
-    (is (some #(= "@[:alpha]" (:newText %)) my))))    ; the @[:a] reference
+    (is (some #(= "alpha" (:newText %)) my))          ; the {#a} declaration
+    (is (some #(= "@alpha" (:newText %)) my))))       ; the @a reference
 
 (deftest cross-document-resolution
   (testing "namespaced target resolves into another open document"
     (let [other (a/index "file:///other.md" "{:title \"Other\"}\n\n# X\n{:id :x}\n")
           ws2   (assoc ws "other" [{:uri "file:///other.md" :index other}])
           ;; a doc that references other/x
-          ref-doc (a/index "file:///r.md" "{:title \"R\"}\n\nsee @[:other/x].\n")
+          ref-doc (a/index "file:///r.md" "{:title \"R\"}\n\nsee @other/x.\n")
           ws3   (assoc ws2 "r" [{:uri "file:///r.md" :index ref-doc}])
           loc   (first (a/definition ref-doc ws3 {:line 2 :character 6}))]
       (is (= "file:///other.md" (:uri loc))))))
@@ -129,7 +140,7 @@
   (testing "two same-named docs in different dirs resolve to all candidates + a warning"
     (let [a1   (a/index "file:///x/index.medl" "{:title \"A\"}\n\n# T\n{:id :t}\n")
           a2   (a/index "file:///y/index.medl" "{:title \"B\"}\n\n# T\n{:id :t}\n")
-          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee @[:index/t].\n")
+          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee @index/t.\n")
           ws*  {"index" [{:uri "file:///x/index.medl" :index a1}
                          {:uri "file:///y/index.medl" :index a2}]
                 "r"     [{:uri "file:///r.medl" :index rd}]}
@@ -143,7 +154,7 @@
   (testing "a dotted qualifier :dir.file/id narrows to the matching directory"
     (let [a1   (a/index "file:///x/index.medl" "{:title \"A\"}\n\n# T\n{:id :t}\n")
           a2   (a/index "file:///y/index.medl" "{:title \"B\"}\n\n# T\n{:id :t}\n")
-          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee @[:y.index/t].\n")
+          rd   (a/index "file:///r.medl" "{:title \"R\"}\n\nsee @y.index/t.\n")
           ws*  {"index" [{:uri "file:///x/index.medl" :index a1}
                          {:uri "file:///y/index.medl" :index a2}]
                 "r"     [{:uri "file:///r.medl" :index rd}]}

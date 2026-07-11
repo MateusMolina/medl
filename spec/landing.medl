@@ -1,33 +1,33 @@
 {:title "medl — landing page spec"}
 
-This document specifies what the landing page (`site/`) must achieve and show. The page is a **design artifact authored from this spec and @[:roadmap]**, by a human or an agent — not a mechanical projection of them. It keeps full design freedom; what it must not do is claim a capability that is not `:shipped` in @[:roadmap/capability-table].
+This document specifies what the landing page (`site/`) must achieve and show. The page is a **design artifact authored from this spec and @roadmap**, by a human or an agent — not a mechanical projection of them. It keeps full design freedom; what it must not do is claim a capability that is not `:shipped` in @roadmap/capability-table.
 
 # Audiences
-{:id :audiences}
+{#audiences}
 
 The page must open **two doors**, because the two common medl users enter differently. Today's page speaks only to the second.
 
 ## No-Clojure user
-{:id :no-clj}
+{#no-clj}
 
-Wants a better Markdown: working cross-references, an outline, diagnostics, and an HTML render — edited in VS Code, never writing a paren. Their on-ramp is **install-and-go**: install the extension → LSP navigation, folding, outline, diagnostics; then `medl render … --to html` for output. `bb` on PATH is the only prerequisite. Local `!(…)` eval lands here once the @[:roadmap/near-term|eval provider] ships.
+Wants a better Markdown: working cross-references, an outline, diagnostics, and an HTML render — edited in VS Code, never writing a paren. Their on-ramp is **install-and-go**: install the extension → LSP navigation, folding, outline, diagnostics; then `medl render … --to html` for output. `bb` on PATH is the only prerequisite. Local `!(…)` eval lands here once the [@roadmap/near-term|eval provider] ships.
 
 ## Clojure user
-{:id :with-clj}
+{#with-clj}
 
 Wants the document *as data*: the compiled tree is plain EDN, so they query it, assert on it, diff revisions, and fail CI on a dangling reference. Their on-ramp is **slurp-the-EDN**: `medl.parser`/`medl.analyze` as a library. This is the traceability use case — a requirement's `:id` carried into a test.
 
 # What the page must show
-{:id :must-show}
+{#must-show}
 
 - A one-line statement of what medl *is*: Markdown you write in EDN — referentiable, analyzable, renderable.
 - The **two on-ramps** above, each ending at a concrete first command, so a visitor self-selects.
-- The one block shape (`[tag attrs? & children]`) and the `@[:id]` reference, shown in a real snippet.
-- An honest capabilities section whose claims trace to @[:roadmap/capability-table] — `:experimental` and `:planned` items labelled as such (the HTML render and the eval provider especially).
-- Links to the spec (@[:proposal]), the language server (@[:lsp]), and the repository.
+- The one block shape (`[tag attrs? & children]`) and the `@id` reference, shown in a real snippet.
+- An honest capabilities section whose claims trace to @roadmap/capability-table — `:experimental` and `:planned` items labelled as such (the HTML render and the eval provider especially).
+- Links to the spec (@proposal), the language server (@lsp), and the repository.
 
 # What the page must not do
-{:id :must-not}
+{#must-not}
 
-- Claim `:experimental`/`:planned` capabilities in the present tense (see @[:roadmap]).
-- State the eval sandbox as a shipped feature until the @[:roadmap/near-term|eval provider] lands — describe it as designed/experimental until then.
+- Claim `:experimental`/`:planned` capabilities in the present tense (see @roadmap).
+- State the eval sandbox as a shipped feature until the [@roadmap/near-term|eval provider] lands — describe it as designed/experimental until then.

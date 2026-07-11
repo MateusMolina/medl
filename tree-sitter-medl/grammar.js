@@ -84,7 +84,9 @@ module.exports = grammar({
         $.italic,
         $.code,
         $.math,
+        $.ref_group,
         $.reference,
+        $.id_shorthand,
         $.link,
         $.eval,
         $.keyword,
@@ -97,8 +99,18 @@ module.exports = grammar({
     code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
     math: ($) => token(seq("$", /[^$\n]+/, "$")),
 
-    // @[:targets|display] reference shorthand
-    reference: ($) => token(seq("@[", /[^\]\n]+/, "]")),
+    // bare `@name` / `@name|display` reference shorthand (the `@` replaces the
+    // leading `:`; a mid-word `@`, e.g. an email, is not matched thanks to the
+    // preceding token boundary the lexer already enforces).
+    reference: ($) =>
+      token(prec(1, seq("@", /[A-Za-z][A-Za-z0-9/_-]*(\.[A-Za-z0-9/_-]+)*/, optional(seq("|", /[^\s\]|]+/))))),
+
+    // `[@a @b]` / `[@id|spaced display]` bracketed reference group
+    ref_group: ($) => token(prec(2, seq("[@", /[^\]\n]*/, "]"))),
+
+    // `{#id}` attribute shorthand for `{:id :id}` (id-only common case; a
+    // multi-key `{#id …}` falls back to plain tokens in this shallow grammar)
+    id_shorthand: ($) => token(prec(3, seq("{#", /[A-Za-z][A-Za-z0-9._*+!?-]*/, "}"))),
 
     // [text](url) markdown link
     link: ($) => token(seq("[", /[^\]\n]+/, "](", /[^)\n]+/, ")")),

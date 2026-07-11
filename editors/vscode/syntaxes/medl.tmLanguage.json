@@ -47,12 +47,28 @@
         { "name": "markup.math.inline.medl string.other.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
         {
           "name": "markup.link.reference.medl",
-          "match": "(@\\[)([^\\]|\\n]+)(\\|[^\\]\\n]+)?(\\])",
+          "match": "(\\[)(@[^\\]\\n]+)(\\])",
           "captures": {
             "1": { "name": "punctuation.definition.reference.medl" },
             "2": { "name": "entity.name.reference.medl" },
-            "3": { "name": "markup.italic.reference.display.medl" },
-            "4": { "name": "punctuation.definition.reference.medl" }
+            "3": { "name": "punctuation.definition.reference.medl" }
+          }
+        },
+        {
+          "name": "markup.link.reference.medl",
+          "match": "(?<![A-Za-z0-9/._-])(@)([A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(\\|[^\\s\\]]+)?",
+          "captures": {
+            "1": { "name": "punctuation.definition.reference.medl" },
+            "2": { "name": "entity.name.reference.medl" },
+            "3": { "name": "markup.italic.reference.display.medl" }
+          }
+        },
+        {
+          "name": "meta.id.shorthand.medl",
+          "match": "(\\{)(#)([A-Za-z][A-Za-z0-9._*+!?-]*)",
+          "captures": {
+            "2": { "name": "punctuation.definition.id.medl" },
+            "3": { "name": "entity.name.tag.id.medl" }
           }
         },
         {

@@ -1,18 +1,18 @@
 {:title "medl — language server"}
 
-This document specifies **medl-lsp**, a [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) implementation that understands medl documents. It builds on the syntax defined in @[:proposal] and is itself written in medl, so it doubles as a navigation test fixture (see @[:dogfooding]).
+This document specifies **medl-lsp**, a [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) implementation that understands medl documents. It builds on the syntax defined in @proposal and is itself written in medl, so it doubles as a navigation test fixture (see @dogfooding).
 
 # Model
-{:id :model}
+{#model}
 
-The server treats every open `.medl` (or `.md`) buffer as a medl document. On each change it compiles the buffer to its EDN block tree — the same compilation described in @[:proposal/edn-in-prose] — and derives two indexes:
+The server treats every open `.medl` (or `.md`) buffer as a medl document. On each change it compiles the buffer to its EDN block tree — the same compilation described in @proposal/edn-in-prose — and derives two indexes:
 
 - a **definition index**: `:id` → the block that carries it, keyed workspace-wide by `[doc-basename id]`
 - a **reference index**: every `[:ref ...]` → the target `:id`(s) it points at
 
-Because medl ids are document-scoped simple keywords and cross-document references are `:doc/id` namespaced keywords (see @[:proposal/refs]), the document basename is the namespace in both indexes. The unit of navigation is the block.
+Because medl ids are document-scoped simple keywords and cross-document references are `:doc/id` namespaced keywords (see @proposal/refs), the document basename is the namespace in both indexes. The unit of navigation is the block.
 
-This uniformity is the @[:proposal/principles|consistent-blocks principle] at work:
+This uniformity is the [@proposal/principles|consistent-blocks principle] at work:
 
 [:quote
  [:p "A definition is any block whose attributes contain " [:code ":id"] "; a reference is a " [:code ":ref"] " block — there are no per-tag special cases."]
@@ -20,9 +20,9 @@ This uniformity is the @[:proposal/principles|consistent-blocks principle] at wo
 
 
 # Source mapping
-{:id :source-mapping}
+{#source-mapping}
 
-LSP speaks in text ranges — `{:line l :character c}` pairs — while medl navigation is over the EDN tree. The compiler therefore records, for every block and every inline `@[:...]` / `[:ref ...]` span, the source range it was read from. This span table is the bridge: a request at a cursor resolves to the *innermost* node whose range contains it, and a target id resolves back to the range of the heading or attribute map that introduced it.
+LSP speaks in text ranges — `{:line l :character c}` pairs — while medl navigation is over the EDN tree. The compiler therefore records, for every block and every inline `@id` / `[:ref ...]` span, the source range it was read from. This span table is the bridge: a request at a cursor resolves to the *innermost* node whose range contains it, and a target id resolves back to the range of the heading or attribute map that introduced it.
 
 A span-table entry:
 
@@ -37,27 +37,27 @@ A span-table entry:
  "Figure 1. Each buffer is compiled to its EDN tree, indexed by " [:code ":id"] " with source spans, and served to the editor over LSP."]
 
 # Capabilities
-{:id :capabilities}
+{#capabilities}
 
-The navigation requests — @[:definition :references] — share the two indexes; the rest read the same compiled tree. Each request maps to medl's uniform block model with no per-tag logic:
+The navigation requests — [@definition @references] — share the two indexes; the rest read the same compiled tree. Each request maps to medl's uniform block model with no per-tag logic:
 
 | request                          | trigger                                  | behaviour                                                   |
 |----------------------------------|------------------------------------------|-------------------------------------------------------------|
-| `textDocument/definition`        | cursor on a `@[:...]` or `:ref`          | jump to the block declaring the target `:id`                |
+| `textDocument/definition`        | cursor on a `@id` or `:ref`          | jump to the block declaring the target `:id`                |
 | `textDocument/references`        | cursor on an `:id`-bearing block         | every `:ref` that targets it, workspace-wide                |
 | `textDocument/hover`             | cursor on a `:ref` or block              | the resolved label, the target kind, and a snippet          |
 | `textDocument/documentSymbol`    | —                                        | the `:sec` outline plus every `:id`-bearing block           |
 | `workspace/symbol`               | query string                             | ids across all open documents                               |
-| `textDocument/completion`        | inside `@[`, `:ref`, or a `:display`     | candidate ids, `:display` hints, and tags                   |
+| `textDocument/completion`        | inside `@`, `:ref`, or a `:display`     | candidate ids, `:display` hints, and tags                   |
 | `textDocument/publishDiagnostics`| on change                                | unresolved refs, duplicate ids, malformed EDN               |
 | `textDocument/rename`            | cursor on an `:id`                       | rewrite the id and every reference to it                    |
 | `textDocument/documentLink`      | —                                        | `:link` hrefs and cross-document references                 |
-{:id :capability-table}
+{#capability-table}
 
 # Goto definition
-{:id :definition}
+{#definition}
 
-`textDocument/definition`. With the cursor on a reference, jump to the block that declares the target. Resolution follows the rules in @[:proposal/refs]:
+`textDocument/definition`. With the cursor on a reference, jump to the block that declares the target. Resolution follows the rules in @proposal/refs:
 
 1. a **simple keyword** (`:model`) resolves to the block in *this* document whose attrs carry that `:id`
 2. a **namespaced keyword** (`:proposal/refs`) opens the document whose basename is the namespace and jumps to the id within it
@@ -67,38 +67,38 @@ The navigation requests — @[:definition :references] — share the two indexes
 The workspace is built by scanning the `rootUri` from `initialize` recursively into a `basename → uri` index (open buffers override the scanned copy), so a cross-document reference resolves whether or not the target buffer is open. Two same-named files in different directories do **not** fail: the reference resolves to *all* candidates (the `Location[]` of rule 4) and the ambiguity surfaces as a warning, not an error. An optional dotted qualifier `:dir.file/id` matches a path suffix to disambiguate; resolution order is exact-dotted-match → unique basename → multiple basenames (all + warn).
 
 # Find references
-{:id :references}
+{#references}
 
 `textDocument/references`. With the cursor on a block's `:id` — or on the heading that introduced it — list every `[:ref ...]` that targets it across the workspace, including references whose `:display` attribute supplied an alias. `includeDeclaration` adds the defining block itself.
 
 # Hover
-{:id :hover}
+{#hover}
 
 `textDocument/hover`. The content depends on what is under the cursor:
 
-- on a `:ref` — the **resolved label** (rule 4 of @[:proposal/refs|the reference rules]: section title, figure caption, table caption, or document title), the target's tag, and a short snippet of its content
+- on a `:ref` — the **resolved label** (rule 4 of [@proposal/refs|the reference rules]: section title, figure caption, table caption, or document title), the target's tag, and a short snippet of its content
 - on any block — its tag and attribute map
 - when a `:ref` carries a keyword `:display` hint, the hint is shown so authors can see how a renderer will treat it
-- an `:eval` block is shown as its literal form — the server never runs it (see @[:evaluation])
+- an `:eval` block is shown as its literal form — the server never runs it (see @evaluation)
 
 # Document symbols
-{:id :symbols}
+{#symbols}
 
 `textDocument/documentSymbol` returns the `:sec` tree as a nested outline, each node titled by its section `:title`. Figures, tables, and any other `:id`-bearing block appear as leaf symbols under their enclosing section, so the outline mirrors the document structure exactly. Each section's range spans its whole body — from its heading to the line before the next heading of the same-or-shallower level — so editors can collapse sections like ordinary markdown; the `:selectionRange` stays on the heading line. `workspace/symbol` flattens the definition index into a cross-document id search.
 
 # Completion
-{:id :completion}
+{#completion}
 
 `textDocument/completion` is context-sensitive:
 
-- inside an open `@[` or after `[:ref `, complete known ids — same-document ids first, then `doc/id` candidates from the workspace
-- after the `|` in `@[id|`, complete `:display` keyword hints
+- inside an open `@` or after `[:ref `, complete known ids — same-document ids first, then `doc/id` candidates from the workspace
+- after the `|` in `@id|`, complete `:display` keyword hints
 - at a block boundary, complete block tags from the medl vocabulary
 
 # Diagnostics
-{:id :diagnostics}
+{#diagnostics}
 
-`textDocument/publishDiagnostics`, recomputed on every change, surfaces the lint rules from @[:proposal/refs|the reference rules]:
+`textDocument/publishDiagnostics`, recomputed on every change, surfaces the lint rules from [@proposal/refs|the reference rules]:
 
 - an unresolved `:ref` is an **error** — never a silent fallback
 - a duplicate `:id` within one file is an **error**
@@ -106,40 +106,40 @@ The workspace is built by scanning the `rootUri` from `initialize` recursively i
 - a cross-document `:doc/id` whose file is absent from the workspace is a **warning**
 
 # Rename
-{:id :rename}
+{#rename}
 
-`textDocument/rename` on an `:id` rewrites the attribute map and every reference that targets it — both `[:ref ...]` forms and `@[:...]` shorthands — across the workspace in a single `WorkspaceEdit`. `prepareRename` first validates that the cursor sits on an id or a reference, so renames cannot start from arbitrary prose.
+`textDocument/rename` on an `:id` rewrites the attribute map and every reference that targets it — both `[:ref ...]` forms and `@id` shorthands — across the workspace in a single `WorkspaceEdit`. `prepareRename` first validates that the cursor sits on an id or a reference, so renames cannot start from arbitrary prose.
 
 # Document links
-{:id :links}
+{#links}
 
 `textDocument/documentLink` turns every `:link` `:href` into a clickable target and resolves each cross-document reference to its backing file, so a `:doc/id` reference opens the other document at the right block.
 
 # Evaluation
-{:id :evaluation}
+{#evaluation}
 
 medl-lsp does not evaluate `:eval` blocks, and the parser does not either — neither is medl's business. Evaluation is a separate pass over the compiled tree: the host supplies the context, so *which* functions exist is the host's decision, not the language's. The result of an `:eval` is spliced back in as-is — it may be a string, or another block: `!(table-of data)` can expand to a full `[:table ...]`. That lets evaluation drive data-derived content with no involvement from the parser or the server, and keeps the security boundary (what code may run) entirely on the evaluating side.
 
-The `:id` on an `:eval` selects how the result is spliced (see the eval rules in @[:proposal]): a bare `:eval` is **replaced** by its value, while `[:eval {:id :x} ...]` is a **cell** whose value is attached as a sibling `[:result {:eval :x} ...]` and refreshed in place. Both are decisions for the evaluating host; medl only records the shape so the host can find and refresh the result.
+The `:id` on an `:eval` selects how the result is spliced (see the eval rules in @proposal): a bare `:eval` is **replaced** by its value, while `[:eval {:id :x} ...]` is a **cell** whose value is attached as a sibling `[:result {:eval :x} ...]` and refreshed in place. Both are decisions for the evaluating host; medl only records the shape so the host can find and refresh the result.
 
 ## Evaluation provider
-{:id :eval-provider}
+{#eval-provider}
 
 Simple local eval — the editor sees `!(…)` and splices the result — is useful, but it must stay **off the core server**, because "the server never runs evals" is the trust boundary above. It is therefore modelled as an **opt-in evaluation provider**, a component distinct from the navigation server (disc003 issue 1):
 
 - **Default sandbox is SCI** (`medl.eval`), so a no-Clojure user gets safe, zero-configuration `!(…)` splicing with no external context — the pure subset of `clojure.core`, no host interop or IO. A power user points the same provider at a fuller host context (a `bb` process, a project namespace).
 - **Surfaced as editor feedback**, not document edits: codeLens / inlay hints / hover show the computed value; the source is never silently rewritten. A cell `[:eval {:id :x} …]` refreshes its `[:result …]` sibling.
-- **Cached per document** and invalidated on change (see @[:open-questions]).
+- **Cached per document** and invalidated on change (see @open-questions).
 
 The core server keeps advertising no evaluation capability; enabling the provider is an explicit user choice, so the trust boundary is intact whether or not it is turned on.
 
 # Dogfooding
-{:id :dogfooding}
+{#dogfooding}
 
-This specification references @[:proposal] throughout, so opening it in medl-lsp exercises cross-document goto, hover, and diagnostics at once. If any reference here fails to resolve, either the server or @[:proposal/refs] has regressed.
+This specification references @proposal throughout, so opening it in medl-lsp exercises cross-document goto, hover, and diagnostics at once. If any reference here fails to resolve, either the server or @proposal/refs has regressed.
 
 # Open questions
-{:id :open-questions}
+{#open-questions}
 
 - incremental reparse of the edited region, or full recompile on each keystroke?
 - should hover render the target's subtree, or only its resolved label?

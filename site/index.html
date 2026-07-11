@@ -44,7 +44,7 @@
           <a class="btn primary" href="#start">Get started ↓</a>
           <a class="btn" href="proposal.html">Read the spec ↗</a>
         </div>
-        <p class="micro">One block shape · <code>@[:id]</code> references · LSP + tree-sitter included</p>
+        <p class="micro">One block shape · <code>@id</code> references · LSP + tree-sitter included</p>
       </div>
 
       <div class="win">
@@ -53,7 +53,7 @@
 <span class="p">{</span><span class="k">:id</span> <span class="k">:token-ttl</span><span class="p">}</span>
 
 A token expires after <span class="md-b">**30 minutes**</span>,
-referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.
+referenced from <span class="md-ref">@token-ttl</span> anywhere.
 
 <span class="c">;; drop to EDN when Markdown runs out:</span>
 <span class="p">[</span><span class="t">:req</span> <span class="p">{</span><span class="k">:id</span> <span class="k">:lockout</span><span class="p">}]</span>
@@ -126,7 +126,7 @@ referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.
         <ul class="checklist">
           <li><strong>Markdown first</strong> — headings, lists, tables, quotes, math: all CommonMark.</li>
           <li><strong>EDN anywhere</strong> — drop a literal <code>[:req {:id :x} …]</code> into prose; it's read as-is.</li>
-          <li><strong>Referentiable</strong> — <code>@[:id]</code> and <code>@[:file/id]</code>, in prose and inside EDN alike.</li>
+          <li><strong>Referentiable</strong> — <code>@id</code> and <code>@file/id</code>, in prose and inside EDN alike.</li>
         </ul>
       </div>
       <div class="win">
@@ -138,7 +138,7 @@ referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.
 <span class="p">{</span><span class="k">:id</span> <span class="k">:token-ttl</span><span class="p">}</span>
 
 A token expires after <span class="md-b">**30 minutes**</span>,
-referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.</code></pre>
+referenced from <span class="md-ref">@token-ttl</span> anywhere.</code></pre>
       </div>
     </div>
   </section>
@@ -150,7 +150,7 @@ referenced from <span class="md-ref">@[:token-ttl]</span> anywhere.</code></pre>
       <a href="https://github.com/mateusmolina/medl/blob/main/spec/roadmap.medl" target="_blank" rel="noopener">roadmap</a>.</p>
     <ul class="cap-list">
       <li><span class="badge ok">shipped</span> Parser — <code>.medl</code> → EDN tree</li>
-      <li><span class="badge ok">shipped</span> <code>@[:id]</code> references, in prose and inside EDN</li>
+      <li><span class="badge ok">shipped</span> <code>@id</code> references, in prose and inside EDN</li>
       <li><span class="badge ok">shipped</span> Static analysis — definitions, references, rename, diagnostics</li>
       <li><span class="badge ok">shipped</span> Language server — goto, hover, outline, folding, rename</li>
       <li><span class="badge ok">shipped</span> VS Code extension &amp; tree-sitter grammar</li>

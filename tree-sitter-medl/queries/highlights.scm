@@ -14,6 +14,8 @@
 (math)           @markup.math
 (math_block)     @markup.math
 (reference)      @markup.link
+(ref_group)      @markup.link
+(id_shorthand)   @markup.link.label
 (link)           @markup.link.url
 (eval)           @function.macro
 (keyword)        @constant

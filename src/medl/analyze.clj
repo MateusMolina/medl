@@ -29,9 +29,8 @@
        (mapv #(str/replace % #"\.[^.]*$" ""))))
 
 (defn- seg->kw
-  "An `@[ ]` target keyword: `:`-prefixed canonically (a leading `:` is stripped
-  if present, a bare target accepted leniently). Only the basename of a
-  `path/to/file/id` shorthand is significant."
+  "A reference target keyword from a bare name (no leading `:`). Only the basename
+  of a `path/to/file/id` shorthand is significant."
   [s]
   (let [s (cond-> s (str/starts-with? s ":") (subs 1))]
     (if (str/includes? s "/")
@@ -40,7 +39,8 @@
       (keyword s))))
 
 (defn parse-targets
-  "Parse the inside of an @[...] shorthand into {:targets [kw...] :display d}."
+  "Parse a reference payload — space-separated bare targets, optional `|display`
+  (`@` sigils already stripped) — into {:targets [kw...] :display d}."
   [content]
   (let [[tpart dpart] (str/split content #"\|" 2)
         targets (->> (str/split (str/trim tpart) #"\s+") (remove str/blank?) (mapv seg->kw))
@@ -78,9 +78,51 @@
                           :g1 (.group m 1) :g1-start (.start m 1)}))
         acc))))
 
-(def ^:private ref-re     #"@\[([^\]]+)\]")
-(def ^:private id-re      #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
-(def ^:private heading-re #"^(#+)\s+(.+?)\s*$")
+;; A bracketed reference group `[@a @b …]`, and a bare `@name` / `@name|display`
+;; (a lookbehind keeps `@` from matching mid-word, e.g. an email). Groups are
+;; matched first and blanked out so their inner `@`-targets aren't double-counted
+;; by the bare scan.
+(def ^:private group-ref-re #"\[\s*(@[^\]\n]*)\]")
+(def ^:private bare-ref-re  #"(?<![A-Za-z0-9/._-])@([A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*(?:\|[^\s\]]+)?)")
+;; An id definition: explicit `:id :x`, or the `{#x}` shorthand.
+(def ^:private id-re        #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
+(def ^:private sugar-id-re  #"\{#([A-Za-z][\w.*+!?-]*)")
+(def ^:private heading-re   #"^(#+)\s+(.+?)\s*$")
+
+(defn- blank-out
+  "Copy of `s` with characters in [start,end) replaced by spaces (indices kept)."
+  [^String s start end]
+  (let [sb (StringBuilder. s)]
+    (doseq [k (range start (min end (count s)))] (.setCharAt sb k \space))
+    (.toString sb)))
+
+(defn- line-refs
+  "References on a (code-masked) line `ml`: bracketed groups plus bare `@name`s,
+  each {:targets :display :range}. `rng` builds a range from two columns."
+  [ml rng]
+  (let [groups (find-all group-ref-re ml)
+        masked (reduce (fn [s g] (blank-out s (:start g) (:end g))) ml groups)
+        bares  (find-all bare-ref-re masked)]
+    (concat
+      (map (fn [g] (merge (parse-targets (str/replace (:g1 g) "@" ""))
+                          {:range (rng (:start g) (:end g))}))
+           groups)
+      (map (fn [b] (merge (parse-targets (:g1 b))
+                          {:range (rng (:start b) (:end b))}))
+           bares))))
+
+(defn- line-defs
+  "Id definitions on a (code-masked) line `ml`: explicit `:id :x` and the `{#x}`
+  shorthand, each {:id :sugar? :range}. `:sugar?` records which spelling was
+  used so rename re-emits it faithfully."
+  [ml rng]
+  (concat
+    (map (fn [mt] {:id (edn/read-string (:g1 mt)) :sugar? false
+                   :range (rng (:g1-start mt) (+ (:g1-start mt) (count (:g1 mt))))})
+         (find-all id-re ml))
+    (map (fn [mt] {:id (keyword (:g1 mt)) :sugar? true
+                   :range (rng (:g1-start mt) (+ (:g1-start mt) (count (:g1 mt))))})
+         (find-all sugar-id-re ml))))
 
 (defn- scan-to
   "Index after the first line at/after `from` whose trimmed text starts with
@@ -137,14 +179,8 @@
                   ml  (mask-inline-code l)
                   rng (fn [s e] {:start {:line i :character s} :end {:line i :character e}})]
               (recur (inc i)
-                     (into refs (map (fn [mt]
-                                       (merge (parse-targets (:g1 mt))
-                                              {:range (rng (:start mt) (:end mt))}))
-                                     (find-all ref-re ml)))
-                     (into defs (map (fn [mt]
-                                       {:id (edn/read-string (:g1 mt))
-                                        :range (rng (:g1-start mt) (+ (:g1-start mt) (count (:g1 mt))))})
-                                     (find-all id-re ml)))
+                     (into refs (line-refs ml rng))
+                     (into defs (line-defs ml rng))
                      (if hm
                        (conj headings {:level (count (nth hm 1)) :title (str/trim (nth hm 2)) :line i})
                        headings)))))))))
@@ -177,7 +213,7 @@
         tinfo (if tree (tree-defs tree) {})
         title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
-     :lines lines :refs refs :headings headings
+     :lines lines :refs refs :headings headings :defs defs
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
      :tree-info tinfo :doc-title title}))
 
@@ -382,18 +418,24 @@
 
 (defn completion [idx workspace pos]
   (let [line   (nth (:lines idx) (:line pos) "")
-        before (subs line 0 (min (count line) (:character pos)))
-        lb     (str/last-index-of before "@[")]
-    (if (and lb (not (str/index-of (subs before lb) "]")))
+        before (subs line 0 (min (count line) (:character pos)))]
+    ;; a ref context is an `@` (optionally opened by `[`) with only ref-name
+    ;; chars typed since it — bare `@id` or the start of a `[@id` group.
+    (if (re-find #"@[A-Za-z0-9/_.-]*$" before)
       (vec (concat
-             (map (fn [id] {:label (str ":" (name id)) :kind 18 :detail "id (this document)"})
+             (map (fn [id] {:label (name id) :kind 18 :detail "id (this document)"})
                   (keys (:def-ranges idx)))
              (distinct
                (for [{:keys [index]} (all-docs workspace)
                      :when (not= (:basename index) (:basename idx))
                      id (keys (:def-ranges index))]
-                 {:label (str ":" (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"}))))
+                 {:label (str (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"}))))
       (mapv (fn [t] {:label t :kind 14 :detail "block tag"}) tags))))
+
+;; Reader tags a `{#name}` id could be confused with. A tagged literal as the
+;; first key of a map is a non-pattern (tags live in value position), so the
+;; `{#name}` shorthand always wins — but warn so the clash is never silent.
+(def ^:private reader-tags #{"inst" "uuid" "md"})
 
 (defn diagnostics [idx workspace]
   (let [dups (->> (:def-ranges idx)
@@ -401,6 +443,11 @@
                   (mapcat (fn [[id rs]]
                             (map (fn [r] {:range r :severity 1 :source "medl"
                                           :message (str "duplicate :id " id)}) rs))))
+        tag-clash (for [d (:defs idx)
+                        :when (and (:sugar? d) (contains? reader-tags (name (:id d))))]
+                    {:range (:range d) :severity 2 :source "medl"
+                     :message (str "`{#" (name (:id d)) "}` id shorthand shadows the reader tag #"
+                                   (name (:id d)) " — use `{:id :" (name (:id d)) "}` if a tagged literal was meant")})
         unresolved (for [r (:refs idx), t (:targets r)
                          :let [{:keys [status candidates]} (resolve-target idx workspace t)]
                          :when (not= :ok status)]
@@ -410,20 +457,24 @@
                                  :missing-doc (str "referenced document not in workspace: " t)
                                  :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
                                  (str "unresolved reference: " t))})]
-    (vec (concat dups unresolved))))
+    (vec (concat dups tag-clash unresolved))))
 
-(defn- target->src [t] (str ":" (if (namespace t) (str (namespace t) "/" (name t)) (name t))))
+(defn- target->name [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
 
-(defn- rebuild-ref [r id new-name base-of target-base]
-  (let [body (->> (:targets r)
-                  (map (fn [t]
-                         (let [tb (or (namespace t) base-of)]
-                           (if (and (= (keyword (name t)) id) (= tb target-base))
-                             (str ":" (if (namespace t) (str (namespace t) "/" new-name) new-name))
-                             (target->src t)))))
-                  (str/join " "))
-        disp (when-let [d (:display r)] (str "|" (if (keyword? d) d d)))]
-    (str "@[" body disp "]")))
+(defn- rebuild-ref
+  "Re-emit a reference in source form after a rename: a single target is the bare
+  `@name` (with a preserved `|display`), several targets the `[@a @b …]` group."
+  [r id new-name base-of target-base]
+  (let [names (->> (:targets r)
+                   (map (fn [t]
+                          (let [tb (or (namespace t) base-of)]
+                            (if (and (= (keyword (name t)) id) (= tb target-base))
+                              (if (namespace t) (str (namespace t) "/" new-name) new-name)
+                              (target->name t))))))
+        disp  (when-let [d (:display r)] (str "|" (if (keyword? d) d d)))]
+    (if (= 1 (count names))
+      (str "@" (first names) disp)
+      (str "[" (str/join " " (map #(str "@" %) names)) "]"))))
 
 (defn rename
   "WorkspaceEdit changes-map {uri [{:range :newText}]} renaming the symbol at pos."
@@ -432,8 +483,9 @@
     (->> (all-docs workspace)
          (keep (fn [{:keys [uri index]}]
                  (let [def-edits (when (= (:basename index) basename)
-                                   (map (fn [r] {:range r :newText (str ":" new-name)})
-                                        (get (:def-ranges index) id)))
+                                   (for [d (:defs index) :when (= (:id d) id)]
+                                     {:range (:range d)
+                                      :newText (if (:sugar? d) new-name (str ":" new-name))}))
                        ref-edits (for [r (:refs index)
                                        :when (some (fn [t]
                                                      (and (= (keyword (name t)) id)

@@ -21,17 +21,21 @@
   (is (= ["see " [:link {:href "u"} "here"] "."] (inlines "see [here](u)."))))
 
 (deftest references
-  (is (= [[:ref :id]] (inlines "@[:id]")))
-  (is (= [[:ref :file/id]] (inlines "@[:file/id]")))
-  (is (= [[:ref [:a :b :c]]] (inlines "@[:a :b :c]"))
-      "several space-separated targets become a vector")
-  (is (= [[:ref {:display "alias text"} :id]] (inlines "@[:id|alias text]"))
-      "a string after | is an alias")
-  (is (= [[:ref {:display :plural} :id]] (inlines "@[:id|:plural]"))
+  (is (= [[:ref :id]] (inlines "@id")))
+  (is (= [[:ref :file/id]] (inlines "@file/id")))
+  (is (= ["see " [:ref :intro] "."] (inlines "see @intro."))
+      "a trailing sentence period is prose, not part of the ref")
+  (is (= [[:ref [:a :b :c]]] (inlines "[@a @b @c]"))
+      "a bracket group of several targets becomes one multi-target ref")
+  (is (= [[:ref {:display "alias text"} :id]] (inlines "[@id|alias text]"))
+      "a spaced display lives in the bracket group")
+  (is (= [[:ref {:display "alias"} :id]] (inlines "@id|alias"))
+      "a single-word display can ride the bare form")
+  (is (= [[:ref {:display :plural} :id]] (inlines "@id|:plural"))
       "a keyword after | is a presentation hint")
-  (is (= [[:ref [:about :proposal]]] (inlines "@[:about :proposal]")))
-  (is (= [[:ref :id]] (inlines "@[id]"))
-      "a bare (un-prefixed) target is still accepted leniently"))
+  (is (= [[:ref [:about :proposal]]] (inlines "[@about @proposal]")))
+  (is (= ["email a@b.co"] (inlines "email a@b.co"))
+      "an `@` mid-word (an email) is not a reference"))
 
 (deftest eval-shorthand
   (is (= [[:eval '(inc 1)]] (inlines "!(inc 1)")))
@@ -73,13 +77,13 @@
            (p/parse "- plain"))))
   (testing "refs inside a task are parsed as inlines"
     (is (= [:doc {} [:ul [:task {:status :open} "see " [:ref :x]]]]
-           (p/parse "- [ ] see @[x]")))))
+           (p/parse "- [ ] see @x")))))
 
 (deftest inline-attribute-maps
   (testing "a {...} adjacent to an inline block attaches as its attributes"
     (is (= [[:b {:id :bold-text} "paragraph"]] (inlines "**paragraph** {:id :bold-text}")))
     (is (= [[:code {:lang :java} "code()"]] (inlines "`code()` {:lang :java}")))
-    (is (= ["x " [:ref {:class :nav} :a] " y"] (inlines "x @[:a] {:class :nav} y"))))
+    (is (= ["x " [:ref {:class :nav} :a] " y"] (inlines "x @a {:class :nav} y"))))
   (testing "the {...} is merged into an existing attribute map"
     (is (= [[:code {:lang :math :id :e} "e=mc^2"]] (inlines "$e=mc^2$ {:id :e}"))))
   (testing "a {...} not adjacent to a block stays literal text"
@@ -98,9 +102,25 @@
              [:code {:lang :java} "code()"] "."]
             [:p [:ref :a-par] " has " [:ref :bold-text]
              " and a java code block that is not referentiable."]]
-           (p/parse (str "This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.\n"
-                         "{:id :a-par}\n\n"
-                         "@[:a-par] has @[:bold-text] and a java code block that is not referentiable."))))))
+           (p/parse (str "This is a **paragraph** {#bold-text} and this is a `code()` {:lang :java}.\n"
+                         "{#a-par}\n\n"
+                         "@a-par has @bold-text and a java code block that is not referentiable."))))))
+
+(deftest id-shorthand
+  (testing "`{#id}` is shorthand for an `{:id …}` attribute map"
+    (is (= [:doc {} [:sec {:id :methods :title "Methods"} [:p "x"]]]
+           (p/parse "# Methods\n{#methods}\n\nx")))
+    (is (= [:doc {} [:sec {:id :m :class :lead :title "M"} [:p "y"]]]
+           (p/parse "# M\n{#m :class :lead}\n\ny"))
+        "keys after the id ride along in the same map"))
+  (testing "the `#{…}` set and reader discard `#_` are not id shorthand"
+    (is (= [:doc {} [:data {:tags #{:a :b}}]]
+           (p/parse "[:data {:tags #{:a :b}}]")))))
+
+(deftest references-in-attribute-values
+  (testing "the `@`/`[@…]` sigils compile inside EDN islands and attribute maps"
+    (is (= [:doc {} [:rel {:from [:ref :req-1] :to [:ref [:test-a :test-b]]}]]
+           (p/parse "[:rel {:from @req-1 :to [@test-a @test-b]}]")))))
 
 (deftest semicolon-comments
   (testing "`;;` at line start is a medl comment, dropped from the tree"

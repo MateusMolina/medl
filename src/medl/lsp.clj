@@ -60,7 +60,7 @@
    :foldingRangeProvider true
    :renameProvider true
    :documentLinkProvider {:resolveProvider false}
-   :completionProvider {:triggerCharacters ["[" "/" "|"]}})
+   :completionProvider {:triggerCharacters ["@" "/"]}})
 
 (defn process
   "Handle one incoming message against `state` ({:docs {uri {:text :index}}}).

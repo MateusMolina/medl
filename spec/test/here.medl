@@ -1,9 +1,9 @@
 
 
 # This is a Medl file
-{:id :lsp-spec}
+{#lsp-spec}
 
-@[proposal/block-shape|:plural] is *nice*.
+@proposal/block-shape|:plural is *nice*.
 
 [:figure
   {:id "fig1"}

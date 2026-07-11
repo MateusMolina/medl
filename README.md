@@ -2,13 +2,13 @@
 
 **Markdown you write in EDN.** medl is a markdown notation expressed in [EDN](https://github.com/edn-format/edn): write the Markdown you already know, drop to EDN exactly where Markdown runs out, and get a document that is *data* — every block referentiable, analyzable with plain Clojure, and renderable.
 
-One shape, no special cases: every block is `[tag attrs? & children]`. Any block takes an `:id`; `@[:id]` references it (and `@[:file/id]` references across documents). An unresolved reference is a lint error, not a plausible-looking invention.
+One shape, no special cases: every block is `[tag attrs? & children]`. Any block takes an `:id`; `@id` references it (and `@file/id` references across documents). An unresolved reference is a lint error, not a plausible-looking invention.
 
 ```medl
 ## Session tokens
 {:id :token-ttl}
 
-A token expires after **30 minutes**, referenced from @[:token-ttl] anywhere.
+A token expires after **30 minutes**, referenced from @token-ttl anywhere.
 ```
 
 There are two ways in, depending on whether you write Clojure.
@@ -42,7 +42,7 @@ A compiled medl document is plain EDN, so you can query it, assert on it, diff t
 
 ## Status
 
-See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability list. In short: the parser, analyzer, language server, `@[…]` references, tree-sitter grammar, and the `medl` CLI are shipped; the HTML render backend and the SCI eval pass are experimental; additional render backends and an LSP-integrated eval provider are planned.
+See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability list. In short: the parser, analyzer, language server, `@…` references, tree-sitter grammar, and the `medl` CLI are shipped; the HTML render backend and the SCI eval pass are experimental; additional render backends and an LSP-integrated eval provider are planned.
 
 ## Repository layout
 

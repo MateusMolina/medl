@@ -26,12 +26,12 @@
   (let [[_ outs] (lsp/process {:docs {}}
                               {:method "textDocument/didOpen"
                                :params {:textDocument {:uri "file:///d.md"
-                                                       :text "{:title \"D\"}\n\nbad @[:nope]."}}})]
+                                                       :text "{:title \"D\"}\n\nbad @nope."}}})]
     (is (= "textDocument/publishDiagnostics" (:method (first outs))))
     (is (seq (get-in (first outs) [:params :diagnostics])))))
 
 (deftest end-to-end-cross-document-definition
-  (testing "open the real specs and jump from a @[proposal/...] ref into proposal.md"
+  (testing "open the real specs and jump from a @proposal/... ref into proposal.md"
     (let [s (-> {:docs {}}
                 (open "file:///proposal.md" "spec/proposal.medl")
                 (open "file:///lsp.medl" "spec/lsp.medl"))
@@ -45,7 +45,7 @@
       (is (= "file:///proposal.md" (-> r :result first :uri))))))
 
 (deftest rooturi-scan-resolves-unopened-doc
-  (testing "a @[:proposal/...] ref resolves against the scanned root, target never opened"
+  (testing "a @proposal/... ref resolves against the scanned root, target never opened"
     (let [root (.toString (.toURI (java.io.File. "spec")))
           s0   (first (lsp/process {:docs {}}
                                    {:id 1 :method "initialize" :params {:rootUri root}}))

@@ -29,6 +29,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -46,6 +50,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -120,6 +128,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -137,6 +149,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -207,6 +223,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -224,6 +244,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -290,6 +314,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -307,6 +335,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -369,6 +401,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -386,6 +422,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -444,6 +484,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -461,6 +505,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -515,6 +563,10 @@
           "named": true
         },
         {
+          "type": "id_shorthand",
+          "named": true
+        },
+        {
           "type": "italic",
           "named": true
         },
@@ -532,6 +584,10 @@
         },
         {
           "type": "math_block",
+          "named": true
+        },
+        {
+          "type": "ref_group",
           "named": true
         },
         {
@@ -594,6 +650,10 @@
     "named": true
   },
   {
+    "type": "id_shorthand",
+    "named": true
+  },
+  {
     "type": "italic",
     "named": true
   },
@@ -611,6 +671,10 @@
   },
   {
     "type": "math_block",
+    "named": true
+  },
+  {
+    "type": "ref_group",
     "named": true
   },
   {
