@@ -24,7 +24,7 @@
     "heading": {
       "match": "^(#{1,6})\\s+(.*)$",
       "captures": {
-        "1": { "name": "punctuation.definition.heading.medl" },
+        "1": { "name": "markup.heading.medl entity.name.section.medl" },
         "2": { "name": "markup.heading.medl entity.name.section.medl" }
       }
     },
@@ -46,29 +46,24 @@
         { "name": "markup.inline.raw.string.medl", "match": "`[^`\\n]+`" },
         { "name": "markup.math.inline.medl string.other.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
         {
-          "name": "markup.link.reference.medl",
-          "match": "(\\[)(@[^\\]\\n]+)(\\])",
+          "comment": "[@a @b] ref group — the whole token, brackets and @ included, shares one colour",
+          "name": "markup.link.reference.medl entity.name.reference.medl",
+          "match": "(\\[)(@[^\\]\\n]+)(\\])"
+        },
+        {
+          "comment": "bare @name reference — the @ shares the name's colour; only |display differs",
+          "match": "(?<![A-Za-z0-9/._-])(@[A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(\\|[^\\s\\]]+)?",
           "captures": {
-            "1": { "name": "punctuation.definition.reference.medl" },
-            "2": { "name": "entity.name.reference.medl" },
-            "3": { "name": "punctuation.definition.reference.medl" }
+            "1": { "name": "markup.link.reference.medl entity.name.reference.medl" },
+            "2": { "name": "markup.italic.reference.display.medl" }
           }
         },
         {
-          "name": "markup.link.reference.medl",
-          "match": "(?<![A-Za-z0-9/._-])(@)([A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(\\|[^\\s\\]]+)?",
-          "captures": {
-            "1": { "name": "punctuation.definition.reference.medl" },
-            "2": { "name": "entity.name.reference.medl" },
-            "3": { "name": "markup.italic.reference.display.medl" }
-          }
-        },
-        {
+          "comment": "{#id} shorthand — the # shares the id's colour (the braces stay structural)",
           "name": "meta.id.shorthand.medl",
-          "match": "(\\{)(#)([A-Za-z][A-Za-z0-9._*+!?-]*)",
+          "match": "(\\{)(#[A-Za-z][A-Za-z0-9._*+!?-]*)",
           "captures": {
-            "2": { "name": "punctuation.definition.id.medl" },
-            "3": { "name": "entity.name.tag.id.medl" }
+            "2": { "name": "entity.name.tag.id.medl" }
           }
         },
         {

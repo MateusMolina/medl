@@ -77,6 +77,35 @@
     (is (some #(re-find #"missing" (:message %)) ds))
     (is (not (some #(re-find #":a" (:message %)) ds)))))
 
+(deftest references-in-attribute-values
+  (testing "a `@`/`[@…]` ref inside an attribute map is indexed, navigable, completable"
+    (let [s (str "{:title \"D\"}\n"                 ; 0
+                 "\n"                                ; 1
+                 "# Alpha\n"                         ; 2
+                 "{#a}\n"                            ; 3
+                 "\n"                                ; 4
+                 "[:rel {:from @a :to @b}]\n"        ; 5  literal-block attr map
+                 "\n"                                ; 6
+                 "# Beta\n"                          ; 7
+                 "{:author @a}\n"                    ; 8  heading attr map
+                 "\n"                                ; 9
+                 "para {:author @b}\n"               ; 10 inline attr map
+                 "\n"                                ; 11
+                 "# B2\n"                            ; 12
+                 "{#b}\n")                           ; 13
+          i   (a/index "file:///r.md" s)
+          ws* {"r" [{:uri "file:///r.md" :index i}]}]
+      (is (= [[:a] [:b] [:a] [:b]] (map :targets (:refs i)))
+          "refs in literal-block, heading, and inline attribute maps are all indexed")
+      (is (= [3] (map #(get-in % [:range :start :line])
+                      (a/definition i ws* {:line 5 :character 14})))
+          "goto resolves from a ref inside the [:rel …] attribute map")
+      (is (some #(= "a" (:label %)) (a/completion i ws* {:line 5 :character 14}))
+          "completion fires with the cursor on a ref inside the attribute map")
+      (is (= #{5 8} (set (map #(get-in % [:range :start :line])
+                              (a/references i ws* {:line 3 :character 2}))))
+          "find-references sees the attribute-map refs to :a"))))
+
 (deftest id-shorthand-tag-clash-warns
   (testing "a `{#inst}` id (colliding with the #inst reader tag) warns, not silently"
     (let [i  (a/index "file:///t.md" "{:title \"T\"}\n\n# H\n{#inst}\n")
