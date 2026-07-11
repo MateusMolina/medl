@@ -159,9 +159,10 @@
 
             :else (do (.append sb c) (recur (inc i) false))))))))
 
-(defn- desugar
+(defn desugar
   "Expand medl source sugar — the reference sigils and the `{#id}` id shorthand —
-  into plain EDN before reading."
+  into plain EDN before reading. Public so the analyzer can validate an attribute
+  map the same way the reader does."
   [s]
   (-> s sugar-refs sugar-ids))
 
@@ -406,13 +407,23 @@
         [{:heading {:level (count hashes) :title (str/trim title) :attrs attrs}} j])
 
       (str/starts-with? lt "```")
-      (let [lang (str/trim (subs lt 3))
-            end  (loop [k (inc i)]
-                   (if (str/starts-with? (str/triml (nth lines k)) "```") k (recur (inc k))))
-            body (str/join "\n" (subvec lines (inc i) end))]
-        ;; an untagged fence has no language — omit :lang rather than emit the
-        ;; empty keyword `:`, which is not readable EDN
-        [(if (str/blank? lang) [:code-block body] [:code-block {:lang (keyword lang)} body])
+      ;; the info line is `lang`, optionally followed by an attribute map:
+      ;; ```lang {:id :x} / ```lang {#x} / ```{#x} / ```lang / ```
+      (let [info  (str/trim (subs lt 3))
+            brace (str/index-of info "{")
+            lang  (str/trim (if brace (subs info 0 brace) info))
+            attrs (when brace
+                    (let [m (try (edn/read-string (desugar (subs info brace))) (catch Exception _ nil))]
+                      (when (map? m) m)))
+            end   (loop [k (inc i)]
+                    (if (str/starts-with? (str/triml (nth lines k)) "```") k (recur (inc k))))
+            body  (str/join "\n" (subvec lines (inc i) end))
+            ;; an untagged fence has no language — omit :lang rather than emit the
+            ;; empty keyword `:`, which is not readable EDN
+            amap  (cond-> {}
+                    (not (str/blank? lang)) (assoc :lang (keyword lang))
+                    attrs                   (merge attrs))]
+        [(if (empty? amap) [:code-block body] [:code-block amap body])
          (inc end)])
 
       (str/starts-with? lt "$$")

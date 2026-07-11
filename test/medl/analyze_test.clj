@@ -106,6 +106,22 @@
                               (a/references i ws* {:line 3 :character 2}))))
           "find-references sees the attribute-map refs to :a"))))
 
+(deftest malformed-attribute-map-warns
+  (testing "a `{…}` that looks like an attribute map but is not valid EDN warns"
+    (let [;; :title gets two values (a string AND a @ref) — invalid EDN
+          i  (a/index "file:///m.md" "```mermaid\nx\n```\n{#fig :title \"by \" @cite/w}")
+          ws {"m" [{:uri "file:///m.md" :index i}]}
+          ds (a/diagnostics i ws)]
+      (is (some #(and (= 2 (:severity %)) (re-find #"malformed attribute map" (:message %))) ds))))
+  (testing "the vector-wrapped fix reads as EDN and does not warn"
+    (let [i  (a/index "file:///m.md" "```mermaid\nx\n```\n{#fig :title [\"by \" @cite/w]}")
+          ws {"m" [{:uri "file:///m.md" :index i}]}]
+      (is (not (some #(re-find #"malformed attribute map" (:message %)) (a/diagnostics i ws))))))
+  (testing "prose braces with no keyword key are not flagged"
+    (let [i  (a/index "file:///m.md" "the set\n{a, b, c}\nis finite")
+          ws {"m" [{:uri "file:///m.md" :index i}]}]
+      (is (not (some #(re-find #"malformed attribute map" (:message %)) (a/diagnostics i ws)))))))
+
 (deftest id-shorthand-tag-clash-warns
   (testing "a `{#inst}` id (colliding with the #inst reader tag) warns, not silently"
     (let [i  (a/index "file:///t.md" "{:title \"T\"}\n\n# H\n{#inst}\n")

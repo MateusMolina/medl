@@ -122,6 +122,24 @@
     (is (= [:doc {} [:rel {:from [:ref :req-1] :to [:ref [:test-a :test-b]]}]]
            (p/parse "[:rel {:from @req-1 :to [@test-a @test-b]}]")))))
 
+(deftest code-block-attributes
+  (testing "an attribute map on the fence info line attaches to the :code-block"
+    (is (= [:doc {} [:code-block {:lang :clojure :id :x} "(foo)"]]
+           (p/parse "```clojure {#x}\n(foo)\n```")))
+    (is (= [:doc {} [:code-block {:lang :clojure :id :x} "(foo)"]]
+           (p/parse "```clojure {:id :x}\n(foo)\n```")))
+    (is (= [:doc {} [:code-block {:id :x} "(foo)"]]
+           (p/parse "```{#x}\n(foo)\n```"))
+        "a fence with attributes but no language"))
+  (testing "an attribute map on the line after a fence also attaches (adjacency)"
+    (is (= [:doc {} [:code-block {:lang :clojure :id :x :caption "c"} "(foo)"]]
+           (p/parse "```clojure\n(foo)\n```\n{#x :caption \"c\"}"))))
+  (testing "a plain fence is unchanged"
+    (is (= [:doc {} [:code-block {:lang :clojure} "(foo)"]]
+           (p/parse "```clojure\n(foo)\n```")))
+    (is (= [:doc {} [:code-block "(foo)"]]
+           (p/parse "```\n(foo)\n```")))))
+
 (deftest semicolon-comments
   (testing "`;;` at line start is a medl comment, dropped from the tree"
     (is (= [:doc {} [:p "before"] [:p "after"]]

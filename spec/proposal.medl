@@ -89,7 +89,7 @@ Tables mirror the HTML model: `[:table [:thead [:tr [:th ...] ...]] [:tbody [:tr
 
 ## Code and math
 
-Two markdown notations produce code: an inline `` `...` `` span is a `[:code "..."]` block, and a triple-backtick fence tagged with a language is a `[:code-block {:lang :lang} "..."]` whose body is a single string. `:lang` is a keyword (not a free-form string) so it stays referentiable:
+Two markdown notations produce code: an inline `` `...` `` span is a `[:code "..."]` block, and a triple-backtick fence tagged with a language is a `[:code-block {:lang :lang} "..."]` whose body is a single string. `:lang` is a keyword (not a free-form string) so it stays referentiable. Since a `:code-block` is an ordinary block, it takes an attribute map like any other — either on the line after the closing fence, or on the opening fence line right after the language (a fence opened with `clojure {#greet}` compiles to `[:code-block {:lang :clojure :id :greet} ...]`):
 
 ```clojure
 (defn greet [name]

@@ -149,30 +149,49 @@
 ;; not live medl, so ids/refs inside it must be ignored (disc002 issue 1).
 (def ^:private code-island-re #"^\[:code(-block)?(\s|\]|$)")
 
+;; A whole-line `{…}` that looks like an intended attribute map (a `:keyword`
+;; key or the `{#id}` shorthand), so a malformed one can be flagged rather than
+;; silently demoted to prose — the trap that bit a `:title "x" @ref` (two values
+;; for one key). A brace form with no keyword (e.g. a prose `{a, b}`) is ignored.
+(def ^:private attr-map-attempt-re #"^\{\s*(?:#[A-Za-z]|:)")
+
+(defn- bad-attr-map
+  "When line `l` is a single-line `{…}` attribute-map attempt that does NOT read
+  as a map, return its {:range :message}; else nil."
+  [l i]
+  (let [tl (str/triml l)]
+    (when (and (str/ends-with? tl "}") (re-find attr-map-attempt-re tl)
+               (not (try (map? (edn/read-string (p/desugar tl))) (catch Exception _ false))))
+      (let [start (- (count l) (count tl))]
+        {:range {:start {:line i :character start}
+                 :end   {:line i :character (count l)}}
+         :severity 2 :source "medl"
+         :message "malformed attribute map — not read as EDN (a map key takes a single value; wrap mixed content like a string + a @ref in a vector)"}))))
+
 (defn- scan [src]
   (let [lines (vec (str/split-lines src))
         n     (count lines)]
-    (loop [i 0, refs [], defs [], headings []]
+    (loop [i 0, refs [], defs [], headings [], bad []]
       (if (>= i n)
-        {:lines lines :refs refs :defs defs :headings headings}
+        {:lines lines :refs refs :defs defs :headings headings :bad-attrs bad}
         (let [l  (nth lines i)
               tl (str/triml l)]
           (cond
             ;; fenced code block — skip to the closing ```
             (str/starts-with? tl "```")
-            (recur (scan-to lines n (inc i) "```") refs defs headings)
+            (recur (scan-to lines n (inc i) "```") refs defs headings bad)
 
             ;; `$$ … $$` display math — skip the block (single- or multi-line)
             (str/starts-with? tl "$$")
             (recur (if (str/index-of (subs tl 2) "$$")
                      (inc i)                              ; closes on the same line
                      (scan-to lines n (inc i) "$$"))
-                   refs defs headings)
+                   refs defs headings bad)
 
             ;; [:code-block …] / [:code …] EDN island — skip its body so example
             ;; ids/refs in code are not indexed as real definitions/references
             (re-find code-island-re tl)
-            (recur (or (edn-island-end lines n i) (inc i)) refs defs headings)
+            (recur (or (edn-island-end lines n i) (inc i)) refs defs headings bad)
 
             :else
             (let [hm  (re-matches heading-re l)
@@ -183,7 +202,8 @@
                      (into defs (line-defs ml rng))
                      (if hm
                        (conj headings {:level (count (nth hm 1)) :title (str/trim (nth hm 2)) :line i})
-                       headings)))))))))
+                       headings)
+                     (if-let [b (bad-attr-map l i)] (conj bad b) bad)))))))))
 
 (defn- tree-defs
   "Map id -> {:tag .. :label ..} drawn from the compiled tree."
@@ -208,12 +228,12 @@
 (defn index
   "Compile a full analysis index for one document."
   [uri src]
-  (let [{:keys [lines refs defs headings]} (scan src)
+  (let [{:keys [lines refs defs headings bad-attrs]} (scan src)
         tree  (try (p/parse src) (catch Exception _ nil))
         tinfo (if tree (tree-defs tree) {})
         title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
-     :lines lines :refs refs :headings headings :defs defs
+     :lines lines :refs refs :headings headings :defs defs :bad-attrs bad-attrs
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
      :tree-info tinfo :doc-title title}))
 
@@ -457,7 +477,7 @@
                                  :missing-doc (str "referenced document not in workspace: " t)
                                  :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
                                  (str "unresolved reference: " t))})]
-    (vec (concat dups tag-clash unresolved))))
+    (vec (concat dups tag-clash (:bad-attrs idx) unresolved))))
 
 (defn- target->name [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
 

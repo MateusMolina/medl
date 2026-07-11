@@ -29,11 +29,12 @@
       }
     },
     "fenced-code": {
-      "begin": "^\\s*(`{3,})\\s*([A-Za-z0-9_-]+)?\\s*$",
+      "begin": "^\\s*(`{3,})[ \\t]*([A-Za-z0-9_-]+)?[ \\t]*(\\{.*\\})?[ \\t]*$",
       "end": "^\\s*`{3,}\\s*$",
       "beginCaptures": {
         "1": { "name": "punctuation.definition.markup.medl" },
-        "2": { "name": "fenced_code.block.language.medl entity.name.type.medl" }
+        "2": { "name": "fenced_code.block.language.medl entity.name.type.medl" },
+        "3": { "name": "meta.attribute-map.medl" }
       },
       "endCaptures": {
         "0": { "name": "punctuation.definition.markup.medl" }
