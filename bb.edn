@@ -9,9 +9,10 @@
                           'medl.parser-test 'medl.eval-test
                           'medl.analyze-test 'medl.lsp-test
                           'medl.query-test 'medl.transform-test
-                          'medl.view-test 'medl.render-test)
+                          'medl.view-test 'medl.render-test 'medl.handlers-test)
                  (let [nss '[medl.parser-test medl.eval-test medl.analyze-test medl.lsp-test
-                             medl.query-test medl.transform-test medl.view-test medl.render-test]
+                             medl.query-test medl.transform-test medl.view-test medl.render-test
+                             medl.handlers-test]
                        r (mapv t/run-tests nss)]
                    (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
   lsp

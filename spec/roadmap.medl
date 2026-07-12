@@ -15,6 +15,7 @@ This document is the **single source of truth** for what medl can do today and w
 | tree-sitter grammar + queries                | `:experimental` | community/best-effort highlight+fold for non-LSP editors (Neovim, Helix, Zed, Emacs); the LSP emits no semantic tokens, so this is the only syntax highlighting outside VS Code |
 | `medl` CLI (`render`, `parse`)               | `:shipped`      | `--to` format dispatch; only the html backend registered so far       |
 | HTML render backend (`medl.render`)          | `:experimental` | self-contained HTML; MathJax; rough edges — see @render/html        |
+| Content handlers (`medl.handlers`)           | `:experimental` | pluggable code-block handlers via the `:result` pattern; mermaid ships; see @render/handlers |
 | Sandboxed eval pass (`medl.eval`, SCI)       | `:experimental` | a library pass over the tree; host supplies the context               |
 | LSP-integrated eval provider                 | `:planned`      | opt-in `!(…)` splice via codeLens/inlay, off the core server          |
 | Additional render backends (pdf, …)          | `:planned`      | register in `medl.cli/renderers`; see @render/backends             |

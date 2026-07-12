@@ -25,6 +25,19 @@ A backend takes a compiled tree (the shape @proposal emits) and returns a string
 
 `medl.render` is the reference backend: it folds the tree into a single self-contained HTML file — numbered sections, `@…` references resolved to in-page anchors, tables, figures, tasks, and MathJax-typeset math. It is deliberately dependency-light and doubles as the proof that a medl tree carries enough structure to render itself. It is **experimental**; see the roadmap for its status.
 
+# Content handlers
+{#handlers}
+
+A **content handler** turns a fenced code block in a *handled language* into rendered output, reusing the [@proposal/eval|`:eval` `:result` pattern]: a handled block with no `:id` is replaced by its result; with an `:id` the source is kept and a `[:result {:for id} …]` sibling is spliced beside it. Unlike `:eval` a handler is a **pure tree→tree transform** (no sandbox, no host context), so it runs in every host — `bb medl render` included — as the pass `medl.handlers/apply-handlers`.
+
+Handlers are **pluggable** and open for extension: register a language with a `defmethod` on `medl.handlers/handle`, returning a neutral `[:diagram {:kind …} source]` block that each backend renders its own way. A few ship by default; **mermaid** is one — the HTML backend emits a `<pre class="mermaid">` container and loads the mermaid runtime from a CDN, the same approach it uses for MathJax.
+
+```clojure
+(require '[medl.query :as q])
+(defmethod medl.handlers/handle :plantuml [block]
+  [:diagram {:kind :plantuml} (apply str (q/children block))])
+```
+
 # Code highlighting
 {#highlighting}
 

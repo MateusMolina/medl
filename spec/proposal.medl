@@ -95,10 +95,10 @@ Written as literal EDN, the same quote with its attribution is:
 
 ## Figure
 
-`[:figure {:src "path" :alt "..."} & caption]` — caption children are inline. Figures should always carry an `:id` so they can be referred to from prose, as in @pipeline:
+`[:figure {:src "path" :alt "..."} & caption]` — caption children are inline. Figures should always carry an `:id` so they can be referred to from prose, as in @logo:
 
-[:figure {:id :pipeline :src "img/pipeline.svg" :alt "the medl compiler pipeline"}
- "Figure 1. A " [:code ".medl"] " source compiles to the EDN tree saved as " [:code "proposal.clj"] "."]
+[:figure {:id :logo :src "logo.svg" :alt "the medl wordmark"}
+ "Figure 1. The medl wordmark."]
 
 ## Code and math
 
@@ -109,11 +109,23 @@ Two markdown notations produce code: an inline `` `...` `` span is a `[:code "..
   (str "hello, " name))
 ```
 
+A code block in a **handled language** is rendered at compile time by a pluggable content handler (see @render/handlers), reusing the same `:result` pattern from @eval: with an `:id` its source is kept and the rendered result is spliced beside it. **mermaid** ships as a default, so the medl compiler pipeline is a live diagram — not a checked-in image — referentiable as @pipeline:
+
+```mermaid
+flowchart LR
+  src[".medl source"] --> parser["medl.parser"]
+  parser --> tree["EDN tree"]
+  tree --> backend["render backend"]
+  backend --> out["HTML / PDF / …"]
+```
+{#pipeline}
+
 Math is just code with a `:lang :math` attribute: an inline `$...$` span compiles to `[:code {:lang :math} "..."]` and a `$$...$$` block to `[:code-block {:lang :math} "..."]`. So a block has arity $n \geq 1$, and the maximum section depth of a document is:
 
 $$ d_{\max} = \max_{s} \operatorname{depth}(s) $$
 
 ## Eval
+{#eval}
 
 `[:eval (f & args)]` — its only child is an EDN list, handed unevaluated to an upstream component that understands EDN. The inline shorthand `!(...)` writes one in prose; see the computed value under @inlines.
 
@@ -235,4 +247,4 @@ A reference — the `@` shorthand or a literal `[:ref ...]` — may appear **any
 # Dogfooding
 {#dogfooding}
 
-This proposal is itself a medl document, and it deliberately *uses* every block it defines — the reference table under @inlines, the figure @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN — and that every `:ref` resolves — is the acceptance test for any change to the syntax: if [@motivation @proposal] stop resolving, the change is rejected.
+This proposal is itself a medl document, and it deliberately *uses* every block it defines — the reference table under @inlines, the figure @logo, the pipeline diagram @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN — and that every `:ref` resolves — is the acceptance test for any change to the syntax: if [@motivation @proposal] stop resolving, the change is rejected.

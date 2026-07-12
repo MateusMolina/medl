@@ -15,7 +15,8 @@
   (:require [clojure.string :as str]
             [clojure.edn :as edn]
             [clojure.walk :as walk]
-            [medl.eval :as ev]))
+            [medl.eval :as ev]
+            [medl.handlers :as h]))
 
 ;; ---------------------------------------------------------------------------
 ;; escaping + small helpers
@@ -194,6 +195,13 @@
 (defblock :th      [ctx level] (str "<th>" (emit-seq ctx level kids) "</th>"))
 (defblock :td      [ctx level] (str "<td>" (emit-seq ctx level kids) "</td>"))
 (defblock :caption [ctx level] (str "<caption>" (emit-seq ctx level kids) "</caption>"))
+;; a content handler's output (see medl.handlers). :mermaid renders client-side,
+;; the same CDN approach as MathJax; an unknown kind falls back to showing source.
+(defblock :diagram [_ _]
+  (let [body (apply str kids)]
+    (if (= :mermaid (:kind attrs))
+      (str "<pre class=\"mermaid\"" id ">" (esc body) "</pre>")
+      (str "<pre" id "><code>" (esc body) "</code></pre>"))))
 ;; a cell eval's spliced value — render whatever it holds
 (defblock :result  [ctx level] (emit-seq ctx level kids))
 ;; a surviving :eval is a not-yet-run cell (or eval? was false): show its source
@@ -251,6 +259,14 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
 @media(max-width:640px){.medl{padding:2.2rem 1.1rem 5rem}h1{font-size:1.9rem}}
 ")
 
+(def ^:private mermaid-script
+  ;; loaded only when the page contains a mermaid diagram — the same
+  ;; CDN-script approach as MathJax above
+  (str "<script type=\"module\">"
+       "import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';"
+       "mermaid.initialize({startOnLoad:true});"
+       "</script>\n"))
+
 (defn- page [title body]
   (str "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n"
        "<meta charset=\"UTF-8\">\n"
@@ -260,6 +276,7 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
        "<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap\" rel=\"stylesheet\">\n"
        "<script>window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']],displayMath:[['\\\\[','\\\\]']]}};</script>\n"
        "<script async src=\"https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js\"></script>\n"
+       (when (str/includes? body "class=\"mermaid\"") mermaid-script)
        "<style>" css "</style>\n</head>\n<body>\n"
        "<article class=\"medl\">" body "</article>\n"
        "</body>\n</html>\n"))
@@ -268,9 +285,11 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
   "Render a compiled medl tree to a standalone HTML string."
   ([tree] (render tree {}))
   ([tree {:keys [eval?] :or {eval? true}}]
-   ;; evaluate against a doc-aware context, so an in-document :eval cell can
-   ;; query the document (bound as `doc`) and splice a generated table
+   ;; evaluate against a doc-aware context (so an in-document :eval cell can query
+   ;; the document), then run the pluggable content handlers (medl.handlers) that
+   ;; turn ```mermaid and friends into rendered diagrams via the :result pattern
    (let [tree   (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
+         tree   (h/apply-handlers tree)
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
          ctx    {:labels labels}
