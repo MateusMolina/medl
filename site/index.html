@@ -65,10 +65,10 @@ referenced from <span class="md-ref">@token-ttl</span> anywhere.
   <!-- ── the progression ─────────────────────────────────── -->
   <section id="start" class="ramp">
     <h2 class="section-title">One document, Markdown to data</h2>
-    <p class="section-lede">medl isn't two products — it's one file that gains one
-      capability at a time. Don't write Clojure? Ride the first half: naming,
-      references, custom blocks, an HTML render. Do write it? Keep walking — the same
-      document is EDN you can query and gate CI on. Everything below needs only
+    <p class="section-lede">medl is one file that gains a capability at a time, not two
+      separate tools. If you don't write Clojure, the first half is enough: naming,
+      references, custom blocks, an HTML render. If you do, the same document is EDN
+      you can query and gate CI on. Everything below needs only
       <a href="https://babashka.org" target="_blank" rel="noopener"><code>bb</code></a> on your PATH.</p>
 
     <ol class="ramp-steps">
@@ -77,8 +77,8 @@ referenced from <span class="md-ref">@token-ttl</span> anywhere.
           <span class="step-tag">01 · plain markdown</span>
           <h3>Start with the Markdown you know</h3>
           <p>medl is a superset of CommonMark. Here two paragraphs name one concept two
-             ways — <em>session token</em>, <em>auth token</em> — and nothing says they're
-             the same. The everyday drift of a prose spec.</p>
+             ways (<em>session token</em>, <em>auth token</em>) and nothing says they're
+             the same, which is how a prose spec drifts.</p>
         </div>
         <div class="win">
           <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
@@ -144,7 +144,7 @@ On logout the <span class="md-ref">@session-token</span> is revoked.</code></pre
       <li class="ramp-step">
         <div class="ramp-copy">
           <span class="step-tag">05 · the document queries itself</span>
-          <h3>Tables generated, never hand-maintained</h3>
+          <h3>Tables generated on every render</h3>
           <p>An <code>!(…)</code> / <code>:eval</code> cell runs the query and view libraries
              against the document (bound as <code>doc</code>) and splices the result — here a
              requirements table, regenerated on every render.</p>

@@ -1,46 +1,46 @@
 {:title "medl — initial syntax proposal"}
 
-This document proposes the initial syntax for **medl**, a markdown notation expressed in [EDN](https://github.com/edn-format/edn). It is itself written in medl, so the file you are reading is its own worked example (see @dogfooding) — every block described below is also *used* below.
+This document proposes the initial syntax for **medl**, a markdown notation expressed in [EDN](https://github.com/edn-format/edn). It is itself written in medl, so the file you are reading is its own worked example (see @dogfooding): every block described below is also *used* below.
 
 # Motivation
 {#motivation}
 
-medl exists to make **markdown that is also data**. You write the markdown you already know and drop to EDN exactly where markdown runs out; because the compiled document is plain EDN, every block is referentiable, analyzable with plain Clojure, and renderable. It targets technical writing, where a document's concepts must stay consistent and traceable as they are cited, renamed, and checked across revisions.
+medl exists to make **markdown that is also data**. You write the markdown you already know and drop to EDN exactly where markdown runs out; because the compiled document is plain EDN, every block is referentiable, analyzable with plain Clojure, and renderable. It targets technical writing, where a document's concepts must stay consistent and traceable as they are cited and renamed across revisions.
 
-It rests on three principles — easy referentiability, consistent blocks, and write-EDN-anywhere — elaborated next.
+It rests on three principles, defined next.
 
 # Principles
 {#principles}
 
 medl honors the three principles from @motivation:
 
-- **easy referentiability** — every block accepts an `:id` (written `{:id :x}`, or the `{#x}` shorthand) and can be linked with `[:ref ...]` or the `@id` shorthand.
-- **consistent blocks** — every block has the shape `[tag attrs? & children]`, no special cases.
-- **write EDN anywhere** — a medl document is plain EDN, so any block may be written literally in prose; forms like `[:b ...]` or `{:id ...}` are read as-is.
+- **easy referentiability**: every block accepts an `:id` (written `{:id :x}`, or the `{#x}` shorthand) and can be linked with `[:ref ...]` or the `@id` shorthand.
+- **consistent blocks**: every block has the shape `[tag attrs? & children]`, no special cases.
+- **write EDN anywhere**: a medl document is plain EDN, so any block may be written literally in prose; forms like `[:b ...]` or `{:id ...}` are read as-is.
 
 # Document
 {#document}
 
-A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`) — the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename — `proposal.medl` is the doc `:proposal` — so `:id` is never set on `:doc` itself. The source `.medl` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
+A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`); the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename (so `proposal.medl` is the doc `:proposal`), which is why `:id` is never set on `:doc` itself. The source `.medl` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
 
 # Block shape
 {#block-shape}
 
-Every block is a vector. The first item is a keyword tag. The second item, if a map, is the attribute map. All remaining items are children — either strings (text) or nested blocks.
+Every block is a vector. The first item is a keyword tag. The second item, if a map, is the attribute map. All remaining items are children: either strings (text) or nested blocks.
 
 > [tag {attr-key attr-val ...}? & children]
 {#shape-grammar}
 
-Two attributes are reserved on every block: `:id` (a keyword scoped to the current document) and `:class` (a keyword, or vector of keywords, for classifying the block). Any other attribute — `:author`, `:revised`, `:tags` — is carried into the compiled block unchanged. A block that sets both reserved attributes is written `[:p {:id :intro :class :lead} ...]`.
+Two attributes are reserved on every block: `:id` (a keyword scoped to the current document) and `:class` (a keyword, or vector of keywords, for classifying the block). Any other attribute (`:author`, `:revised`, `:tags`) is carried into the compiled block unchanged. A block that sets both reserved attributes is written `[:p {:id :intro :class :lead} ...]`.
 
 # Blocks
 {#blocks}
 
-The blocks in this section are not merely described — each one is exercised as live content somewhere in this document, so compiling the spec is itself a test of every block kind.
+Each block in this section is exercised as live content somewhere in this document, so compiling the spec is itself a test of every block kind.
 
 ## Sections
 
-Headings in the markdown source open `:sec` blocks in the compiled tree. Heading level controls nesting depth — `# T` opens a top-level section, `## T` nests one level deeper, and so on. Each compiled `:sec` carries its heading text as a required `:title` attribute; an `:id` (or any other attribute) is attached by writing an EDN map adjacent to the heading. So a heading and its map:
+Headings in the markdown source open `:sec` blocks in the compiled tree. Heading level controls nesting depth: `# T` opens a top-level section, `## T` nests one level deeper, and so on. Each compiled `:sec` carries its heading text as a required `:title` attribute; an `:id` (or any other attribute) is attached by writing an EDN map adjacent to the heading. So a heading and its map:
 
 ```edn
 ## Methods
@@ -56,7 +56,7 @@ compiles to:
 
 ## Paragraph
 
-`[:p & inlines]` — strings and inline blocks interleaved. Paragraphs are separated by a blank line, LaTeX-style: a single line break continues the current paragraph (joined as a space), and a blank line starts the next. Whitespace inside a string is kept verbatim. Every paragraph in this document, this one included, is a `:p`.
+`[:p & inlines]`: strings and inline blocks interleaved. Paragraphs are separated by a blank line, LaTeX-style: a single line break continues the current paragraph (joined as a space), and a blank line starts the next. Whitespace inside a string is kept verbatim. Every paragraph in this document, this one included, is a `:p`.
 
 ## Lists
 
@@ -81,7 +81,7 @@ Tables mirror the HTML model: `[:table [:thead [:tr [:th ...] ...]] [:tbody [:tr
 
 ## Quote
 
-`[:quote & blocks]` is a blockquote; attribution goes in a trailing `[:cite "..."]` child. The markdown shorthand is a `>`-prefixed line, as in CommonMark — every consecutive `>` line is joined into one `:quote`, its inline markup parsed as usual:
+`[:quote & blocks]` is a blockquote; attribution goes in a trailing `[:cite "..."]` child. The markdown shorthand is a `>`-prefixed line, as in CommonMark; every consecutive `>` line is joined into one `:quote`, its inline markup parsed as usual:
 
 ```medl
 > Simplicity is prerequisite for reliability.
@@ -95,21 +95,21 @@ Written as literal EDN, the same quote with its attribution is:
 
 ## Figure
 
-`[:figure {:src "path" :alt "..."} & caption]` — caption children are inline. Figures should always carry an `:id` so they can be referred to from prose, as in @logo:
+`[:figure {:src "path" :alt "..."} & caption]`: caption children are inline. Figures should always carry an `:id` so they can be referred to from prose, as in @logo:
 
 [:figure {:id :logo :src "logo.svg" :alt "the medl wordmark"}
  "Figure 1. The medl wordmark."]
 
 ## Code and math
 
-Two markdown notations produce code: an inline `` `...` `` span is a `[:code "..."]` block, and a triple-backtick fence tagged with a language is a `[:code-block {:lang :lang} "..."]` whose body is a single string. `:lang` is a keyword (not a free-form string) so it stays referentiable. Since a `:code-block` is an ordinary block, it takes an attribute map like any other — either on the line after the closing fence, or on the opening fence line right after the language (a fence opened with `clojure {#greet}` compiles to `[:code-block {:lang :clojure :id :greet} ...]`):
+Two markdown notations produce code: an inline `` `...` `` span is a `[:code "..."]` block, and a triple-backtick fence tagged with a language is a `[:code-block {:lang :lang} "..."]` whose body is a single string. `:lang` is a keyword (not a free-form string) so it stays referentiable. Since a `:code-block` is an ordinary block, it takes an attribute map like any other: either on the line after the closing fence, or on the opening fence line right after the language (a fence opened with `clojure {#greet}` compiles to `[:code-block {:lang :clojure :id :greet} ...]`):
 
 ```clojure
 (defn greet [name]
   (str "hello, " name))
 ```
 
-A code block in a **handled language** is rendered at compile time by a pluggable content handler (see @render/handlers), reusing the same `:result` pattern from @eval: with an `:id` its source is kept and the rendered result is spliced beside it. **mermaid** ships as a default, so the medl compiler pipeline is a live diagram — not a checked-in image — referentiable as @pipeline:
+A code block in a **handled language** is rendered at compile time by a pluggable content handler (see @render/handlers), reusing the same `:result` pattern from @eval: with an `:id` its source is kept and the rendered result is spliced beside it. **mermaid** ships as a default, so the medl compiler pipeline below is a live diagram, referentiable as @pipeline:
 
 ```mermaid
 flowchart LR
@@ -127,14 +127,14 @@ $$ d_{\max} = \max_{s} \operatorname{depth}(s) $$
 ## Eval
 {#eval}
 
-`[:eval (f & args)]` — its only child is an EDN list, handed unevaluated to an upstream component that understands EDN. The inline shorthand `!(...)` writes one in prose; see the computed value under @inlines.
+`[:eval (f & args)]`: its only child is an EDN list, handed unevaluated to an upstream component that understands EDN. The inline shorthand `!(...)` writes one in prose; see the computed value under @inlines.
 
 medl never evaluates; it only records the author's intent in the shape, and an upstream host (renderer or REPL) decides what to run. The `:id` selects between two splice semantics:
 
-- **replace** — a bare `!(...)` or `:eval` *without* an `:id` is substituted by its value; the source does not survive in the tree.
-- **cell** — `[:eval {:id :x} (expr)]` keeps its source and the host splices a sibling `[:result {:eval :x} value]` next to it, à la a notebook cell. The result is regenerated and cached, never hand-edited.
+- **replace**: a bare `!(...)` or `:eval` *without* an `:id` is substituted by its value; the source does not survive in the tree.
+- **cell**: `[:eval {:id :x} (expr)]` keeps its source and the host splices a sibling `[:result {:eval :x} value]` next to it, à la a notebook cell. The result is regenerated and cached on each run.
 
-So no id means replace, an id means cell — the same referentiability principle that names every other block.
+So no id means replace, an id means cell: the same referentiability principle that names every other block.
 
 ## Task
 {#task-block}
@@ -165,16 +165,16 @@ This sentence exercises them all as live content: **bold**, *italic*, ~~struck t
 # EDN in prose
 {#edn-in-prose}
 
-EDN forms written directly in prose are read in place, so any block can be authored as a literal vector — the third principle at work. Two rules govern how prose is read:
+EDN forms written directly in prose are read in place, so any block can be authored as a literal vector, the third principle at work. Two rules govern how prose is read:
 
-1. a balanced `[...]` whose first item is a keyword is read as a block and kept in place (e.g. `[:b "emphatic"]`); multi-line forms — like the table and figure above — are fine
-2. a balanced `{...}` adjacent to a block is read as an attribute map and attached to that block (e.g. `{:id :intro :author "ada"}` after a heading). A map is **always** an attribute map, never a standalone child — to carry map data as a child, wrap it in a tagged block such as `[:data {:a 1}]`, keeping the one block shape. Because an `:id` is so common, a map whose **first element is `#name`** is shorthand for an id: `{#intro}` reads as `{:id :intro}` and `{#intro :class :lead}` as `{:id :intro :class :lead}`. It fires only on `{` immediately followed by `#` and a letter, so the set `#{...}` and the reader discard `#_` are untouched
+1. a balanced `[...]` whose first item is a keyword is read as a block and kept in place (e.g. `[:b "emphatic"]`); multi-line forms, like the table and figure above, are fine
+2. a balanced `{...}` adjacent to a block is read as an attribute map and attached to that block (e.g. `{:id :intro :author "ada"}` after a heading). A map is **always** an attribute map, never a standalone child; to carry map data as a child, wrap it in a tagged block such as `[:data {:a 1}]`, keeping the one block shape. Because an `:id` is so common, a map whose **first element is `#name`** is shorthand for an id: `{#intro}` reads as `{:id :intro}` and `{#intro :class :lead}` as `{:id :intro :class :lead}`. It fires only on `{` immediately followed by `#` and a letter, so the set `#{...}` and the reader discard `#_` are untouched
 
 Besides those, markdown links `[text](url)`, the `@id` / `[@a @b]` reference shorthand, and the `!(...)` eval shorthand are recognised; anything else inside brackets or braces is left as text. To write a literal bracket or brace in prose, escape it: `\[`, `\]`, `\{`, `\}`.
 
-A line whose first non-space characters are `;;` is a comment and is dropped. A single `;` in prose is literal text — prose is **not** read by a vanilla EDN reader, so a semicolon never eats the rest of the line. Inside an EDN-literal island normal EDN applies, where `;` and `#_` are the comment forms.
+A line whose first non-space characters are `;;` is a comment and is dropped. A single `;` in prose is literal text: prose is **not** read by a vanilla EDN reader, so a semicolon never eats the rest of the line. Inside an EDN-literal island normal EDN applies, where `;` and `#_` are the comment forms.
 
-Indentation adds children. After a non-`#` block opener, every following line indented deeper than that opener's own column becomes its child — the EDN form is read first, then indentation applies to what follows. A line at the opener's column or shallower closes it; blank lines do not close. Deeper bare text becomes `:p` children and a deeper block opener nests, so a caption, a list of sub-items, or a whole subtree can be written by indentation instead of nesting EDN by hand:
+Indentation adds children. After a non-`#` block opener, every following line indented deeper than that opener's own column becomes its child; the EDN form is read first, then indentation applies to what follows. A line at the opener's column or shallower closes it; blank lines do not close. Deeper bare text becomes `:p` children and a deeper block opener nests, so a caption, a list of sub-items, or a whole subtree can be written by indentation instead of nesting EDN by hand:
 
 ```edn
 [:activity {:id :a}]
@@ -218,14 +218,14 @@ This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.
 # Internal references
 {#refs}
 
-A reference is the `:ref` block. Its child is the target — a single keyword, or a vector of keywords for several targets at once — and an optional `:display` attribute tunes how it is presented. In full:
+A reference is the `:ref` block. Its child is the target (a single keyword, or a vector of keywords for several targets at once), and an optional `:display` attribute tunes how it is presented. In full:
 
 - `[:ref :id]` — one target
 - `[:ref [:id1 :file/id2]]` — several targets
 - `[:ref {:display "see here"} :id]` — a string `:display` overrides the label with an alias
 - `[:ref {:display :plural} :id]` — a keyword `:display` is a presentation hint, carried through unchanged for downstream impls
 
-The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword — no leading `:`, since the `@` replaces it — so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string):
+The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword (no leading `:`, since the `@` replaces it), so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string):
 
 - `@id` → `[:ref :id]` — a target in the current document
 - `@file/id` → `[:ref :file/id]` — the target `id` in `file.medl`
@@ -237,14 +237,14 @@ The `@` sigil shorthand covers all of these. A bare `@id` is a single reference;
 Rules:
 
 1. the target `:id` is a **simple keyword** scoped to the current document (e.g. `:principles`, `:inlines-table`); duplicates within a file are a lint error
-2. cross-document references use a **namespaced keyword** of the form `:doc/id` — the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:lsp/evaluation` resolves to `evaluation` in `lsp.medl`)
+2. cross-document references use a **namespaced keyword** of the form `:doc/id`, where the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:lsp/evaluation` resolves to `evaluation` in `lsp.medl`)
 3. a bare doc keyword (`:about`, `:proposal`) refers to the document as a whole; doc identity is the filename, so `:doc` never carries `:id`
 4. with no string `:display`, the label is taken from the target (section title, figure caption, table caption, document title …); a keyword `:display` such as @principles|:short is carried through untouched for impls that want a compact or otherwise styled label
 5. an unresolved `:ref` is a lint error, not a silent fallback
 
-A reference — the `@` shorthand or a literal `[:ref ...]` — may appear **anywhere in the tree, including as an attribute value**, so a block's metadata can point at other blocks and still be navigated, renamed, and lint-checked. This makes relation patterns first-class without a new block: `[:rel {:from @req-1 :to [@test-a @test-b]}]` records a traceable 1..n link between blocks. A bare keyword attribute value (`:author :mm`) is never a reference — only the `@…` form is, so ordinary keyword values like `:class :lead` are never mistaken for links.
+A reference (the `@` shorthand or a literal `[:ref ...]`) may appear **anywhere in the tree, including as an attribute value**, so a block's metadata can point at other blocks and still be navigated, renamed, and lint-checked. This makes relation patterns first-class without a new block: `[:rel {:from @req-1 :to [@test-a @test-b]}]` records a traceable 1..n link between blocks. A bare keyword attribute value (`:author :mm`) is never a reference; only the `@…` form is, so ordinary keyword values like `:class :lead` are never mistaken for links.
 
 # Dogfooding
 {#dogfooding}
 
-This proposal is itself a medl document, and it deliberately *uses* every block it defines — the reference table under @inlines, the figure @logo, the pipeline diagram @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN — and that every `:ref` resolves — is the acceptance test for any change to the syntax: if [@motivation @proposal] stop resolving, the change is rejected.
+This proposal is itself a medl document, and it deliberately *uses* every block it defines: the reference table under @inlines, the figure @logo, the pipeline diagram @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN, and that every `:ref` resolves, is the acceptance test for any change to the syntax: if [@motivation @proposal] stop resolving, the change is rejected.
