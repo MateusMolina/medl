@@ -12,7 +12,7 @@ This document is the **single source of truth** for what medl can do today and w
 | Static analysis (`medl.analyze`)             | `:shipped`      | definitions, references, rename, diagnostics, symbols, completion     |
 | Language server (`medl.lsp`)                 | `:shipped`      | goto, refs, hover, outline, folding, rename, links, diagnostics       |
 | VS Code extension                            | `:shipped`      | LSP client; `bb` on PATH the only prerequisite                        |
-| tree-sitter grammar + queries                | `:shipped`      | highlight/fold for Neovim, Helix, Zed, Emacs                          |
+| tree-sitter grammar + queries                | `:experimental` | community/best-effort highlight+fold for non-LSP editors (Neovim, Helix, Zed, Emacs); the LSP emits no semantic tokens, so this is the only syntax highlighting outside VS Code |
 | `medl` CLI (`render`, `parse`)               | `:shipped`      | `--to` format dispatch; only the html backend registered so far       |
 | HTML render backend (`medl.render`)          | `:experimental` | self-contained HTML; MathJax; rough edges — see @render/html        |
 | Sandboxed eval pass (`medl.eval`, SCI)       | `:experimental` | a library pass over the tree; host supplies the context               |

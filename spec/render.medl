@@ -28,7 +28,7 @@ A backend takes a compiled tree (the shape @proposal emits) and returns a string
 # Code highlighting
 {#highlighting}
 
-Line-addressable code highlighting is a **render concern**, not core syntax (the disc003 issue 2 decision). The core @proposal says nothing about it; a backend that supports it reads two things off a `:code-block`:
+Line-addressable code highlighting is a **render concern**, not core syntax. The core @proposal says nothing about it; a backend that supports it reads two things off a `:code-block`:
 
 - the **body**, which may be a single string or a vector of lines (`["(a)" "(b)" …]`) so lines are individually addressable
 - an optional **`:highlight`** attribute — a set of 1-based line indices to emphasize, e.g. `{:lang :clojure :highlight #{2 5}}`

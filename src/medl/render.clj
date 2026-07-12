@@ -1,3 +1,6 @@
+;; SPDX-FileCopyrightText: 2026 Mateus Molina
+;; SPDX-License-Identifier: Apache-2.0
+
 (ns medl.render
   "A small, dependency-light HTML renderer for a compiled medl tree.
 
@@ -58,6 +61,9 @@
           (let [tag   (first x)
                 attrs (second x)
                 label (cond
+                        ;; a numbering pass (medl.transform) stamped :num/:kind —
+                        ;; a ref to it reads "Theorem 3", per proposal refs rule 4
+                        (:num attrs) (str (some-> (:kind attrs) (str " ")) (:num attrs))
                         (:title attrs) (:title attrs)
                         (= tag :figure) (text-of (drop 2 x))
                         (= tag :table)  (some #(when (and (vector? %) (= :caption (first %)))
@@ -108,6 +114,15 @@
                   (str "<p>" (emit-seq ctx level body) "</p>"))]
     (str inner (emit-seq ctx level cites))))
 
+;; Block rendering is an OPEN multimethod on the block tag, so a backend or a
+;; downstream user can teach the renderer a new block — `:req`, `:theorem`, `:act`
+;; — with `(defmethod render-block :req …)`, without forking this namespace. The
+;; arms below are the built-in defaults; the `:default` arm keeps an unknown tag's
+;; content and drops its wrapper (the same fallback the old `case` had).
+(defmulti render-block
+  "Render one `[tag attrs? & children]` block to HTML. Dispatches on the tag."
+  (fn [_ctx _level node] (first node)))
+
 (defn emit
   "Render one node (string, number, or `[tag attrs? & children]`) to HTML.
   `level` is the heading depth used when a `:sec` is opened."
@@ -116,60 +131,76 @@
     (string? node) (esc node)
     (number? node) (str node)
     (nil? node)    ""
-    (vector? node)
-    (let [tag   (first node)
-          attrs (attrs-of node)
-          kids  (kids-of node)
-          id    (id-attr attrs)
-          labels (:labels ctx)]
-      (case tag
-        :doc  (emit-seq ctx level kids)
-        :sec  (let [h (min 6 level)]
-                (str "<section" id "><h" h ">" (esc (:title attrs)) "</h" h ">"
-                     (emit-seq ctx (inc level) kids) "</section>"))
-        :p    (str "<p" id ">" (emit-seq ctx level kids) "</p>")
-        :b    (str "<strong" id ">" (emit-seq ctx level kids) "</strong>")
-        :i    (str "<em" id ">" (emit-seq ctx level kids) "</em>")
-        :s    (str "<s" id ">" (emit-seq ctx level kids) "</s>")
-        :ul   (str "<ul" id ">" (emit-seq ctx level kids) "</ul>")
-        :ol   (str "<ol" id ">" (emit-seq ctx level kids) "</ol>")
-        :li   (str "<li" id ">" (emit-seq ctx level kids) "</li>")
-        :task (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
-                   (when (= :closed (:status attrs)) " checked") "> "
-                   (emit-seq ctx level kids) "</li>")
-        :quote (str "<blockquote" id ">" (emit-quote ctx level kids) "</blockquote>")
-        :cite  (str "<cite" id ">" (emit-seq ctx level kids) "</cite>")
-        :link  (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
-                    (emit-seq ctx level kids) "</a>")
-        :ref   (emit-ref labels attrs (last node))
-        :code  (let [body (apply str kids)]
-                 (if (= :math (:lang attrs))
-                   (str "<span class=\"math\">\\(" (esc body) "\\)</span>")
-                   (str "<code" id (lang-class attrs) ">" (esc body) "</code>")))
-        :code-block (let [body (apply str kids)]
-                      (if (= :math (:lang attrs))
-                        (str "<div class=\"math-block\">\\[" (esc body) "\\]</div>")
-                        (str "<pre" id "><code" (lang-class attrs) ">" (esc body) "</code></pre>")))
-        :figure (str "<figure" id "><img src=\"" (esc (:src attrs)) "\" alt=\""
-                     (esc (:alt attrs)) "\">"
-                     (when (seq kids) (str "<figcaption>" (emit-seq ctx level kids) "</figcaption>"))
-                     "</figure>")
-        :table   (str "<table" id ">" (emit-seq ctx level kids) "</table>")
-        :thead   (str "<thead>" (emit-seq ctx level kids) "</thead>")
-        :tbody   (str "<tbody>" (emit-seq ctx level kids) "</tbody>")
-        :tr      (str "<tr>" (emit-seq ctx level kids) "</tr>")
-        :th      (str "<th>" (emit-seq ctx level kids) "</th>")
-        :td      (str "<td>" (emit-seq ctx level kids) "</td>")
-        :caption (str "<caption>" (emit-seq ctx level kids) "</caption>")
-        ;; a cell eval's spliced value — render whatever it holds
-        :result  (emit-seq ctx level kids)
-        ;; a surviving :eval is a not-yet-run cell (or eval? was false):
-        ;; show its source rather than drop it silently
-        :eval    (if (:id attrs) ""
-                     (str "<code class=\"eval\">!" (esc (pr-str (last node))) "</code>"))
-        ;; unknown tag: keep the content, lose the wrapper
-        (emit-seq ctx level kids)))
-    :else (esc node)))
+    (vector? node) (render-block ctx level node)
+    :else          (esc node)))
+
+(defmethod render-block :default [ctx level node]
+  ;; unknown tag: keep the content, lose the wrapper
+  (emit-seq ctx level (kids-of node)))
+
+(defmacro ^:private defblock
+  "Define a `render-block` arm with the usual `node`/`attrs`/`kids`/`id`/`labels`
+  bindings in scope, cutting the boilerplate every simple block repeats."
+  [tag [ctx level] & body]
+  `(defmethod render-block ~tag [~ctx ~level node#]
+     (let [~'node   node#
+           ~'attrs  (attrs-of node#)
+           ~'kids   (kids-of node#)
+           ~'id     (id-attr ~'attrs)
+           ~'labels (:labels ~ctx)]
+       ~@body)))
+
+(defblock :doc [ctx level] (emit-seq ctx level kids))
+(defblock :sec [ctx level]
+  (let [h (min 6 level)]
+    (str "<section" id "><h" h ">" (esc (:title attrs)) "</h" h ">"
+         (emit-seq ctx (inc level) kids) "</section>")))
+(defblock :p  [ctx level] (str "<p" id ">" (emit-seq ctx level kids) "</p>"))
+(defblock :b  [ctx level] (str "<strong" id ">" (emit-seq ctx level kids) "</strong>"))
+(defblock :i  [ctx level] (str "<em" id ">" (emit-seq ctx level kids) "</em>"))
+(defblock :s  [ctx level] (str "<s" id ">" (emit-seq ctx level kids) "</s>"))
+(defblock :ul [ctx level] (str "<ul" id ">" (emit-seq ctx level kids) "</ul>"))
+(defblock :ol [ctx level] (str "<ol" id ">" (emit-seq ctx level kids) "</ol>"))
+(defblock :li [ctx level] (str "<li" id ">" (emit-seq ctx level kids) "</li>"))
+(defblock :task [ctx level]
+  (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
+       (when (= :closed (:status attrs)) " checked") "> "
+       (emit-seq ctx level kids) "</li>"))
+(defblock :quote [ctx level] (str "<blockquote" id ">" (emit-quote ctx level kids) "</blockquote>"))
+(defblock :cite  [ctx level] (str "<cite" id ">" (emit-seq ctx level kids) "</cite>"))
+(defblock :link  [ctx level]
+  (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
+       (emit-seq ctx level kids) "</a>"))
+(defblock :ref [ctx _] (emit-ref labels attrs (last node)))
+(defblock :code [_ _]
+  (let [body (apply str kids)]
+    (if (= :math (:lang attrs))
+      (str "<span class=\"math\">\\(" (esc body) "\\)</span>")
+      (str "<code" id (lang-class attrs) ">" (esc body) "</code>"))))
+(defblock :code-block [_ _]
+  (let [body (apply str kids)]
+    (if (= :math (:lang attrs))
+      (str "<div class=\"math-block\">\\[" (esc body) "\\]</div>")
+      (str "<pre" id "><code" (lang-class attrs) ">" (esc body) "</code></pre>"))))
+(defblock :figure [ctx level]
+  (str "<figure" id "><img src=\"" (esc (:src attrs)) "\" alt=\""
+       (esc (:alt attrs)) "\">"
+       (when (seq kids) (str "<figcaption>" (emit-seq ctx level kids) "</figcaption>"))
+       "</figure>"))
+(defblock :table   [ctx level] (str "<table" id ">" (emit-seq ctx level kids) "</table>"))
+(defblock :thead   [ctx level] (str "<thead>" (emit-seq ctx level kids) "</thead>"))
+(defblock :tbody   [ctx level] (str "<tbody>" (emit-seq ctx level kids) "</tbody>"))
+(defblock :tr      [ctx level] (str "<tr>" (emit-seq ctx level kids) "</tr>"))
+(defblock :th      [ctx level] (str "<th>" (emit-seq ctx level kids) "</th>"))
+(defblock :td      [ctx level] (str "<td>" (emit-seq ctx level kids) "</td>"))
+(defblock :caption [ctx level] (str "<caption>" (emit-seq ctx level kids) "</caption>"))
+;; a cell eval's spliced value — render whatever it holds
+(defblock :result  [ctx level] (emit-seq ctx level kids))
+;; a surviving :eval is a not-yet-run cell (or eval? was false): show its source
+;; rather than drop it silently
+(defblock :eval [_ _]
+  (if (:id attrs) ""
+      (str "<code class=\"eval\">!" (esc (pr-str (last node))) "</code>")))
 
 ;; ---------------------------------------------------------------------------
 ;; page
@@ -237,7 +268,9 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
   "Render a compiled medl tree to a standalone HTML string."
   ([tree] (render tree {}))
   ([tree {:keys [eval?] :or {eval? true}}]
-   (let [tree   (if eval? (ev/eval-tree tree) tree)
+   ;; evaluate against a doc-aware context, so an in-document :eval cell can
+   ;; query the document (bound as `doc`) and splice a generated table
+   (let [tree   (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
          ctx    {:labels labels}

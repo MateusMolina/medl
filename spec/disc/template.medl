@@ -5,6 +5,8 @@ Agents:
     - Add tasks whe necessary to [[:tasks]] and wait for a "perform tasks" command to begin implementing the tasks related to the issues.
     - You may add `:status :closed` to close issues.
 
+Don't be overly verbose and write and use examples whenever possible.
+
 # Tasks
 {:id :tasks}
 

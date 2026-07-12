@@ -1,0 +1,12 @@
+medl
+Copyright 2026 Mateus Molina
+
+This product includes software developed by Mateus Molina and the medl
+contributors.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Portions of this repository vendor third-party code under their own licenses:
+
+- tree-sitter-medl/src/tree_sitter/*.h — the tree-sitter runtime headers,
+  Copyright (c) 2018-2024 Max Brunsfeld and tree-sitter contributors, MIT License.

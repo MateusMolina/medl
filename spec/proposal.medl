@@ -2,10 +2,17 @@
 
 This document proposes the initial syntax for **medl**, a markdown notation expressed in [EDN](https://github.com/edn-format/edn). It is itself written in medl, so the file you are reading is its own worked example (see @dogfooding) — every block described below is also *used* below.
 
+# Motivation
+{#motivation}
+
+medl exists to make **markdown that is also data**. You write the markdown you already know and drop to EDN exactly where markdown runs out; because the compiled document is plain EDN, every block is referentiable, analyzable with plain Clojure, and renderable. It targets technical writing, where a document's concepts must stay consistent and traceable as they are cited, renamed, and checked across revisions.
+
+It rests on three principles — easy referentiability, consistent blocks, and write-EDN-anywhere — elaborated next.
+
 # Principles
 {#principles}
 
-medl honors the three principles stated in @about:
+medl honors the three principles from @motivation:
 
 - **easy referentiability** — every block accepts an `:id` (written `{:id :x}`, or the `{#x}` shorthand) and can be linked with `[:ref ...]` or the `@id` shorthand.
 - **consistent blocks** — every block has the shape `[tag attrs? & children]`, no special cases.
@@ -14,7 +21,7 @@ medl honors the three principles stated in @about:
 # Document
 {#document}
 
-A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`) — the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename — `proposal.md` is the doc `:proposal` — so `:id` is never set on `:doc` itself. The source `.md` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
+A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`) — the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename — `proposal.medl` is the doc `:proposal` — so `:id` is never set on `:doc` itself. The source `.medl` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
 
 # Block shape
 {#block-shape}
@@ -74,7 +81,13 @@ Tables mirror the HTML model: `[:table [:thead [:tr [:th ...] ...]] [:tbody [:tr
 
 ## Quote
 
-`[:quote & blocks]` is a blockquote; attribution goes in a trailing `[:cite "..."]` child. Written as literal EDN, the live quote is:
+`[:quote & blocks]` is a blockquote; attribution goes in a trailing `[:cite "..."]` child. The markdown shorthand is a `>`-prefixed line, as in CommonMark — every consecutive `>` line is joined into one `:quote`, its inline markup parsed as usual:
+
+```medl
+> Simplicity is prerequisite for reliability.
+```
+
+Written as literal EDN, the same quote with its attribution is:
 
 [:quote
  [:p "Simplicity is prerequisite for reliability."]
@@ -85,7 +98,7 @@ Tables mirror the HTML model: `[:table [:thead [:tr [:th ...] ...]] [:tbody [:tr
 `[:figure {:src "path" :alt "..."} & caption]` — caption children are inline. Figures should always carry an `:id` so they can be referred to from prose, as in @pipeline:
 
 [:figure {:id :pipeline :src "img/pipeline.svg" :alt "the medl compiler pipeline"}
- "Figure 1. A " [:code ".md"] " source compiles to the EDN tree saved as " [:code "proposal.clj"] "."]
+ "Figure 1. A " [:code ".medl"] " source compiles to the EDN tree saved as " [:code "proposal.clj"] "."]
 
 ## Code and math
 
@@ -203,7 +216,7 @@ A reference is the `:ref` block. Its child is the target — a single keyword, o
 The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword — no leading `:`, since the `@` replaces it — so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string):
 
 - `@id` → `[:ref :id]` — a target in the current document
-- `@file/id` → `[:ref :file/id]` — the target `id` in `file.md`
+- `@file/id` → `[:ref :file/id]` — the target `id` in `file.medl`
 - `@path/to/file` → `[:ref :file]` — that document as a whole
 - `[@id1 @file/id2 @otherfile/id3]` → `[:ref [:id1 :file/id2 :otherfile/id3]]` — several targets
 - `[@id|alias text]` → `[:ref {:display "alias text"} :id]` — string alias
@@ -212,7 +225,7 @@ The `@` sigil shorthand covers all of these. A bare `@id` is a single reference;
 Rules:
 
 1. the target `:id` is a **simple keyword** scoped to the current document (e.g. `:principles`, `:inlines-table`); duplicates within a file are a lint error
-2. cross-document references use a **namespaced keyword** of the form `:doc/id` — the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:about/principles` resolves to `principles` in `about.md`)
+2. cross-document references use a **namespaced keyword** of the form `:doc/id` — the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:lsp/evaluation` resolves to `evaluation` in `lsp.medl`)
 3. a bare doc keyword (`:about`, `:proposal`) refers to the document as a whole; doc identity is the filename, so `:doc` never carries `:id`
 4. with no string `:display`, the label is taken from the target (section title, figure caption, table caption, document title …); a keyword `:display` such as @principles|:short is carried through untouched for impls that want a compact or otherwise styled label
 5. an unresolved `:ref` is a lint error, not a silent fallback
@@ -222,9 +235,4 @@ A reference — the `@` shorthand or a literal `[:ref ...]` — may appear **any
 # Dogfooding
 {#dogfooding}
 
-This proposal is itself a medl document, and it deliberately *uses* every block it defines — the reference table under @inlines, the figure @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN — and that every `:ref` resolves — is the acceptance test for any change to the syntax: if [@about @proposal] stop resolving, the change is rejected.
-
-# Open questions
-{#open-questions}
-
-The initial open questions have all been resolved. An inline EDN map is *always* an attribute map, never a standalone child ([@edn-in-prose|rule 2]); reader metadata `^{...}` is out of scope — the source is sugar over EDN, and the sanctioned extensions are the `@` reference sigil, the `{#id}` id shorthand, and tagged literals, not the Clojure metadata reader. Line-addressable code highlighting and footnotes are renderer concerns and are specified by a render backend, not by this core syntax.
+This proposal is itself a medl document, and it deliberately *uses* every block it defines — the reference table under @inlines, the figure @pipeline, the blockquote and its attribution, the nested lists, and the math above are all live content, not transcriptions. Verifying that the spec still compiles to well-formed EDN — and that every `:ref` resolves — is the acceptance test for any change to the syntax: if [@motivation @proposal] stop resolving, the change is rejected.

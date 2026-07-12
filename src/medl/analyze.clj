@@ -1,3 +1,6 @@
+;; SPDX-FileCopyrightText: 2026 Mateus Molina
+;; SPDX-License-Identifier: Apache-2.0
+
 (ns medl.analyze
   "Static analysis of a medl document for the language server.
 

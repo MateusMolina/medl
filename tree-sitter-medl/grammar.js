@@ -60,7 +60,7 @@ module.exports = grammar({
     h5: ($) => token(prec(6, /#####[ \t]+[^\n]*/)),
     h6: ($) => token(prec(6, /######[ \t]+[^\n]*/)),
 
-    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $._inline, $._newline),
+    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $.blockquote, $._inline, $._newline),
 
     _newline: ($) => token(/\r?\n/),
 
@@ -76,6 +76,12 @@ module.exports = grammar({
     // $$ ... $$ display math; the body spans lines (LaTeX rarely nests a bare
     // `$`), mirroring the fenced_code block. Inline `$…$` is the `math` token.
     math_block: ($) => token(prec(2, seq("$$", /[^$]*/, "$$"))),
+
+    // `>`-prefixed blockquote line. Shallow, like the other block tokens: the
+    // whole line is one token (the TextMate grammar splits marker vs. inline
+    // content). Requires `> ` (marker + space) to avoid matching `>` used as
+    // prose text without a space.
+    blockquote: ($) => token(prec(2, seq(">", /[ \t]/, /[^\n]*/))),
 
     _inline: ($) =>
       choice(

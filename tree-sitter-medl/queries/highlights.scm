@@ -11,6 +11,7 @@
 (strikethrough)  @markup.strikethrough
 (code)           @markup.raw.inline
 (fenced_code)    @markup.raw.block
+(blockquote)     @markup.quote
 (math)           @markup.math
 (math_block)     @markup.math
 (reference)      @markup.link

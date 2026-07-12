@@ -7,12 +7,23 @@
     { "include": "#fenced-code" },
     { "include": "#math-block" },
     { "include": "#heading" },
+    { "include": "#blockquote" },
     { "include": "#inline" }
   ],
   "repository": {
     "comment": {
       "name": "comment.line.double-semicolon.medl",
       "match": "^\\s*;;.*$"
+    },
+    "blockquote": {
+      "comment": "a `>`-prefixed blockquote line; the marker is punctuation, the rest is ordinary inline content",
+      "begin": "^\\s*(>)\\s?",
+      "end": "$",
+      "name": "markup.quote.medl",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.quote.begin.medl" }
+      },
+      "patterns": [ { "include": "#inline" } ]
     },
     "math-block": {
       "begin": "\\$\\$",

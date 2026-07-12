@@ -9,6 +9,10 @@
       "required": false,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -103,6 +107,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "blockquote",
+          "named": true
+        },
         {
           "type": "bold",
           "named": true
@@ -199,6 +207,10 @@
       "required": true,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -290,6 +302,10 @@
       "required": true,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -377,6 +393,10 @@
       "required": true,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -460,6 +480,10 @@
       "required": true,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -539,6 +563,10 @@
       "required": true,
       "types": [
         {
+          "type": "blockquote",
+          "named": true
+        },
+        {
           "type": "bold",
           "named": true
         },
@@ -604,6 +632,10 @@
         }
       ]
     }
+  },
+  {
+    "type": "blockquote",
+    "named": true
   },
   {
     "type": "bold",

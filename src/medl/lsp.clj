@@ -1,3 +1,6 @@
+;; SPDX-FileCopyrightText: 2026 Mateus Molina
+;; SPDX-License-Identifier: Apache-2.0
+
 (ns medl.lsp
   "A medl language server: JSON-RPC over stdio (LSP). `process` is a pure
   state transition so handlers are testable without real IO; `-main` wires it

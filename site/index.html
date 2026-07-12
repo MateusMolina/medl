@@ -22,7 +22,7 @@
       <a href="#shape">The shape</a>
       <a href="#status">Status</a>
       <a href="proposal.html">Spec</a>
-      <a class="ghost" href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub ↗</a>
+      <a class="ghost" href="https://github.com/MateusMolina/medl" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
   </header>
 
@@ -62,55 +62,122 @@ referenced from <span class="md-ref">@token-ttl</span> anywhere.
     </div>
   </section>
 
-  <!-- ── two doors ───────────────────────────────────────── -->
-  <section id="start" class="doors">
-    <h2 class="section-title">Two ways in</h2>
-    <p class="section-lede">Pick the door that fits how you work. Both need only
+  <!-- ── the progression ─────────────────────────────────── -->
+  <section id="start" class="ramp">
+    <h2 class="section-title">One document, Markdown to data</h2>
+    <p class="section-lede">medl isn't two products — it's one file that gains one
+      capability at a time. Don't write Clojure? Ride the first half: naming,
+      references, custom blocks, an HTML render. Do write it? Keep walking — the same
+      document is EDN you can query and gate CI on. Everything below needs only
       <a href="https://babashka.org" target="_blank" rel="noopener"><code>bb</code></a> on your PATH.</p>
 
-    <div class="door-grid">
-      <!-- door 1 -->
-      <article class="door">
-        <span class="door-tag">If you don't write Clojure</span>
-        <h3>Install &amp; go</h3>
-        <p>A better Markdown: working cross-references, an outline, folding, live
-           diagnostics, and an HTML render — edited in VS Code, never writing a paren.</p>
-        <ol class="steps-list">
-          <li>Install <code>bb</code> and the VS Code extension.</li>
-          <li>Open a <code>.medl</code> file — goto-definition, hover, rename, and diagnostics just work.</li>
-          <li>Render to HTML when you want output:</li>
-        </ol>
-        <div class="win term">
-          <div class="win-bar"><span></span><span></span><span></span><i>shell</i></div>
-          <pre class="win-body"><code><span class="p">$</span> bb medl render spec.medl <span class="k">--to</span> html
-<span class="c">wrote spec.html</span></code></pre>
+    <ol class="ramp-steps">
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">01 · plain markdown</span>
+          <h3>Start with the Markdown you know</h3>
+          <p>medl is a superset of CommonMark. Here two paragraphs name one concept two
+             ways — <em>session token</em>, <em>auth token</em> — and nothing says they're
+             the same. The everyday drift of a prose spec.</p>
         </div>
-        <p class="foot-note">Local <code>!(…)</code> eval in the editor is on the
-          <a href="#status">roadmap</a>.</p>
-      </article>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
+          <pre class="win-body"><code><span class="md-h">## Sessions</span>
+A <span class="md-b">**session token**</span> is issued at login.
 
-      <!-- door 2 -->
-      <article class="door">
-        <span class="door-tag">If you write Clojure</span>
-        <h3>Slurp the EDN</h3>
-        <p>A compiled medl document is plain EDN, so you query it, assert on it, diff two
-           revisions, and fail CI on a dangling reference.</p>
-        <ol class="steps-list">
-          <li>Require <code>medl.parser</code> / <code>medl.analyze</code>.</li>
-          <li>Parse a document to its EDN block tree.</li>
-          <li>Analyze it — definitions, references, diagnostics, symbols:</li>
-        </ol>
-        <div class="win term">
-          <div class="win-bar"><span></span><span></span><span></span><i>repl</i></div>
-          <pre class="win-body"><code><span class="p">(</span><span class="t">require</span> <span class="s">'[medl.parser :as p]</span><span class="p">)</span>
-
-<span class="p">(</span><span class="t">p/parse</span> <span class="p">(</span><span class="t">slurp</span> <span class="s">"spec.medl"</span><span class="p">))</span>
-<span class="c">;=> [:doc {…} [:sec {:id :token-ttl} …]]</span></code></pre>
+<span class="md-h">## Logout</span>
+On logout the <span class="md-b">**auth token**</span> is revoked.</code></pre>
         </div>
-        <p class="foot-note">Carry a requirement's <code>:id</code> into a test's metadata —
-          traceability that lives in the source.</p>
-      </article>
-    </div>
+      </li>
+
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">02 · id + reference</span>
+          <h3>Name it once, point at it everywhere</h3>
+          <p>Give the concept an <code>{#id}</code> and reference it with <code>@id</code>.
+             Rename it and every reference follows; a typo is a lint error, not silent
+             drift. This alone is the whole no-Clojure pitch.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
+          <pre class="win-body"><code><span class="md-h">## Session token</span>
+<span class="p">{</span><span class="k">#session-token</span><span class="p">}</span>
+
+On logout the <span class="md-ref">@session-token</span> is revoked.</code></pre>
+        </div>
+      </li>
+
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">03 · everything is a block</span>
+          <h3>One shape, so anything takes metadata</h3>
+          <p>A heading, <code>**bold**</code>, a reference — all are
+             <code>[tag attrs? &amp; children]</code>. So any block takes an attribute map,
+             even an inline code span: an <code>{#id}</code> to reference it and a
+             <code>:lang</code> for highlighting.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
+          <pre class="win-body"><code>Revoke with <span class="s">`(revoke! token)`</span> <span class="p">{</span><span class="k">#revoke</span> <span class="k">:lang</span> <span class="k">:clojure</span><span class="p">}</span>.
+<span class="c">;; → [:code {:id :revoke :lang :clojure} "(revoke! token)"]</span></code></pre>
+        </div>
+      </li>
+
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">04 · custom blocks + a graph</span>
+          <h3>Invent the vocabulary your spec needs</h3>
+          <p>Markdown has no <em>requirement</em>. Invent one — same one shape. And because
+             any block with <code>:from</code>/<code>:to</code> is an edge typed by its tag,
+             a <code>:satisfy</code> link joins a navigable traceability graph with no
+             special support.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
+          <pre class="win-body"><code><span class="p">[</span><span class="t">:req</span> <span class="p">{</span><span class="k">#req-ttl</span> <span class="k">:mandatory</span> true<span class="p">}]</span>
+    A session token MUST expire after 30 min.
+
+<span class="p">[</span><span class="t">:satisfy</span> <span class="p">{</span><span class="k">:from</span> <span class="md-ref">@test-expiry</span> <span class="k">:to</span> <span class="md-ref">@req-ttl</span><span class="p">}]</span></code></pre>
+        </div>
+      </li>
+
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">05 · the document queries itself</span>
+          <h3>Tables generated, never hand-maintained</h3>
+          <p>An <code>!(…)</code> / <code>:eval</code> cell runs the query and view libraries
+             against the document (bound as <code>doc</code>) and splices the result — here a
+             requirements table, regenerated on every render.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>auth.medl</i></div>
+          <pre class="win-body"><code><span class="p">[</span><span class="t">:eval</span> <span class="p">{</span><span class="k">:id</span> <span class="k">:req-index</span><span class="p">}</span>
+ <span class="p">(</span><span class="t">view/table</span> <span class="p">(</span><span class="t">q/blocks</span> doc <span class="k">:req</span><span class="p">)</span> <span class="p">[</span><span class="k">:id</span> <span class="k">:mandatory</span><span class="p">])]</span></code></pre>
+        </div>
+      </li>
+
+      <li class="ramp-step">
+        <div class="ramp-copy">
+          <span class="step-tag">06 · it's data</span>
+          <h3>Fail CI on an unverified requirement</h3>
+          <p>The compiled document is plain EDN, so the traceability you authored becomes
+             something CI enforces: a mandatory requirement that no test points at. The same
+             <code>q/</code> api you saw in step 5, now from a Clojure build.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span></span><span></span><span></span><i>ci.clj</i></div>
+          <pre class="win-body"><code><span class="p">(</span><span class="t">defn</span> unverified <span class="p">[</span>doc<span class="p">]</span>
+  <span class="p">(</span><span class="t">-&gt;&gt;</span> <span class="p">(</span><span class="t">q/blocks</span> doc <span class="k">:req</span><span class="p">)</span>
+       <span class="p">(</span><span class="t">filter</span> <span class="p">(</span><span class="t">comp</span> <span class="k">:mandatory</span> q/attr<span class="p">))</span>
+       <span class="p">(</span><span class="t">map</span> q/id<span class="p">)</span>
+       <span class="p">(</span><span class="t">remove</span> #<span class="p">(</span><span class="t">seq</span> <span class="p">(</span><span class="t">q/to</span> doc %<span class="p">))))))</span>
+<span class="c">;=> ()   ; nonempty ⇒ build fails</span></code></pre>
+        </div>
+      </li>
+    </ol>
+
+    <p class="foot-note">The full worked example is
+      <a href="https://github.com/MateusMolina/medl/blob/main/spec/examples/auth.medl" target="_blank" rel="noopener"><code>spec/examples/auth.medl</code></a>.</p>
   </section>
 
   <!-- ── the shape ───────────────────────────────────────── -->
@@ -147,7 +214,7 @@ referenced from <span class="md-ref">@token-ttl</span> anywhere.</code></pre>
   <section id="status" class="status">
     <h2 class="section-title">What works today</h2>
     <p class="section-lede">Honest status, straight from the
-      <a href="https://github.com/mateusmolina/medl/blob/main/spec/roadmap.medl" target="_blank" rel="noopener">roadmap</a>.</p>
+      <a href="https://github.com/MateusMolina/medl/blob/main/spec/roadmap.medl" target="_blank" rel="noopener">roadmap</a>.</p>
     <ul class="cap-list">
       <li><span class="badge ok">shipped</span> Parser — <code>.medl</code> → EDN tree</li>
       <li><span class="badge ok">shipped</span> <code>@id</code> references, in prose and inside EDN</li>
@@ -166,7 +233,7 @@ referenced from <span class="md-ref">@token-ttl</span> anywhere.</code></pre>
     <span class="brand small"><span class="brk">[</span><span class="colon">:</span><span class="word">medl</span><span class="brk">]</span></span>
     <span class="foot-links">
       <a href="proposal.html">Spec</a>
-      <a href="https://github.com/mateusmolina/medl" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/MateusMolina/medl" target="_blank" rel="noopener">GitHub</a>
     </span>
   </footer>
 </body>

@@ -1,3 +1,6 @@
+;; SPDX-FileCopyrightText: 2026 Mateus Molina
+;; SPDX-License-Identifier: Apache-2.0
+
 (ns medl.eval
   "Optional, sandboxed evaluation of :eval blocks.
 
@@ -22,6 +25,23 @@
       (context {:namespaces {'user {'table-of my-table-fn}}})"
   ([] (context {}))
   ([opts] (sci/init opts)))
+
+(defn doc-context
+  "An evaluation context for *in-document* queries: it binds `doc` to the document
+  tree and exposes the medl.query / medl.view libraries as the namespaces `q` and
+  `view`, so an `:eval` cell can query the document it lives in and splice a
+  generated table — e.g. `[:eval {:id :x} (view/table (q/blocks doc :req) [:id])]`.
+  Both libraries are pure data functions, so this stays as sandboxed as the
+  default context (no IO, no host interop)."
+  ([tree] (doc-context tree {}))
+  ([tree opts]
+   (require 'medl.query 'medl.view)
+   (context
+     (merge-with merge
+       {:namespaces {'q    (update-vals (ns-publics 'medl.query) deref)
+                     'view (update-vals (ns-publics 'medl.view) deref)}
+        :bindings   {'doc tree}}
+       opts))))
 
 (defn eval-form
   "Evaluate a single EDN form in `ctx`.

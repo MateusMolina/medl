@@ -1,3 +1,6 @@
+;; SPDX-FileCopyrightText: 2026 Mateus Molina
+;; SPDX-License-Identifier: Apache-2.0
+
 (ns medl.cli
   "The `medl` command-line front door.
 

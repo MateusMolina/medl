@@ -330,6 +330,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "blockquote"
+        },
+        {
+          "type": "SYMBOL",
           "name": "_inline"
         },
         {
@@ -406,6 +410,30 @@
             {
               "type": "STRING",
               "value": "$$"
+            }
+          ]
+        }
+      }
+    },
+    "blockquote": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 2,
+        "content": {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ">"
+            },
+            {
+              "type": "PATTERN",
+              "value": "[ \\t]"
+            },
+            {
+              "type": "PATTERN",
+              "value": "[^\\n]*"
             }
           ]
         }

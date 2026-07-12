@@ -7,8 +7,11 @@
    :task (shell "bb" "-e"
                 "(require '[clojure.test :as t]
                           'medl.parser-test 'medl.eval-test
-                          'medl.analyze-test 'medl.lsp-test)
-                 (let [nss '[medl.parser-test medl.eval-test medl.analyze-test medl.lsp-test]
+                          'medl.analyze-test 'medl.lsp-test
+                          'medl.query-test 'medl.transform-test
+                          'medl.view-test 'medl.render-test)
+                 (let [nss '[medl.parser-test medl.eval-test medl.analyze-test medl.lsp-test
+                             medl.query-test medl.transform-test medl.view-test medl.render-test]
                        r (mapv t/run-tests nss)]
                    (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
   lsp
