@@ -86,22 +86,34 @@
 (defn- emit-seq [ctx level nodes]
   (apply str (map #(emit ctx level %) nodes)))
 
+(defn anchor-resolver
+  "The default, single-file ref resolver: `(fn [target] -> {:href :label} | nil)`.
+  An in-document id resolves to a `#anchor`; anything else (a cross-document ref,
+  since one file is rendered) is left unresolved. A downstream backend that sees
+  the whole workspace (e.g. a book) supplies its own resolver in `ctx`, so
+  cross-document refs become links to another page — the one extension point that
+  turns the single-page renderer into a multi-page one."
+  [labels]
+  (fn [t] (when-let [info (get labels t)]
+            {:href (str "#" (name t)) :label (:label info)})))
+
 (defn- emit-ref
-  "Render `[:ref target]` where `target` is one keyword or a vector of them.
-  A string `:display` overrides the label; a keyword `:display` is a hint and
-  ignored here. In-document ids become anchors; anything else (cross-document
-  refs, since we render one file) is shown as plain, marked-unresolved text."
-  [labels attrs target]
-  (let [targets (if (vector? target) target [target])
-        display (:display attrs)]
+  "Render `[:ref target]` where `target` is one keyword or a vector of them,
+  resolving each through `ctx`'s `:resolve-ref`. A string `:display` overrides the
+  label; a keyword `:display` is a hint and ignored here. A target the resolver
+  returns nil for is shown as plain, marked-unresolved text."
+  [ctx attrs target]
+  (let [resolve* (:resolve-ref ctx)
+        targets  (if (vector? target) target [target])
+        display  (:display attrs)]
     (->> targets
          (map (fn [t]
-                (let [info  (get labels t)
+                (let [r     (resolve* t)
                       label (cond (string? display) display
-                                  info              (:label info)
+                                  (:label r)        (:label r)
                                   :else             (name t))]
-                  (if info
-                    (str "<a class=\"ref\" href=\"#" (name t) "\">" (esc label) "</a>")
+                  (if r
+                    (str "<a class=\"ref\" href=\"" (esc (:href r)) "\">" (esc label) "</a>")
                     (str "<span class=\"ref unresolved\" title=\"unresolved: " (esc t) "\">"
                          (esc label) "</span>")))))
          (str/join ", "))))
@@ -172,7 +184,7 @@
 (defblock :link  [ctx level]
   (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
        (emit-seq ctx level kids) "</a>"))
-(defblock :ref [ctx _] (emit-ref labels attrs (last node)))
+(defblock :ref [ctx _] (emit-ref ctx attrs (last node)))
 (defblock :code [_ _]
   (let [body (apply str kids)]
     (if (= :math (:lang attrs))
@@ -281,20 +293,34 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
        "<article class=\"medl\">" body "</article>\n"
        "</body>\n</html>\n"))
 
+(defn prepare
+  "Run the render-time tree passes that must precede emission: evaluate against a
+  doc-aware context (so an in-document `:eval` cell can query the document), then
+  run the pluggable content handlers (medl.handlers) that turn ```mermaid and
+  friends into diagrams via the `:result` pattern. `:eval? false` skips the eval
+  pass. Public so a downstream backend runs the same canonical pipeline before
+  it takes over emission."
+  [tree {:keys [eval?] :or {eval? true}}]
+  (-> (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
+      h/apply-handlers))
+
+(defn render-children
+  "Emit the inner HTML of `tree`'s children with `ctx` at heading depth `level`.
+  `ctx` must carry a `:resolve-ref` fn (see anchor-resolver). Public so a backend
+  can wrap the body in its own page shell while reusing every block emitter."
+  [ctx level tree]
+  (emit-seq ctx level (kids-of tree)))
+
 (defn render
   "Render a compiled medl tree to a standalone HTML string."
   ([tree] (render tree {}))
-  ([tree {:keys [eval?] :or {eval? true}}]
-   ;; evaluate against a doc-aware context (so an in-document :eval cell can query
-   ;; the document), then run the pluggable content handlers (medl.handlers) that
-   ;; turn ```mermaid and friends into rendered diagrams via the :result pattern
-   (let [tree   (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
-         tree   (h/apply-handlers tree)
+  ([tree opts]
+   (let [tree   (prepare tree opts)
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
-         ctx    {:labels labels}
+         ctx    {:labels labels :resolve-ref (anchor-resolver labels)}
          body   (str "<h1>" (esc title) "</h1>"
-                     (emit-seq ctx 2 (kids-of tree)))]
+                     (render-children ctx 2 tree))]
      (page title body))))
 
 ;; ---------------------------------------------------------------------------

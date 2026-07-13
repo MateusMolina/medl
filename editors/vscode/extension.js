@@ -14,9 +14,15 @@ let client;
 function serverSrc(context, cfg) {
   const configured = cfg.get("server.classpath");
   if (configured) return configured;
-  const bundled = path.join(context.extensionPath, "src");
-  if (fs.existsSync(bundled)) return bundled; // packaged VSIX
-  return path.join(context.extensionPath, "..", "..", "src"); // running from the repo
+  // Prefer the live repo `src/` when running from the repo (the Extension
+  // Development Host, `extensionPath` = editors/vscode). The bundled `src/` is a
+  // `copy-src.js` build artifact that goes stale, so it must NOT shadow the repo
+  // source during development. In a real VSIX install `../../src` does not exist
+  // (the extension lives under ~/.vscode/extensions), so we fall back to the
+  // bundled copy there.
+  const repoSrc = path.join(context.extensionPath, "..", "..", "src");
+  if (fs.existsSync(repoSrc)) return repoSrc;
+  return path.join(context.extensionPath, "src"); // packaged VSIX
 }
 
 function activate(context) {

@@ -18,5 +18,8 @@ function copyDir(src, dst) {
   }
 }
 
+// Clean first so a source file deleted from the repo does not linger as a stale
+// orphan in the bundle.
+fs.rmSync(to, { recursive: true, force: true });
 copyDir(from, to);
 console.log(`bundled medl server source: ${from} -> ${to}`);
