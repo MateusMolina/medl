@@ -99,8 +99,9 @@ module.exports = grammar({
         $.word
       ),
 
-    bold: ($) => token(seq("**", /[^*\n]+/, "**")),
-    italic: ($) => token(prec(-1, seq("*", /[^*\n]+/, "*"))),
+    bold: ($) => token(choice(seq("**", /[^*\n]+/, "**"), seq("__", /[^_\n]+/, "__"))),
+    italic: ($) =>
+      token(prec(-1, choice(seq("*", /[^*\n]+/, "*"), seq("_", /[^_\n]+/, "_")))),
     strikethrough: ($) => token(seq("~~", /[^~\n]+/, "~~")),
     code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
     math: ($) => token(seq("$", /[^$\n]+/, "$")),

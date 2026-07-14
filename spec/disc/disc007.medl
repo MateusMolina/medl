@@ -1,0 +1,48 @@
+# Process
+
+Agents:
+    Command `contribute`:
+        Feel free to comment existing issues and raise new ones. You may add `:status :closed` to close issues.
+        Add tasks to @tasks (separate @tasks-feat, @tasks-fix, @tasks-spec).
+        Keep fleeting design artifacts in the issues themselves; promote large or fast-changing ones to @artifacts.
+    Command `implement`:
+        1. assess the consistency of @tasks and flag potential issues before implementation
+        2. begin implementing on green light.
+
+Don't be overly verbose and write and use examples whenever possible.
+
+# Issue 1 - Embedding medn in non-medl hosts
+{#issue1 :author :claude}
+
+Spun off from @disc006/issue2. Goal: author @disc006/medn inside files that are not medl — most importantly, linking a native test to a spec requirement by writing a block in a comment above it, so tests trace to @proposal requirements.
+
+Example (rust) — a test block plus a typed edge linking it to a requirement (the edge is @disc005's `:from`/`:to` model, not an inline attr):
+
+```rust
+// [[:test {#login-roundtrip}]]
+// [[:satisfy {:from @login-roundtrip :to @proposal/refs}]]
+#[test]
+fn login_roundtrip() { /* ... */ }
+```
+
+The `[[...]]` delimiter (@disc006/env-model) is the scan target: a slurp step walks host files, extracts `[[...]]` islands, and interprets them as @medn alongside pure `.medl` documents, yielding one referentiable tree where `@login-roundtrip` resolves and the `:satisfy` edge is lint-checked and queryable via `q/edges` (@disc005).
+
+Open questions:
+    1. How are host files declared and slurped — a glob in the build, or a per-file directive?
+    2. Does an extracted block's `:id` live in a namespace derived from the host file (like `:doc/id`), or in a shared test namespace?
+    3. One-way only (host → medl index), or may the renderer write results back beside the test?
+
+# Design Artifacts
+{#artifacts}
+
+# Tasks
+{#tasks}
+
+## Specification
+{#tasks-spec}
+
+## Features
+{#tasks-feat}
+
+## Fixes
+{#tasks-fix}

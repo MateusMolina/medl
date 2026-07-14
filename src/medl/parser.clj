@@ -61,12 +61,24 @@
 (def ^:private bare-ref-pat
   (re-pattern (str "^@(" ref-name-rx ")(?:\\|([^\\s\\]}]+))?")))
 
+;; Sentence/clause punctuation that trails a bare `@id|display` in prose must
+;; stay in the prose, never be swallowed into the display — so "(see @x|:short)."
+;; keeps the `).` outside the reference. An alias that really ends in punctuation
+;; uses the bracket form `[@x|…]`, whose display is delimited by `]`.
+(def ^:private ref-display-trailing #"[.,;:!?)\]}\"']+$")
+
 (defn- read-bare-ref
-  "Parse a bare `@name` / `@name|display` at index `i` (s[i] = \\@).
+  "Parse a bare `@name` / `@name|display` at index `i` (s[i] = \\@). Trailing
+  punctuation is left in the prose, never captured into the display.
   Returns [node end-index], or nil when no name follows the `@`."
   [s i]
   (when-let [[whole nm disp] (re-find bare-ref-pat (subs s i))]
-    [(ref-node [(name->kw nm)] (when disp (display->val disp))) (+ i (count whole))]))
+    (let [kept     (not-empty (some-> disp (str/replace ref-display-trailing "")))
+          consumed (cond
+                     (nil? disp) (count whole)                             ; no `|display`
+                     kept        (- (count whole) (- (count disp) (count kept)))
+                     :else       (inc (count nm)))]                        ; display all punct → drop `|…`
+      [(ref-node [(name->kw nm)] (when kept (display->val kept))) (+ i consumed)])))
 
 (defn- read-ref-group
   "Parse a bracketed reference group `[@a @b …]` / `[@id|spaced display]` at
@@ -162,12 +174,68 @@
 
             :else (do (.append sb c) (recur (inc i) false))))))))
 
-(defn desugar
-  "Expand medl source sugar — the reference sigils and the `{#id}` id shorthand —
-  into plain EDN before reading. Public so the analyzer can validate an attribute
-  map the same way the reader does."
+;; A class name inside the `.name` shorthand — a simple, CSS-like keyword name.
+(def ^:private class-name-rx "[A-Za-z][A-Za-z0-9_-]*")
+(def ^:private class-tok-pat (re-pattern (str "^\\.(" class-name-rx ")")))
+
+(defn- sugar-classes
+  "Inside an attribute map `{…}`, a run of `.name` tokens is the class shorthand:
+  `{#a .x .y}` → `{:id :a :class [:x :y]}`, preserving source order. Fires only
+  when the innermost open delimiter is `{` — so `(.method …)` interop in `:eval`
+  lists and `[…]` vectors are left untouched — and on `.`+letter at a token
+  boundary. String literals are skipped."
   [s]
-  (-> s sugar-refs sugar-ids))
+  (let [n (count s), sb (StringBuilder.)
+        ws? (fn [c] (Character/isWhitespace ^char c))]
+    (loop [i 0, in-str false, stack [], run false, prev \space]
+      (if (>= i n)
+        (do (when run (.append sb \])) (.toString sb))
+        (let [c (.charAt s i)]
+          (cond
+            in-str
+            (cond
+              (= c \\) (do (.append sb c)
+                           (when (< (inc i) n) (.append sb (.charAt s (inc i))))
+                           (recur (+ i 2) true stack run c))
+              (= c \") (do (.append sb c) (recur (inc i) false stack run c))
+              :else    (do (.append sb c) (recur (inc i) true stack run c)))
+
+            ;; a string literal ends any open class run
+            (= c \")
+            (do (when run (.append sb \]))
+                (.append sb c) (recur (inc i) true stack false c))
+
+            ;; a `.name` class token, only directly inside a `{ … }` map
+            (and (= c \.) (= (peek stack) \{)
+                 (or run (= prev \{) (ws? prev))
+                 (< (inc i) n) (Character/isLetter (.charAt s (inc i))))
+            (let [nm (second (re-find class-tok-pat (subs s i)))]
+              (.append sb (if run (str " :" nm) (str ":class [:" nm)))
+              (recur (+ i 1 (count nm)) false stack true \x))
+
+            ;; whitespace inside a run: stay open only if another `.name` follows
+            (and run (ws? c))
+            (let [j (loop [k i] (if (and (< k n) (ws? (.charAt s k))) (recur (inc k)) k))]
+              (if (and (< (inc j) n) (= (.charAt s j) \.)
+                       (Character/isLetter (.charAt s (inc j))))
+                (recur j in-str stack true \space)
+                (do (.append sb \]) (.append sb (subs s i j))
+                    (recur j false stack false \space))))
+
+            :else
+            (let [_      (when run (.append sb \]))
+                  stack' (cond (#{\{ \[ \(} c) (conj stack c)
+                               (#{\} \] \)} c) (if (seq stack) (pop stack) stack)
+                               :else stack)]
+              (.append sb c)
+              (recur (inc i) false stack' false c))))))))
+
+(defn desugar
+  "Expand medl source sugar — the reference sigils, the `{#id}` id shorthand, and
+  the `.class` shorthand — into plain EDN before reading. Public so the analyzer
+  can validate an attribute map the same way the reader does."
+  [s]
+  (-> s sugar-refs sugar-ids sugar-classes))
 
 (defn- balanced-brace-end
   "Index of the `}` closing the `{` at `start` in `s`, honouring strings; nil if
@@ -204,6 +272,30 @@
       (when-let [end (balanced-brace-end s j)]
         (let [m (try (edn/read-string (desugar (subs s j (inc end)))) (catch Exception _ nil))]
           (when (map? m) [m (inc end)]))))))
+
+(defn- word-char? [c] (or (Character/isLetterOrDigit ^char c) (= c \_)))
+
+(defn- underscore-open?
+  "May an underscore run of `len` chars at index `i` open emphasis? CommonMark's
+  intraword rule: not preceded by a word char, and followed by a non-space — so
+  the underscores in `snake_case` / `some_var` never open emphasis."
+  [s i len]
+  (let [n (count s)]
+    (and (or (zero? i) (not (word-char? (.charAt s (dec i)))))
+         (< (+ i len) n)
+         (not (Character/isWhitespace (.charAt s (+ i len)))))))
+
+(defn- underscore-close
+  "Index of the closing `marker` run at/after `from` whose following char is not
+  a word char (so an intraword underscore never closes emphasis); nil if none."
+  [s from marker]
+  (let [n (count s), len (count marker)]
+    (loop [k from]
+      (let [idx (.indexOf s marker k)]
+        (cond
+          (neg? idx) nil
+          (let [a (+ idx len)] (or (>= a n) (not (word-char? (.charAt s a))))) idx
+          :else (recur (inc idx)))))))
 
 (defn inline-parse
   "Parse a run of prose into a vector of inline children (strings + blocks).
@@ -257,6 +349,21 @@
               ;; italic *...*
               (= c \*)
               (let [end (.indexOf s "*" (inc i))
+                    [after out'] (emit (into [:i] (inline-parse (subs s (inc i) end))) (inc end))]
+                (recur after (StringBuilder.) out'))
+
+              ;; bold __...__ (underscore; word-boundary rule, so identifiers
+              ;; like snake_case are never mangled)
+              (and (= c \_) (= nxt \_) (underscore-open? s i 2)
+                   (underscore-close s (+ i 2) "__"))
+              (let [end (underscore-close s (+ i 2) "__")
+                    [after out'] (emit (into [:b] (inline-parse (subs s (+ i 2) end))) (+ end 2))]
+                (recur after (StringBuilder.) out'))
+
+              ;; italic _..._ (underscore)
+              (and (= c \_) (not= nxt \_) (underscore-open? s i 1)
+                   (underscore-close s (inc i) "_"))
+              (let [end (underscore-close s (inc i) "_")
                     [after out'] (emit (into [:i] (inline-parse (subs s (inc i) end))) (inc end))]
                 (recur after (StringBuilder.) out'))
 

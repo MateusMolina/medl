@@ -72,7 +72,7 @@
                                               (drop 2 x))
                         :else nil)]
             (swap! acc assoc (:id attrs)
-                   {:tag tag :label (or label (name (:id attrs)))})))
+                   {:tag tag :label (or label (name (:id attrs))) :attrs attrs})))
         x)
       tree)
     @acc))
@@ -97,21 +97,69 @@
   (fn [t] (when-let [info (get labels t)]
             {:href (str "#" (name t)) :label (:label info)})))
 
+(defn- pluralize
+  "Naive English plural — the `:plural`-default rule from render.medl (\"just add
+  s\"). A target overrides it with an explicit `:plural`/`:plural-short`/… attr."
+  [s] (when s (str s "s")))
+
+(defn- concept-label
+  "The label for a ref with no `:display`, per @render/ref-display. `base` is the
+  default label collect-labels already resolved (section title, caption, number,
+  or id). With a `:short`, the first mention shows the full form (`:full`, or
+  `\"base (short)\"`) and later mentions show `:short`; otherwise the label is
+  `base`."
+  [attrs base first?]
+  (let [short (:short attrs)]
+    (cond
+      (nil? short) base
+      first?       (or (:full attrs) (str base " (" short ")"))
+      :else        short)))
+
+(defn- display-label
+  "A keyword or vector `:display` hint resolved against the target's `attrs`:
+  a form selector (`:title`/`:short`/`:full`/`:plural`/`:plural-short`/
+  `:plural-full`) or any attribute name; a vector shows several, in order.
+  Returns nil for an unrecognised hint with no matching attr, so the caller can
+  fall back to the default label."
+  [attrs base d]
+  (let [one (fn [k]
+              (case k
+                :title        base
+                :short        (:short attrs)
+                :full         (:full attrs)
+                :plural       (or (:plural attrs) (pluralize base))
+                :plural-short (or (:plural-short attrs) (pluralize (:short attrs)))
+                :plural-full  (or (:plural-full attrs) (pluralize (:full attrs)))
+                (some-> (get attrs k) str)))]
+    (if (vector? d)
+      (not-empty (->> d (map one) (remove str/blank?) (str/join " ")))
+      (one d))))
+
 (defn- emit-ref
   "Render `[:ref target]` where `target` is one keyword or a vector of them,
-  resolving each through `ctx`'s `:resolve-ref`. A string `:display` overrides the
-  label; a keyword `:display` is a hint and ignored here. A target the resolver
+  resolving each through `ctx`'s `:resolve-ref`. The label follows
+  @render/ref-display: a string `:display` is a literal alias; a keyword/vector
+  `:display` selects the target's attributes; with none, the default first-vs-
+  remaining rule applies, tracked in `ctx`'s `:seen` set. A target the resolver
   returns nil for is shown as plain, marked-unresolved text."
   [ctx attrs target]
   (let [resolve* (:resolve-ref ctx)
+        labels   (:labels ctx)
+        seen     (:seen ctx)
         targets  (if (vector? target) target [target])
         display  (:display attrs)]
     (->> targets
          (map (fn [t]
-                (let [r     (resolve* t)
-                      label (cond (string? display) display
-                                  (:label r)        (:label r)
-                                  :else             (name t))]
+                (let [r      (resolve* t)
+                      tattrs (:attrs (get labels t))
+                      base   (or (:label (get labels t)) (:label r) (name t))
+                      first? (if seen (not (contains? @seen t)) true)
+                      _      (some-> seen (swap! conj t))
+                      label  (or (cond
+                                   (string? display)    display
+                                   (and display tattrs) (display-label tattrs base display))
+                                 (when tattrs (concept-label tattrs base first?))
+                                 base)]
                   (if r
                     (str "<a class=\"ref\" href=\"" (esc (:href r)) "\">" (esc label) "</a>")
                     (str "<span class=\"ref unresolved\" title=\"unresolved: " (esc t) "\">"
@@ -185,6 +233,12 @@
   (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
        (emit-seq ctx level kids) "</a>"))
 (defblock :ref [ctx _] (emit-ref ctx attrs (last node)))
+;; a paragraph-style definition (@proposal/def-block): the `:title` term as a
+;; <dfn>, then the definition body. An id-bearing block like any other, so a
+;; `@…` links to it and reads its label by the ref-display rules.
+(defblock :def [ctx level]
+  (str "<div class=\"def\"" id "><dfn>" (esc (:title attrs)) "</dfn> "
+       (emit-seq ctx level kids) "</div>"))
 (defblock :code [_ _]
   (let [body (apply str kids)]
     (if (= :math (:lang attrs))
@@ -247,6 +301,8 @@ a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(13,122,1
 a:hover{border-bottom-color:var(--accent)}
 a.ref{border-bottom-style:dotted}
 .ref.unresolved{color:#b23b3b;border-bottom:1px dashed #b23b3b;cursor:help}
+.def{margin:0 0 1.05em}.def dfn{font-style:normal;font-weight:700}
+.def dfn::after{content:' — '}
 strong{font-weight:700}em{font-style:italic}s{color:var(--dim)}
 code{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:.86em;background:var(--code);border:1px solid var(--rule);border-radius:4px;padding:.06em .34em}
@@ -318,7 +374,7 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
    (let [tree   (prepare tree opts)
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
-         ctx    {:labels labels :resolve-ref (anchor-resolver labels)}
+         ctx    {:labels labels :resolve-ref (anchor-resolver labels) :seen (atom #{})}
          body   (str "<h1>" (esc title) "</h1>"
                      (render-children ctx 2 tree))]
      (page title body))))

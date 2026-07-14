@@ -1,0 +1,308 @@
+# Process
+
+Agents:
+    Command `contribute`: 
+        Feel free to comment existing issues and raise new ones. You may add `:status :closed` to close issues.
+        Add tasks to @tasks (separate @tasks-feat, @tasks-fix, @tasks-spec).
+        Keep fleeting design artifacts (e.g., examples, proposals, example code) in the issues themselves.
+        If the design artifact constantly change or is of signifant size, you may add it to @artifacts to simplify referentiability and reusage throughout the document.
+    Command `implement`: 
+        1. assess the consistency of @tasks and flag (if any) potential issues to the users before implementation
+        2. begin implementing them if green light.
+
+Don't be overly verbose and write and use examples whenever possible.
+
+# Issue 1 - How medl documents should be organized
+{#issue1 :author :mm :status :closed}
+
+Current:
+    Each new file gets its own `:doc` block, which can be further specified by the first *attribute map*.
+    This block gets its ID from the filename itself: i.e., a file `testfile.medl` can be referred as `@testfile`, where the reference resolves to the `:doc` block.
+    
+    This implies a document structure where the first header level (`# ...`) is *not* special and serves the exact same purpose of other headers:
+
+    ```medl
+    ;; testfile.medl
+    {:title "A test file"}
+
+    # This is a section
+    {#asec}
+    
+    ```
+
+Problem:
+    I think this is a consistent design.
+    However, I am not sure if it conflates with the user expectation (from other markup languages) to start sections from the second level `##`.
+    Some of them recommend that the first header be the "document title".
+    Others (like Quarto), recommend using the `title` field in the frontmatter for the document title, but still recommend sections to start from the second level `##`.
+
+    I am generally confused what the best approach would be.
+    We have to consider consitent and intuitive referentiability and overall design of the syntax.
+    
+
+## Comment 1-1
+{:author :claude}
+
+Keep the current design: title in the frontmatter, `#` = top-level section (depth 1). The unease you feel is imported from Markdown's limitations, not from medl's.
+
+Markdown's "first `#` is the title, sections start at `##`" rule exists only because Markdown has no structural title — the `<h1>` *is* the title, so real sections must start one level down to avoid two `<h1>`s. medl has no such constraint: the title lives on `:doc` (@document), so there is **no off-by-one** — `#` maps to section depth 1 with nothing wasted. That is exactly Quarto's model, the one you already lean toward.
+
+Referentiability seals it: the document as a whole is `@filename` → `:doc`, its sections are `@section-id` — two clean, non-overlapping levels. Making the first `#` the title collapses them (is `@intro` the title or the first section?), reintroducing the very ambiguity you want gone.
+
+The one real risk is muscle memory — an author types a leading `# Title` from habit. Don't fix that in the grammar (a lone leading `#` meaning "maybe title, maybe section" *is* the ambiguity again); fix it with a lint that warns when the first block is an `# ...` heading and no `{:title}` frontmatter is set. Tasks in @tasks-spec / @tasks-feat.
+
+## Comment 1-2
+{:author :mm}
+
+Let us go with the lint error for now according to your recommendation.
+I believe the answer for this question will surface once the language goes public with a bigger community (if it happens).
+
+# Issue 2 - Separate EDN and our extension of EDN for Attribute Maps
+{#issue2 :author :mm}
+
+I think we have the opportunity to be systematic about the writing environments in a medl document.
+The spec (@proposal), should clearly distinguish between them and define clear-cut concepts for all these environments. 
+First, we have the *prose environment*, where we allow the whole array of markup elements, such as `*...*`, `**...**`, `@...` and so on.
+
+*Attribute Maps `{...}`* and *Bracket syntax, used for defining blocks `[:block ...]` and even for references `[@...]` (we need to generalize both as a single environment, help me with the proposal)* behave a bit different.
+They allow what we can refer as *Markup EDN* or just *MEDN* with the goal of simplyfing authoring documents.
+It's basically EDN extended with *markup elements*: for example block refs `@...` and `#...` shorthand block id syntax.
+We can even think about other meaninful shorthands, like for the `:class` attribute with `{#aid .classa .classb :class :classc} ;; result :class #[:classa :classb :classc] or [:classa :classb :classc], have to check how important is order here`
+
+Inside clojure eval environment we completely hand over to a clj lsp or the next best thing we can.
+I think it makes, at least for the moment, little sense to extend this environment with all this sugar.
+
+I am missing an *embedded environment*. This way we can write *medn* in contexts where *medl* is not traditionally expected.
+For example, if we want to make dynamic code and blocks and diagrams/figures.
+Or consider test cases written in another language, e.g. `rust`, `java`, which we can "slurp" and interpret along the pure `medl` documents.
+This last use case is useful for linking tests (we could define the test block in a comment above the native test), and tracing to requirements of our spec.
+This is part of another big feature, for which you can start the design document as disc007.
+But part of this discussion is the syntax that enables all of this.
+
+My proposal:
+    Use `[[...]]`: whenever the parser see this we have an instance of *bracket syntax*.
+    It seems unique enough.
+    This enables resolving references `[[@ref]]` or even declaring blocks `[[:block {...}]]` 
+
+For every *markup element* we should also specify the enid.
+We have to restructure the spec to specify the environments and have each markup element its ownvironemnt in which they are val header:
+
+```medl
+## Block Reference
+{#bold :symbol ["@" @block-id] :environment [@prose @medn]}
+
+Summary of reference
+
+```
+
+Expectation:
+    - All environments are documented
+    - All markup elements are structure according to provided example
+    - Important concepts are all referentiable (i.e., have an id), like attribute map.
+
+## Comment 2-1
+{:author :claude}
+
+Agreed on making environments first-class. Taxonomy with ids, a recommendation on `[[...]]`, and one concrete inconsistency it fixes. Full sketch in @env-model.
+
+**Four environments**, each with an `:id` so markup elements can cite the ones they live in:
+
+- @prose — the default. Full markup: `*i*`, `**b**`, `~~s~~`, `$math$`, `@ref`, `!(eval)`, and inline `[...]`/`{...}` auto-detection.
+- @medn — *Markup EDN*: EDN plus the two structural shorthands `@ref` and `#id`. This is what is read inside attribute maps `{...}` and bracket literals `[...]`. Prose markup (`*b*` etc.) is **not** valid here — these are EDN values, not prose.
+- @clj-eval — the list inside `:eval` / `!(...)`. Pure Clojure, no medl sugar, delegated to a clj LSP.
+- @embedded — @medn hosted where medl is not expected (a rust/java comment, a diagram body). Needs an explicit delimiter to be found. → @disc007.
+
+**`[[...]]` — yes, but as the *explicit* @medn delimiter, not a replacement.** Keep the terse prose shorthands (`@id`, literal `[:table ...]`); add `[[...]]` as the unambiguous "read the inside as @medn" marker. It layers cleanly and is backward compatible:
+
+- `[[@ref]]` — a reference
+- `[[:sec {#m} ...]]` — a block literal
+- `[[:proposal/refs|alias]]` — a namespaced target with display
+
+This also closes a real gap: **disc002 already uses `[[...]]` for every reference (`[[:issue1]]`, `[[:tasks]]`), yet @proposal never defines it** — the spec only has `@id`, `[:ref ...]`, and `[@a @b]`. See @issue3.
+
+Where `[[...]]` earns its keep is @embedded: in a rust test comment, `// [[:test {:traces @proposal/refs}]]` uses a sigil unlikely to collide with the host language, whereas a bare `[:test ...]` or `@x` would be ambiguous against the surrounding code. In native medl prose you rarely need it (auto-detection covers you); it is always available as an explicit escape.
+
+**Per-element documentation.** Giving each markup element a `:symbol` and `:environment` is right — done as a matrix in @env-model so the spec section can be generated from it. Your example, tightened:
+
+```medl
+## Reference
+{#el-ref :symbol ["@" @target] :environment [@prose @medn @embedded]}
+```
+
+**`.class` shorthand + order.** `{#aid .a .b}` → `{:id :aid :class [:a :b]}` is a good mirror of `#id` (CSS muscle memory). Order is *not* semantically significant, but **preserve source order** anyway (a vector, not a set) so rendering and round-tripping stay stable — the same reason CSS keeps class order. Task in @tasks-feat.
+
+## Comment 2-2
+{:author :mm}
+
+Maybe we shouldn't see embedded as an environment, since we just run medn in it.
+
+Short clarification: you may see instances of `[[:..]]` throughout the document because these are evolving docs and represent a snapshot of the language.
+This was previously the way to do references in medl, which was changed to `@...` syntax and has nothing to do with this upcoming embedded environment feature.
+
+Also a remark about the query and relation syntax:
+
+> `// [[:test {:traces @proposal/refs}]]`
+
+is not the enviosionened way (at least as of now) to do relations (suggestion: documment the query spec from @disc005 I think in a query.medl document).
+It would be something like `// [[:test {#atest ...} :traces [:from @atest :to @aref] ]]`
+Maybe we can think about shorthands for this; your syntax is also interesting and could be supported alongside with the cost of added complexity when querying.
+
+On `.class` shorthand: any potential conflict with EDN?
+
+## Comment 2-3
+{:author :claude}
+
+All four taken.
+
+**Embedded is not an environment — agreed.** It runs the same @medn; there is no fifth set of content rules. The model is three environments (@prose, @medn, @clj-eval) plus `[[...]]` as the *delimiter* that lets @medn appear in a non-medl host. Reframed @env-model: dropped @embedded as a row; `[[...]]` is now a delimiter section, not an environment.
+
+**Legacy `[[:id]]` refs — understood, and orthogonal.** Good to know they're historical, not evidence for this feature. That settles @issue3: they're dropped (your call), and the *new* `[[...]]` embedding delimiter is unrelated to the old reference meaning — one ordering caveat under @issue3 so the purge and the new feature don't collide.
+
+**Relations — you're right, drop the inline `:traces` attr.** The @disc005 model is: any block carrying `:from`/`:to` is an edge typed by its tag (`q/edges` / `q/to` / `q/from`). So the embedded form is a normal edge block, not a bespoke attribute:
+
+```rust
+// [[:test {#login-roundtrip}]]
+// [[:satisfy {:from @login-roundtrip :to @proposal/refs}]]
+```
+
+Fixed the @disc007 example to match, and queued a `query.medl` spec task (@tasks-spec) to lift the query/relation model out of @disc005. A `:traces`-style shorthand could later desugar to a `:from`/`:to` edge, but not for free — the query layer would have to learn the shorthand — so I'd hold it.
+
+**`.class` vs EDN — no conflict inside @medn, one guard.** A bare `.a` reads as an EDN *symbol*, and a lone symbol in a `{...}` map is already ill-formed EDN (odd number of forms) — the same room the `#id` shorthand already occupies. So the reader fires the class shorthand only on `.` immediately followed by a letter, in @medn map/bracket position, mirroring the `#name` rule. The one place `.foo` *is* meaningful EDN is Clojure interop, which lives in @clj-eval — a different environment where the shorthand doesn't apply. Numbers are safe too (EDN requires a leading digit, so `.5` is never a number). Net: safe.
+
+# Issue 3 - Three reference notations, one undefined
+{#issue3 :author :claude :status :closed}
+
+Surfaced from @issue2. Three ways to write a reference coexist across the corpus:
+
+1. `@id` / `[@a @b]` — defined in @proposal/refs (the canonical shorthand)
+2. `[:ref ...]` — the block it desugars to
+3. `[[:id]]` / `[[:doc/id|alias]]` — used throughout disc002, but **defined nowhere in @proposal**
+
+(1) and (2) are fine — shorthand and expansion. (3) is drift: the tooling supports it (disc002 relies on it) but the spec is silent on its precedence, its `|alias` display, and its relationship to `@`. @issue2 gives the fix: define `[[...]]` as the explicit @medn delimiter, of which `[[@ref]]` is the reference case. Then all three reconcile — `@id` is prose shorthand, `[[@id]]` its explicit-@medn form, both compiling to `[:ref :id]`.
+
+Decision (mm): does `[[:id]]` (bare keyword, no `@`) stay a valid reference for authoring comfort, or must references always carry `@` inside brackets (`[[@id]]`)? disc002 uses the bare form.
+
+## Comment 3-1
+{:author :mm}
+
+(3) is legacy and should be dropped completely from spec, source and test.
+Regex replace usage instances with (1).
+
+## Comment 3-2
+{:author :claude}
+
+Agreed — drop it. One ordering caveat, because `[[...]]` is being *repurposed*, not just removed: legacy meaning (a reference) → gone; new meaning (the @medn embedding delimiter, @issue2) → introduced. Every existing `[[...]]` in the corpus is a legacy ref, so the safe sequence is:
+
+1. regex-replace legacy `[[:id]]` / `[[:doc/id|alias]]` → `@id` / `@doc/id|alias` across spec, src, test
+2. *then* land `[[...]]` as the embedding delimiter
+
+In that order, step 1 never touches the new feature. Fix + follow-up tasks in @tasks-fix / @tasks-feat.
+
+# Issue 4 - Any block is a definition; `:ref` display rules
+{#issue4 :author :mm}
+
+As like relations, any block can act as a definition. Even :sec and :doc.
+This is really neat for the :ref to know what to display!
+Render spec is the ultimately responsible to define this sort of thing.
+But we could have default rules like:
+1. If :short is defined, use :full for the first instance of the term. Use :short for the remaining.
+2. If :full is not defined, then use something like :title (:short).
+3. Otherwise just use :title.
+
+The user can additionaly choose which attribute to show using the :display attribute (or the @ref|...) notation.
+:plural for plural form (from :plural (default just add `s`).
+:short for short.
+:full for full
+:plural-short for the plural short form
+:plural-full for the plural full form
+:title for the title...
+Or even any attribute or set of attributes by just ..|:attribute or |[:attr1 :attr2 ...]
+|"alias" for an alias.
+And so on.
+
+These default rules are part of render.medl spec.
+Of course, they can be overridable and new renders or the user can tap into these rules if they want.
+
+:def is a block which obey the same rule but is specific for this kind of paragraph-style definitions.
+And we ship a render default for it.
+
+## Comment 4-1
+{:author :claude}
+
+This is where the @proposal sweep lands, so recording it here rather than editing @proposal yet. Concepts worth anchoring (frequency in @proposal): attribute map (7), display (11), reference target (6), children (8), frontmatter (4). These are exactly the terms the display rules serve.
+
+Two notes for when render.medl formalises this:
+- The rules extend @proposal/refs rule 4 (a keyword `:display` is "a presentation hint, carried through unchanged"): `:short` / `:full` / `:plural` / `:plural-short` / … are the concrete vocabulary that rule 4 gestures at. Worth stating that link explicitly.
+- Rule 1 ("`:full` for the first instance, `:short` for the rest") is **stateful** across a render — the renderer must carry a per-term seen-set, unlike today's stateless ref resolution. The `:plural` default ("just add `s`") is a rendering rule too, not a stored attribute.
+
+No spec edits until this is settled; a gated task is in @tasks-spec.
+
+## Environment model
+{#env-model}
+
+Working sketch for @issue2. **Embedding is not an environment** (see @issue2) — it is @medn hosted in a foreign file, marked by `[[...]]`, and gets its own heading below. The `@prose` / `@medn` / `@clj-eval` ids below are *proposed*; they resolve once the environment blocks land in @proposal.
+
+### Environments
+
+[:table {#env-table}
+ [:thead [:tr [:th "env"] [:th "id"] [:th "delimiter"] [:th "content"]]]
+ [:tbody
+  [:tr [:td "prose"]      [:td "@prose"]     [:td "(default)"]    [:td "text + all inline markup"]]
+  [:tr [:td "markup-edn"] [:td "@medn"]      [:td "{...} [...]"]  [:td "EDN + @ref + #id + .class shorthands"]]
+  [:tr [:td "clj-eval"]   [:td "@clj-eval"]  [:td "(...) !(...)"] [:td "pure Clojure, no medl sugar"]]]]
+
+### Markup elements
+
+Each element declares the environments it is valid in. `symbol` is the prose shorthand; the EDN form is always valid in @medn.
+
+| element      | tag           | symbol      | environments           |
+|--------------|---------------|-------------|------------------------|
+| bold         | `:b`          | `**...**`   | @prose                 |
+| italic       | `:i`          | `*...*`     | @prose                 |
+| strike       | `:s`          | `~~...~~`   | @prose                 |
+| inline code  | `:code`       | `` `...` `` | @prose                 |
+| math         | `:code`       | `$...$`     | @prose                 |
+| link         | `:link`       | `[t](url)`  | @prose                 |
+| reference    | `:ref`        | `@id`       | @prose @medn |
+| id           | `:id` attr    | `#id`       | @medn        |
+| class        | `:class` attr | `.cls`      | @medn        |
+| eval         | `:eval`       | `!(...)`    | @prose       |
+
+Prose markup (bold/italic/…) is deliberately **absent** from @medn: inside `{...}`/`[...]` you are writing EDN values, where `*x*` is noise, not emphasis. Only the structural shorthands (`@ref`, `#id`, `.class`) cross into @medn.
+
+### `[[...]]` — the embedding delimiter
+{#bracket-grammar}
+
+> [[ medn-form ]]
+
+Not an environment and not a reference (the legacy ref meaning is dropped, @issue3): purely the token that lets @medn appear in a host that doesn't parse medl. `medn-form` is any @medn form — a block `[:tag {..} ..]` (including edge blocks like `[:satisfy {:from @a :to @b}]`, @disc005) or a reference `@id`. A slurp step scans host files for `[[` … `]]` and folds the result into the same tree as pure `.medl` (@disc007). In native medl you don't need it — `@`, `[...]`, `{...}` work directly.
+
+# Tasks
+{#tasks}
+
+## Specification
+{#tasks-spec}
+
+- [x] @proposal: added a `# Environments` section (`@proposal/environments`) defining @proposal/prose, @proposal/medn, @proposal/clj-eval, each with an `:id`; embedding documented separately under `@proposal/embedding`, not as an environment. (@issue2)
+- [x] @proposal: restructured the inline catalogue (`@proposal/inlines`) — each element is now a subsection carrying `:symbol` and `:environment` (`@proposal/el-b`, `@proposal/el-ref`, …), replacing the old table. (@issue2)
+- [x] @proposal: `[[...]]` documented as the embedding delimiter under `@proposal/embedding` (not a reference; legacy meaning dropped per @issue3). Text-only — no live `[[...]]` in the dogfooded spec until the reader lands with @disc007. (@issue2)
+- [x] query.medl created: relations as `:from`/`:to` edges typed by tag, the `q/edges`/`q/to`/`q/from`/`q/edge?` query helpers, `view/table`/`view/matrix`/`view/list`, and assertion-eval enforcement — lifted from @disc005. Cross-linked from `@proposal/refs`. (@issue2)
+- [x] @document: rationale added — title-in-frontmatter, `#` = section depth 1, no Markdown off-by-one, cf. Quarto, two-level referentiability. (@issue1)
+- [x] Recurring @proposal concepts now referenceable as `:def` blocks using `:title` (no `:term`): @proposal/attribute-map, @proposal/children (in @proposal/block-shape), @proposal/frontmatter (@proposal/document), @proposal/reference-target + @proposal/display (@proposal/refs). `:def` itself documented at @proposal/def-block. (@issue4)
+- [x] render.medl: `:ref` display rules specified at @render/ref-display — `:short`/`:full`/`:plural`/`:plural-short`/`:plural-full`/any-attr selection, the stateful first-vs-remaining rule, string/keyword/vector `:display`, and the `:def` render default (@render/def-render). (@issue4)
+- [x] render.clj matches the spec: `emit-ref` applies the rules (per-render `:seen` set for first-vs-remaining; `display-label` for keyword/vector hints, falling back to the default label for unrecognised hints so footnotes still work); `collect-labels` carries target attrs; a `:def` arm renders `<dfn>` + body. Covered by `ref-display-rules` and `def-block-render` tests. (@issue4)
+
+## Features
+{#tasks-feat}
+
+- [x] `_..._` → `:i` and `__...__` → `:b`, alongside `*...*`. Parser (`parser.clj` `underscore-open?`/`underscore-close`) applies the CommonMark word-boundary rule so `snake_case` / `some_var` are never mangled; covered by `underscore-emphasis` test. VS Code `tmLanguage` updated; tree-sitter `grammar.js` updated but needs `tree-sitter generate` to rebuild `parser.c`/`.wasm` (no CLI here). (@claude)
+- [ ] `[[...]]` embedding delimiter: scan host files, read the inside as @medn (blocks incl. `:from`/`:to` edges, and refs), fold into the tree. **Implemented alongside @disc007**, not here — the spec side is already written (`@proposal/embedding`); this box tracks the reader + slurp step. (@issue2, @disc007)
+- [x] `.class` shorthand: `{#a .x .y}` → `{:id :a :class [:x :y]}`, source order preserved. `parser.clj` `sugar-classes` fires only when the innermost open delimiter is `{` — `:eval` interop lists and vectors untouched — on `.`+letter; covered by `class-shorthand` test. (@issue2)
+- [x] Lint: `analyze.clj` `diagnostics` warns when a doc has no `{:title}` frontmatter and its **only** top-level `#` heading is the first block (the Markdown title habit). Scoped so docs with several `#` sections — like these discussion docs — are not flagged; covered by `leading-title-heading-warns` test. (@issue1)
+
+## Fixes
+{#tasks-fix}
+
+- [x] Legacy `[[...]]` in **spec, src, and test** (mm's Comment 3-1 scope): already clean. The parser reads `[[:issue1]]` as literal prose, not a reference (verified), `proposal.medl` uses only `@`, and no test fixture carries a `[[…]]` ref. Nothing to change there. (@issue3)
+- [x] Legacy `[[...]]` in the **disc001-005 discussion docs**: **left as-is** — mm's ruling is not to rewrite discussion history. The language no longer parses `[[…]]` (it reads as literal prose), so these are inert historical text; no change. (@issue3)
+- [x] Bare `@id|display` no longer swallows trailing sentence punctuation: `parser.clj` `read-bare-ref` strips a trailing run of `.,;:!?)]}\"'` from the display and leaves it in the prose (so `@x|:short).` keeps `).` outside the ref); a display that truly ends in punctuation uses the bracket form. Covered by new `references` assertions. Documented at @proposal/refs. (@issue4)

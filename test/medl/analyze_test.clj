@@ -122,6 +122,21 @@
           ws {"m" [{:uri "file:///m.md" :index i}]}]
       (is (not (some #(re-find #"malformed attribute map" (:message %)) (a/diagnostics i ws)))))))
 
+(deftest leading-title-heading-warns
+  (let [ws {}]
+    (testing "no frontmatter title + a single leading top-level `#` warns (title habit)"
+      (let [i  (a/index "file:///t.md" "# My Report\n\n## Intro\n\ntext")]
+        (is (some #(and (= 2 (:severity %)) (re-find #"did you mean this as the title" (:message %)))
+                  (a/diagnostics i ws)))))
+    (testing "a `{:title}` frontmatter suppresses it"
+      (let [i  (a/index "file:///t.md" "{:title \"R\"}\n\n# My Report\n\n## Intro")]
+        (is (not (some #(re-find #"did you mean this as the title" (:message %))
+                       (a/diagnostics i ws))))))
+    (testing "several top-level `#` sections (no single title) are not flagged"
+      (let [i  (a/index "file:///t.md" "# Process\n\nx\n\n# Issue 1\n\ny")]
+        (is (not (some #(re-find #"did you mean this as the title" (:message %))
+                       (a/diagnostics i ws))))))))
+
 (deftest id-shorthand-tag-clash-warns
   (testing "a `{#inst}` id (colliding with the #inst reader tag) warns, not silently"
     (let [i  (a/index "file:///t.md" "{:title \"T\"}\n\n# H\n{#inst}\n")

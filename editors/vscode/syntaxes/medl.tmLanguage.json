@@ -88,8 +88,10 @@
         },
         { "name": "meta.eval.medl", "match": "!\\((?:[^()\\n]|\\([^()\\n]*\\))*\\)" },
         { "name": "markup.bold.medl", "match": "\\*\\*[^*\\n]+\\*\\*" },
+        { "name": "markup.bold.medl", "match": "(?<![A-Za-z0-9_])__[^_\\n]+__(?![A-Za-z0-9_])" },
         { "name": "markup.strikethrough.medl", "match": "~~[^~\\n]+~~" },
         { "name": "markup.italic.medl", "match": "(?<!\\*)\\*(?!\\*)[^*\\n]+\\*(?!\\*)" },
+        { "name": "markup.italic.medl", "match": "(?<![A-Za-z0-9_])_(?!_)[^_\\n]+_(?![A-Za-z0-9_])" },
         { "include": "#edn" }
       ]
     },

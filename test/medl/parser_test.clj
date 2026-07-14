@@ -15,6 +15,17 @@
   (is (= [[:code "**x**"]] (inlines "`**x**`"))
       "markup inside inline code stays literal"))
 
+(deftest underscore-emphasis
+  (testing "`_…_` is italic and `__…__` is bold, alongside the `*` forms"
+    (is (= [[:i "italic"]] (inlines "_italic_")))
+    (is (= [[:b "bold"]] (inlines "__bold__")))
+    (is (= ["a " [:i "b"] " c " [:b "d"] "."] (inlines "a _b_ c __d__."))))
+  (testing "the CommonMark intraword rule leaves identifiers untouched"
+    (is (= ["call some_var here"] (inlines "call some_var here")))
+    (is (= ["x_1 and y_2"] (inlines "x_1 and y_2")))
+    (is (= ["_a_b"] (inlines "_a_b"))
+        "no closer at a word boundary, so nothing emphasises")))
+
 (deftest inline-links
   (is (= [[:link {:href "https://clojure.org"} "external link"]]
          (inlines "[external link](https://clojure.org)")))
@@ -33,6 +44,12 @@
       "a single-word display can ride the bare form")
   (is (= [[:ref {:display :plural} :id]] (inlines "@id|:plural"))
       "a keyword after | is a presentation hint")
+  (is (= [[:ref {:display :plural} :id] "."] (inlines "@id|:plural."))
+      "trailing punctuation stays in the prose, not the bare display")
+  (is (= ["(" [:ref {:display :short} :id] ")."] (inlines "(@id|:short)."))
+      "a closing paren and period after a hint are prose")
+  (is (= [[:ref {:display "alias"} :id] ","] (inlines "@id|alias,"))
+      "a trailing comma after a bare alias is prose")
   (is (= [[:ref [:about :proposal]]] (inlines "[@about @proposal]")))
   (is (= ["email a@b.co"] (inlines "email a@b.co"))
       "an `@` mid-word (an email) is not a reference"))
@@ -116,6 +133,19 @@
   (testing "the `#{…}` set and reader discard `#_` are not id shorthand"
     (is (= [:doc {} [:data {:tags #{:a :b}}]]
            (p/parse "[:data {:tags #{:a :b}}]")))))
+
+(deftest class-shorthand
+  (testing "`.name` inside an attribute map builds a `:class` vector, in order"
+    (is (= [:doc {} [:sec {:id :a :class [:x :y] :title "A"} [:p "z"]]]
+           (p/parse "# A\n{#a .x .y}\n\nz")))
+    (is (= [:doc {} [:sec {:id :a :class [:lead :big] :author :mm :title "A"} [:p "z"]]]
+           (p/parse "# A\n{#a .lead .big :author :mm}\n\nz"))
+        "explicit keys after the class run ride along"))
+  (testing "`.` fires only inside a `{…}` map, never in `:eval` interop or numbers"
+    (is (= [:doc {} [:eval '(foo .bar baz)]]
+           (p/parse "[:eval (foo .bar baz)]")))
+    (is (= [:doc {} [:data {:ratio 3.14}]]
+           (p/parse "[:data {:ratio 3.14}]")))))
 
 (deftest references-in-attribute-values
   (testing "the `@`/`[@…]` sigils compile inside EDN islands and attribute maps"

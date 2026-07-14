@@ -1,4 +1,4 @@
-{:title "medl — initial syntax proposal"}
+{:title "medl" :date :now}
 
 This document proposes the initial syntax for **medl**, a markdown notation expressed in [EDN](https://github.com/edn-format/edn). It is itself written in medl, so the file you are reading is its own worked example (see @dogfooding): every block described below is also *used* below.
 
@@ -23,6 +23,11 @@ medl honors the three principles from @motivation:
 
 A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`); the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename (so `proposal.medl` is the doc `:proposal`), which is why `:id` is never set on `:doc` itself. The source `.medl` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
 
+This is a deliberate departure from Markdown. Markdown makes the first `#` the document title and starts sections at `##` only because its `<h1>` doubles as the title; medl has no such constraint, since the title lives on `:doc`. So `#` maps to section depth 1 with no wasted level and no off-by-one — the arrangement Quarto also recommends (title in the frontmatter, headings for sections). It keeps referentiability clean too: `@proposal` names the whole document, `@section-id` names a section — two non-overlapping levels rather than one heading that is ambiguously title-or-section. A leading `#` heading with no `:title` frontmatter is flagged by the linter, in case it was meant as the title.
+
+[:def {#frontmatter :title "frontmatter"}]
+    The attribute map at the very top of a `.medl` file — the `:doc` block's own attributes (`:title`, `:authors`, `:lang`, …). It carries document-level metadata; the title lives here, not in a leading `#`.
+
 # Block shape
 {#block-shape}
 
@@ -33,10 +38,21 @@ Every block is a vector. The first item is a keyword tag. The second item, if a 
 
 Two attributes are reserved on every block: `:id` (a keyword scoped to the current document) and `:class` (a keyword, or vector of keywords, for classifying the block). Any other attribute (`:author`, `:revised`, `:tags`) is carried into the compiled block unchanged. A block that sets both reserved attributes is written `[:p {:id :intro :class :lead} ...]`.
 
+[:def {#attribute-map :title "attribute map"}]
+    A block's optional second item — an EDN map of attributes, read as @medn. Two keys are reserved, `:id` and `:class`; any others are carried through unchanged. A `{...}` is always attributes, never a standalone child (@edn-in-prose).
+
+[:def {#children :title "children"}]
+    A block's items after the tag and optional @attribute-map: strings (text) and nested blocks, in document order.
+
 # Blocks
 {#blocks}
 
 Each block in this section is exercised as live content somewhere in this document, so compiling the spec is itself a test of every block kind.
+
+## Definition
+{#def-block}
+
+`[:def {:id :x :title "term"} & body]` names a recurring concept so it can be cited: `:title` is the term, the body is the definition, and `@x` links to it. A `:def` is an ordinary block — it just gives a small idea a stable anchor in its most relevant section, without a section of its own. Its label, like any citeable block's, follows the @render/ref-display rules. @attribute-map, @frontmatter, and @reference-target below are live definitions.
 
 ## Sections
 
@@ -144,23 +160,75 @@ So no id means replace, an id means cell: the same referentiability principle th
 - [ ] an open task — `[:task {:status :open} ...]`
 - [x] a closed task — `[:task {:status :closed} ...]`
 
+# Environments
+{#environments}
+
+medl text is read in one of three *environments*, each with its own rules for what markup is allowed; every inline element (see @inlines) declares the environments it is valid in. A fourth mode, *embedding*, is not a separate environment — it is @medn hosted in a foreign file.
+
+## Prose
+{#prose}
+
+The default environment: the running text of a block. The full inline catalogue is available — `*...*`, `**...**`, `~~...~~`, `` `...` ``, `$...$`, `[text](url)`, the `@id` reference shorthand, and the `!(...)` eval shorthand — and a balanced `[...]` or `{...}` is auto-detected and read as @medn (see @edn-in-prose).
+
+## Markup EDN
+{#medn}
+
+*medn* is the environment inside an attribute map `{...}` and a bracket literal `[...]`: plain EDN extended with two structural shorthands — the `@id` reference and the `#id` / `.class` attribute shorthands. Prose markup (`**bold**`, `*italic*`, …) is **not** read here; inside brackets and maps you write EDN values, not prose. The EDN form of every inline block is therefore always valid in @medn even though its prose `:symbol` is not.
+
+## Clojure eval
+{#clj-eval}
+
+The EDN list inside an `:eval` block or the `!(...)` shorthand (@eval). It is handed unevaluated to an upstream Clojure host; medl adds no sugar of its own, so `.method` interop and every other Clojure form is left untouched.
+
+## Embedding
+{#embedding}
+
+*medn* can be written where a full medl document is not expected — a comment in another language, a diagram body, any host that does not parse medl. The delimiter `[[...]]` marks such an island: a slurp step scans a host file for `[[` … `]]`, reads the contents as @medn, and folds the result into the same tree as the pure `.medl` documents, so a block authored in a foreign file stays referentiable and lint-checked. Embedding is not a fourth environment — the content is ordinary @medn and `[[...]]` is only the marker that locates it; in native medl you never need it, since `@`, `[...]`, and `{...}` are read directly. The `[[...]]` reader and the slurp step are specified in @disc007.
+
 # Inline blocks
 {#inlines}
 
-Inline blocks nest inside another block and interleave with text. Each carries a markdown shorthand alongside its EDN form:
+Inline blocks nest inside another block and interleave with text. Each carries a prose `:symbol` (its markdown shorthand) and the `:environment`s it is valid in; the EDN form is always valid in @medn. This sentence exercises them all as live content: **bold**, *italic*, ~~struck through~~, `inline code`, the equation $e = mc^2$, an [external link](https://clojure.org), an internal pointer to @blocks, and a computed !(inc 1).
 
-| tag      | markdown          | meaning                                          |
-|----------|-------------------|--------------------------------------------------|
-| `:b`     | `**...**`         | bold                                             |
-| `:i`     | `*...*`           | italic                                           |
-| `:s`     | `~~...~~`         | strikethrough                                    |
-| `:code`  | `$...$`           | inline code (backticks); `$...$` sets `:lang :math` |
-| `:link`  | `[text](url)`     | external link with `:href`                       |
-| `:ref`   | `@id`          | internal reference; see @refs                 |
-| `:eval`  | `!(...)`          | inline eval; the list goes to an upstream component |
-{#inlines-table}
+## Bold
+{#el-b :symbol "**...**" :environment [@prose]}
 
-This sentence exercises them all as live content: **bold**, *italic*, ~~struck through~~, `inline code`, the equation $e = mc^2$, an [external link](https://clojure.org), an internal pointer to @blocks, and a computed !(inc 1).
+`[:b …]` — bold text. The underscore form `__...__` is an alias.
+
+## Italic
+{#el-i :symbol "*...*" :environment [@prose]}
+
+`[:i …]` — italic text. The underscore form `_..._` is an alias. Underscore emphasis follows CommonMark's intraword rule, so `snake_case` and `some_var` are never mistaken for markup.
+
+## Strikethrough
+{#el-s :symbol "~~...~~" :environment [@prose]}
+
+`[:s …]` — struck-through text.
+
+## Inline code
+{#el-code :symbol "`...`" :environment [@prose]}
+
+`[:code …]` — an inline code span; its body is kept verbatim.
+
+## Math
+{#el-math :symbol "$...$" :environment [@prose]}
+
+`[:code {:lang :math} …]` — an inline math span; the `$...$` shorthand sets `:lang :math`.
+
+## Link
+{#el-link :symbol "[text](url)" :environment [@prose]}
+
+`[:link {:href …} …]` — an external link.
+
+## Reference
+{#el-ref :symbol "@<id>" :environment [@prose @medn]}
+
+`[:ref …]` — an internal reference; see @refs. It is the one inline element also valid in @medn, so a block's metadata can point at other blocks.
+
+## Eval
+{#el-eval :symbol "!(...)" :environment [@prose]}
+
+`[:eval (…)]` — an inline eval; the list is read in @clj-eval and handed to an upstream host.
 
 # EDN in prose
 {#edn-in-prose}
@@ -220,12 +288,18 @@ This is a **paragraph** {:id :bold-text} and this is a `code()` {:lang :java}.
 
 A reference is the `:ref` block. Its child is the target (a single keyword, or a vector of keywords for several targets at once), and an optional `:display` attribute tunes how it is presented. In full:
 
+[:def {#reference-target :title "reference target" :short "target" :full "reference target"}]
+    What a `:ref` points at — a block `:id` (simple, in-document) or a `:doc/id` keyword naming another document. The `@…` shorthand names it without the leading `:`.
+
+[:def {#display :title "display"}]
+    The `:display` attribute of a `:ref` — how it is shown. A string is a literal alias; a keyword or vector selects attributes of the target, per @render/ref-display.
+
 - `[:ref :id]` — one target
 - `[:ref [:id1 :file/id2]]` — several targets
 - `[:ref {:display "see here"} :id]` — a string `:display` overrides the label with an alias
 - `[:ref {:display :plural} :id]` — a keyword `:display` is a presentation hint, carried through unchanged for downstream impls
 
-The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword (no leading `:`, since the `@` replaces it), so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string):
+The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword (no leading `:`, since the `@` replaces it), so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string). On a bare `@id|display`, trailing sentence punctuation stays in the prose — `@refs|:plural.` ends the sentence, it does not name a display `:plural.` — so a display that really ends in punctuation uses the bracket form `[@id|…]`:
 
 - `@id` → `[:ref :id]` — a target in the current document
 - `@file/id` → `[:ref :file/id]` — the target `id` in `file.medl`
@@ -236,13 +310,13 @@ The `@` sigil shorthand covers all of these. A bare `@id` is a single reference;
 
 Rules:
 
-1. the target `:id` is a **simple keyword** scoped to the current document (e.g. `:principles`, `:inlines-table`); duplicates within a file are a lint error
+1. the target `:id` is a **simple keyword** scoped to the current document (e.g. `:principles`, `:el-ref`); duplicates within a file are a lint error
 2. cross-document references use a **namespaced keyword** of the form `:doc/id`, where the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:lsp/evaluation` resolves to `evaluation` in `lsp.medl`)
 3. a bare doc keyword (`:about`, `:proposal`) refers to the document as a whole; doc identity is the filename, so `:doc` never carries `:id`
 4. with no string `:display`, the label is taken from the target (section title, figure caption, table caption, document title …); a keyword `:display` such as @principles|:short is carried through untouched for impls that want a compact or otherwise styled label
 5. an unresolved `:ref` is a lint error, not a silent fallback
 
-A reference (the `@` shorthand or a literal `[:ref ...]`) may appear **anywhere in the tree, including as an attribute value**, so a block's metadata can point at other blocks and still be navigated, renamed, and lint-checked. This makes relation patterns first-class without a new block: `[:rel {:from @req-1 :to [@test-a @test-b]}]` records a traceable 1..n link between blocks. A bare keyword attribute value (`:author :mm`) is never a reference; only the `@…` form is, so ordinary keyword values like `:class :lead` are never mistaken for links.
+A reference (the `@` shorthand or a literal `[:ref ...]`) may appear **anywhere in the tree, including as an attribute value**, so a block's metadata can point at other blocks and still be navigated, renamed, and lint-checked. This makes relation patterns first-class without a new block: `[:rel {:from @req-1 :to [@test-a @test-b]}]` records a traceable 1..n link between blocks — the query and view helpers over these edges are specified in @query. A bare keyword attribute value (`:author :mm`) is never a reference; only the `@…` form is, so ordinary keyword values like `:class :lead` are never mistaken for links.
 
 # Dogfooding
 {#dogfooding}

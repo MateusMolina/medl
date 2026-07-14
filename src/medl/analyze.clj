@@ -479,8 +479,24 @@
                       :message (case status
                                  :missing-doc (str "referenced document not in workspace: " t)
                                  :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
-                                 (str "unresolved reference: " t))})]
-    (vec (concat dups tag-clash (:bad-attrs idx) unresolved))))
+                                 (str "unresolved reference: " t))})
+        ;; the title is carried in the frontmatter, not a leading `#` (@document).
+        ;; Nudge the Markdown habit: no `{:title}` and the only top-level heading
+        ;; is the document's first block. A doc that uses several `#` sections
+        ;; (like these discussion docs) is not flagged.
+        title-hint (let [hs      (:headings idx)
+                         h1s     (filter #(= 1 (:level %)) hs)
+                         first-h (first (sort-by :line hs))]
+                     (when (and (nil? (:doc-title idx)) (seq hs)
+                                (= 1 (count h1s)) (= 1 (:level first-h)))
+                       [{:range {:start {:line (:line first-h) :character 0}
+                                 :end   {:line (:line first-h) :character 0}}
+                         :severity 2 :source "medl"
+                         :message (str "no `{:title}` frontmatter, and the document's only top-level `#` "
+                                       "heading is its first block — did you mean this as the title? medl "
+                                       "takes the document title from the frontmatter, not a leading `#`; "
+                                       "set `{:title \"" (:title first-h) "\"}` at the top.")}]))]
+    (vec (concat dups tag-clash (:bad-attrs idx) unresolved title-hint))))
 
 (defn- target->name [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
 
