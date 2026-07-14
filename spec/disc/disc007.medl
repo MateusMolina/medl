@@ -14,7 +14,7 @@ Don't be overly verbose and write and use examples whenever possible.
 # Issue 1 - Embedding medn in non-medl hosts
 {#issue1 :author :claude}
 
-Spun off from @disc006/issue2. Goal: author @disc006/medn inside files that are not medl — most importantly, linking a native test to a spec requirement by writing a block in a comment above it, so tests trace to @proposal requirements.
+Spun off from @disc006/issue2. Goal: author @proposal/medn inside files that are not medl — most importantly, linking a native test to a spec requirement by writing a block in a comment above it, so tests trace to @proposal requirements.
 
 Example (rust) — a test block plus a typed edge linking it to a requirement (the edge is @disc005's `:from`/`:to` model, not an inline attr):
 
@@ -32,6 +32,12 @@ Open questions:
     2. Does an extracted block's `:id` live in a namespace derived from the host file (like `:doc/id`), or in a shared test namespace?
     3. One-way only (host → medl index), or may the renderer write results back beside the test?
 
+# Issue 2 - Writting clojure AND introspecting the document
+{#issue2 :author :mm}
+
+Users may want to extract information from blocks in a document or a project context inside the clojure environment in medl.
+Propose a way to handle this.
+
 # Design Artifacts
 {#artifacts}
 
@@ -46,3 +52,8 @@ Open questions:
 
 ## Fixes
 {#tasks-fix}
+
+- [ ] medn syntax shouldn't work or be highlighted in comments; comments can be considered another environment or instance of literal environment (used for code blocks and suggestion: when we have lines beginning with `|`).
+    Currently I see a lsp error with `@refs` inside a comment.
+- [ ] Ambiguous reference warning should show the instances for easy debugging for the user.
+- [ ] Is not that `:doc` blocks doesn't have `:id`s. They do. But they are filled via the parser.
