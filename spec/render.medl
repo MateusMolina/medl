@@ -48,6 +48,41 @@ Line-addressable code highlighting is a **render concern**, not core syntax. The
 
 Content stays content; *what* a highlight looks like is entirely the backend's decision. A backend free to ignore `:highlight` renders the body verbatim.
 
+# Render modes
+{#modes}
+
+How a *family of blocks* is numbered is a **render mode** — and a number is data, not style. The mode passes (`medl.transform/apply-modes`) stamp `:num` and a `:kind` label onto the tree *before* emission, so every backend — HTML today, LaTeX or anything else tomorrow — reads the same numbers, and a `@ref` to a numbered block resolves to the same label everywhere. Three modes exist:
+
+- `:hierarchical`{#mode-hierarchical} — dotted sibling numbering following nesting ("2.1", "2.1.3"). The default for `:sec`.
+- `:counter`{#mode-counter} — one flat counter per tag ("Theorem 2.1"). The default for `:def` and for **any custom block** — a `:thm`, `:algo`, or tag the renderer has never heard of is numbered, labeled, and referreable with zero registration. Tags naming the same `:counter` key share one counter, LaTeX-style, each keeping its own `:label` as the stamped `:kind`.
+- `:footnote`{#mode-footnote} — a flat, **never-prefixed** counter (footnotes read "1, 2, 3" even inside chapter 3), and the blocks are pulled out of the prose flow into a `[:footnotes …]` group at the document end. The default for `:footnote`; a `@ref` to one renders as a superscript marker (@footnotes).
+- `:none`{#mode-none} — unnumbered; a `:label` may still show ("Proof").
+
+The assignment is a tag→config map. `medl.transform/default-modes` ships the defaults (`:sec` hierarchical; `:figure`/`:table`/`:def` and the common theorem-environment tags as labeled counters; `:proof` unnumbered; `:*` as the fallback any unlisted custom tag gets). Config keys per tag: `:label` (the kind, shown by backends and read by refs), `:counter` (share another tag's counter), `:numbered false` (⇒ `:none`), `:mode` (pick explicitly).
+
+A document reconfigures itself with a `[:render-modes …]` block — one `[tag {config}]` child per tag, merged per-tag over the defaults, consumed by the mode pass and never rendered:
+
+```medl
+[:render-modes
+ [:thm   {:label "Theorem"}]
+ [:prop  {:label "Proposition" :counter :thm}]
+ [:proof {:numbered false}]]
+```
+
+A multi-document consumer decides *where numbers are rooted*: the book backend passes each chapter's number as the `:prefix`, so chapter 3's sections stamp "3.1", its theorems "Theorem 3.2". The single-page backend applies modes only when a document carries a `[:render-modes]` block (or the caller passes `:modes`) — a plain document renders exactly as before.
+
+`:eq`{#mode-eq} is a **pseudo-tag**: it selects display equations (math `:code-block`s) that carry an `:id`. An equation you named is one you intend to reference, so it is numbered; anonymous equations stay bare.
+
+## Environments
+{#env-render}
+
+The HTML backend's `render-block :default` arm renders an unknown tag as a generic **environment** (`medl.render/render-env`): a container opening with a head line — the kind label, the stamped `:num`, and the block's `:title` — followed by the body, e.g. "**Theorem 3.1** *(Bayes Rule)*. …". The kind label is the stamped `:kind`, else the tag's `:label` from the mode config (carried in ctx as `:env-labels`), else the capitalized tag name. An attribute-only block with nothing to show (e.g. a `:from`/`:to` edge) still renders nothing. A backend specializes any tag with a `defmethod` as before — `render-env` is public so an arm can delegate to it after overriding only what it needs.
+
+## Referreable equations
+{#eq-render}
+
+A math `:code-block` carrying an `:id` emits its id as an anchor, and a stamped `:num` as a MathJax `\tag{…}` — so the number shown beside the equation is exactly what `@that-eq` reads ("Eq. 3.2"), and the link lands on the equation itself.
+
 # Reference display
 {#ref-display}
 
@@ -60,13 +95,15 @@ With **no `:display`**, the default rules are:
 
 Rule 1 is **stateful** across a single render: the backend tracks which targets have already been mentioned.
 
+A target that is both *titled and numbered* (a `:thm` stamped by @modes) reads its **title** by default — `@thm-bayes` renders "Bayes Rule", not "Theorem 3.1" — because the name is the natural way prose mentions it. Select the number explicitly with a `:display`: `@thm-bayes|:num` → "3.1", `[:ref {:display [:kind :num]} :thm-bayes]` → "Theorem 3.1". A numbered target with no title (a figure, an equation) reads its `:kind` + `:num` ("Figure 2", "Eq. 3.2").
+
 A **`:display`** overrides the choice:
 
 - a **string** (`@id|alias text`) is a literal alias;
 - a **keyword** selects a form — `:title`, `:short`, `:full`, `:plural`, `:plural-short`, `:plural-full` — or **any attribute** on the target (`@id|:href`). `:plural` defaults to appending `s` when the target has no explicit `:plural`, and likewise for the `-short` / `-full` variants;
 - a **vector** of keywords (`[:ref {:display [:short :plural]} :id]`) shows several attributes in order.
 
-An unrecognised keyword hint (e.g. `:footnote`, @footnotes) falls back to the default label, so a backend that does not special-case it still renders the reference. Everything here is a **default**: a backend supplies its own resolver to override it.
+An unrecognised keyword hint (e.g. a `:margin` a margin-notes backend might invent) falls back to the default label, so a backend that does not special-case it still renders the reference. Everything here is a **default**: a backend supplies its own resolver to override it.
 
 ## Definition blocks
 {#def-render}
@@ -76,12 +113,17 @@ An unrecognised keyword hint (e.g. `:footnote`, @footnotes) falls back to the de
 # Footnotes
 {#footnotes}
 
-medl has no dedicated `:footnote` block, and needs none — a footnote is the [@proposal/principles|consistent-blocks principle] at work: an `:id`-bearing block plus a `@…` reference that points at it. Rendering it as a superscript marker with a backlink is a **backend concern**, keyed off a keyword `:display` hint carried through unchanged per @proposal/refs:
+A footnote is the [@proposal/principles|consistent-blocks principle] at work: an `:id`-bearing block plus a `@…` reference that points at it — no new language feature, only a **render mode** (@mode-footnote). Write the note where the thought occurs; reference it like anything else:
 
 ```medl
-A claim worth qualifying. @note-1|:footnote
+A claim worth qualifying. @afoot
 
-[:note {:id :note-1} "The qualification lives here as an ordinary block."]
+[:footnote {#afoot} "The qualification lives here as an ordinary block."]
 ```
 
-A backend that recognizes the `:footnote` display hint collects such references into a notes section and links them; a backend that does not simply renders the reference inline. No new language feature is required.
+The mode does the rest, split along the usual data/style line:
+
+- the **mode pass** (medl.transform/apply-modes) numbers every footnote-mode block with a flat, never-prefixed counter and relocates the blocks into one `[:footnotes …]` group at the document end;
+- the **backend** renders a plain `@afoot` whose target is a *numbered footnote-mode block* as a superscript marker — `<sup>1</sup>`, linking to the note — instead of a labeled reference, and the collected group as the notes list. An explicit `:display` (`[@afoot|see the note]`) opts back into ordinary reference rendering.
+
+`:footnote` is the tag in footnote mode by default; any block family can join it from a `[:render-modes …]` block (`[:aside {:mode :footnote}]`), and a backend that knows nothing of the mode still renders the reference inline — the graceful floor.

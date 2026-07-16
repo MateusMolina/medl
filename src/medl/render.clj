@@ -16,7 +16,8 @@
             [clojure.edn :as edn]
             [clojure.walk :as walk]
             [medl.eval :as ev]
-            [medl.handlers :as h]))
+            [medl.handlers :as h]
+            [medl.transform :as t]))
 
 ;; ---------------------------------------------------------------------------
 ;; escaping + small helpers
@@ -62,10 +63,14 @@
           (let [tag   (first x)
                 attrs (second x)
                 label (cond
-                        ;; a numbering pass (medl.transform) stamped :num/:kind —
-                        ;; a ref to it reads "Theorem 3", per proposal refs rule 4
-                        (:num attrs) (str (some-> (:kind attrs) (str " ")) (:num attrs))
+                        ;; a :title is the natural name — a ref to a titled
+                        ;; theorem/section reads its name even when a numbering
+                        ;; pass also stamped :num (select the number explicitly
+                        ;; with @id|:num or @id|[:kind :num])
                         (:title attrs) (:title attrs)
+                        ;; a numbering pass (medl.transform) stamped :num/:kind —
+                        ;; a ref to it reads "Theorem 3" / "Eq. 1.2"
+                        (:num attrs) (str (some-> (:kind attrs) (str " ")) (:num attrs))
                         (= tag :figure) (text-of (drop 2 x))
                         (= tag :table)  (some #(when (and (vector? %) (= :caption (first %)))
                                                  (text-of (rest %)))
@@ -140,8 +145,10 @@
   resolving each through `ctx`'s `:resolve-ref`. The label follows
   @render/ref-display: a string `:display` is a literal alias; a keyword/vector
   `:display` selects the target's attributes; with none, the default first-vs-
-  remaining rule applies, tracked in `ctx`'s `:seen` set. A target the resolver
-  returns nil for is shown as plain, marked-unresolved text."
+  remaining rule applies, tracked in `ctx`'s `:seen` set. A ref to a numbered
+  footnote-mode target (ctx's `:footnote-tags`, @render/footnotes) renders as a
+  superscript marker instead — unless a `:display` overrides. A target the
+  resolver returns nil for is shown as plain, marked-unresolved text."
   [ctx attrs target]
   (let [resolve* (:resolve-ref ctx)
         labels   (:labels ctx)
@@ -151,8 +158,9 @@
     (->> targets
          (map (fn [t]
                 (let [r      (resolve* t)
-                      tattrs (:attrs (get labels t))
-                      base   (or (:label (get labels t)) (:label r) (name t))
+                      info   (get labels t)
+                      tattrs (:attrs info)
+                      base   (or (:label info) (:label r) (name t))
                       first? (if seen (not (contains? @seen t)) true)
                       _      (some-> seen (swap! conj t))
                       label  (or (cond
@@ -160,8 +168,17 @@
                                    (and display tattrs) (display-label tattrs base display))
                                  (when tattrs (concept-label tattrs base first?))
                                  base)]
-                  (if r
+                  (cond
+                    ;; a numbered footnote target: a superscript marker
+                    (and r (nil? display) (:num tattrs)
+                         (contains? (:footnote-tags ctx) (:tag info)))
+                    (str "<sup class=\"footnote-ref\"><a href=\"" (esc (:href r)) "\">"
+                         (esc (:num tattrs)) "</a></sup>")
+
+                    r
                     (str "<a class=\"ref\" href=\"" (esc (:href r)) "\">" (esc label) "</a>")
+
+                    :else
                     (str "<span class=\"ref unresolved\" title=\"unresolved: " (esc t) "\">"
                          (esc label) "</span>")))))
          (str/join ", "))))
@@ -178,8 +195,9 @@
 ;; Block rendering is an OPEN multimethod on the block tag, so a backend or a
 ;; downstream user can teach the renderer a new block — `:req`, `:theorem`, `:act`
 ;; — with `(defmethod render-block :req …)`, without forking this namespace. The
-;; arms below are the built-in defaults; the `:default` arm keeps an unknown tag's
-;; content and drops its wrapper (the same fallback the old `case` had).
+;; arms below are the built-in defaults; the `:default` arm renders an unknown
+;; tag as a generic labeled *environment* (see render-env), so a `:thm` or
+;; `:proof` is presentable with zero registration.
 (defmulti render-block
   "Render one `[tag attrs? & children]` block to HTML. Dispatches on the tag."
   (fn [_ctx _level node] (first node)))
@@ -195,9 +213,40 @@
     (vector? node) (render-block ctx level node)
     :else          (esc node)))
 
+(defn render-env
+  "The default rendering for a custom block — an *environment* in the LaTeX
+  sense (theorem, proposition, example, proof, …): a `<div class=\"env
+  env-<tag>\">` opening with a head line built from the block's kind label, its
+  `:num` (as stamped by a medl.transform numbering pass), and its `:title`,
+  followed by the body. The kind label is the stamped `:kind`, else the tag's
+  entry in ctx's `:env-labels` map (a backend's mode configuration), else the
+  capitalized tag name. Public so a backend arm can delegate to it after
+  specializing only what it needs."
+  [ctx level node]
+  (let [tag   (first node)
+        attrs (attrs-of node)
+        kids  (kids-of node)
+        kind  (or (:kind attrs)
+                  (get (:env-labels ctx) tag)
+                  (str/capitalize (name tag)))
+        head  (str "<span class=\"env-kind\">" (esc kind)
+                   (when (:num attrs) (str " " (esc (:num attrs)))) "</span>"
+                   (when (:title attrs)
+                     (str " <span class=\"env-title\">(" (esc (:title attrs)) ")</span>"))
+                   ".")]
+    (str "<div class=\"env env-" (name tag) "\"" (id-attr attrs) ">"
+         "<p class=\"env-head\">" head "</p>"
+         (emit-seq ctx level kids)
+         "</div>")))
+
 (defmethod render-block :default [ctx level node]
-  ;; unknown tag: keep the content, lose the wrapper
-  (emit-seq ctx level (kids-of node)))
+  ;; an unknown tag with content (or a :title/:num) is an environment — see
+  ;; render-env; an attribute-only block (e.g. a :from/:to edge) renders nothing,
+  ;; keeping the old wrapper-dropping fallback for invisible metadata blocks
+  (let [attrs (attrs-of node)]
+    (if (or (seq (kids-of node)) (:title attrs) (:num attrs))
+      (render-env ctx level node)
+      "")))
 
 (defmacro ^:private defblock
   "Define a `render-block` arm with the usual `node`/`attrs`/`kids`/`id`/`labels`
@@ -213,8 +262,12 @@
 
 (defblock :doc [ctx level] (emit-seq ctx level kids))
 (defblock :sec [ctx level]
+  ;; a numbering pass may have stamped :num (e.g. hierarchical "2.1.3");
+  ;; without one the heading is bare and any numbering is the stylesheet's
   (let [h (min 6 level)]
-    (str "<section" id "><h" h ">" (esc (:title attrs)) "</h" h ">"
+    (str "<section" id "><h" h ">"
+         (when (:num attrs) (str "<span class=\"secnum\">" (esc (:num attrs)) "</span> "))
+         (esc (:title attrs)) "</h" h ">"
          (emit-seq ctx (inc level) kids) "</section>")))
 (defblock :p  [ctx level] (str "<p" id ">" (emit-seq ctx level kids) "</p>"))
 (defblock :b  [ctx level] (str "<strong" id ">" (emit-seq ctx level kids) "</strong>"))
@@ -237,7 +290,12 @@
 ;; <dfn>, then the definition body. An id-bearing block like any other, so a
 ;; `@…` links to it and reads its label by the ref-display rules.
 (defblock :def [ctx level]
-  (str "<div class=\"def\"" id "><dfn>" (esc (:title attrs)) "</dfn> "
+  (str "<div class=\"def\"" id ">"
+       ;; a numbered definition leads with its kind + number, environment-style
+       (when (:num attrs)
+         (str "<span class=\"env-kind\">" (esc (or (:kind attrs) "Definition"))
+              " " (esc (:num attrs)) "</span> "))
+       "<dfn>" (esc (:title attrs)) "</dfn> "
        (emit-seq ctx level kids) "</div>"))
 (defblock :code [_ _]
   (let [body (apply str kids)]
@@ -247,7 +305,10 @@
 (defblock :code-block [_ _]
   (let [body (apply str kids)]
     (if (= :math (:lang attrs))
-      (str "<div class=\"math-block\">\\[" (esc body) "\\]</div>")
+      ;; an id makes a display equation referreable; a stamped :num becomes a
+      ;; MathJax \tag so the shown equation number matches what @ref reads
+      (str "<div class=\"math-block\"" id ">\\[" (esc body)
+           (when (:num attrs) (str "\\tag{" (esc (:num attrs)) "}")) "\\]</div>")
       (str "<pre" id "><code" (lang-class attrs) ">" (esc body) "</code></pre>"))))
 (defblock :figure [ctx level]
   (str "<figure" id "><img src=\"" (esc (:src attrs)) "\" alt=\""
@@ -275,6 +336,18 @@
 (defblock :eval [_ _]
   (if (:id attrs) ""
       (str "<code class=\"eval\">!" (esc (pr-str (last node))) "</code>")))
+;; a document's render-mode configuration (@render/modes) — consumed by
+;; medl.transform/apply-modes before emission, never shown
+(defblock :render-modes [_ _] "")
+;; footnotes (@render/footnotes): the [:footnotes …] group apply-modes collects
+;; at the document end, and one [:footnote {#id} …] entry inside it. `value`
+;; keeps each list number equal to the stamped :num the markers show.
+(defblock :footnotes [ctx level]
+  (str "<section class=\"footnotes\"" id "><ol>" (emit-seq ctx level kids) "</ol></section>"))
+(defblock :footnote [ctx level]
+  (str "<li class=\"footnote\"" id
+       (when-let [n (:num attrs)] (str " value=\"" (esc n) "\"")) ">"
+       (emit-seq ctx level kids) "</li>"))
 
 ;; ---------------------------------------------------------------------------
 ;; page
@@ -324,6 +397,16 @@ figure{margin:0 0 1.6em;text-align:center}
 figure img{max-width:100%;border:1px solid var(--rule);border-radius:8px;background:#fff}
 figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
 .math-block{overflow-x:auto;margin:0 0 1.3em}
+.secnum{color:var(--accent);font-weight:600;margin-right:.15em;font-variant-numeric:tabular-nums}
+h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:none;counter-increment:none}
+.env{margin:0 0 1.4em;padding:.7em 1.1em .2em;background:#f4f6f8;border-left:3px solid var(--accent);border-radius:0 6px 6px 0}
+.env-head{font-family:'Inter',system-ui,sans-serif;font-size:.95em;margin:0 0 .45em}
+.env-kind{font-weight:700}.env-title{font-style:italic}
+.env-proof{background:none;border-left-color:var(--rule)}
+.def .env-kind{font-weight:700;color:var(--accent)}
+.footnote-ref a{border-bottom:0;font-weight:600}
+.footnotes{margin-top:2.6em;border-top:1px solid var(--rule);padding-top:1em;font-size:.88em;color:var(--dim)}
+.footnotes ol{padding-left:1.4em}.footnotes li{margin:.35em 0}
 @media(max-width:640px){.medl{padding:2.2rem 1.1rem 5rem}h1{font-size:1.9rem}}
 ")
 
@@ -368,13 +451,22 @@ figcaption{color:var(--dim);font-size:.9em;margin-top:.5em}
   (emit-seq ctx level (kids-of tree)))
 
 (defn render
-  "Render a compiled medl tree to a standalone HTML string."
+  "Render a compiled medl tree to a standalone HTML string. Render modes
+  (@render/modes) opt in per document: a tree carrying a [:render-modes …]
+  block — or a `:modes` option, tag → config — is numbered first by
+  medl.transform/apply-modes, its config merged per-tag over
+  medl.transform/default-modes; a tree with neither renders as before."
   ([tree] (render tree {}))
   ([tree opts]
    (let [tree   (prepare tree opts)
+         doc-m  (t/doc-modes tree)          ; nil when the doc declares none
+         modes  (merge-with merge t/default-modes doc-m (:modes opts))
+         tree   (if (or doc-m (:modes opts)) (t/apply-modes tree modes) tree)
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
-         ctx    {:labels labels :resolve-ref (anchor-resolver labels) :seen (atom #{})}
+         ctx    {:labels labels :resolve-ref (anchor-resolver labels)
+                 :env-labels (t/env-labels modes)
+                 :footnote-tags (t/footnote-tags modes) :seen (atom #{})}
          body   (str "<h1>" (esc title) "</h1>"
                      (render-children ctx 2 tree))]
      (page title body))))

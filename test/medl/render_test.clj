@@ -13,10 +13,15 @@
     (is (re-find #"<a class=\"ref\" href=\"#s\">Sec</a>" html) "ref label from section title")))
 
 (deftest open-dispatch
-  (testing "an unknown tag falls back to emitting its children"
+  (testing "an unknown tag renders as a generic environment: content kept, no literal tag"
     (let [html (r/render (p/parse "{:title \"D\"}\n\n[:req {#x} \"keep me\"]\n") {:eval? false})]
       (is (re-find #"keep me" html))
+      (is (re-find #"class=\"env env-req\" id=\"x\"" html))
+      (is (re-find #"<span class=\"env-kind\">Req</span>" html) "kind falls back to the capitalized tag")
       (is (not (re-find #"<req" html)))))
+  (testing "an attribute-only block (e.g. an edge) still renders nothing"
+    (let [html (r/render (p/parse "{:title \"D\"}\n\n[:satisfy {:from :a :to :b}]\n") {:eval? false})]
+      (is (not (re-find #"env-satisfy" html)))))
   (testing "a registered arm specializes the tag without forking core"
     (defmethod r/render-block :req [_ctx _level node]
       (str "<div class=\"req\">" (last node) "</div>"))
@@ -30,7 +35,35 @@
     (let [t   (p/parse "{:title \"D\"}\n\n[:theorem {#pythag} \"a\"]\n\nsee @pythag.\n")
           num (medl.transform/number t {:tag :theorem :label "Theorem"})
           html (r/render num {:eval? false})]
+      (is (re-find #">Theorem 1</a>" html))))
+  (testing "a titled numbered target reads its title; :display selects the number"
+    (let [t    (p/parse (str "{:title \"D\"}\n\n[:theorem {#t :title \"Bayes Rule\"} \"a\"]\n\n"
+                             "see @t.\n\n[:ref {:display [:kind :num]} :t]\n"))
+          num  (medl.transform/number t {:tag :theorem :label "Theorem"})
+          html (r/render num {:eval? false})]
+      (is (re-find #">Bayes Rule</a>" html))
       (is (re-find #">Theorem 1</a>" html)))))
+
+(deftest render-modes-opt-in
+  (let [src  (str "{:title \"D\"}\n\n"
+                  "[:render-modes [:thm {:label \"Theorem\"}]]\n\n"
+                  "# Sec one\n\n"
+                  "[:thm {#t :title \"Bayes\"}]\n    body\n\n"
+                  "[:proof {#pr}]\n    steps\n\n"
+                  "$$\nE=mc^2\n$$\n{#eq-e}\n\nsee @eq-e.\n")
+        html (r/render (p/parse src) {:eval? false})]
+    (testing "a [:render-modes] block turns numbering on and never renders itself"
+      (is (not (re-find #"render-modes" html)))
+      (is (re-find #"<span class=\"secnum\">1</span> Sec one" html)))
+    (testing "environments carry kind + number + title"
+      (is (re-find #"class=\"env env-thm\" id=\"t\"" html))
+      (is (re-find #"<span class=\"env-kind\">Theorem 1</span> <span class=\"env-title\">\(Bayes\)</span>" html)))
+    (testing "an unnumbered :proof still shows its label"
+      (is (re-find #"<span class=\"env-kind\">Proof</span>" html)))
+    (testing "an id-carrying equation gets an anchor, a \\tag, and a matching ref label"
+      (is (re-find #"class=\"math-block\" id=\"eq-e\"" html))
+      (is (re-find #"\\tag\{1\}" html))
+      (is (re-find #">Eq. 1</a>" html)))))
 
 (deftest ref-display-rules
   (let [defn* (fn [attrs] (str "[:def {:id :rt " attrs "} \"a block that acts as a definition\"]\n\n"))
@@ -58,6 +91,22 @@
     (testing "an unrecognised keyword hint falls back to the default label"
       (is (= ["Note one"]
              (go "[:note {:id :n1 :title \"Note one\"} \"x\"]\n\nclaim @n1|:footnote."))))))
+
+(deftest footnote-render
+  (let [src  (str "{:title \"D\"}\n\n[:render-modes]\n\n"
+                  "a claim @afoot worth qualifying.\n\n"
+                  "[:footnote {#afoot} \"the note body\"]\n")
+        html (r/render (p/parse src) {:eval? false})]
+    (testing "a plain ref to a numbered footnote renders as a superscript marker"
+      (is (re-find #"<sup class=\"footnote-ref\"><a href=\"#afoot\">1</a></sup>" html)))
+    (testing "the note is collected into a footnotes list at the end"
+      (is (re-find #"<section class=\"footnotes\"><ol><li class=\"footnote\" id=\"afoot\" value=\"1\">the note body</li></ol></section>" html))))
+  (testing "an explicit :display opts back into ordinary reference rendering"
+    (let [src  (str "{:title \"D\"}\n\n[:render-modes]\n\n"
+                    "a claim [@afoot|see the note].\n\n"
+                    "[:footnote {#afoot} \"the note body\"]\n")
+          html (r/render (p/parse src) {:eval? false})]
+      (is (re-find #"<a class=\"ref\" href=\"#afoot\">see the note</a>" html)))))
 
 (deftest def-block-render
   (testing ":def renders the :title as a <dfn>, then its body"
