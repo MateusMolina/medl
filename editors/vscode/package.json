@@ -1,7 +1,7 @@
 {
   "name": "medl",
   "displayName": "medl",
-  "description": "Language support for medl (.medl): goto definition, references, hover, document symbols, completion, diagnostics, and rename.",
+  "description": "Language support for medl (.medl): goto definition, references, hover, equation preview, document symbols, completion, diagnostics, and rename.",
   "version": "0.1.0",
   "publisher": "medl",
   "engines": { "vscode": "^1.82.0" },
@@ -44,6 +44,7 @@
     "vscode:prepublish": "node ./copy-src.js"
   },
   "dependencies": {
+    "mathjax": "^3.2.2",
     "vscode-languageclient": "^9.0.1"
   }
 }

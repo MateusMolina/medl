@@ -3,13 +3,105 @@
 // Windows, macOS, and Linux. Requires `bb` on PATH (see README); the server
 // source is resolved from the bundled `src/` (in the VSIX) or, when running
 // from the repo during development, from `../../src`.
+//
+// The client also adds one purely-editor feature the bb server cannot: an
+// equation preview on hover for `$...$` and `$$...$$` spans, rendered to SVG
+// by MathJax in the extension host (no network, no webview).
 
 const fs = require("fs");
 const path = require("path");
-const { workspace } = require("vscode");
+const {
+  workspace, languages, window,
+  Hover, MarkdownString, Range, ColorThemeKind,
+} = require("vscode");
 const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
 
 let client;
+
+// ---------------------------------------------------------------------------
+// equation hover preview
+// ---------------------------------------------------------------------------
+
+// MathJax is loaded lazily on the first hover (it is a heavyweight require)
+// and initialized once. `tex-full` so the AMS macros the documents lean on
+// (\overbrace, \triangleq, \pmb, aligned, …) all work.
+let mathjaxPromise;
+function getMathJax() {
+  if (!mathjaxPromise) {
+    mathjaxPromise = require("mathjax").init({
+      loader: { load: ["input/tex-full", "output/svg"] },
+      startup: { typeset: false },
+    });
+  }
+  return mathjaxPromise;
+}
+
+// Find the math span covering `offset`: display `$$...$$` first (it may span
+// lines, and its inner text must never re-match as inline), then single-line
+// inline `$...$`. Returns { tex, display, start, end } or null.
+function mathAt(text, offset) {
+  const displays = [];
+  const displayRe = /\$\$([\s\S]+?)\$\$/g;
+  let m;
+  while ((m = displayRe.exec(text))) {
+    const start = m.index, end = m.index + m[0].length;
+    displays.push([start, end]);
+    if (offset >= start && offset <= end) {
+      return { tex: m[1].trim(), display: true, start, end };
+    }
+  }
+  const inlineRe = /\$([^$\r\n]+?)\$/g;
+  while ((m = inlineRe.exec(text))) {
+    const start = m.index, end = m.index + m[0].length;
+    if (displays.some(([a, b]) => start >= a && end <= b)) continue;
+    if (offset >= start && offset <= end) {
+      return { tex: m[1].trim(), display: false, start, end };
+    }
+  }
+  return null;
+}
+
+// TeX → an <svg> string sized in px and colored for the current theme.
+// MathJax emits ex-based dimensions and `currentColor` fills; an <img> in a
+// hover resolves neither the way an inline formula would, so both are fixed
+// up here (1ex ≈ 7px against the ~14px hover font).
+const EX_TO_PX = 7;
+async function texToSvg(tex, display) {
+  const MathJax = await getMathJax();
+  const node = MathJax.tex2svg(tex, { display });
+  const adaptor = MathJax.startup.adaptor;
+  const html = adaptor.outerHTML(node);
+  const svgMatch = html.match(/<svg[\s\S]*<\/svg>/);
+  if (!svgMatch) return null;
+  const kind = window.activeColorTheme.kind;
+  const dark = kind === ColorThemeKind.Dark || kind === ColorThemeKind.HighContrast;
+  return svgMatch[0]
+    .replace(/(width|height)="([\d.]+)ex"/g, (_, attr, ex) =>
+      `${attr}="${(parseFloat(ex) * EX_TO_PX).toFixed(1)}px"`)
+    .replace(/currentColor/g, dark ? "#cccccc" : "#333333");
+}
+
+function mathHoverProvider() {
+  return {
+    async provideHover(document, position) {
+      const text = document.getText();
+      const math = mathAt(text, document.offsetAt(position));
+      if (!math || !math.tex) return undefined;
+      try {
+        const svg = await texToSvg(math.tex, math.display);
+        if (!svg) return undefined;
+        const uri = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+        const md = new MarkdownString(`![equation](${uri})`);
+        return new Hover(md, new Range(
+          document.positionAt(math.start),
+          document.positionAt(math.end)
+        ));
+      } catch (_e) {
+        return undefined; // malformed TeX mid-edit: just no preview
+      }
+    },
+  };
+}
 
 function serverSrc(context, cfg) {
   const configured = cfg.get("server.classpath");
@@ -52,6 +144,14 @@ function activate(context) {
     clientOptions
   );
   client.start();
+
+  // equation preview on hover — client-side, alongside the server's own hovers
+  context.subscriptions.push(
+    languages.registerHoverProvider(
+      [{ scheme: "file", language: "medl" }],
+      mathHoverProvider()
+    )
+  );
 }
 
 function deactivate() {

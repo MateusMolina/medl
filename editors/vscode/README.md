@@ -4,6 +4,11 @@ Attaches the medl language server to `.medl` files: goto definition, find
 references, hover, document symbols, completion, diagnostics, and rename —
 including across documents.
 
+The client also renders an **equation preview on hover**: hovering a `$...$`
+inline span or a `$$...$$` display block shows the typeset formula. Rendering
+happens locally in the extension host (MathJax → SVG, theme-aware) — no
+network, no webview; the babashka server is not involved.
+
 ## Prerequisites
 
 - [babashka](https://babashka.org) (`bb`) on `PATH`.
@@ -14,7 +19,7 @@ including across documents.
 
 ```sh
 cd editors/vscode
-npm install           # pulls vscode-languageclient
+npm install           # pulls vscode-languageclient + mathjax (equation hover)
 code .                # open this folder in VS Code, then press F5 (Run Extension)
 ```
 
