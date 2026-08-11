@@ -55,6 +55,46 @@ Consequences worth liking:
 - tree-sitter injection of the Clojure grammar into `:eval` islands (tree-sitter-medl) for highlighting; full clojure-lsp inside cells via virtual documents is possible but low ROI under the thin-cell discipline.
 - Should `[:result]` splicing be stable under formatting (ids required for all cells worth persisting)?
 
+## Comment
+{:author :claude}
+
+Endorsed. The split avoids both the LSP-inside-cells rabbit hole and Jupyter's output-noise problem *by construction*, not discipline. Release consequence: core can ship as parser + analyze + lsp + references with the eval story explicitly experimental — nothing in this issue blocks a first release.
+
+# Issue 2 — Bypassing the LSP problem: paired files, or code-first clj
+{#issue2 :author :mm}
+
+Two ideas to give the *experimentation* phase full Clojure tooling without solving LSP-inside-cells:
+
+1. *Paired documents* — a `.medl` plus a synced `.medl.clj` carrying the generated code, Jupytext-style: edit either side, sync keeps them equal.
+2. *clj that is also medl* — write ordinary Clojure where the prose is "more powerful comments"; the file is simultaneously a Clojure namespace and a medl document.
+
+## Comment: prefer (2); keep (1) one-way at most
+{#issue2-analysis :author :claude}
+
+Prior art splits cleanly on this axis. Jupytext (1) works because one side (`.ipynb`) is effectively derived; genuine bidirectional sync between two hand-edited files is the failure mode — round-trip fidelity, concurrent edits, "which file is truth." Clerk and marimo (2) dissolve the problem instead of bypassing it: the notebook *is* a plain `.clj`/`.py` file, so clojure-lsp, the REPL, tests, and git all just work — there is no second representation to keep in sync.
+
+(2) also fits medl's own architecture: the block tree is the data model, and `.medl` is merely one source syntax for it. A code-first reader is a second syntax producing the *same* tree — comments become prose blocks, top-level forms become `[:eval]` cells:
+
+```clojure
+;; # Convergence experiment
+;; {#convergence}
+;;
+;; Sweep learning rates; compare against @proposal/bound.
+(ns scratch.convergence)
+
+;; [[:eval {#lr-sweep}]]
+(sweep {:lr [0.1 0.01] :n 1200})
+```
+
+`medl parse scratch.medl.clj` yields the same EDN shape as any `.medl` document; references resolve into it and diagnostics apply. This is @disc007/issue1's `[[…]]`-in-comments mechanism widened from "extract islands into the index" to "the whole file parses as a document." The `.medl.clj` double extension does the routing for free: editors treat it as Clojure, medl treats it as a document.
+
+Composition with @proposal: the code-first file is the *experimentation front*; when code stabilizes it is promoted into the fat library, and the document can (optionally) be distilled to a `.medl` with thin cells. What remains of (1) is a cheap one-way scaffold — `medl export --to clj` turning a `.medl` doc into a scratch namespace to start experimenting from — never a sync.
+
+Open questions:
+    1. Cell demarcation: every top-level form a cell (Clerk's default) vs opt-in via a preceding `[[:eval {…}]]` island. Opt-in is more medl-ish (explicit ids, stable splicing per @open); Clerk's default is more frictionless.
+    2. Do `[:result]` blocks persist into the `.clj` (as comment islands?) or only into rendered/derived output? Comment islands keep the diffable-notebook property from @jupyter.
+    3. Comment dialect: is `;;`-prose parsed as full medl (headings, refs, attrs) or restricted to the @disc007/issue1 `[[…]]` medn subset plus plain prose?
+
 # Tasks
 {:id :tasks}
 
@@ -62,3 +102,6 @@ Consequences worth liking:
 - [ ] medl.eval: optional `:hash` stamping on `[:result]` for staleness detection
 - [ ] editors/vscode: "Run cell" command against a `bb` sidecar
 - [x] downstream proof of concept: `bb note` host + thin cell surface (dependable-machine-learning repo)
+- [ ] spec: code-first `.medl.clj` source syntax (@issue2) — comment↔prose mapping, cell demarcation, same block tree out of `medl.parser`
+- [ ] prototype: `medl parse scratch.medl.clj` → EDN tree (comments → blocks, top-level forms → `[:eval]` cells)
+- [ ] decide: keep a one-way `medl export --to clj` scaffold, or drop the paired-file variant entirely
