@@ -8,7 +8,8 @@
   pure-EDN block tree (see spec/proposal.clj). Every block has the shape
   [tag attrs? & children]."
   (:require [clojure.edn :as edn]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [clojure.walk :as walk]))
 
 ;; ---------------------------------------------------------------------------
 ;; inline parsing
@@ -46,46 +47,68 @@
       (keyword (last (butlast segs)) (last segs)))
     (keyword s)))
 
-(defn- display->val
-  "A `|display` value: a leading `:` makes it a keyword hint, else a string."
-  [s]
-  (let [t (str/trim s)]
-    (if (str/starts-with? t ":") (keyword (subs t 1)) t)))
-
 (defn- ref-node
   "Assemble a [:ref …] node from parsed targets + an optional display."
   [targets display]
   (let [target (if (= 1 (count targets)) (first targets) (vec targets))]
     (if display [:ref {:display display} target] [:ref target])))
 
-(def ^:private bare-ref-pat
-  (re-pattern (str "^@(" ref-name-rx ")(?:\\|([^\\s\\]}]+))?")))
+(def ^:private ref-name-only (re-pattern (str "^@(" ref-name-rx ")")))
 
-;; Sentence/clause punctuation that trails a bare `@id|display` in prose must
-;; stay in the prose, never be swallowed into the display — so "(see @x|:short)."
-;; keeps the `).` outside the reference. An alias that really ends in punctuation
-;; uses the bracket form `[@x|…]`, whose display is delimited by `]`.
+;; An attribute selector name after `@id:` — a simple keyword name.
+(def ^:private attr-name-rx "[A-Za-z][A-Za-z0-9*+!?_-]*")
+(def ^:private attr-sel-pat (re-pattern (str "^:(" attr-name-rx ")")))
+
+;; Sentence/clause punctuation that trails a bare `@id|cmd` in prose must stay in
+;; the prose, never be swallowed into the display — so "(see @x|pl)." keeps the
+;; `).` outside the reference. A quoted alias that really ends in punctuation is
+;; delimited by its closing quote; a spaced alias uses the bracket form `[@x|…]`.
 (def ^:private ref-display-trailing #"[.,;:!?)\]}\"']+$")
 
+(defn- bare-display
+  "The `:display` value of a bare ref, read from the text `after` the `@name`
+  (@disc009/iss-refdisplay). Three selectors: `:attr` → an attribute keyword;
+  `|\"quoted\"` → a literal string alias (no spaces bare — use brackets for
+  those); `|word` → a renderer command `:command/word`. Returns
+  [display extra-chars-consumed]; [nil 0] when no selector is present."
+  [after]
+  (cond
+    ;; `:attr` — attribute selector
+    (re-find attr-sel-pat after)
+    (let [[m a] (re-find attr-sel-pat after)] [(keyword a) (count m)])
+
+    ;; `|"quoted alias"` — literal string (bare form: no spaces/quotes inside)
+    (str/starts-with? after "|\"")
+    (if-let [close (str/index-of after "\"" 2)]
+      [(subs after 2 close) (inc close)]
+      [nil 0])
+
+    ;; `|word` — a renderer command in the implicit `command` namespace
+    (str/starts-with? after "|")
+    (let [[_ w] (re-find #"^\|([^\s\]}]+)" after)
+          w'    (some-> w (str/replace ref-display-trailing ""))]
+      (if (not-empty w')
+        [(keyword "command" w') (inc (count w'))]     ; `|` + kept word; trailing punct stays in prose
+        [nil 0]))
+
+    :else [nil 0]))
+
 (defn- read-bare-ref
-  "Parse a bare `@name` / `@name|display` at index `i` (s[i] = \\@). Trailing
-  punctuation is left in the prose, never captured into the display.
-  Returns [node end-index], or nil when no name follows the `@`."
+  "Parse a bare `@name` with an optional display selector at index `i`
+  (s[i] = \\@). Returns [node end-index], or nil when no name follows the `@`."
   [s i]
-  (when-let [[whole nm disp] (re-find bare-ref-pat (subs s i))]
-    (let [kept     (not-empty (some-> disp (str/replace ref-display-trailing "")))
-          consumed (cond
-                     (nil? disp) (count whole)                             ; no `|display`
-                     kept        (- (count whole) (- (count disp) (count kept)))
-                     :else       (inc (count nm)))]                        ; display all punct → drop `|…`
-      [(ref-node [(name->kw nm)] (when kept (display->val kept))) (+ i consumed)])))
+  (when-let [[whole nm] (re-find ref-name-only (subs s i))]
+    (let [after           (subs s (+ i (count whole)))
+          [display extra] (bare-display after)]
+      [(ref-node [(name->kw nm)] display) (+ i (count whole) extra)])))
 
 (defn- read-ref-group
-  "Parse a bracketed reference group `[@a @b …]` / `[@id|spaced display]` at
-  index `i` (s[i] = \\[). Returns [node end-index], or nil when the brackets are
-  not a ref group (first non-space inside is not `@`, or no closing `]`).
-  Several `@`-targets become one multi-target ref; a `|display` is honoured only
-  on a single target (spaced displays are why brackets exist)."
+  "Parse a bracketed reference group `[@a @b …]` / `[@id|spaced alias]` at index
+  `i` (s[i] = \\[). Returns [node end-index], or nil when the brackets are not a
+  ref group (first non-space inside is not `@`, or no closing `]`). Several
+  `@`-targets become one multi-target ref; a `|display` is honoured only on a
+  single target and is always a literal string alias (spaced aliases are why
+  brackets exist — @disc009/iss-refdisplay)."
   [s i]
   (let [close (.indexOf s "]" i)]
     (when (pos? close)
@@ -94,7 +117,7 @@
           (let [toks    (->> (str/split inner #"(?=@)") (remove str/blank?) (map str/trim))
                 parsed  (map (fn [t]
                                (let [[nm dp] (str/split (subs t 1) #"\|" 2)]
-                                 [(name->kw (str/trim nm)) (when dp (display->val dp))]))
+                                 [(name->kw (str/trim nm)) (when dp (str/trim dp))]))
                              toks)
                 targets (mapv first parsed)
                 display (some second parsed)]
@@ -499,6 +522,45 @@
             \tab   (recur (inc i) (* tab-width (inc (quot col tab-width))))
             col))))))
 
+;; ---------------------------------------------------------------------------
+;; title-capture sugar (@disc009/iss-titlesugar)
+;; ---------------------------------------------------------------------------
+
+(defn- matching-bracket
+  "Index of the `]` closing the `[` at index 0 of `s`, honouring strings, or nil
+  when the form is not balanced within `s` (a multi-line EDN form)."
+  [s]
+  (let [n (count s)]
+    (loop [i 0, depth 0, in-str false]
+      (when (< i n)
+        (let [c (.charAt s i)]
+          (cond
+            in-str    (cond (= c \\) (recur (+ i 2) depth true)
+                            (= c \") (recur (inc i) depth false)
+                            :else    (recur (inc i) depth true))
+            (= c \")  (recur (inc i) depth true)
+            (= c \[)  (recur (inc i) (inc depth) false)
+            (= c \])  (if (= depth 1) i (recur (inc i) (dec depth) false))
+            :else     (recur (inc i) depth false)))))))
+
+(defn- opener?
+  "A bracket **opener** — a block form of just a tag and an optional attribute
+  map, with no content items. A content-complete form (`[:b \"x\"]`) is not an
+  opener and is kept in place (@disc009/iss-titlesugar)."
+  [form]
+  (and (vector? form) (keyword? (first form))
+       (empty? (if (map? (second form)) (drop 2 form) (rest form)))))
+
+(defn- attach-title
+  "Attach same-line trailing text after an opener as its `:title`, prose-parsed:
+  a plain string stays a string, marked-up text becomes an inline vector."
+  [form text]
+  (let [tag   (first form)
+        attrs (if (map? (second form)) (second form) {})
+        inl   (vec (inline-parse text))
+        title (if (and (= 1 (count inl)) (string? (first inl))) (first inl) inl)]
+    [tag (assoc attrs :title title)]))
+
 (defn- read-one-block
   "Read a single block beginning at content line `i` (assumed non-blank and not
   a comment). Returns [event next-i], where `event` is a heading map or a block
@@ -588,7 +650,20 @@
       (parse-list lines i)
 
       (str/starts-with? lt "[:")
-      (read-edn-from lines i)
+      (if-let [close (matching-bracket lt)]
+        ;; the form is balanced on this one line: capture same-line trailing text
+        ;; after an opener as its :title; a content-complete form keeps its shape.
+        (let [form     (edn/read-string (desugar (subs lt 0 (inc close))))
+              raw      (subs lt (inc close))
+              trailing (str/trim raw)]
+          (cond
+            (empty? trailing) [form (inc i)]
+            ;; opener + trailing text → :title
+            (opener? form)    [(attach-title form trailing) (inc i)]
+            ;; content-complete form + prose → an inline block opening a paragraph
+            :else             [(into [:p form] (inline-parse raw)) (inc i)]))
+        ;; a multi-line EDN form: read it as before (no trailing-title capture)
+        (read-edn-from lines i))
 
       :else
       (let [ci   (leading-indent l)
@@ -675,8 +750,60 @@
                  (rest evs)))))))
 
 ;; ---------------------------------------------------------------------------
+;; hidden postfix sugar (@disc009/iss-hidden)
+;; ---------------------------------------------------------------------------
+
+(defn- desugar-hidden
+  "A trailing `-` on a block's *tag* keyword desugars to `{:hidden true}`, so
+  `[:def-]` reads as `[:def {:hidden true}]`. The `-` must be the last char of
+  the tag name (leaving a non-empty name), so interior hyphens are untouched —
+  `:code-block` is safe, `:code-block-` is a hidden code-block. Composes with the
+  id/title sugars, which live on the attribute map this pass merges into."
+  [tree]
+  (walk/postwalk
+    (fn [x]
+      (if (and (vector? x) (keyword? (first x)))
+        (let [t (first x), nm (name (first x))]
+          (if (and (str/ends-with? nm "-") (> (count nm) 1) (nil? (namespace t)))
+            (let [tag'  (keyword (subs nm 0 (dec (count nm))))
+                  attrs (assoc (if (map? (second x)) (second x) {}) :hidden true)
+                  kids  (if (map? (second x)) (drop 2 x) (rest x))]
+              (into [tag' attrs] kids))
+            x))
+        x))
+    tree))
+
+;; ---------------------------------------------------------------------------
 ;; entry points
 ;; ---------------------------------------------------------------------------
+
+(defn frontmatter
+  "The document's leading frontmatter attribute map (the `{…}` at the very top),
+  or {} when the file opens with content. This is the map *before* the
+  @disc009/iss-firstheader title-promotion sugar, so a caller can tell a
+  frontmatter `:title` apart from one promoted out of a leading `#`."
+  [src]
+  (let [lines (vec (str/split-lines src))
+        i0    (or (first (keep-indexed
+                           (fn [i l] (when-not (or (str/blank? l) (comment-line? l)) i))
+                           lines))
+                  0)]
+    (if (str/starts-with? (str/triml (nth lines i0 "")) "{")
+      (try (first (read-edn-from lines i0)) (catch Exception _ {}))
+      {})))
+
+(defn- promote-first-header
+  "@disc009/iss-firstheader: a leading level-1 `#` heading is sugar for the
+  document title when the frontmatter sets no `:title`. Promote it — its heading
+  text becomes `:title`, its other attributes merge into `:doc` (except `:id`, so
+  the doc keeps its basename identity, @proposal/refs rule 3) — and it stops being
+  a section. Returns [doc-attrs events]."
+  [doc-attrs events]
+  (let [h (:heading (first events))]
+    (if (and (nil? (:title doc-attrs)) h (= 1 (:level h)))
+      [(merge (dissoc (:attrs h) :id) doc-attrs {:title (:title h)})
+       (rest events)]
+      [doc-attrs events])))
 
 (defn parse
   "Compile a medl markdown string into its EDN block tree."
@@ -688,8 +815,9 @@
                   0)
         [doc-attrs start] (if (str/starts-with? (str/triml (nth lines i0 "")) "{")
                             (read-edn-from lines i0)
-                            [{} i0])]
-    (build-tree doc-attrs (parse-blocks lines start))))
+                            [{} i0])
+        [doc-attrs events] (promote-first-header doc-attrs (parse-blocks lines start))]
+    (desugar-hidden (build-tree doc-attrs events))))
 
 (defn normalize
   "Merge adjacent string children throughout the tree, for content comparison."

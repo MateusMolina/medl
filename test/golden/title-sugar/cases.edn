@@ -1,0 +1,6 @@
+;; @disc009/iss-titlesugar — opener trailing text → :title; content-complete kept
+[{:name "opener-title"     :input "[:ablock] A captured title" :expect [:ablock {:title "A captured title"}]}
+ {:name "opener-markup"    :input "[:ablock] a **bold** title" :expect [:ablock {:title ["a " [:b "bold"] " title"]}]}
+ {:name "bare-opener"      :input "[:ablock]"                  :expect [:ablock]}
+ {:name "compose-hidden"   :input "[:def-] Draft"             :expect [:def {:title "Draft" :hidden true}]}
+ {:name "content-complete" :input "[:b \"bold text\"]. tail"  :expect [:b "bold text"]}]

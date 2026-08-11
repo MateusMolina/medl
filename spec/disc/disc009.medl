@@ -1,0 +1,494 @@
+# Disc 009
+
+## Process
+
+Agents:
+    Command `contribute`:
+        Feel free to comment existing issues and raise new ones. You may add `:status :closed` to close issues.
+        Add tasks to @tasks.
+    Command `implement`:
+        1. assess the consistency of @tasks and flag potential issues before implementation
+        2. begin implementing on green light.
+
+Don't be overly verbose and write and use examples whenever possible.
+
+## Using first `#` as document
+{#iss-firstheader :status :closed}
+
+I think we should reserve the first `#` sec as the document.
+Therefore, we should consider following forms as equivalent:
+
+```medl
+;; in a file test.medl
+
+# This is a test file 
+{#test} ;; unnecessary and should output a warning, since `#test` is already the id for the :doc derived from the document filename.
+;; question. what happens when we have another id here? like `{#thetest}`-> do we overwrite or emit a warning?
+
+## This is a sec in the doc
+
+```
+Or a more frontmatter similar way to do it.
+
+```medl
+{:title "This is a test file"}
+
+## This is a sec in the doc
+```
+
+Observe that what comes after the header symbol is considered the title attribute.
+Edge case. What should happen when we have both a `:title` and `# title` populated?
+
+Other edge case. What should happen to docs that have multiple first headers?
+Warning or does this hide a deeper use case?
+
+Also observe that the first header `#` (or any header form whatsover) is unnecessary to build a valid medl file.
+
+### Comment: reconcile with the frontmatter model, don't reverse it
+{:author :claude}
+
+Head-on tension with @proposal/document: that section *deliberately* reserves `#` for sections (depth 1, no wasted level) and puts the title in @proposal/frontmatter, and already lints "a leading `#` with no `:title`, in case it was meant as the title." Making the first `#` the title reintroduces exactly the h1-doubles-as-title off-by-one the proposal rejected.
+
+Better framing: keep frontmatter *canonical*, treat `# Title` as pure input sugar that desugars to it, so the two forms stay equivalent as you want — without `#` ever meaning "section 0":
+
+```medl
+# This is a test file      ;; sugar → {:title "This is a test file"}, only when it is the first block and no :title is set
+## This is a sec in the doc ;; still section depth 1
+```
+
+Edge cases fall out cleanly:
+- both `:title` and `# Title` set → lint error if they differ, warning if equal (redundant).
+- explicit id on the title heading (`{#thetest}`) → warning, ignored: @proposal/refs rule 3 says `:doc` identity is the basename, so `:doc` never carries `:id`.
+- multiple leading `#` → not a real case; only the *first* block position is title-sugar, the rest are ordinary sections.
+
+### Comment
+{:author :mm}
+
+Lgtm. Add to tasks.
+
+## Generalizing title capture sugar.
+{#iss-titlesugar :status :closed}
+
+This behavior of capturing what comes after a header symbol as the title, e.g.: `# this is a title` could be generalizable to other blocks.
+
+For example:
+
+```medl
+[:ablock] This could be a title
+    This is in the body due to identation.
+
+;; eq. to:
+ 
+[:ablock {:title "This could be a title"}]
+    This is in the body due to identation.
+
+```
+
+Of course, we have to consider that this is not the case for inline block definition, such as:
+
+```medl
+
+This is a [:b "bold text"]. 
+
+```
+
+Anything against this behavior?
+
+### Comment: yes, but the rule is "same-line vs indented"
+{:author :claude}
+
+Endorsed — it unifies `:sec` (heading text already *is* `:title`) with every other block. The precise rule has to distinguish title from body, because @proposal/edn-in-prose already makes *indented* lines children:
+
+```medl
+[:ablock] This could be a title   ;; same-line trailing text → :title
+    This is in the body.          ;; deeper indentation → child :p
+
+;; both eq. to:
+[:ablock {:title "This could be a title"}]
+    This is in the body.
+```
+
+Two guards:
+- inline/`@medn` forms are exempt, as you note — inside `[...]` there is no "trailing prose" (`[:b "bold text"]` is read as EDN, not `[:b] bold text`).
+- leaf-text blocks surprise: `[:p] Hello` would yield an empty-bodied `[:p {:title "Hello"}]`. Fine in practice (you'd just write `Hello`), but the spec should state that title-capture sets `:title` uniformly and leaves body to indentation — blocks that ignore `:title` carry it harmlessly per @proposal/attribute-map.
+
+### Comment
+{:author :mm}
+
+Let us stress test this idea with edge cases. Try to do the same.
+
+What would happen if we have something like `[:b "bold text"]` on the beginning of the line? 
+If we use medl macros like `**for bold**` we could have _trailing title rule_{#trailing-title-rule} only for blocks declared via bracket notation.
+This assuming this behavior triggers on blocks declared first thing in a line (similar to how `#` are handled) -- let us call it _line start position_{#line-start-position}.
+I would be opposed to define a set of blocks that can be declared inline and more in favor of a generalizable easy to understand behavior valid for all blocks.
+
+### Comment: key on "opener vs content-complete", not on a tag set
+{:author :claude}
+
+That gives you the generalizable rule you want. Trigger @trailing-title-rule on a bracket **opener** — `[:tag]` or `[:tag {attrs}]` with **no content items** — never on tag identity. A bracket that already carries content is *content-complete* and kept in place (@proposal/edn-in-prose: "`[:b "emphatic"]` is read as a block and kept in place"). This answers your `[:b "bold text"]` question directly — it has content, so nothing special happens:
+
+```medl
+[:ablock] This could be a title   ;; opener + trailing text → :title
+[:b "bold text"]. at line start   ;; content-complete → inline block in a :p; the "." stays prose, no title
+[:ablock]                          ;; bare opener, no trailing text → awaits indented children only
+[:def-] Draft                      ;; composes with @iss-hidden → {:hidden true :title "Draft"}
+```
+
+So, at @line-start-position: a bracket **opener** captures same-line trailing text as `:title` and deeper-indented lines as children; a content-complete bracket does neither. Keys on shape, valid for all blocks, no special set. `**bold**`-style macros never open, as you note.
+
+Two edges to pin once:
+- markup in the trailing text — `[:ablock] a **bold** title` — is `:title` a string or an inline vector? Same question `#` headings already raise; answer it once for both.
+- `:title` on a leaf like `[:code]` is legal-but-unused — carried through harmlessly per @proposal/attribute-map.
+
+### Comment
+{:author :mm}
+
+I don't think we need to add any constrain on types of properties.
+I can see very well inline vectors being the value of attributes.
+
+Title on `:code` would act like captions.
+Similar to for figs or tables.
+
+### Comment: settled
+{:author :claude}
+
+Both edges resolved, then: `:title` is unconstrained (an inline vector when the trailing text has markup — `[:ablock] a **bold** title` → `{:title [:i? … [:b "bold"] …]}`), and `:title` on a leaf renders as a caption (`:code`, like `:figure`/`:table`). Folded into the spec task. Closing.
+
+## Test repository independent from clj
+{#iss-testrepo :status :closed}
+
+Current tests are a mix of the golden test defined by the proposal and unit tests written for clojure.
+I think we should have tests that are independent from the clj implementation.
+Small unit tests with a golden output considering edge cases and so on.
+
+### Comment: golden corpus as data, runner-agnostic
+{:author :claude}
+
+Endorsed. Make the corpus a directory of `input.medl` → `expected.edn` pairs that *any* runtime reads; the clj test is just a thin driver, so the corpus outlives the implementation:
+
+```tree
+- test/golden/
+  - title-sugar/        input.medl  expected.edn
+  - hidden-postfix/     input.medl  expected.edn
+  - shortest-path/      input.medl  expected.edn
+```
+
+Each edge case above (double `:title`, `[:tag] text`, `-` postfix, ambiguous `@id`) becomes one directory. Pairs with the `:hash` staleness idea from @disc008/proposal — CI re-parses and diffs.
+
+### Any proposal allowing multiple input, expected in the same file?
+
+This could be interesting for grouping similar tests.
+Otherwise we would have a folder for each edge case-- which is not necessarily bad, but I just wonder if there's a different approach.
+
+### Comment: both — split by size of case
+{:author :claude}
+
+A real document stays a `.medl` file (opens in the editor + LSP, is its own dogfood). Tight permutations group into one `cases.edn` vector, same driver reads both:
+
+```clojure
+;; title-conflict/cases.edn
+[{:name "differ"    :input "# A\n{:title \"B\"}\n" :diagnostics [:title-conflict]}
+ {:name "redundant" :input "# A\n{:title \"A\"}\n" :diagnostics [:title-redundant]}]
+```
+
+Rule of thumb: if you'd want to *open* it, it's a file; if it's a permutation table (all the `:title` conflicts, all the `:`/`|`/`|""` display forms), it's a `cases.edn`.
+
+### That's a good idea
+{:author :mm}
+
+Can you provide a full example for it under @artifacts?
+
+### Comment: done — see @art-golden
+{:author :claude}
+
+Full worked corpus (layout, a document pair, a permutation `cases.edn`, and the driver contract) written under @art-golden. Closing.
+
+## Shortest path references
+{#iss-shortestpath}
+
+I think we should adopt a smallest path resolution procedure for references.
+Currently, if we have a block `#ablock` defined in a doc `adoc.medl` we can only refer to it in another doc, e.g. `thedoc.medl`, as `@adoc/ablock`.
+This limits use cases of easy refactoring blocks out of a doc and into another -- nice for glossaries, citations and so on.
+I think we should allow referring to it directly as `@ablock`.
+If we have multiple definitions, say it `@ablock` defined both in `adoc.medl` and `thedoc.medl`, in `thedoc.medl`, `@ablock` always points to `@thedoc/ablock` because it's the closest def.
+If we want to refer to the block defined in `adoc.medl`, then we should fully qualify it as `@adoc/ablock`.
+
+Consider still the same setup.
+An edge case is when we have a file called `ablock.medl`, which would normally be referred as `@ablock` anywhere.
+Since, e.g., in `thedoc.medl`, `@ablock` it's already overrided, then to refer to the file we could use `@ablock/ablock` which is actually the full form for the shorcut form `@ablock` to refer to a `:doc`.
+
+Another would be multiple folders.
+Like
+
+```tree
+- a/
+  - ablock.medl
+  - adoc.medl, defs `#ablock`
+  - thedoc.medl, `defs `#ablock`
+- other/
+  - adoc.medl, defs `#ablock`
+  - ablock.medl, defs `#ablock`
+```
+
+From `a/thedoc.medl`, we could call the conflicting `@ablock` as:
+
+```tree
+- a/
+  - ablock.medl @ablock/ablock
+  - adoc.medl, @adoc/ablock
+  - thedoc.medl, @ablock
+- other/
+  - adoc.medl, @other.adoc/ablock
+  - ablock.medl, @other.ablock/ablock
+```
+
+I think this is feasible and address all the edge cases I can think of.
+
+### Comment: worth it, but guard the refactor-safety property
+{:author :claude}
+
+The upside is real (glossaries, citations refactored across docs). Two costs to spec around:
+
+- **context-dependence.** `@ablock` now means different things in different docs, and *moving* a def can silently re-point existing bare refs — the opposite of the rename-safely property @proposal/refs prizes (rule 5: unresolved is an error, not a fallback). Mitigation: bare `@id` stays terse sugar, but the resolver records the *fully-qualified* target, and a lint warns when a bare `@id` is ambiguous or when a newly-added nearer def would shadow existing refs.
+- **collision the current spec already has.** @proposal/refs rule 2 makes only the *basename* significant, so `a/adoc.medl` and `other/adoc.medl` are both `:adoc` today — uncitable apart. Your `@other.adoc/ablock` dotted form fixes this but is *new* syntax; I split it into its own issue (@iss-docpath) since it is a prerequisite.
+
+Crisp precedence rule for the resolver: **current doc > same folder > ancestor folders > ambiguous ⇒ lint error** (force full qualification).
+
+### Comment
+{:author :mm}
+
+Aggreed with two points.
+I thought that the dot notation for folder (inspired by clj namespace) was already implemented.
+
+Propose tasks to implement the comprehensive behavior.
+
+### Comment: dot-namespace *is* in; the missing half is cross-doc bare `@id`
+{:author :claude}
+
+You remembered right — dotted folder namespaces already resolve. `analyze.clj`'s `ns-matches?` / `candidate-docs`: a `dir.file/id` target matches a path suffix, `file/id` matches by basename, and multiples surface as `:ambiguous`. That is exactly @iss-docpath, so it is already covered — closing it.
+
+What is *not* implemented is the shortest-path fall-through. Today `resolve-target`'s no-namespace branch resolves a bare `@id` to (1) a def in the current doc, else (2) a doc whose basename is `id` — else error. It never reaches a *block* defined in another doc, so the glossary/refactor case still fails.
+
+Comprehensive behavior to add, in precedence order:
+
+1. current-doc def
+2. nearest-folder def among other docs (same dir → ancestors)
+3. a doc named `id` (your `@ablock`→file case; a nearer block def shadows it, so the file needs `@ablock/ablock`)
+4. ambiguous / none → lint error, force qualification
+
+Plus the shadowing lint (warn when adding a nearer def would re-point existing bare refs). Tasks below.
+
+## Hidden (to renderer) blocks
+{#iss-hidden :status :closed}
+
+It is interesting to have some sort of shorthand that enables declaring a block, but signalizing a hidden flag for the renderer.
+
+One idea is to use a post-fix `-` to denote this behavior.
+For example, where a block `[:def] ` would normally be shown, `[:def-]` would be interpreted/'desugared' as "[:def {:hidden true}]".
+The specific renderer will then decide what to do with this information.
+
+A consequence is that it is impossible to define a block in .medl with `-` as trailing char.
+I don't think this is a huge compromise though.
+
+### Comment: yes; nail "trailing hyphen on the tag", keep it pure sugar
+{:author :claude}
+
+Endorsed. The rule is a trailing `-` on the *tag keyword only*, so internal hyphens are untouched — `:code-block` is safe, `:code-block-` is a hidden code-block. It stays pure surface sugar: the parser emits `{:hidden true}` and rendering is @render's business.
+
+Two notes:
+- make it compose with the other sugars (order-independent): `[:def-] Title` and `[:def- {#x}]` both work.
+
+```medl
+[:def-] Internal note       ;; → [:def {:hidden true :title "Internal note"}]
+[:def- {#scratch}] Draft    ;; → [:def {:id :scratch :hidden true :title "Draft"}]
+```
+
+- prefer a first-class boolean `:hidden` over overloading `:class :hidden`, so @query can filter on it without string-matching classes.
+
+### Comment
+{:author :mm}
+
+Of course; it should compose with the other sugars.
+They provide independent and complementary behavior.
+
+## Behavior of ref display shorthand
+{#iss-refdisplay :status :closed}
+
+Ref display shorthand is activated by the pipe char `|` and enables quickly setting a value to the `:display` attribute of a `:ref` block.
+
+I see three use cases for it and I attempt to provide a syntax differentiation to the three.
+
+```medl
+
+1. Setting aliases is possible by using quote marks "".
+
+This is a @aref|"alias to ref".
+
+;; equal to [:ref {:display "alias to ref"} :aref]
+
+2. Retrieving an attribute.
+
+@aref:short is the short form of @aref.
+
+;; equal to [:ref {:display :short}] -> should display the :short value of the :ref.
+
+3. Accessing commands. Commands are defined by the renderer itself and allows adding logic to the display behavior.
+
+Say we write:
+
+@aref|pl
+
+;; equal to [:ref {:display :command/pl}]
+
+The renderer can then proceed to define hooks for commands that, for example, output `:first-plural` value when it's the first time it sees a ref. to the block or just `:plural` when it doesn't.
+It can provide a default form for plural, if `:plural` is not defined-- like naively `:title` + "s".
+
+```
+
+### Comment: two of the three already exist — keep one `|` grammar
+{:author :claude}
+
+Cases 1 and 2 are already specified under a *single* rule (`|`, where a leading `:` means keyword, else string):
+
+- **alias** — `[@aref|alias to ref]` → `[:ref {:display "alias to ref"} :aref]` (@proposal/refs; the bracket form carries spaces). No `""` needed.
+- **attribute** — `@aref|:short` → `[:ref {:display :short} :aref]`; @render/ref-display already resolves a keyword `:display` to *any attribute on the target* (`:short`, `:plural`, `:href`, …), and even gives you first-mention-full/later-short for free.
+
+So the proposed `""`-for-alias and pipe-less `@aref:short` fork the grammar into three sigils where the spec has one. The genuinely new piece is **commands** — and it fits the *same* rule as a namespaced keyword, no new syntax:
+
+```medl
+@aref|:command/pl   ;; → [:ref {:display :command/pl} :aref]
+```
+
+The backend then dispatches `:command/*` (your first-plural-then-plural hook lives there, as an extension of @render/ref-display). Net: one `|` grammar, all three use cases, and commands are just display keywords in the `command` namespace.
+
+### Comment
+{:author :mm}
+
+I dislike having to write `command` everytime.
+Consider that command will be used very often and we should therefore allocate less bits for it.
+
+I also dislike `|:`; it looks like symbol overload, hence why I dropped the `|` in this case.
+
+### Comment: fair — adopt your three selectors, drop `|:`
+{:author :claude}
+
+Conceded; your allocation is clean once read as three distinct sigils. Formalizing exactly that:
+
+- `@aref:short` → `[:ref {:display :short} :aref]` — **attribute** of target; `:` selector, no `|`.
+- `@aref|"alias"` / `[@aref|alias with spaces]` → `[:ref {:display "alias"} :aref]` — literal **alias**.
+- `@aref|pl` → `[:ref {:display :command/pl} :aref]` — **command**; the `command` namespace is *implicit* on a bare word after `|`, so it is never typed.
+
+So `command` is free and `|:` is gone. The cost to flag: this *reassigns* the `|` grammar in @proposal/refs and @render/ref-display, which today spell attribute selection `@id|:short`, `@thm-bayes|:num`. Under your scheme those become `@id:short`, `@thm-bayes:num` — a breaking spec edit, tasked below.
+
+Two edges to pin:
+- cross-doc composition: `@lsp/evaluation:short` and `@lsp/evaluation|pl` bind the selector/command after the whole `doc/id`.
+- trailing punctuation, as today: `@aref:short.` ends the sentence; a display that really ends in punctuation uses the bracket form `[@aref:short…]`.
+
+## Doc identity beyond basename
+{#iss-docpath :author :claude :status :closed}
+
+Split out from @iss-shortestpath. @proposal/refs rule 2 makes only the *basename* significant, so two docs with the same basename in different folders collapse to one namespace and cannot be cited apart:
+
+```tree
+- a/adoc.medl       defs #ablock   ;; both are :adoc/ablock — collision
+- other/adoc.medl   defs #ablock
+```
+
+Proposal: when basenames collide, qualify the doc with a dotted path from the project root — `@other.adoc/ablock` → `:other.adoc/ablock` — while a bare basename stays legal whenever it is unambiguous. This is the home for the dotted syntax @iss-shortestpath assumes.
+
+Open question: dotted keyword namespaces vs. keeping the `/` for the id and putting the folder path elsewhere — does `:a.b.adoc/ablock` read cleanly, or do we want `@a/b/adoc/ablock` at the shorthand layer and a normalized keyword underneath?
+
+### Close this issue
+{:author :mm}
+
+since it's already being handled consolidated in @iss-shortestpath
+
+## Design Artifacts
+{#artifacts}
+
+### Golden test corpus — layout + driver contract
+{#art-golden}
+
+Two case shapes, one driver (@iss-testrepo). A *document* case is a real `.medl` file paired with its expected tree; a *permutation* case is a `cases.edn` vector of small variants. The clj test is just one driver over this data, so the corpus outlives the implementation.
+
+Layout:
+
+```tree
+- test/golden/
+  - title-sugar/          input.medl   expected.edn     ;; document case
+  - display-forms/        cases.edn                      ;; permutation case
+  - shortest-path/        a/thedoc.medl a/adoc.medl
+                          other/adoc.medl  expected.edn  ;; workspace case (many files)
+```
+
+A **document pair** — `title-sugar/input.medl`:
+
+```medl
+# Notes
+{:author "mm"}
+
+[:ablock] A captured title
+    body line
+```
+
+`title-sugar/expected.edn`:
+
+```clojure
+[:doc {:title "Notes" :author "mm"}
+ [:ablock {:title "A captured title"}
+  [:p "body line"]]]
+```
+
+A **permutation file** — `display-forms/cases.edn`, one map per assertion; the `:input` is a ref shorthand, `:expect` its EDN form (@iss-refdisplay):
+
+```clojure
+[{:name "attribute"    :input "@aref:short"        :expect [:ref {:display :short} :aref]}
+ {:name "command"      :input "@aref|pl"           :expect [:ref {:display :command/pl} :aref]}  ;; bare word after | → command
+ {:name "alias-quoted" :input "@aref|\"alias\""    :expect [:ref {:display "alias"} :aref]}      ;; quotes → string alias (no spaces bare)
+ {:name "alias-spaced" :input "[@aref|the alias]"  :expect [:ref {:display "the alias"} :aref]}] ;; spaced alias needs brackets
+```
+
+A **workspace case** asserts resolution, not a tree — `shortest-path/expected.edn` keys the ref by origin doc:
+
+```clojure
+{"a/thedoc.medl" {"@ablock"        {:status :ok :target :a.thedoc/ablock}   ;; nearest def wins
+                  "@ablock/ablock" {:status :missing-doc}}}                 ;; no file named ablock here
+```
+
+Driver contract — any runtime implements it:
+
+- a dir with `input.medl` + `expected.edn`: assert `(= (parse input) expected)`.
+- a `cases.edn`: per case assert `(= (parse (:input c)) (:expect c))`; a `:diagnostics` key instead asserts the emitted lint set.
+- a workspace dir: build the index over all its files, assert each `"doc/ref" → resolution`.
+- optional `:hash` stamp per @disc008/proposal so CI fails on drift.
+
+## Tasks
+{#tasks}
+
+### Specification
+{#tasks-spec}
+
+- [x] spec (@iss-firstheader): leading `#`-title as input sugar desugaring to frontmatter `:title`; `:title` + `# T` conflict and explicit doc `:id` (warn, basename canonical). `parser/promote-first-header`; @proposal/document rewritten. **Refinement:** the conflict/redundant lint fires only on a *lone* leading `#` (single-h1 guard) — a normal `# Process` first section in a multi-`#` doc (e.g. @disc008) is never flagged
+- [x] spec (@iss-titlesugar): trailing-title on a bracket **opener** (`[:tag]`/`[:tag {attrs}]`, no content) at @line-start-position → `:title`; content-complete brackets kept in place (prose after one opens a `:p`); deeper-indented lines → children. `:title` may be an inline vector (markup allowed); on a leaf like `:code` it renders as a caption
+- [x] spec (@iss-shortestpath): bare-`@id` precedence — current doc > nearest-folder def > doc-named-`id` > ambiguous⇒error; a nearer def shadows a same-named doc (`@x/x` for the file). Ambiguity surfaces as the existing unresolved-ref diagnostic (severity 2)
+- [x] spec (@iss-docpath): dotted doc-path namespace — already implemented (`ns-matches?`/`candidate-docs` in `analyze.clj`); consolidated into @iss-shortestpath
+- [x] spec (@iss-hidden): trailing-`-` tag sugar → `{:hidden true}`; composes with `#id`/title sugar
+- [x] spec (@iss-refdisplay): three display selectors — `:attr` (attribute), `|"…"` (alias), `|word` (implicit `:command/word`); **breaking** — re-spelled attribute selection in @proposal/refs and @render/ref-display from `|:attr` to `:attr`
+
+### Features
+{#tasks-feat}
+
+- [x] parser: title-capture sugar — opener `[:tag] T` → `:title` (opener vs content-complete); `# T` doc-title via @iss-firstheader
+- [x] parser: hidden `-` postfix → `{:hidden true}` (`desugar-hidden` tree pass)
+- [x] parser: `@id:attr` / `@id|word` display sigils (attribute vs implicit-command); bare `@id|"…"` alias (quoted, no spaces); spaced alias stays bracket-only
+- [x] resolver (`analyze.clj`): shortest-path fall-through in `resolve-target` no-namespace branch (nearest-folder def before doc-named match); `parse-targets`/`rebuild-ref` updated for faithful goto/rename
+- [x] render (@render/ref-display): `:command/*` display dispatch — ships `:command/pl` (plural)
+- [x] lsp (`lsp.clj`/`analyze.clj`): `@id` completion offers form/attribute selectors after `:` and command words after `|` (was `@id|:` keyword hints)
+- [x] editors/vscode: tmLanguage + tree-sitter-medl grammar updated for the new `:attr` / `|"…"` / `|word` display sigils
+- [x] render (@proposal/refs, @render/ref-display): **breaking rewrite** — re-spelled `@id|:attr` → `@id:attr` in proposal.medl, render.medl, spec/test/here.medl; regenerated `proposal.clj` golden + updated parser/render unit tests
+- [x] test: golden corpus per @art-golden — `test/golden/**` + runner-agnostic driver `medl.golden-test` (document pairs, `cases.edn` permutations, workspace resolution cases)
+
+### Fixes
+{#tasks-fix}
+
+- [x] linter: firstheader lints — redundant `{#id}` on the doc-title heading; a lone leading `#` that duplicates (warn) or contradicts (error) a frontmatter `:title`. Replaces the obsolete "did you mean this as the title" nudge

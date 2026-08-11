@@ -66,7 +66,7 @@
                         ;; a :title is the natural name — a ref to a titled
                         ;; theorem/section reads its name even when a numbering
                         ;; pass also stamped :num (select the number explicitly
-                        ;; with @id|:num or @id|[:kind :num])
+                        ;; with @id:num or [:ref {:display [:kind :num]} :id])
                         (:title attrs) (:title attrs)
                         ;; a numbering pass (medl.transform) stamped :num/:kind —
                         ;; a ref to it reads "Theorem 3" / "Eq. 1.2"
@@ -120,22 +120,34 @@
       first?       (or (:full attrs) (str base " (" short ")"))
       :else        short)))
 
+(defn- display-command
+  "A shipped `:command/…` display command (@render/ref-display) — logic a backend
+  defines. `:command/pl` renders the target's plural (its `:plural` attr, else the
+  naive default); an unknown command returns nil so the caller falls back to the
+  default label."
+  [attrs base cmd]
+  (case cmd
+    "pl" (or (:plural attrs) (pluralize base))
+    nil))
+
 (defn- display-label
   "A keyword or vector `:display` hint resolved against the target's `attrs`:
   a form selector (`:title`/`:short`/`:full`/`:plural`/`:plural-short`/
-  `:plural-full`) or any attribute name; a vector shows several, in order.
-  Returns nil for an unrecognised hint with no matching attr, so the caller can
-  fall back to the default label."
+  `:plural-full`), any attribute name, or a `:command/…` display command; a
+  vector shows several, in order. Returns nil for an unrecognised hint with no
+  matching attr, so the caller can fall back to the default label."
   [attrs base d]
   (let [one (fn [k]
-              (case k
-                :title        base
-                :short        (:short attrs)
-                :full         (:full attrs)
-                :plural       (or (:plural attrs) (pluralize base))
-                :plural-short (or (:plural-short attrs) (pluralize (:short attrs)))
-                :plural-full  (or (:plural-full attrs) (pluralize (:full attrs)))
-                (some-> (get attrs k) str)))]
+              (if (= "command" (namespace k))
+                (display-command attrs base (name k))
+                (case k
+                  :title        base
+                  :short        (:short attrs)
+                  :full         (:full attrs)
+                  :plural       (or (:plural attrs) (pluralize base))
+                  :plural-short (or (:plural-short attrs) (pluralize (:short attrs)))
+                  :plural-full  (or (:plural-full attrs) (pluralize (:full attrs)))
+                  (some-> (get attrs k) str))))]
     (if (vector? d)
       (not-empty (->> d (map one) (remove str/blank?) (str/join " ")))
       (one d))))

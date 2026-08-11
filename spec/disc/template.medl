@@ -1,13 +1,28 @@
-# Process
+# Disc Num
+
+## Process
 
 Agents:
-    - Feel free to answer existing issues and raise new ones.
-    - Add tasks whe necessary to [[:tasks]] and wait for a "perform tasks" command to begin implementing the tasks related to the issues.
-    - You may add `:status :closed` to close issues.
+    Command `contribute`:
+        Feel free to comment existing issues and raise new ones. You may add `:status :closed` to close issues.
+        Add tasks to @tasks.
+    Command `implement`:
+        1. assess the consistency of @tasks and flag potential issues before implementation
+        2. begin implementing on green light.
 
 Don't be overly verbose and write and use examples whenever possible.
 
-# Tasks
-{:id :tasks}
+## Design Artifacts
+{#artifacts}
 
-Assemble all tasks related to the issues here. 
+## Tasks
+{#tasks}
+
+### Specification
+{#tasks-spec}
+
+### Features
+{#tasks-feat}
+
+### Fixes
+{#tasks-fix}

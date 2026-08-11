@@ -80,17 +80,22 @@
       (is (= ["reference target (target)" "target"]
              (go (str (defn* ":title \"reference target\" :short \"target\"")
                       "@rt then @rt.")))))
-    (testing "a keyword :display selects a form or attribute; :plural defaults to +s"
-      (is (= ["target"] (go (str (defn* ":title \"reference target\" :short \"target\"") "see @rt|:short."))))
+    (testing "a : attribute selector selects a form or attribute; :plural defaults to +s"
+      (is (= ["target"] (go (str (defn* ":title \"reference target\" :short \"target\"") "see @rt:short."))))
       (is (= ["reference targets"]
-             (go (str "[:def {:id :rt :title \"reference target\"} \"x\"]\n\nsee @rt|:plural.")))))
+             (go (str "[:def {:id :rt :title \"reference target\"} \"x\"]\n\nsee @rt:plural.")))))
+    (testing "a |command display dispatches a renderer command; :command/pl → plural"
+      (is (= ["reference targets"]
+             (go (str "[:def {:id :rt :title \"reference target\"} \"x\"]\n\nsee @rt|pl."))))
+      (is (= ["oxen"]
+             (go (str "[:def {:id :ox :title \"ox\" :plural \"oxen\"} \"x\"]\n\nan @ox|pl.")))))
     (testing "a vector :display shows several attributes in order"
       (is (= ["reference target target"]
              (go (str (defn* ":title \"reference target\" :short \"target\"")
                       "[:ref {:display [:title :short]} :rt]")))))
     (testing "an unrecognised keyword hint falls back to the default label"
       (is (= ["Note one"]
-             (go "[:note {:id :n1 :title \"Note one\"} \"x\"]\n\nclaim @n1|:footnote."))))))
+             (go "[:note {:id :n1 :title \"Note one\"} \"x\"]\n\nclaim @n1:footnote."))))))
 
 (deftest footnote-render
   (let [src  (str "{:title \"D\"}\n\n[:render-modes]\n\n"

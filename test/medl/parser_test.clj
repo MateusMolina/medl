@@ -40,16 +40,20 @@
       "a bracket group of several targets becomes one multi-target ref")
   (is (= [[:ref {:display "alias text"} :id]] (inlines "[@id|alias text]"))
       "a spaced display lives in the bracket group")
-  (is (= [[:ref {:display "alias"} :id]] (inlines "@id|alias"))
-      "a single-word display can ride the bare form")
-  (is (= [[:ref {:display :plural} :id]] (inlines "@id|:plural"))
-      "a keyword after | is a presentation hint")
-  (is (= [[:ref {:display :plural} :id] "."] (inlines "@id|:plural."))
-      "trailing punctuation stays in the prose, not the bare display")
-  (is (= ["(" [:ref {:display :short} :id] ")."] (inlines "(@id|:short)."))
-      "a closing paren and period after a hint are prose")
-  (is (= [[:ref {:display "alias"} :id] ","] (inlines "@id|alias,"))
-      "a trailing comma after a bare alias is prose")
+  (is (= [[:ref {:display "alias"} :id]] (inlines "@id|\"alias\""))
+      "a quoted single-word alias rides the bare form")
+  (is (= [[:ref {:display :plural} :id]] (inlines "@id:plural"))
+      "a : selector names an attribute of the target")
+  (is (= [[:ref {:display :plural} :id] "."] (inlines "@id:plural."))
+      "trailing punctuation stays in the prose, not the attribute selector")
+  (is (= ["(" [:ref {:display :short} :id] ")."] (inlines "(@id:short)."))
+      "a closing paren and period after a selector are prose")
+  (is (= [[:ref {:display :command/pl} :id]] (inlines "@id|pl"))
+      "a bare word after | is a renderer command in the implicit command namespace")
+  (is (= [[:ref {:display :command/pl} :id] ","] (inlines "@id|pl,"))
+      "trailing punctuation after a command stays in the prose")
+  (is (= [[:ref {:display "alias"} :id] ","] (inlines "@id|\"alias\","))
+      "a trailing comma after a quoted alias is prose")
   (is (= [[:ref [:about :proposal]]] (inlines "[@about @proposal]")))
   (is (= ["email a@b.co"] (inlines "email a@b.co"))
       "an `@` mid-word (an email) is not a reference"))
@@ -66,11 +70,12 @@
            (p/parse "This is.\nIn the same paragraph.\n\nThis is another paragraph.")))))
 
 (deftest headings-nest-into-sections
+  ;; `##`/`###` so a leading `#` is not promoted to the doc title (@disc009/iss-firstheader)
   (is (= [:doc {}
           [:sec {:id :a :title "A"}
            [:p "x"]
            [:sec {:title "B"} [:p "y"]]]]
-         (p/parse "# A\n{:id :a}\n\nx\n\n## B\n\ny"))))
+         (p/parse "## A\n{:id :a}\n\nx\n\n### B\n\ny"))))
 
 (deftest tables
   (is (= [:doc {}
@@ -126,9 +131,9 @@
 (deftest id-shorthand
   (testing "`{#id}` is shorthand for an `{:id …}` attribute map"
     (is (= [:doc {} [:sec {:id :methods :title "Methods"} [:p "x"]]]
-           (p/parse "# Methods\n{#methods}\n\nx")))
+           (p/parse "## Methods\n{#methods}\n\nx")))
     (is (= [:doc {} [:sec {:id :m :class :lead :title "M"} [:p "y"]]]
-           (p/parse "# M\n{#m :class :lead}\n\ny"))
+           (p/parse "## M\n{#m :class :lead}\n\ny"))
         "keys after the id ride along in the same map"))
   (testing "the `#{…}` set and reader discard `#_` are not id shorthand"
     (is (= [:doc {} [:data {:tags #{:a :b}}]]
@@ -137,9 +142,9 @@
 (deftest class-shorthand
   (testing "`.name` inside an attribute map builds a `:class` vector, in order"
     (is (= [:doc {} [:sec {:id :a :class [:x :y] :title "A"} [:p "z"]]]
-           (p/parse "# A\n{#a .x .y}\n\nz")))
+           (p/parse "## A\n{#a .x .y}\n\nz")))
     (is (= [:doc {} [:sec {:id :a :class [:lead :big] :author :mm :title "A"} [:p "z"]]]
-           (p/parse "# A\n{#a .lead .big :author :mm}\n\nz"))
+           (p/parse "## A\n{#a .lead .big :author :mm}\n\nz"))
         "explicit keys after the class run ride along"))
   (testing "`.` fires only inside a `{…}` map, never in `:eval` interop or numbers"
     (is (= [:doc {} [:eval '(foo .bar baz)]]

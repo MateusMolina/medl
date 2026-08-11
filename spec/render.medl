@@ -95,15 +95,16 @@ With **no `:display`**, the default rules are:
 
 Rule 1 is **stateful** across a single render: the backend tracks which targets have already been mentioned.
 
-A target that is both *titled and numbered* (a `:thm` stamped by @modes) reads its **title** by default — `@thm-bayes` renders "Bayes Rule", not "Theorem 3.1" — because the name is the natural way prose mentions it. Select the number explicitly with a `:display`: `@thm-bayes|:num` → "3.1", `[:ref {:display [:kind :num]} :thm-bayes]` → "Theorem 3.1". A numbered target with no title (a figure, an equation) reads its `:kind` + `:num` ("Figure 2", "Eq. 3.2").
+A target that is both *titled and numbered* (a `:thm` stamped by @modes) reads its **title** by default — `@thm-bayes` renders "Bayes Rule", not "Theorem 3.1" — because the name is the natural way prose mentions it. Select the number explicitly with a `:display`: `@thm-bayes:num` → "3.1", `[:ref {:display [:kind :num]} :thm-bayes]` → "Theorem 3.1". A numbered target with no title (a figure, an equation) reads its `:kind` + `:num` ("Figure 2", "Eq. 3.2").
 
-A **`:display`** overrides the choice:
+A **`:display`** overrides the choice, in the three selector forms of @proposal/refs:
 
-- a **string** (`@id|alias text`) is a literal alias;
-- a **keyword** selects a form — `:title`, `:short`, `:full`, `:plural`, `:plural-short`, `:plural-full` — or **any attribute** on the target (`@id|:href`). `:plural` defaults to appending `s` when the target has no explicit `:plural`, and likewise for the `-short` / `-full` variants;
-- a **vector** of keywords (`[:ref {:display [:short :plural]} :id]`) shows several attributes in order.
+- a **string** (`@id|"alias"`, or `[@id|alias text]` for spaces) is a literal alias;
+- a **keyword** selects a form — `:title`, `:short`, `:full`, `:plural`, `:plural-short`, `:plural-full` — or **any attribute** on the target, written with the attribute selector `@id:href`. `:plural` defaults to appending `s` when the target has no explicit `:plural`, and likewise for the `-short` / `-full` variants;
+- a **vector** of keywords (`[:ref {:display [:short :plural]} :id]`) shows several attributes in order;
+- a **`:command/…`** keyword (`@id|word`) dispatches a renderer **display command** — logic the backend defines. This backend ships `:command/pl`: it renders the target's `:plural` (or the naive default, `:title` + "s"), so `@ox|pl` reads "oxen" when `:plural` is set and "oxs" otherwise. A backend may make a command stateful (a *first*-mention plural, say) exactly as rule 1 is.
 
-An unrecognised keyword hint (e.g. a `:margin` a margin-notes backend might invent) falls back to the default label, so a backend that does not special-case it still renders the reference. Everything here is a **default**: a backend supplies its own resolver to override it.
+An unrecognised keyword hint (a `:margin` a margin-notes backend might invent) or an unknown `:command/…` falls back to the default label, so a backend that does not special-case it still renders the reference. Everything here is a **default**: a backend supplies its own resolver to override it.
 
 ## Definition blocks
 {#def-render}

@@ -106,11 +106,16 @@ module.exports = grammar({
     code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
     math: ($) => token(seq("$", /[^$\n]+/, "$")),
 
-    // bare `@name` / `@name|display` reference shorthand (the `@` replaces the
-    // leading `:`; a mid-word `@`, e.g. an email, is not matched thanks to the
-    // preceding token boundary the lexer already enforces).
+    // bare `@name` reference shorthand (the `@` replaces the leading `:`; a
+    // mid-word `@`, e.g. an email, is not matched thanks to the preceding token
+    // boundary the lexer already enforces). An optional display selector follows
+    // (@disc009/iss-refdisplay): `:attr` an attribute, `|"alias"` a string alias,
+    // `|command` a renderer command.
     reference: ($) =>
-      token(prec(1, seq("@", /[A-Za-z][A-Za-z0-9/_-]*(\.[A-Za-z0-9/_-]+)*/, optional(seq("|", /[^\s\]|]+/))))),
+      token(prec(1, seq("@", /[A-Za-z][A-Za-z0-9/_-]*(\.[A-Za-z0-9/_-]+)*/,
+                        optional(choice(/:[A-Za-z][A-Za-z0-9*+!?_-]*/,
+                                        seq("|", /"[^"\n]*"/),
+                                        seq("|", /[^\s\]|]+/)))))),
 
     // `[@a @b]` / `[@id|spaced display]` bracketed reference group
     ref_group: ($) => token(prec(2, seq("[@", /[^\]\n]*/, "]"))),

@@ -42,15 +42,23 @@
       (keyword s))))
 
 (defn parse-targets
-  "Parse a reference payload — space-separated bare targets, optional `|display`
-  (`@` sigils already stripped) — into {:targets [kw...] :display d}."
+  "Parse a reference payload (`@` sigils already stripped) into
+  {:targets [kw...] :display d}. Three bare-form display selectors mirror the
+  reader (@disc009/iss-refdisplay): `name:attr` → an attribute keyword; `name|word`
+  → a `:command/word`; `name|\"alias\"` → a string alias. A bracket group's
+  space-separated targets carry a plain string `|alias`."
   [content]
-  (let [[tpart dpart] (str/split content #"\|" 2)
-        targets (->> (str/split (str/trim tpart) #"\s+") (remove str/blank?) (mapv seg->kw))
-        display (when dpart
-                  (let [t (str/trim dpart)]
-                    (if (str/starts-with? t ":") (keyword (subs t 1)) dpart)))]
-    {:targets targets :display display}))
+  (if-let [[_ nm attr] (re-matches #"([A-Za-z][A-Za-z0-9/_.-]*):([A-Za-z][A-Za-z0-9*+!?_-]*)" content)]
+    {:targets [(seg->kw nm)] :display (keyword attr)}
+    (let [[tpart dpart] (str/split content #"\|" 2)
+          targets (->> (str/split (str/trim tpart) #"\s+") (remove str/blank?) (mapv seg->kw))
+          display (when dpart
+                    (let [t (str/trim dpart)]
+                      (cond
+                        (str/starts-with? t "\"") (str/replace t #"^\"|\"$" "")  ; quoted string alias
+                        (= 1 (count targets))     (keyword "command" t)          ; bare word → command
+                        :else                     t)))]                          ; group alias → string
+      {:targets targets :display display})))
 
 ;; ---------------------------------------------------------------------------
 ;; source scan
@@ -86,7 +94,7 @@
 ;; matched first and blanked out so their inner `@`-targets aren't double-counted
 ;; by the bare scan.
 (def ^:private group-ref-re #"\[\s*(@[^\]\n]*)\]")
-(def ^:private bare-ref-re  #"(?<![A-Za-z0-9/._-])@([A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*(?:\|[^\s\]]+)?)")
+(def ^:private bare-ref-re  #"(?<![A-Za-z0-9/._-])@([A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*(?::[A-Za-z][A-Za-z0-9*+!?_-]*|\|\"[^\"\n]*\"|\|[^\s\]]+)?)")
 ;; An id definition: explicit `:id :x`, or the `{#x}` shorthand.
 (def ^:private id-re        #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
 (def ^:private sugar-id-re  #"\{#([A-Za-z][\w.*+!?-]*)")
@@ -238,7 +246,8 @@
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :headings headings :defs defs :bad-attrs bad-attrs
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
-     :tree-info tinfo :doc-title title}))
+     :tree-info tinfo :doc-title title
+     :frontmatter-title (:title (p/frontmatter src))}))
 
 ;; ---------------------------------------------------------------------------
 ;; position helpers
@@ -278,9 +287,34 @@
     (->> (get workspace base)
          (filter #(ns-matches? (:segs (:index %)) ns*)))))
 
+;; Shortest-path resolution (@disc009/iss-shortestpath). A bare `@id` resolves in
+;; precedence order: current-doc def > nearest-folder def in another doc >
+;; a doc named `id`. Folder distance is the tree distance between the two docs'
+;; directories, so a same-directory def beats an ancestor one; a tie at the
+;; nearest distance is :ambiguous, forcing an explicit `@doc/id` qualification.
+
+(defn- doc-dir [segs] (vec (butlast segs)))
+
+(defn- dir-distance [a b]
+  (let [common (count (take-while (fn [[x y]] (= x y)) (map vector a b)))]
+    (+ (- (count a) common) (- (count b) common))))
+
+(defn- cross-doc-defs
+  "Other workspace docs that define `id`, tagged with their folder distance from
+  `idx`, nearest first."
+  [idx workspace id]
+  (let [home (doc-dir (:segs idx))]
+    (->> (all-docs workspace)
+         (filter (fn [{:keys [index]}]
+                   (and (not= (:uri index) (:uri idx))
+                        (seq (get (:def-ranges index) id)))))
+         (map (fn [d] (assoc d :dist (dir-distance home (doc-dir (:segs (:index d)))))))
+         (sort-by :dist))))
+
 (defn- resolve-target
   "Resolve a target keyword against this index + workspace.
-  Returns {:status :ok|:ambiguous|:error|:missing-doc :locations [..] :candidates n}."
+  Returns {:status :ok|:ambiguous|:error|:missing-doc :locations [..] :candidates n
+  :target resolved-kw}."
   [idx workspace target]
   (if-let [ns* (namespace target)]
     (let [cands (candidate-docs workspace ns*)
@@ -293,17 +327,35 @@
           (cond
             (empty? locs)       {:status :error}
             (> (count cands) 1) {:status :ambiguous :candidates (count cands) :locations locs}
-            :else               {:status :ok :locations locs}))))
+            :else               {:status :ok :locations locs :target target}))))
     (let [rs (get (:def-ranges idx) target)]
       (if (seq rs)
-        {:status :ok :locations (mapv #(location (:uri idx) %) rs)}
-        (let [cands (candidate-docs workspace (name target))]   ; bare doc keyword
+        {:status :ok :locations (mapv #(location (:uri idx) %) rs) :target target}
+        ;; not in this doc: try the nearest def in another doc before a same-named doc
+        (let [xdefs   (cross-doc-defs idx workspace target)
+              min-d   (:dist (first xdefs))
+              nearest (filter #(= min-d (:dist %)) xdefs)]
           (cond
-            (empty? cands)      {:status :error}
-            (> (count cands) 1) {:status :ambiguous :candidates (count cands)
-                                 :locations (mapv #(location (:uri (:index %)) doc-top) cands)}
-            :else               {:status :ok
-                                 :locations (mapv #(location (:uri (:index %)) doc-top) cands)}))))))
+            (= 1 (count nearest))
+            (let [{:keys [uri index]} (first nearest)]
+              {:status :ok
+               :target (keyword (:basename index) (name target))
+               :locations (mapv #(location uri %) (get (:def-ranges index) target))})
+
+            (> (count nearest) 1)
+            {:status :ambiguous :candidates (count nearest)
+             :locations (mapcat (fn [{:keys [uri index]}]
+                                  (map #(location uri %) (get (:def-ranges index) target)))
+                                nearest)}
+
+            :else   ; no cross-doc def: fall back to a doc named `id`
+            (let [cands (candidate-docs workspace (name target))]
+              (cond
+                (empty? cands)      {:status :error}
+                (> (count cands) 1) {:status :ambiguous :candidates (count cands)
+                                     :locations (mapv #(location (:uri (:index %)) doc-top) cands)}
+                :else               {:status :ok :target target
+                                     :locations (mapv #(location (:uri (:index %)) doc-top) cands)}))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; LSP requests
@@ -442,9 +494,19 @@
 (defn completion [idx workspace pos]
   (let [line   (nth (:lines idx) (:line pos) "")
         before (subs line 0 (min (count line) (:character pos)))]
-    ;; a ref context is an `@` (optionally opened by `[`) with only ref-name
-    ;; chars typed since it — bare `@id` or the start of a `[@id` group.
-    (if (re-find #"@[A-Za-z0-9/_.-]*$" before)
+    (cond
+      ;; after `@name:` → an attribute / form selector (@disc009/iss-refdisplay)
+      (re-find #"@[A-Za-z0-9/_.-]+:[A-Za-z0-9*+!?_-]*$" before)
+      (mapv (fn [k] {:label (name k) :kind 5 :detail "display attribute"})
+            [:title :short :full :plural :plural-short :plural-full])
+
+      ;; after `@name|` → a renderer command (or a quoted "alias")
+      (re-find #"@[A-Za-z0-9/_.-]+\|[A-Za-z0-9*+!?_-]*$" before)
+      [{:label "pl" :kind 3 :detail "command: plural"}]
+
+      ;; a ref name context: an `@` (optionally opened by `[`) with only ref-name
+      ;; chars typed since it — bare `@id` or the start of a `[@id` group.
+      (re-find #"@[A-Za-z0-9/_.-]*$" before)
       (vec (concat
              (map (fn [id] {:label (name id) :kind 18 :detail "id (this document)"})
                   (keys (:def-ranges idx)))
@@ -453,6 +515,8 @@
                      :when (not= (:basename index) (:basename idx))
                      id (keys (:def-ranges index))]
                  {:label (str (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"}))))
+
+      :else
       (mapv (fn [t] {:label t :kind 14 :detail "block tag"}) tags))))
 
 ;; Reader tags a `{#name}` id could be confused with. A tagged literal as the
@@ -480,23 +544,38 @@
                                  :missing-doc (str "referenced document not in workspace: " t)
                                  :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
                                  (str "unresolved reference: " t))})
-        ;; the title is carried in the frontmatter, not a leading `#` (@document).
-        ;; Nudge the Markdown habit: no `{:title}` and the only top-level heading
-        ;; is the document's first block. A doc that uses several `#` sections
-        ;; (like these discussion docs) is not flagged.
-        title-hint (let [hs      (:headings idx)
-                         h1s     (filter #(= 1 (:level %)) hs)
-                         first-h (first (sort-by :line hs))]
-                     (when (and (nil? (:doc-title idx)) (seq hs)
-                                (= 1 (count h1s)) (= 1 (:level first-h)))
-                       [{:range {:start {:line (:line first-h) :character 0}
-                                 :end   {:line (:line first-h) :character 0}}
-                         :severity 2 :source "medl"
-                         :message (str "no `{:title}` frontmatter, and the document's only top-level `#` "
-                                       "heading is its first block — did you mean this as the title? medl "
-                                       "takes the document title from the frontmatter, not a leading `#`; "
-                                       "set `{:title \"" (:title first-h) "\"}` at the top.")}]))]
-    (vec (concat dups tag-clash (:bad-attrs idx) unresolved title-hint))))
+        ;; @disc009/iss-firstheader. A leading `#` is now sugar for the document
+        ;; title (promoted when the frontmatter sets none). Two lints:
+        ;;   (b) a lone leading `#` *and* a frontmatter `:title` — redundant when
+        ;;       equal, a conflict when they differ. The single-h1 guard keeps a
+        ;;       normal `# Process` first section (a doc with several `#`s) clear.
+        ;;   (a) an explicit `{#id}` on a promoted title heading is ignored, since
+        ;;       :doc takes its identity from the filename (@refs rule 3).
+        hs        (:headings idx)
+        h1s       (filter #(= 1 (:level %)) hs)
+        first-h   (first (sort-by :line hs))
+        fm-title  (:frontmatter-title idx)
+        hrange    (fn [h] {:start {:line (:line h) :character 0}
+                           :end   {:line (:line h) :character 0}})
+        firsthead (when (and first-h (= 1 (:level first-h)))
+                    (cond
+                      (and fm-title (= 1 (count h1s)))
+                      [{:range (hrange first-h)
+                        :severity (if (= fm-title (:title first-h)) 2 1)
+                        :source "medl"
+                        :message (if (= fm-title (:title first-h))
+                                   (str "redundant leading `#` heading — the document title is already set to \""
+                                        fm-title "\" in the frontmatter")
+                                   (str "title conflict — the frontmatter sets :title \"" fm-title
+                                        "\" but the leading `#` heading says \"" (:title first-h) "\""))}]
+
+                      (nil? fm-title)   ; promotion happened: flag an ignored id on the title heading
+                      (for [d (:defs idx)
+                            :when (= (get-in d [:range :start :line]) (inc (:line first-h)))]
+                        {:range (:range d) :severity 2 :source "medl"
+                         :message (str "`{#" (name (:id d)) "}` on the document-title heading is ignored — "
+                                       ":doc takes its identity from the filename, not an :id")})))]
+    (vec (concat dups tag-clash (:bad-attrs idx) unresolved firsthead))))
 
 (defn- target->name [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
 
@@ -510,7 +589,11 @@
                             (if (and (= (keyword (name t)) id) (= tb target-base))
                               (if (namespace t) (str (namespace t) "/" new-name) new-name)
                               (target->name t))))))
-        disp  (when-let [d (:display r)] (str "|" (if (keyword? d) d d)))]
+        disp  (when-let [d (:display r)]
+                (cond
+                  (and (keyword? d) (= "command" (namespace d))) (str "|" (name d))   ; command → |word
+                  (keyword? d)                                   (str ":" (name d))   ; attribute → :attr
+                  :else                                          (str "|\"" d "\"")))] ; string alias → |"…"
     (if (= 1 (count names))
       (str "@" (first names) disp)
       (str "[" (str/join " " (map #(str "@" %) names)) "]"))))

@@ -122,20 +122,30 @@
           ws {"m" [{:uri "file:///m.md" :index i}]}]
       (is (not (some #(re-find #"malformed attribute map" (:message %)) (a/diagnostics i ws)))))))
 
-(deftest leading-title-heading-warns
+(deftest firstheader-lints
+  ;; @disc009/iss-firstheader — a leading `#` is title sugar; the linter flags
+  ;; only the redundant/conflicting and ignored-id cases.
   (let [ws {}]
-    (testing "no frontmatter title + a single leading top-level `#` warns (title habit)"
-      (let [i  (a/index "file:///t.md" "# My Report\n\n## Intro\n\ntext")]
-        (is (some #(and (= 2 (:severity %)) (re-find #"did you mean this as the title" (:message %)))
+    (testing "a lone leading `#` that repeats the frontmatter title warns (redundant)"
+      (let [i (a/index "file:///t.md" "{:title \"My Report\"}\n\n# My Report\n\n## Intro")]
+        (is (some #(and (= 2 (:severity %)) (re-find #"redundant leading" (:message %)))
                   (a/diagnostics i ws)))))
-    (testing "a `{:title}` frontmatter suppresses it"
-      (let [i  (a/index "file:///t.md" "{:title \"R\"}\n\n# My Report\n\n## Intro")]
-        (is (not (some #(re-find #"did you mean this as the title" (:message %))
+    (testing "a lone leading `#` that differs from the frontmatter title is a conflict (error)"
+      (let [i (a/index "file:///t.md" "{:title \"R\"}\n\n# My Report\n\n## Intro")]
+        (is (some #(and (= 1 (:severity %)) (re-find #"title conflict" (:message %)))
+                  (a/diagnostics i ws)))))
+    (testing "several top-level `#` sections with a frontmatter title are not flagged"
+      (let [i (a/index "file:///t.md" "{:title \"T\"}\n\n# Process\n\nx\n\n# Issue 1\n\ny")]
+        (is (not (some #(re-find #"redundant leading|title conflict" (:message %))
                        (a/diagnostics i ws))))))
-    (testing "several top-level `#` sections (no single title) are not flagged"
-      (let [i  (a/index "file:///t.md" "# Process\n\nx\n\n# Issue 1\n\ny")]
-        (is (not (some #(re-find #"did you mean this as the title" (:message %))
-                       (a/diagnostics i ws))))))))
+    (testing "a leading `#` with no frontmatter title is valid title sugar — not flagged"
+      (let [i (a/index "file:///t.md" "# My Report\n\n## Intro\n\ntext")]
+        (is (not (some #(re-find #"redundant leading|title conflict" (:message %))
+                       (a/diagnostics i ws))))))
+    (testing "an explicit `{#id}` on a promoted title heading warns (id ignored)"
+      (let [i (a/index "file:///t.md" "# My Report\n{#rep}\n\n## Intro")]
+        (is (some #(and (= 2 (:severity %)) (re-find #"is ignored" (:message %)))
+                  (a/diagnostics i ws)))))))
 
 (deftest id-shorthand-tag-clash-warns
   (testing "a `{#inst}` id (colliding with the #inst reader tag) warns, not silently"

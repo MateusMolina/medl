@@ -1,0 +1,2 @@
+;; @disc009/iss-shortestpath — two equally-near defs → :ambiguous (force @doc/id)
+{"notes.medl" {"@term" {:status :ambiguous :candidates 2}}}

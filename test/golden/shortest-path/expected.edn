@@ -1,0 +1,3 @@
+;; @disc009/iss-shortestpath — bare @term resolves to the nearest def.
+{"notes.medl"    {"@term" {:status :ok :target :glossary/term}}   ;; cross-doc fall-through
+ "glossary.medl" {"@term" {:status :ok :target :term}}}           ;; local def wins

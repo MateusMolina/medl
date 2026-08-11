@@ -21,12 +21,12 @@ medl honors the three principles from @motivation:
 # Document
 {#document}
 
-A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`); the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename (so `proposal.medl` is the doc `:proposal`), which is why `:id` is never set on `:doc` itself. The source `.medl` has no top-level `#` heading; the title lives in the frontmatter and `#` is reserved for sections.
+A medl document is a single top-level EDN form rooted at `:doc`. The optional attribute map carries document-level metadata (`:title`, `:authors`, `:lang`); the title of *this* document is set in the frontmatter at the very top of the file, and everything after it is a child of `:doc`. The document's reference keyword is derived from the file's basename (so `proposal.medl` is the doc `:proposal`), which is why `:id` is never set on `:doc` itself. The canonical home for the title is the frontmatter, and `#` is otherwise a section.
 
-This is a deliberate departure from Markdown. Markdown makes the first `#` the document title and starts sections at `##` only because its `<h1>` doubles as the title; medl has no such constraint, since the title lives on `:doc`. So `#` maps to section depth 1 with no wasted level and no off-by-one — the arrangement Quarto also recommends (title in the frontmatter, headings for sections). It keeps referentiability clean too: `@proposal` names the whole document, `@section-id` names a section — two non-overlapping levels rather than one heading that is ambiguously title-or-section. A leading `#` heading with no `:title` frontmatter is flagged by the linter, in case it was meant as the title.
+This keeps referentiability clean: `@proposal` names the whole document, `@section-id` names a section — two non-overlapping levels rather than one heading that is ambiguously title-or-section. As authoring sugar (@disc009/iss-firstheader), a leading `#` heading is accepted *as* the title when the frontmatter sets none — it desugars to the frontmatter `:title` rather than opening a section, so `# My doc` and `{:title "My doc"}` are equivalent openings. A leading `#` is promoted only in that first-block position and only absent a frontmatter `:title`; every other `#` maps to section depth 1, with no wasted level and no off-by-one — the arrangement Quarto also recommends (title in the frontmatter, headings for sections). A lone leading `#` that duplicates or contradicts an existing `:title`, or that carries an explicit `{#id}` (ignored — `:doc` identity is the basename), is flagged by the linter.
 
 [:def {#frontmatter :title "frontmatter"}]
-    The attribute map at the very top of a `.medl` file — the `:doc` block's own attributes (`:title`, `:authors`, `:lang`, …). It carries document-level metadata; the title lives here, not in a leading `#`.
+    The attribute map at the very top of a `.medl` file — the `:doc` block's own attributes (`:title`, `:authors`, `:lang`, …). It carries document-level metadata; the title's canonical home is here, though a leading `#` may stand in for it (@disc009/iss-firstheader).
 
 # Block shape
 {#block-shape}
@@ -292,28 +292,30 @@ A reference is the `:ref` block. Its child is the target (a single keyword, or a
     What a `:ref` points at — a block `:id` (simple, in-document) or a `:doc/id` keyword naming another document. The `@…` shorthand names it without the leading `:`.
 
 [:def {#display :title "display"}]
-    The `:display` attribute of a `:ref` — how it is shown. A string is a literal alias; a keyword or vector selects attributes of the target, per @render/ref-display.
+    The `:display` attribute of a `:ref` — how it is shown. A string is a literal alias; a keyword or vector selects attributes of the target; a `:command/…` keyword names a renderer display command, per @render/ref-display.
 
 - `[:ref :id]` — one target
 - `[:ref [:id1 :file/id2]]` — several targets
 - `[:ref {:display "see here"} :id]` — a string `:display` overrides the label with an alias
 - `[:ref {:display :plural} :id]` — a keyword `:display` is a presentation hint, carried through unchanged for downstream impls
 
-The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword (no leading `:`, since the `@` replaces it), so `@file/id` names a namespaced target. Several targets, or a display containing spaces, go in a bracket group `[@a @b]`, which reads as an ordinary vector. An optional `|` introduces the `:display` value (a leading `:` makes it a keyword, otherwise it is a string). On a bare `@id|display`, trailing sentence punctuation stays in the prose — `@refs|:plural.` ends the sentence, it does not name a display `:plural.` — so a display that really ends in punctuation uses the bracket form `[@id|…]`:
+The `@` sigil shorthand covers all of these. A bare `@id` is a single reference; the name after `@` **is** the target keyword (no leading `:`, since the `@` replaces it), so `@file/id` names a namespaced target. Several targets, or an alias containing spaces, go in a bracket group `[@a @b]` / `[@id|spaced alias]`, which reads as an ordinary vector. Three display selectors attach to a bare ref (@disc009/iss-refdisplay): `@id:attr` selects an **attribute** of the target; `@id|"alias"` is a literal **string alias** (quoted, no spaces — use the bracket form for those); and `@id|word` names a renderer **command**, `:command/word`. On the `|word` and bracket forms, trailing sentence punctuation stays in the prose — `@id|pl.` ends the sentence — so an alias that really ends in punctuation uses the bracket form `[@id|…]`:
 
 - `@id` → `[:ref :id]` — a target in the current document
 - `@file/id` → `[:ref :file/id]` — the target `id` in `file.medl`
 - `@path/to/file` → `[:ref :file]` — that document as a whole
 - `[@id1 @file/id2 @otherfile/id3]` → `[:ref [:id1 :file/id2 :otherfile/id3]]` — several targets
-- `[@id|alias text]` → `[:ref {:display "alias text"} :id]` — string alias
-- `@id|:plural` → `[:ref {:display :plural} :id]` — keyword hint
+- `[@id|alias text]` → `[:ref {:display "alias text"} :id]` — spaced string alias
+- `@id:short` → `[:ref {:display :short} :id]` — attribute selector
+- `@id|"alias"` → `[:ref {:display "alias"} :id]` — quoted string alias
+- `@id|pl` → `[:ref {:display :command/pl} :id]` — renderer command
 
 Rules:
 
 1. the target `:id` is a **simple keyword** scoped to the current document (e.g. `:principles`, `:el-ref`); duplicates within a file are a lint error
 2. cross-document references use a **namespaced keyword** of the form `:doc/id`, where the namespace is the target doc's basename, so only the basename of a `@path/to/file/id` shorthand is significant (e.g. `:lsp/evaluation` resolves to `evaluation` in `lsp.medl`)
 3. a bare doc keyword (`:about`, `:proposal`) refers to the document as a whole; doc identity is the filename, so `:doc` never carries `:id`
-4. with no string `:display`, the label is taken from the target (section title, figure caption, table caption, document title …); a keyword `:display` such as @principles|:short is carried through untouched for impls that want a compact or otherwise styled label
+4. with no string `:display`, the label is taken from the target (section title, figure caption, table caption, document title …); a keyword `:display` such as @principles:short is carried through untouched for impls that want a compact or otherwise styled label
 5. an unresolved `:ref` is a lint error, not a silent fallback
 
 A reference (the `@` shorthand or a literal `[:ref ...]`) may appear **anywhere in the tree, including as an attribute value**, so a block's metadata can point at other blocks and still be navigated, renamed, and lint-checked. This makes relation patterns first-class without a new block: `[:rel {:from @req-1 :to [@test-a @test-b]}]` records a traceable 1..n link between blocks — the query and view helpers over these edges are specified in @query. A bare keyword attribute value (`:author :mm`) is never a reference; only the `@…` form is, so ordinary keyword values like `:class :lead` are never mistaken for links.

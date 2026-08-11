@@ -63,8 +63,8 @@
           "match": "(\\[)(@[^\\]\\n]+)(\\])"
         },
         {
-          "comment": "bare @name reference — the @ shares the name's colour; only |display differs",
-          "match": "(?<![A-Za-z0-9/._-])(@[A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(\\|[^\\s\\]]+)?",
+          "comment": "bare @name reference — the @ shares the name's colour; a :attr / |\"alias\" / |command display selector differs (@disc009/iss-refdisplay)",
+          "match": "(?<![A-Za-z0-9/._-])(@[A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(:[A-Za-z][A-Za-z0-9*+!?_-]*|\\|\"[^\"\\n]*\"|\\|[^\\s\\]]+)?",
           "captures": {
             "1": { "name": "markup.link.reference.medl entity.name.reference.medl" },
             "2": { "name": "markup.italic.reference.display.medl" }
