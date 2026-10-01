@@ -1,0 +1,266 @@
+# Disc 010
+## Process
+
+Agents:
+    Command `contribute`:
+        Feel free to comment existing issues and raise new ones. You may add `:status :closed` to close issues.
+        Add tasks to @tasks.
+    Command `implement`:
+        1. assess the consistency of @tasks and flag potential issues before implementation
+        2. begin implementing on green light.
+
+Don't be overly verbose and write and use examples whenever possible.
+
+## Small issues
+
+- At least the highlighting is not working properly when nesting inline blocks with references.
+
+```medl
+_@dependability|"dependably"_
+```
+
+- References are showing as not resolved most of the time, although control+click correctly follows the link.
+- Pressing `@` currently adds the fully qualified item; we should prefer adding the shortest path.
+    - This could be configurable in the vscode extension. But default should be shortest path.
+- A different accent to trailing title sugar.
+- refererring to docs sometimes leads to ambiguous behavior.
+    Do we need any kind of warning about ambiguous behavior?
+    Taking the example of Obsidian with shortest path activated, we don't have it (and don't seem to need it).
+    I am wondering if we can just drop these warnings.
+
+
+### Bug.
+
+```
+Consider @exm-wp: ;; complete.
+```
+
+At least the highlight after ;; is off. It could be that the whole thing is off.
+
+The whole thing is off — see @iss-trailing-comment, which is the same bug seen from the parser side rather than the highlighter side.
+
+
+## Block types vs Classes
+
+Block types serve primarily a rendering purpose.
+A block type is automatically added to the class list of the block.
+
+For example, defining `[:sec {#asec}]`, `:sec` is automatically added to `@asec`'s `:class` attribute.
+
+However, we can say that this `:sec` is also a `:ref`; in that way we can manually add classes by using shorthand notation `.ref` or directly `[:sec {#asec :class :ref}]`.
+
+The three methods below produce the same class list `:class #{:sec :ref}`:
+
+1. `[:sec {#asec :class :ref}]`
+2. `[:sec {#asec :class #{:ref}}]`
+3. `[:sec {#asec .ref}]`
+
+_Manual order override._ `[:sec {#asec :class #{:ref :sec}}]` produces `:class #{:ref :sec}`.
+
+Classes are useful for querying.
+
+## Ambiguity
+
+Ambiguity warnings should be reserved for trully ambiguous references.
+For example.
+
+```medl
+;; /a.medl
+[:def {#block}]
+
+;; /b.medl
+[:def {#block}]
+
+;; /c.medl
+@block ;; no way to know whether a/block or b/block, since both symbols are in the same folder.
+
+```
+
+I think there's some kind of precedence order defined somewhere.
+
+## Findings from writing a LaTeX backend
+
+;; Collected while rendering rel-work/taxonomy-mm2-claude.medl to a two-column paper (rel-work/render). Every tree below is real `bb medl parse` output on the minimal source shown, not a reconstruction. Ordered by how much they cost the author, which is roughly the reverse of how hard they look.
+
+### The trailing `;;` never closes
+{#iss-trailing-comment}
+
+A `;;` at the start of a line is a note and is dropped. A `;;` *after content on the same line* is not recognised at all and its text is emitted as prose:
+
+```medl
+Consider @a: ;; complete.
+
+A paragraph. ;; trailing note
+```
+
+```clojure
+[:p "Consider " [:ref :a] ": ;; complete."]
+[:p "A paragraph. ;; trailing note"]
+```
+
+This is the parser half of the highlighting bug noted above; the highlighter is not wrong about anything the parser is right about.
+
+It bites hardest where a note is the natural thing to write — annotating one line of a definition — and it is silent, so the note reaches the rendered output. Two of these shipped into a PDF before anyone noticed.
+
+_Proposal (@mateus)._ The trailing `;;` should close the line and append a **comment block** as the last child, so that
+
+```medl
+[:def {#a}] A
+    Body text. ;; why the body says that
+```
+
+reads as `[:def {:id :a :title "A"} [:p "Body text."] [:comment "why the body says that"]]`.
+
+That makes one rule cover both positions: `;;` always opens a comment that runs to end of line, and where the comment lands in the tree depends only on what preceded it on that line. A renderer drops `:comment` by default; a draft/review mode can show them, which a dropped-at-parse-time note can never offer.
+
+The alternative — dropping the trailing text at parse time, as a line-leading `;;` is dropped — is cheaper but loses that, and loses the ability to lint a note (an `@ref` inside a note is still a reference worth resolving).
+
+### medn attribute values should admit inline blocks
+{#iss-attr-inline}
+
+@proposal/medn says prose markup is not read inside `{...}`: "inside brackets and maps you write EDN values, not prose".
+But @disc009/iss-titlesugar makes `:title` an **inline vector** when the trailing text carries markup. So the same attribute has two grammars depending on where it was written:
+
+```medl
+[:def {#a}] The **bold** term      ;; :title is an inline vector — markup read
+[:def {#a :title "The **bold** term"}]   ;; :title is a string — markup literal
+```
+
+The asymmetry is defensible for `**bold**`. It is not defensible for `$...$`, because a symbol, a unit, or a variable name is the *normal* content of a user-defined attribute, and there is nowhere else to put it. Both failure modes are bad, and they differ only in luck:
+
+```medl
+[:def {#a :symbol $S$}] A
+```
+
+```clojure
+[:def {:id :a, :symbol $S$, :title "A"} ...]
+```
+
+`$S$` happens to be a legal EDN symbol, so it reads — as a symbol named `$S$`, which no consumer can do anything with, and no diagnostic fires.
+
+```medl
+[:def {#a :symbol $\pi$}] A
+```
+
+```
+RuntimeException: Unsupported character: \pi$
+  medl.parser/read-one-block (parser.clj:656)
+```
+
+`\p` is read as a character literal, the map is unbalanced, and **the whole document fails to compile** — and with it every LSP feature for the buffer. Same class as the single-line `$$` NPE fixed in [[:tasks]]: one malformed span takes down the file rather than one block.
+
+_Proposal (@mateus)._ A `$...$` span inside a medn value parses as it does in prose, to `[:code {:lang :math} "..."]`, so `:symbol $S$` yields `{:symbol [:code {:lang :math} "S"]}`.
+
+Scoping question to settle: is this `$...$` only, or every inline block? `$...$` alone is the minimum that removes the hard failure, and it is self-delimiting, which `**bold**` inside an EDN string is not. Making it the general inline reader would at least make @iss-attr-inline and @disc009/iss-titlesugar the same rule, which is the version worth having if it is cheap.
+
+Either way the reader needs a repair path: an attribute value that does not read should degrade to a diagnostic on that block, not an exception that discards the document.
+
+### An indented line under prose nests `:p` inside `:p`
+{#iss-nested-p}
+
+@disc001 fixes the rule as: indentation is structural **only after a block opener**. A deeper-indented line under an ordinary prose line should continue that paragraph. It does not — it becomes a `:p` child of the `:p`:
+
+```medl
+[:def {#a}] A
+    _complete_{#c}, written $D \sim X$: $\; X \leq E$.
+        $D$ accepts everything.
+    _sound_{#s}, written $D \sim Y$.
+```
+
+```clojure
+[:def {:id :a, :title "A"}
+ [:p [:i {:id :c} "complete"] ", written " … "."
+  [:p [:code {:lang :math} "D"] " accepts everything."]]   ;; <- nested
+ [:p [:i {:id :s} "sound"] ", written " … "."]]
+```
+
+The `_sound_` line, at the same indent as `_complete_`, correctly becomes a **sibling** `:p`. Only the deeper line nests.
+
+A `:p` inside a `:p` has no rendering that is right: HTML forbids it outright, and a LaTeX backend emits the two runs adjacent with nothing between them, which is how `⟦D⟧.` and `$D$ accepts` came out as `⟦D⟧.$D$ accepts` in a printed paper.
+
+Expected, per @disc001: either the same `:p` (a continuation, which is what the author meant) or a sibling `:p`. Never a child.
+
+### A deeper-indented line ends a numbered list
+{#iss-list-break}
+
+Any line that is not itself an item ends a numbered list, and the next item starts a **new** list — so the visible numbering restarts at 1:
+
+```medl
+[:remark]
+    1. Item one.
+        Continuation of one.
+    2. Item two.
+    3. Item three.
+```
+
+```clojure
+[:remark [:ol [:li "Item one."] [:p "Continuation of one."]]
+         [:ol [:li "Item two."] [:li "Item three."]]]
+```
+
+A line-leading `;; note` between two items splits the list the same way, and so does a note indented under an item — which is worse, because the note is invisible in the output and the restarted numbering looks like an authoring mistake with no cause on the page.
+
+This is @iss-nested-p in its list clothing: the continuation is emitted as a `[:p …]` sibling inside the `:ol`, and whatever produces that sibling also terminates the list. Fixing the paragraph case probably fixes this one.
+
+Expected: a deeper-indented line under `1.` is part of item 1 (a continuation, or a block child of the `:li`); a `;;` line is dropped without structural effect. CommonMark takes the first reading and it is the one authors expect.
+
+;; Worked around in rel-work by folding every continuation onto its item's line and relocating notes past the end of the list. 19 folds and 1 move in one document — the workaround is mechanical, which is the argument for fixing it upstream.
+
+### `@id` is not recognised mid-word
+{#iss-ref-midword}
+
+```medl
+Prose with per-@a and pre@a and @a-suffix and (@a).
+```
+
+```clojure
+[:p "Prose with per-@a and pre@a and " [:ref :a-suffix] " and (" [:ref :a] ")."]
+```
+
+Three behaviours, one of them surprising:
+
+- `per-@a`, `pre@a` — not a reference, emitted literally. Silent.
+- `@a-suffix` — a reference to `:a-suffix`, since `-` is a name character. Correct given the grammar, and unfixable without a delimiter.
+- `(@a)` — correct.
+
+The middle case is why the first cannot simply be "allow `@` after any character": `@a-suffix` would become ambiguous. So the fix, if there is one, is the bracket form — `[@a]-suffix` reading as a reference then literal text — and a **diagnostic** on a bare `@name` that follows a non-space character, since today it is silently prose.
+
+Low cost to work around (write the word out) and low frequency. Listed because it is silent, which is the property the other issues here share.
+
+### Not a bug: `[:tag] Title` puts the text in `:title`
+{#iss-title-contract}
+
+Recording it because a renderer author will meet it as a bug. Per @disc009/trailing-title-rule this is deliberate and general:
+
+```medl
+[:cite {#censi2016}] A. Censi, A Mathematical Theory of Co-Design, 2016.
+```
+
+```clojure
+[:cite {:id :censi2016, :title "A. Censi, A Mathematical Theory of Co-Design, 2016."}]
+```
+
+A renderer that reads only `children` produces an **empty bibliography** — every entry present, every entry blank — with no error anywhere. The first LaTeX build here did exactly that.
+
+The contract a backend needs, stated once: for any block, the content is `children` when there are children and `:title` otherwise, and `:title` may be a string *or* an inline vector. Worth a line in @render, since every backend will need it and nothing in the tree marks which shape a given block took.
+
+## Numbering within a section
+
+@transform can number a family of blocks with one flat counter (`:mode :counter`), reset a counter under an ancestor (`:scope`), or prefix every number with a fixed string (`:prefix`). It cannot express the thing a paper actually wants: **numbered within the enclosing section**, so that the third numbered block of §4 is `4.3`.
+
+`:scope :sec` resets the counter per section but yields a bare `3`, which is worse than a flat counter — the same number recurs in every section. `:prefix` takes a string, not the section's own `:num`, so it works for a book passing a chapter number down and not for a document numbering itself.
+
+_Preference (@mateus)._ `section.number` should be the standard, for every numbered family. "Remark 4.7" tells the reader where to look; "Remark 99" tells them a document has at least 99 numbered things.
+
+That argues for a third mode, or a `:prefix :sec` spelling meaning "the `:num` of the nearest enclosing `:sec`" — the same machinery either way, since the hierarchical pass has already stamped that number by the time the counter pass runs. Ordering is the only constraint: sections must be numbered first.
+
+;; Implemented as a backend pass in rel-work/render for now (`renumber-by-section` in main.clj), scoped to the top-level section, with each counter group restarting per section. It is ~20 lines against the stamped tree and belongs in @transform rather than in each backend.
+
+
+## Highlighting broken when a reference is in an italic block for example.
+
+The highlighting is broken at least in the editor.
+Maybe the issue is deeper.
+
+# Tasks
+{:id :tasks}
