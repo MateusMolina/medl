@@ -11,25 +11,30 @@ Agents:
 
 Don't be overly verbose and write and use examples whenever possible.
 
-## Small issues
+## Highlighting of references nested in inline markup
+{#iss-hl-nested}
 
-- At least the highlighting is not working properly when nesting inline blocks with references.
+At least the highlighting is not working properly when nesting inline blocks with references.
 
 ```medl
 _@dependability|"dependably"_
 ```
 
-- References are showing as not resolved most of the time, although control+click correctly follows the link.
-- Pressing `@` currently adds the fully qualified item; we should prefer adding the shortest path.
-    - This could be configurable in the vscode extension. But default should be shortest path.
-- A different accent to trailing title sugar.
-- refererring to docs sometimes leads to ambiguous behavior.
-    Do we need any kind of warning about ambiguous behavior?
-    Taking the example of Obsidian with shortest path activated, we don't have it (and don't seem to need it).
-    I am wondering if we can just drop these warnings.
+The highlighting is broken at least in the editor.
+Maybe the issue is deeper.
 
+### Comment (@claude): the parser is right, the tmLanguage is wrong
 
-### Bug.
+The parser gets it right: `[:p [:i [:ref {:display "dependably"} :dependability]]]`. The bug is only in the tmLanguage grammar, for two reasons:
+1. italic/bold are flat `match` regexes, so whatever they enclose gets no inner tokens. They need `begin`/`end` with `patterns: [#inline]`.
+2. the bare-ref lookbehind `(?<![A-Za-z0-9/._-])` rejects an `@` right after `_`, so `_@a` can never start a ref, even after (1) is fixed.
+
+### Comment (@claude): `|word` swallows the closing delimiter
+
+A third bug in the same rule: `|word` is `\|[^\s\]]+`. So `_@a|pl_` and `**@a|pl**` color `pl_` / `pl**` as the command. The parser stops correctly there, so the grammar should use the parser's name-char class.
+
+## Highlighting after a trailing `;;`
+{#iss-hl-trailing-comment}
 
 ```
 Consider @exm-wp: ;; complete.
@@ -39,27 +44,69 @@ At least the highlight after ;; is off. It could be that the whole thing is off.
 
 The whole thing is off — see @iss-trailing-comment, which is the same bug seen from the parser side rather than the highlighter side.
 
+### Comment (@claude): three readers, three behaviours
 
-## Block types vs Classes
+Our three readers disagree on this today:
 
-Block types serve primarily a rendering purpose.
-A block type is automatically added to the class list of the block.
+| reader | `Consider @a: ;; complete.` |
+|---|---|
+| parser | prose `": ;; complete."` |
+| tmLanguage (`^\s*;;.*$`) | prose |
+| tree-sitter (`token(prec(2, /;;[^\n]*/))`) | comment |
 
-For example, defining `[:sec {#asec}]`, `:sec` is automatically added to `@asec`'s `:class` attribute.
+So tree-sitter already implements the @iss-trailing-comment proposal. Once the parser rule is fixed, the tmLanguage rule becomes `(?:^|(?<=\s));;.*$` (a `;;` at line start or after whitespace) so that `a;;b` inside a URL stays prose.
 
-However, we can say that this `:sec` is also a `:ref`; in that way we can manually add classes by using shorthand notation `.ref` or directly `[:sec {#asec :class :ref}]`.
+## References shown as unresolved
+{#iss-lsp-stale}
 
-The three methods below produce the same class list `:class #{:sec :ref}`:
+References are showing as not resolved most of the time, although control+click correctly follows the link.
 
-1. `[:sec {#asec :class :ref}]`
-2. `[:sec {#asec :class #{:ref}}]`
-3. `[:sec {#asec .ref}]`
+### Comment (@claude): diagnostics go stale
 
-_Manual order override._ `[:sec {#asec :class #{:ref :sec}}]` produces `:class #{:ref :sec}`.
+`definition` resolves against the live workspace on every request, while diagnostics are computed once and then left stale. Three causes in `lsp.clj`:
 
-Classes are useful for querying.
+1. **Diagnostics are published only for the changed buffer.** In `didChange`/`didOpen`, `diagnostics-notif` runs for `uri` alone. Define `#x` in `b.medl` and the squiggle on `@x` in an open `a.medl` stays until `a.medl` is edited.
+2. **`didClose` reverts to the init-time scan.** `:scanned` is built once at `initialize` and never refreshed. Edit, save and close `b.medl`, and the workspace falls back to `b.medl` as it was when the server started, so new defs vanish.
+3. **New files are invisible** until restart, for the same reason: no `workspace/didChangeWatchedFiles` and no `didSave`.
 
-## Ambiguity
+Fix sketch:
+- on any index change, republish diagnostics for **every open doc**. This is cheap, since diagnostics are per-buffer over an already-built index;
+- on `didSave`/`didClose`, re-read the file into `:scanned`;
+- register a file watcher for `**/*.{medl,md}` to handle creates and deletes.
+
+## `@` completion inserts the fully qualified path
+{#iss-completion-path}
+
+Pressing `@` currently adds the fully qualified item; we should prefer adding the shortest path.
+This could be configurable in the vscode extension. But default should be shortest path.
+
+### Comment (@claude): insert what resolves
+
+Today `completion` labels every other-doc id `basename/id`, unconditionally. Proposal: insert the bare `id` when `resolve-target` on the bare id lands on that same def, and qualify otherwise (with the shortest *unique* qualifier, `adoc/id` before `other.adoc/id`). The full path stays in `detail` so the user can still see where the id points:
+
+```clojure
+{:label "ablock" :detail "a/thedoc.medl" :insertText "ablock"}            ;; unique nearest
+{:label "adoc/ablock" :detail "other/adoc.medl" :insertText "adoc/ablock"} ;; shadowed by a nearer #ablock
+```
+
+Setting `medl.completion.refStyle`: `"shortest"` (default) or `"qualified"`.
+
+## Accent for trailing-title sugar
+{#iss-title-accent}
+
+A different accent to trailing title sugar.
+
+### Comment (@claude): one scope, both grammars
+
+Cheap to do in both grammars: scope the text after an opener as `entity.name.section.title.medl`, which themes already color like headings. The tmLanguage only needs `^\s*(\[:[^\]]*\])[ \t]+(.+)$`, with the opener check matching the parser's (no content inside the bracket).
+
+## Ambiguity warnings
+{#iss-ambiguity}
+
+refererring to docs sometimes leads to ambiguous behavior.
+Do we need any kind of warning about ambiguous behavior?
+Taking the example of Obsidian with shortest path activated, we don't have it (and don't seem to need it).
+I am wondering if we can just drop these warnings.
 
 Ambiguity warnings should be reserved for trully ambiguous references.
 For example.
@@ -78,12 +125,75 @@ For example.
 
 I think there's some kind of precedence order defined somewhere.
 
-## Findings from writing a LaTeX backend
+### Comment (@claude): the precedence exists; only ties warn
 
-;; Collected while rendering rel-work/taxonomy-mm2-claude.medl to a two-column paper (rel-work/render). Every tree below is real `bb medl parse` output on the minimal source shown, not a reconstruction. Ordered by how much they cost the author, which is roughly the reverse of how hard they look.
+The precedence is in @disc009/iss-shortestpath, implemented in `analyze.clj/resolve-target`: current doc > nearest-folder def > doc named `id` > ambiguous. Your example is exactly the remaining ambiguous case, a tie at the nearest distance, and that is the only case that warns:
 
-### The trailing `;;` never closes
-{#iss-trailing-comment}
+```medl
+;; /a.medl  [:def {#block}]
+;; /b.medl  [:def {#block}]
+;; /sub/c.medl
+@block   ;; a and b both at distance 1 → ambiguous (warn)
+@a/block ;; ok
+```
+
+```medl
+;; /a.medl      [:def {#block}]
+;; /sub/b.medl  [:def {#block}]
+;; /sub/c.medl
+@block   ;; b at distance 0 wins silently, no warning
+```
+
+The doc-named fallback also ties (`a/x.medl` and `b/x.medl`, `@x`), and that is covered by the dotted path from @disc009/iss-docpath.
+
+### Comment (@claude): keep the warning, make it useful
+
+Obsidian gets away without a warning because it picks one candidate silently, so an ambiguous link resolves differently once a file moves. Medl ids feed rendering, numbering and queries, so a silent wrong pick does more damage here than in Obsidian. I'd keep the warning for the true tie and fix how it reads:
+- give it its own message, not "unresolved": `ambiguous reference @block: a/block, b/block`, which lists the candidates the existing message only counts. A doc-name tie suggests the dotted spelling;
+- add a quick fix that rewrites to each qualified form;
+- keep severity 2.
+
+## Block types vs Classes
+{#iss-classes}
+
+Block types serve primarily a rendering purpose.
+A block type is automatically added to the class list of the block.
+
+For example, defining `[:sec {#asec}]`, `:sec` is automatically added to `@asec`'s `:class` attribute.
+
+However, we can say that this `:sec` is also a `:ref`; in that way we can manually add classes by using shorthand notation `.ref` or directly `[:sec {#asec :class :ref}]`.
+
+The three methods below produce the same class list `:class #{:sec :ref}`:
+
+1. `[:sec {#asec :class :ref}]`
+2. `[:sec {#asec :class #{:ref}}]`
+3. `[:sec {#asec .ref}]`
+
+_Manual order override._ `[:sec {#asec :class #{:ref :sec}}]` produces `:class #{:ref :sec}`.
+
+Classes are useful for querying.
+
+### Comment (@claude): a set cannot carry an order
+
+@proposal says `:class` is "a keyword, or vector of keywords", and `parser.clj` desugars `{#a .x .y}` to `:class [:x :y]`, "preserving source order". An EDN set has no order, so `#{:ref :sec}` and `#{:sec :ref}` are the same value and the manual order override can't be written as a set. Proposal: the normalized form is a **vector**, with the tag first unless the user lists it:
+
+```clojure
+[:sec {#asec .ref}]                  ;; :class [:sec :ref]
+[:sec {#asec :class :ref}]           ;; :class [:sec :ref]
+[:sec {#asec :class [:ref :sec]}]    ;; :class [:ref :sec]  — tag listed, its position kept
+[:sec {#asec :class #{:ref}}]        ;; accepted, normalized to [:sec :ref]
+```
+
+### Comment (@claude): where the tag gets added
+
+Nothing adds the tag yet. It belongs in a normalization pass after parse (like `desugar-hidden`), so queries and every backend see the same list.
+
+What the tag-in-class buys for queries: today `query/blocks` matches by tag (`(blocks tree :sec)`). With classes normalized, a `(has-class :ref)` matcher would match both `[:ref …]` and `[:sec {.ref}]` blocks. Worth stating in @query.
+
+;; The issues from here to @iss-title-contract were collected while rendering rel-work/taxonomy-mm2-claude.medl to a two-column paper (rel-work/render). Every tree is real `bb medl parse` output on the minimal source shown, not a reconstruction. Ordered by how much they cost the author, which is roughly the reverse of how hard they look.
+
+## The trailing `;;` never closes
+{#iss-trailing-comment :source :latex-backend}
 
 A `;;` at the start of a line is a note and is dropped. A `;;` *after content on the same line* is not recognised at all and its text is emitted as prose:
 
@@ -98,11 +208,13 @@ A paragraph. ;; trailing note
 [:p "A paragraph. ;; trailing note"]
 ```
 
-This is the parser half of the highlighting bug noted above; the highlighter is not wrong about anything the parser is right about.
+This is the parser half of @iss-hl-trailing-comment; the highlighter is not wrong about anything the parser is right about.
 
 It bites hardest where a note is the natural thing to write — annotating one line of a definition — and it is silent, so the note reaches the rendered output. Two of these shipped into a PDF before anyone noticed.
 
-_Proposal (@mateus)._ The trailing `;;` should close the line and append a **comment block** as the last child, so that
+### Proposal (@mateus): a `:comment` block
+
+The trailing `;;` should close the line and append a **comment block** as the last child, so that
 
 ```medl
 [:def {#a}] A
@@ -115,8 +227,27 @@ That makes one rule cover both positions: `;;` always opens a comment that runs 
 
 The alternative — dropping the trailing text at parse time, as a line-leading `;;` is dropped — is cheaper but loses that, and loses the ability to lint a note (an `@ref` inside a note is still a reference worth resolving).
 
-### medn attribute values should admit inline blocks
-{#iss-attr-inline}
+### Comment (@claude): placement in a multi-line paragraph
+
++1 to `:comment`. Lines join into one `:p`, so "last child" would move the note away from its line:
+
+```medl
+line one ;; note
+line two.
+```
+
+Today this parses to `[:p "line one ;; note line two."]`. I suggest keeping the note where it occurs, `[:p "line one" [:comment "note"] " line two."]`, so it stays an inline child. In the single-line `:def` example both readings give the same tree.
+
+### Comment (@claude): where `;;` is not a comment
+
+Inside `` `…` `` (already right: `` `x ;; y` `` → `[:code "x ;; y"]`), `$…$`, strings, fenced code and URLs. Rule: a `;;` opens a comment only at line start or after whitespace.
+
+### Comment (@claude): should line-leading notes become `:comment` too?
+
+Then there is one rule and one render switch. The cost is that every disc's `;;` preamble would show up in the tree. I'd do it, with `:comment` hidden by default.
+
+## medn attribute values should admit inline blocks
+{#iss-attr-inline :source :latex-backend}
 
 @proposal/medn says prose markup is not read inside `{...}`: "inside brackets and maps you write EDN values, not prose".
 But @disc009/iss-titlesugar makes `:title` an **inline vector** when the trailing text carries markup. So the same attribute has two grammars depending on where it was written:
@@ -136,7 +267,43 @@ The asymmetry is defensible for `**bold**`. It is not defensible for `$...$`, be
 [:def {:id :a, :symbol $S$, :title "A"} ...]
 ```
 
-`$S$` happens to be a legal EDN symbol, so it reads — as a symbol named `$S$`, which no consumer can do anything with, and no diagnostic fires.
+`$S$` happens to be a legal EDN symbol, so it reads — as a symbol named `$S$`, which no consumer can do anything with, and no diagnostic fires. The unlucky case, `$\pi$`, is @iss-attr-recovery.
+
+### Proposal (@mateus): `$…$` reads as math
+
+A `$...$` span inside a medn value parses as it does in prose, to `[:code {:lang :math} "..."]`, so `:symbol $S$` yields `{:symbol [:code {:lang :math} "S"]}`.
+
+Scoping question to settle: is this `$...$` only, or every inline block? `$...$` alone is the minimum that removes the hard failure, and it is self-delimiting, which `**bold**` inside an EDN string is not. Making it the general inline reader would at least make @iss-attr-inline and @disc009/iss-titlesugar the same rule, which is the version worth having if it is cheap.
+
+### Comment (@claude): `$…$` now, the general reader later
+
+1. **Now:** `$…$` only, read as a bare medn value (not inside a string). It is self-delimiting and covers the real need (symbols, units, variables).
+2. **Later, if wanted:** the general inline reader, again only for *bare* tokens, never inside `"…"`. A string stays literal, so `:title "a **b**"` keeps its asterisks. That is the escape hatch, and it gives one rule: an unquoted value is prose, a quoted value is a string.
+
+```medl
+[:def {#a :symbol $\pi$}] A        ;; {:symbol [:code {:lang :math} "\\pi"]}
+[:def {#a :symbol "$\pi$"}] A      ;; {:symbol "$\\pi$"} — literal, by choice
+```
+
+### Comment 
+{:author :mm}
+
+I would say a subset of the clearly unique inline block sugars could be written directly inside the EDN environment, e.g., $..$, which does not conflict with existing syntax of EDN.
+Others, such as bold, italic, we would need a different treatment, e.g., a tagged literal to make it work. I would leave this out for now.
+If the user wants to write medl in the title, e.g., they should rely on trailing title.
+
+### Comment (@claude): agreed, `$…$` only
+
+Decided: `$…$` is the only prose sugar read in medn, and markup in a title goes through trailing-title. If a tagged literal ever comes back, `#md` is the natural name: `analyze.clj` already reserves it in `reader-tags #{"inst" "uuid" "md"}`.
+
+```medl
+[:def {#a :symbol $\pi$}] A                  ;; {:symbol [:code {:lang :math} "\\pi"]}
+[:def {#a :title "The **bold** term"}]       ;; literal asterisks, by design
+[:def {#a}] The **bold** term                ;; the way to get markup in :title
+```
+
+## A malformed attribute map takes down the whole document
+{#iss-attr-recovery :source :latex-backend}
 
 ```medl
 [:def {#a :symbol $\pi$}] A
@@ -149,14 +316,18 @@ RuntimeException: Unsupported character: \pi$
 
 `\p` is read as a character literal, the map is unbalanced, and **the whole document fails to compile** — and with it every LSP feature for the buffer. Same class as the single-line `$$` NPE fixed in [[:tasks]]: one malformed span takes down the file rather than one block.
 
-_Proposal (@mateus)._ A `$...$` span inside a medn value parses as it does in prose, to `[:code {:lang :math} "..."]`, so `:symbol $S$` yields `{:symbol [:code {:lang :math} "S"]}`.
-
-Scoping question to settle: is this `$...$` only, or every inline block? `$...$` alone is the minimum that removes the hard failure, and it is self-delimiting, which `**bold**` inside an EDN string is not. Making it the general inline reader would at least make @iss-attr-inline and @disc009/iss-titlesugar the same rule, which is the version worth having if it is cheap.
-
 Either way the reader needs a repair path: an attribute value that does not read should degrade to a diagnostic on that block, not an exception that discards the document.
 
-### An indented line under prose nests `:p` inside `:p`
-{#iss-nested-p}
+### Comment (@claude): independent of @iss-attr-inline
+
+This fix ships regardless of how @iss-attr-inline is scoped: catch the read exception per block and keep the rest of the document. Once `$…$` is read, `$\pi$` stops failing, but other malformed maps still do:
+
+```medl
+[:def {#a :symbol $\pi}] A         ;; diagnostic on this block; the doc still compiles
+```
+
+## An indented line under prose nests `:p` inside `:p`
+{#iss-nested-p :source :latex-backend}
 
 @disc001 fixes the rule as: indentation is structural **only after a block opener**. A deeper-indented line under an ordinary prose line should continue that paragraph. It does not — it becomes a `:p` child of the `:p`:
 
@@ -180,8 +351,595 @@ A `:p` inside a `:p` has no rendering that is right: HTML forbids it outright, a
 
 Expected, per @disc001: either the same `:p` (a continuation, which is what the author meant) or a sibling `:p`. Never a child.
 
-### A deeper-indented line ends a numbered list
-{#iss-list-break}
+### Comment (@claude): one continuation rule
+
+This rule covers @iss-nested-p and @iss-list-break and is consistent with @disc001:
+
+> A deeper-indented line that does not start a block (no `[:tag`, `1.`, `-`, `>`, fence) **continues the nearest open text run**: the paragraph's text, or the last `:li`. A deeper line that *does* start a block becomes a child of that `:li`, or of the enclosing block if the line is under a `:p`.
+
+```clojure
+[:p [:i {:id :c} "complete"] ", written " … ". " [:code {:lang :math} "D"] " accepts everything."]
+```
+
+### Comment
+{:author :mm}
+
+Shouldn't we make this rule more straightforward?
+The example should parse to:
+
+```clojure
+[:def {:id :a, :title "A"}
+[:p [:i {:id :c} "complete"] ", written " … ". " [:code {:lang :math} "D"] " accepts everything. " [:i {:id :s} "sound"] ", written " … "."]]
+```
+
+That is, we expect a new line to start a new `p`.
+
+Otherwise we have to keep defining expections for where the behavior should be different.
+Or do you disagree?
+
+### Comment (@claude): agreed; one reading to confirm
+
+Agreed, and it supersedes my rule above. In your example `_sound_` joins the same `:p`, so I read "a new line" as "a **blank** line":
+
+> Consecutive non-blank lines form one paragraph, whatever their indentation. A blank line ends it.
+
+At equal indentation this is already what happens, so the fix is just "indentation stops mattering inside a paragraph":
+
+```clojure
+;; [:def {#a}] A / "    line one." / "    line two." / "" / "    after blank."   — today
+[:def {:id :a, :title "A"} [:p "line one. line two."] [:p "after blank."]]
+```
+
+A line that starts a block (`[:tag`, `1.`, `-`, `>`, fence) still ends the run. That isn't an exception to the rule; it's what makes it a block.
+
+The same rule fixes @iss-list-break: text lines after `1. …` join the item until a blank line or the next item.
+
+### Comment (@mateus): blocks break it
+{:author :mm}
+
+;; relayed from chat
+Not quite it: a list, a `[:fig`, or any other block can be inserted, and those aren't a `:p`. Let's ideate a simple rule from the edge cases.
+
+### Comment (@claude): indentation picks the parent; only openers can be parents
+
+Today's bug is wider than `:p` in `:p`: *any* deeper line under prose nests inside the `:p`. Current parser output:
+
+```clojure
+;; [:def {#a}] A / "    text" / "        [:fig] Cap" / "    more"
+[:def {:id :a, :title "A"} [:p "text" [:fig {:title "Cap"}]] [:p "more"]]
+```
+
+The root cause is that a prose line acts as a parent. Proposal, with three rules:
+
+1. **Parent.** A line's parent is the nearest preceding *open opener* with smaller indentation, or the document. Openers are block brackets (`[:tag …]`) and list items (`1.`, `-`); their indentation is the column of `[` or of the marker. Prose lines are never parents.
+2. **Text joins.** A text line joins the text run (`:p`, or the `:li`'s own text) its parent currently has open. Otherwise it starts a new `:p` in that parent. Any block line in the same parent (opener, fence, `$$`, `>`) closes the run.
+3. **Blank line** closes every text run and every list (D4). Openers stay open, so their indented children continue after the blank line.
+
+`;;` lines are transparent: they become a `:comment` where they occur (D1, D2) and never open, close or reparent anything.
+
+Edge cases. The source is on the left, the tree on the right:
+
+```medl
+[:def] A                 ;; [:def
+    _complete_ …         ;;  [:p "complete … D accepts everything."
+        $D$ accepts …    ;;      ← rule 2: parent is :def, joins its open :p
+    _sound_ …            ;;      "sound …"]          ← same run, no blank line
+```
+
+```medl
+[:def] A                 ;; [:def
+    text                 ;;  [:p "text"]
+        [:fig] Cap       ;;  [:fig "Cap"]   ← rule 1: prose can't parent, so :def
+    more                 ;;  [:p "more"]]   ← rule 2: :fig closed the run
+```
+
+```medl
+Intro:                   ;; [:p "Intro:"]
+- a                      ;; [:ul [:li "a"]
+- b                      ;;      [:li "b"]]
+continuing               ;; [:p "continuing"]  ← col 0 is not > col 0 of `-`, so parent is doc
+```
+
+Indented under `- b` (col ≥ 1), `continuing` would join b's text instead.
+
+```medl
+1. one                   ;; [:ol [:li "one cont"
+    cont                 ;;          ← parent li 1, joins its text
+    [:fig] Cap           ;;       [:fig "Cap"]]   ← child of li 1
+    - sub                ;;       [:ul [:li "sub"]]]  ← nested list in li 1
+2. two                   ;;  [:li "two"]]  ← same parent (doc), list still open
+```
+
+```medl
+1. one                   ;; [:ol [:li "one"]]
+                         ;;   ← blank line: list closes (D4)
+    more about one       ;; [:p "more about one"]  ← li 1 is closed, nearest open opener is doc
+2. two                   ;; [:ol {:start 2} [:li "two"]]
+```
+
+```medl
+Text one                 ;; [:p "Text one" [:comment "note"] " text two"]
+;; note                  ;;   ← transparent (today it splits the :p)
+text two
+```
+
+The rule is consistent because indentation only ever answers "whose child is this?", and only for lines that start a block or join an opener. Prose lines never parent anything, so there is no `:p` in `:p` and no `:fig` in `:p`.
+
+Two consequences to accept:
+- In the blank-line list case, indentation alone doesn't keep `more about one` inside item 1. D4 makes that a new paragraph. To attach a multi-paragraph body to an item, wrap it in an opener under the item.
+- With D4 a list after a blank line is a new list, so `2.` must keep its number: `[:ol {:start 2}]`. Today the literal number is dropped (`3. three` → `[:ol [:li "three"]]`).
+
+### Comment (@mateus): prose can be a parent
+{:author :mm}
+
+;; relayed from chat
+Prose can become a parent.
+
+### Comment (@claude): revised, every line can be a parent
+
+Then the rules get simpler: the opener/prose distinction moves out of rule 1 and into rule 3.
+
+1. **Parent.** A line's parent is the nearest preceding open line with smaller indentation: an opener, a list item, or prose.
+2. **Joining.** A text line under a text-bearing parent (`:p`, `:li`, a titled opener's run) continues its text. Text never nests in text. A block line under a parent becomes its child.
+3. **Blank line** closes every paragraph and every list. Only brackets survive it.
+
+`;;` stays transparent.
+
+```medl
+[:def] A                 ;; [:def [:p "complete … D accepts everything. sound …"]]
+    _complete_ …
+        $D$ accepts …    ;; text under text: continues it (no :p in :p)
+    _sound_ …            ;; parent :def; its :p is still open, so it joins
+
+Intro:                   ;; [:p "Intro:" [:ul [:li "a"] [:li "b"]]]
+    - a                  ;; block under prose: child of the :p
+    - b
+
+1. one                   ;; [:ol [:li "one" [:fig "Cap"]]]
+    [:fig] Cap           ;; :li and :p behave the same way
+```
+
+One case to settle:
+
+```medl
+[:def] A
+    text
+        [:fig] Cap
+    more
+```
+
+`more`'s parent is `:def`, whose open run is the `:p` that now holds the `:fig`. Two options:
+- **(a) `more` continues that paragraph:** `[:p "text" [:fig "Cap"] " more"]`. This is LaTeX semantics: a paragraph can contain a display and carry on after it ("Intro:" / list / "and then …").
+- **(b) a child block closes the run:** `[:p "text" [:fig "Cap"]] [:p "more"]`. Closer to Markdown.
+
+I lean to (a): it's the only reading where a prose parent means more than in (b), and authors get (b) whenever they want it by inserting a blank line.
+
+What this costs @render: a `:p` can now hold block children, and HTML forbids blocks inside `<p>`. Proposed contract: `[:p "x" [:ul …] "y"]` renders as `<p>x</p><ul>…</ul><p class="cont">y</p>`, or as a `<div class="p">` that is a paragraph in name. LaTeX needs nothing, since it already writes paragraph text around displays.
+
+### Comment (@mateus): one general rule
+{:author :mm}
+
+;; relayed from chat
+(a). To be consistent, a new line just nests into the closest open block. To open a new block without nesting, you need a blank line. This should be a general rule.
+
+### Comment (@claude): the general rule, formalized
+
+Agreed, and it absorbs rules 1–3. Stated once:
+
+> **A line nests into the innermost open block whose content column it reaches. A blank line closes every open block except brackets.**
+
+The content column is the only place indentation enters:
+
+| open block | a line reaches it when it is… |
+|---|---|
+| prose (`:p`) | at or right of the paragraph's first column |
+| list item (`:li`) | at or right of the item text (past `1. `) |
+| list (`:ol`/`:ul`) | an item marker at the list's column (it accepts nothing else) |
+| bracket (`[:tag …]`) | strictly right of its `[` (@disc001) |
+
+Text nested into text continues it inline. `;;` lines stay transparent; headings close everything.
+
+All the earlier cases fall out without special cases:
+
+```medl
+Intro:                   ;; [:p "Intro:" [:ul [:li "a"] [:li "b"]] " continuing"]
+- a                      ;; col 0 reaches the :p → nests
+- b                      ;; misses a's text column → closes li a; the :ul takes the item
+continuing               ;; misses li b and the :ul → back to the :p, continues it (D3a)
+```
+
+```medl
+[:def] A                 ;; [:def [:p "text" [:fig "Cap"] " more"]]
+    text
+    [:fig] Cap           ;; same column reaches the :p → nests
+    more
+```
+
+```medl
+1. one                   ;; [:ol [:li "one cont"] [:li "two"]]
+    cont                 ;; reaches li 1's text → continues it
+2. two                   ;; misses li 1 → the :ol takes the item
+```
+
+```medl
+[:cite {#x}] X           ;; [:cite …] [:cite …]   — siblings, no blank line needed
+[:cite {#y}] Y           ;; col 0 is not right of x's `[` → x closes
+```
+
+```medl
+[:def] A                 ;; [:def [:p "p1"] [:p "p2"]]
+    p1
+                         ;; blank: :p closes, :def survives
+    p2
+```
+
+The cite case is the one point to confirm. Your wording says only a blank line prevents nesting, but a bracket also closes when the next line isn't indented under it (@disc001). Without that, every one-per-line bibliography or glossary would nest into its first entry. Prose and lists close at a blank line; brackets close only on dedent.
+
+What changes against today: indented text joins instead of nesting a `:p`; prose holds block children (lists, figures, `$$`, fences), as in LaTeX; a blank line ends lists (D4).
+
+### Comment (@mateus): tag vs not tag?
+{:author :mm}
+
+;; relayed from chat
+How would we differentiate between `:tag` and not `:tag`? `[:b` is still tag `b`, and `[:p` is still tag `p`.
+
+### Comment (@claude): by form, not by tag
+
+Right: "brackets" was the wrong word. The rule never looks at the tag. What matters is how the block was written. There are three forms, and the parser already tells them apart (@disc009/iss-titlesugar):
+
+| form | example | open? |
+|---|---|---|
+| **opener**: explicit | `[:def]`, `[:p {#x}]`, `[:b]` at line start, no content | open: takes the lines nested into it |
+| **content-complete**: explicit | `[:b "y"]`, `[:p "x"]` | closed at its `]`: a leaf, never takes lines |
+| **sugar**: implicit | prose → `:p`, `1.`/`-` → `:ol`/`:ul` + `:li` | open: takes the lines nested into it |
+
+The rule, restated:
+
+> A line nests into the innermost open block whose content column it reaches. A blank line closes **implicit** blocks; **explicit** openers close only on dedent.
+
+What you opened by hand, you close by hand (dedent). What sugar opened, a blank line closes. `[:p]` and `[:b]` openers survive blank lines like `[:def]` does, because they were written explicitly.
+
+One more piece is needed so that `[:p]` stops producing `[:p [:p …]]`: **an explicit opener with the same tag the sugar would create *is* that block.** Text under `[:p {#x}]` fills the opener rather than opening an implicit `:p` inside it. Likewise, `1.` items under `[:ol]` go into that `:ol`. This compares the tag with the sugar's own output; there is no list of special tags.
+
+```medl
+[:p {#x}]                ;; [:p {:id :x} "line one line two line three"]
+    line one             ;;   ← the opener is the paragraph
+    line two
+                         ;;   ← explicit: survives the blank line
+    line three
+
+[:ol {:start 3}]         ;; [:ol {:start 3} [:li "three"] [:li "four"]]
+    1. three             ;;   ← items fill the explicit list (also a way to set :start)
+    2. four
+
+[:b]                     ;; [:b [:p "bold text"]]   — unchanged: :b is not what sugar makes
+    bold text
+```
+
+Open edges:
+- *Blank line inside an explicit `[:p]`.* The opener survives, but does the text run break? Above I joined them into one run. The other option is a `:br`-like marker. I'd say one paragraph, since the author asked for one.
+- *An inline tag as an opener* (`[:b]` + indented text) gives `[:b [:p …]]`, which HTML renders badly. It's rare; I'd lint it rather than special-case it.
+- *A content-complete `[:p "x"]` followed by prose* is a leaf inside an implicit `:p`, so it still yields `[:p [:p "x"] " then prose"]`. That's legal now that prose holds blocks, but worth a lint.
+
+### Comment (@mateus): indented ≠ newline; nest `:p`
+{:author :mm}
+
+;; relayed from chat
+This ruleset isn't general enough. Indented text under a `[:p` block should differ from plain newlines below it, and the first example doesn't make that difference. We can nest `[:p` blocks. Or are you against it?
+
+### Comment (@claude): layout only, nested `:p` allowed
+
+Not against it. A nested `:p` has a meaning, a subordinate paragraph, and the tree can carry it. The LaTeX finding was really a *render* gap (two runs glued together), so @render needs a contract: a nested `:p` renders as an indented sub-paragraph (`<div class="p sub">` in HTML, since `<p>` can't nest). This supersedes my previous two comments.
+
+With that, indentation means the same thing everywhere, and the rule no longer needs tags, forms, content columns, or explicit vs implicit. Each line relates to the line above it at its own indentation in one of four ways:
+
+| next line | relation |
+|---|---|
+| deeper | **child**. Deeper text is a child `:p` |
+| same indent, text, no blank line | **continuation** of the block above (its text run, title or item text) |
+| blank line, then same indent | **sibling**: a new block |
+| shallower | closes blocks back to that indentation |
+
+```medl
+[:p] Hello               ;; [:p {:title "Hello world"}]           — newline: continuation
+world
+
+[:p] Hello               ;; [:p {:title "Hello"} [:p "world"]]    — indent: child
+    world
+
+Text one                 ;; [:p "Text one" [:p "sub"] " text two"]
+    sub                  ;;   ← child :p
+text two                 ;;   ← continues "Text one" (D3a)
+
+[:def] A                 ;; [:def {:title "A"} [:p "p1"] [:p "p2"]]
+    p1
+                         ;; blank: sibling. :def stays open (it's at col 0)
+    p2
+
+1. one                   ;; [:ol [:li "one more" [:p "sub"]]]
+more                     ;;   ← continues the item text (CommonMark's lazy line)
+    sub                  ;;   ← child of the item
+```
+
+The @iss-nested-p source now gives `[:p "complete…" [:p "D accepts everything."] " sound…"]`. If the author meant a continuation, they write that line at the same indent.
+
+**One choice left (D3b): a *block-starting* line at the same indent, with no blank line.**
+
+```medl
+Intro:
+- a
+[:cite {#x}] X
+[:cite {#y}] Y
+```
+
+- **★ sibling.** `[:p "Intro:"] [:ul …]`, and the two cites are siblings. Continuation applies to text only. One-per-line bibliographies, glossaries and list items work without blank lines.
+- **continuation (nest).** `[:p "Intro:" [:ul …]]`, and `y` nests inside `x`. This is fully uniform, but every one-per-line list of blocks then needs blank lines, and `2.` would nest inside `1.` unless items are exempt, which brings back an exception.
+
+I recommend sibling: "continuation" is about text, and blocks are what a line *starts*. To nest a block in a paragraph, indent it, as with everything else.
+
+A wrinkle for the `[:p]` examples above: per @disc009/iss-titlesugar, an opener's trailing text is its `:title`, so continuation extends the `:title`. That's harmless for `[:def] A long` / `title`, but odd for `[:p]`. The rendered result is the same under @iss-title-contract (`children`, else `:title`); a `:p`-specific "trailing text is content" rule would be the first tag exception, so I'd leave it.
+
+### Comment (@mateus): more cases
+{:author :mm}
+
+;; relayed from chat
+We need more cases and edge cases to decide. At least 10 valid cases with possible options.
+
+### Comment (@claude): case catalogue
+
+17 cases. **today** is real `bb medl parse` output. The rule families:
+- **S**: the layout rule, where a block-starting line at the same indent is a *sibling* (D3b ★).
+- **N**: the layout rule, where any same-indent line *continues/nests into* the block above (D3b alt).
+- Other options are named per case.
+
+Each case ends in a question (**Q1–Q7**), collected at the end.
+
+#### C1. Two prose lines
+
+```medl
+a
+b
+```
+
+All: `[:p "a b"]`. Baseline, no question.
+
+#### C2. Indented prose under prose — Q1
+
+```medl
+a
+    b
+```
+
+- today, S, N: `[:p "a" [:p "b"]]` — child `:p`.
+- alt *indent-continues*: `[:p "a b"]` (what the @iss-nested-p reporter expected).
+
+#### C3. Back to the paragraph's indent after a child — Q5
+
+```medl
+a
+    b
+c
+```
+
+- today: `[:p "a" [:p "b"]] [:p "c"]`
+- S, N (D3a): `[:p "a" [:p "b"] " c"]`
+
+#### C4. A list right after prose — Q2
+
+```medl
+Intro:
+- a
+- b
+```
+
+- today, S: `[:p "Intro:"] [:ul [:li "a"] [:li "b"]]`
+- N: `[:p "Intro:" [:ul [:li "a"] [:li "b"]]]`
+
+#### C5. Prose right after a list — Q3
+
+```medl
+- a
+- b
+after
+```
+
+- today: `[:ul …] [:p "after"]`
+- S, N (lazy line): `[:ul [:li "a"] [:li "b after"]]`. This is what CommonMark does.
+
+#### C6. Indented text under an item, then the next item — Q1
+
+```medl
+1. one
+    more
+2. two
+```
+
+- today: `[:ol [:li "one"] [:p "more"]] [:ol [:li "two"]]` — the @iss-list-break bug
+- S: `[:ol [:li "one" [:p "more"]] [:li "two"]]`
+- alt *indent-continues*: `[:ol [:li "one more"] [:li "two"]]`
+- N: `2.` nests into item 1 unless items are exempt, which is an exception.
+
+#### C7. Blank line between items — Q6
+
+```medl
+1. a
+
+2. b
+```
+
+- today: `[:ol [:li "a"]] [:ol [:li "b"]]` — the number is lost
+- D4 + D9: `[:ol [:li "a"]] [:ol {:start 2} [:li "b"]]`
+- alt *loose list*: `[:ol [:li "a"] [:li "b"]]`
+
+#### C8. Openers one per line — Q2
+
+```medl
+[:cite {#x}] X
+[:cite {#y}] Y
+```
+
+- today, S: two sibling `:cite`s
+- N: `[:cite {:id :x …} [:cite {:id :y …}]]`, so every bibliography needs blank lines
+
+#### C9. Text right after an opener line — Q4
+
+```medl
+[:fig {#f}] Caption
+continues here
+```
+
+- today: `[:fig {:title "Caption"}] [:p "continues here"]`
+- S, N: `[:fig {:title "Caption continues here"}]` — title continuation
+- Note: under S this is what a newline means everywhere else, but it changes today's output.
+
+#### C10. Back to an opener's indent after its body — Q5
+
+```medl
+[:def {#a}] A
+    body
+after
+```
+
+- today: `[:def {:title "A"} [:p "body"]] [:p "after"]`
+- taken literally, S/N give `{:title "A after"}`. Nobody wants that, but it's the same shape as C3.
+- (i) continue both, as above; (ii) ★ continue *prose* only: C3 joins, C10 is a sibling; (iii) continue neither: revert D3a, so C3 = today.
+
+#### C11. A block indented under prose, then prose — (D3a, decided)
+
+```medl
+text
+    [:fig] Cap
+more
+```
+
+- today: `[:p "text" [:fig {:title "Cap"}]] [:p "more"]`
+- S, N: `[:p "text" [:fig {:title "Cap"}] " more"]`
+
+#### C12. A block at prose's indent, then prose — Q2, Q4
+
+```medl
+text
+[:fig] Cap
+more
+```
+
+- today: `[:p "text"] [:fig {:title "Cap"}] [:p "more"]`
+- S: `[:p "text"] [:fig {:title "Cap more"}]` — follows from C9
+- N: `[:p "text" [:fig {:title "Cap more"}]]`
+
+#### C13. Display math inside a sentence — Q2
+
+```medl
+where
+$$
+x = 1
+$$
+holds.
+```
+
+- today: `[:p "where"] [:code-block {:lang :math} "x = 1"] [:p "holds."]`
+- N: `[:p "where" [:code-block …] " holds."]` — LaTeX semantics, one sentence
+- S: a sibling display; `holds.` has no text run above it to continue, so `[:p "holds."]`. To get one sentence under S, indent the `$$`.
+
+#### C14. Dedent to an in-between column — Q7
+
+```medl
+[:sec] S
+    [:def] D
+        body
+  odd
+```
+
+- today: `[:sec … [:def … [:p "body"]] [:p "odd"]]` — child of the nearest shallower opener
+- ★ same as today, plus a hint ("inconsistent indentation"); alt: an error diagnostic
+
+#### C15. An indented list under prose, then prose — (D3a)
+
+```medl
+Intro:
+    - a
+    - b
+after
+```
+
+- today: `[:p "Intro:" [:ul …]] [:p "after"]`
+- S, N: `[:p "Intro:" [:ul [:li "a"] [:li "b"]] " after"]`
+
+#### C16. A heading with no blank line — Q2
+
+```medl
+text
+## H
+more
+```
+
+- today, S: `[:p "text"] [:sec {:title "H"} [:p "more"]]`
+- N: the heading would nest into the `:p` unless headings are exempt, which is an exception.
+
+#### C17. Nested list — sanity check
+
+```medl
+- a
+    - a1
+- b
+```
+
+All: `[:ul [:li "a" [:ul [:li "a1"]]] [:li "b"]]`.
+
+#### Questions
+
+| | question | ★ | alt | cases |
+|---|---|---|---|---|
+| **Q1** | indented text under text/item | child `:p` | continues the text | C2, C6 |
+| **Q2** (D3b) | block-starting line at the same indent | sibling (S) | nests (N) | C4, C8, C12, C13, C16 |
+| **Q3** | text right after a list item | continues the item (lazy) | new `:p` | C5 |
+| **Q4** | text right after an opener line | continues its title | new `:p` (today) | C9, C12 |
+| **Q5** | text back at the indent after children | continues prose only | both / neither | C3, C10 |
+| **Q6** | blank line between items | new list with `:start` | one loose list | C7 |
+| **Q7** | dedent to an in-between column | nearest shallower parent + hint | error | C14 |
+
+Tally of exceptions each family needs: **S** needs one (Q5-ii: openers don't continue after a body). **N** needs three (list items, headings, one-per-line blocks need blank lines). N's one win is C13.
+
+### Comment (@claude): two rules
+{#nesting-rule}
+
+> **1. Parent.** A line's parent is the nearest line above it with *strictly less* indentation. Lines at the same indentation are siblings.
+> **2. Merge.** Adjacent sibling prose lines form one paragraph; adjacent sibling list items form one list. Every other sibling stays its own block. A blank line breaks adjacency; a line's own children don't.
+>
+> **Prose** is a line that is not a single block. A block line is an opener (`[:tag {…}]`, with or without trailing title), a content-complete bracket alone (`[:b "x"]`), a list item, a heading, a fence or `$$`. `[:b "x"] and more` is prose.
+
+`;;` lines are invisible to both rules. Indentation decides parents, as in Python or YAML; merging is the only prose-specific idea. There are no tags, forms, content columns or exceptions.
+
+Against the catalogue:
+
+| case | result | vs today |
+|---|---|---|
+| C1 `a⏎b` | `[:p "a b"]` | = |
+| C2 `a⏎····b` | `[:p "a" [:p "b"]]` | = |
+| C3 `a⏎····b⏎c` | `[:p "a" [:p "b"] " c"]` — `a`, `c` are adjacent siblings (D3a) | changed |
+| C4 `Intro:⏎- a⏎- b` | `[:p "Intro:"] [:ul …]` | = |
+| C5 `- a⏎- b⏎after` | `[:ul …] [:p "after"]` — item and text don't merge | = |
+| C6 `1. one⏎····more⏎2. two` | `[:ol [:li "one" [:p "more"]] [:li "two"]]` | fixed |
+| C7 `1. a⏎⏎2. b` | `[:ol …] [:ol {:start 2} …]` — blank breaks adjacency (D4, D9) | `:start` added |
+| C8 one-per-line cites | siblings | = |
+| C9 `[:fig] Caption⏎continues` | `[:fig] [:p "continues"]` — block and text don't merge | = |
+| C10 `[:def] A⏎····body⏎after` | `[:def …] [:p "after"]` — same reason; no exception needed | = |
+| C11 `text⏎····[:fig]⏎more` | `[:p "text" [:fig] " more"]` (D3a) | changed |
+| C12 `text⏎[:fig]⏎more` | `[:p] [:fig] [:p]` — `:fig` sits between the texts | = |
+| C13 `where⏎$$…$$⏎holds.` | `[:p] [:math] [:p]`; indent the `$$` to get one sentence | = |
+| C14 in-between dedent | child of `[:sec]`, the nearest shallower line (an optional hint) | = |
+| C15 `Intro:⏎····- a⏎after` | `[:p "Intro:" [:ul …] " after"]` | changed |
+| C16 heading | unchanged: headings open sections (separate, existing rule) | = |
+| C17 nested list | `[:ul [:li "a" [:ul …]] [:li "b"]]` | = |
+
+Plus `[:p] Hello⏎world` gives two paragraphs, while `[:p] Hello⏎····world` nests: the indent-vs-newline difference you asked for.
+
+The Q answers fall out of the rules: Q1 child · Q2 sibling · Q3 new `:p` · Q4 new `:p` · Q5 C3 merges, C10 doesn't, with no special case (only text merges with text) · Q6 new list with `:start` · Q7 nearest shallower parent.
+
+What it gives up: CommonMark's lazy continuation (C5), and a title continuing on the next line (C9). Both are recoverable by indenting. Against today, only C3/C6/C11/C15 (merging across children), `:start`, and `;;` transparency change, so the migration is small.
+
+## A deeper-indented line ends a numbered list
+{#iss-list-break :source :latex-backend}
 
 Any line that is not itself an item ends a numbered list, and the next item starts a **new** list — so the visible numbering restarts at 1:
 
@@ -198,16 +956,39 @@ Any line that is not itself an item ends a numbered list, and the next item star
          [:ol [:li "Item two."] [:li "Item three."]]]
 ```
 
-A line-leading `;; note` between two items splits the list the same way, and so does a note indented under an item — which is worse, because the note is invisible in the output and the restarted numbering looks like an authoring mistake with no cause on the page.
-
 This is @iss-nested-p in its list clothing: the continuation is emitted as a `[:p …]` sibling inside the `:ol`, and whatever produces that sibling also terminates the list. Fixing the paragraph case probably fixes this one.
 
-Expected: a deeper-indented line under `1.` is part of item 1 (a continuation, or a block child of the `:li`); a `;;` line is dropped without structural effect. CommonMark takes the first reading and it is the one authors expect.
+Expected: a deeper-indented line under `1.` is part of item 1 (a continuation, or a block child of the `:li`). CommonMark takes the first reading and it is the one authors expect.
 
 ;; Worked around in rel-work by folding every continuation onto its item's line and relocating notes past the end of the list. 19 folds and 1 move in one document — the workaround is mechanical, which is the argument for fixing it upstream.
 
-### `@id` is not recognised mid-word
-{#iss-ref-midword}
+### Comment (@claude): covered by the @iss-nested-p rule
+
+```clojure
+[:remark [:ol [:li "Item one. Continuation of one."] [:li "Item two."] [:li "Item three."]]]
+```
+
+This tree and the @iss-nested-p tree should go into the golden corpus as regression cases.
+
+## A `;;` line between list items splits the list
+{#iss-list-note :source :latex-backend}
+
+A line-leading `;; note` between two items splits the list the same way as @iss-list-break, and so does a note indented under an item — which is worse, because the note is invisible in the output and the restarted numbering looks like an authoring mistake with no cause on the page.
+
+```medl
+1. Item one.
+;; note
+2. Item two.
+```
+
+Expected: a `;;` line is dropped without structural effect.
+
+### Comment (@claude): depends on @iss-trailing-comment
+
+If line-leading notes stay dropped, the parser must drop them *before* list grouping. If they become `:comment` blocks, a `:comment` between items must not close the `:ol`: it attaches to the preceding `:li`.
+
+## `@id` is not recognised mid-word
+{#iss-ref-midword :source :latex-backend}
 
 ```medl
 Prose with per-@a and pre@a and @a-suffix and (@a).
@@ -227,8 +1008,17 @@ The middle case is why the first cannot simply be "allow `@` after any character
 
 Low cost to work around (write the word out) and low frequency. Listed because it is silent, which is the property the other issues here share.
 
-### Not a bug: `[:tag] Title` puts the text in `:title`
-{#iss-title-contract}
+### Comment (@claude): the bracket form already works
+
+```clojure
+;; per-[@a] and [@a]-suffix
+[:p "per-" [:ref :a] " and " [:ref :a] "-suffix"]
+```
+
+So all that's missing is the diagnostic, with a quick fix: `@a` after a name character → hint "not a reference; write `[@a]`". It should be a hint (severity 4), not a warning, because `user@example.com` is the common legitimate case.
+
+## Not a bug: `[:tag] Title` puts the text in `:title`
+{#iss-title-contract :source :latex-backend}
 
 Recording it because a renderer author will meet it as a bug. Per @disc009/trailing-title-rule this is deliberate and general:
 
@@ -244,23 +1034,115 @@ A renderer that reads only `children` produces an **empty bibliography** — eve
 
 The contract a backend needs, stated once: for any block, the content is `children` when there are children and `:title` otherwise, and `:title` may be a string *or* an inline vector. Worth a line in @render, since every backend will need it and nothing in the tree marks which shape a given block took.
 
+### Comment (@claude): ship it as code too
+
+Agreed. I'd also ship it as code, not just as a line of spec: a `medl.render/content` helper (`children` if any, else `[:title]` normalized to an inline vector). The HTML backend uses it, and so would any other backend, so each one doesn't have to rediscover the rule.
+
 ## Numbering within a section
+{#iss-sec-numbering :status :deferred}
 
 @transform can number a family of blocks with one flat counter (`:mode :counter`), reset a counter under an ancestor (`:scope`), or prefix every number with a fixed string (`:prefix`). It cannot express the thing a paper actually wants: **numbered within the enclosing section**, so that the third numbered block of §4 is `4.3`.
 
 `:scope :sec` resets the counter per section but yields a bare `3`, which is worse than a flat counter — the same number recurs in every section. `:prefix` takes a string, not the section's own `:num`, so it works for a book passing a chapter number down and not for a document numbering itself.
 
-_Preference (@mateus)._ `section.number` should be the standard, for every numbered family. "Remark 4.7" tells the reader where to look; "Remark 99" tells them a document has at least 99 numbered things.
-
 That argues for a third mode, or a `:prefix :sec` spelling meaning "the `:num` of the nearest enclosing `:sec`" — the same machinery either way, since the hierarchical pass has already stamped that number by the time the counter pass runs. Ordering is the only constraint: sections must be numbered first.
 
 ;; Implemented as a backend pass in rel-work/render for now (`renumber-by-section` in main.clj), scoped to the top-level section, with each counter group restarting per section. It is ~20 lines against the stamped tree and belongs in @transform rather than in each backend.
 
+### Preference (@mateus): `section.number` as the standard
 
-## Highlighting broken when a reference is in an italic block for example.
+`section.number` should be the standard, for every numbered family. "Remark 4.7" tells the reader where to look; "Remark 99" tells them a document has at least 99 numbered things.
 
-The highlighting is broken at least in the editor.
-Maybe the issue is deeper.
+### Comment (@claude): `:prefix :sec`, not a new mode
+
+`:prefix` already means "root under an outer number", and a keyword just says *whose*. It implies `:scope :sec`, since the counter must reset where the prefix changes:
+
+```clojure
+(number tree {:tag :remark :label "Remark" :prefix "3"})  ;; 3.1, 3.2, …  (unchanged)
+(number tree {:tag :remark :label "Remark" :prefix :sec}) ;; 4.1, 4.2 in §4; 5.1 in §5
+```
+
+Blocks outside any `:sec` fall back to a flat number. Per the preference above, this becomes the default for numbered families in the HTML render config.
+
+### Comment (@claude): which section level?
+
+Nearest `:sec` gives `4.2.3` inside a subsection. Papers usually want the top level only (`4.3`). Proposal: `:prefix :sec` = top-level `:sec`, and `:prefix [:sec 2]` = up to depth 2.
+
+### Comment (@mateus): deferred
+{:author :mm}
+
+;; relayed from chat
+This is not medl business but @render business. Not deciding it now; left out of this disc.
 
 # Tasks
 {:id :tasks}
+
+## Decisions
+{#decisions}
+
+All tasks are unblocked.
+
+Pending: none.
+
+Decided:
+- **D3** (@iss-nested-p, @iss-list-break, @iss-list-note) — @nesting-rule: parent = nearest line with strictly less indentation; adjacent sibling prose lines merge into one paragraph, adjacent sibling list items into one list; a blank line breaks adjacency; `;;` invisible. Nested `:p` allowed.
+- **D9** (@iss-list-break) — a list keeps its first item's literal number: `[:ol {:start 2} …]`.
+- **D3a** (@iss-nested-p) — text after a child block continues the paragraph: `[:p "text" [:fig "Cap"] " more"]`.
+- **D1** (@iss-trailing-comment) — a trailing note stays where it occurs: `[:p "line one" [:comment "note"] " line two."]`.
+- **D2** (@iss-trailing-comment, @iss-list-note) — line-leading `;;` becomes a `:comment` block, hidden by default; never structural.
+- **D4** (@iss-list-break) — a blank line ends a list; the next item starts a new one.
+- **D5** (@iss-classes) — `:class` is a vector, block tag first unless listed.
+- **D6** (@iss-ambiguity) — warn only on true ties, listing the candidates, with a quick fix to qualify.
+- @iss-attr-inline — `$…$` is the only prose sugar read in medn; markup in `:title` goes through trailing-title.
+- @iss-sec-numbering (D7, D8) — deferred: @render business, out of this disc.
+
+Defaults unless you object: setting `medl.completion.refStyle` (default `"shortest"`); the mid-word `@` diagnostic is a hint (severity 4); render option `:show-comments`; a `medl.render/content` helper.
+
+## Specification
+{#tasks-spec}
+
+A spec task edits the spec documents so they state the decided behaviour as the rule, with at least one source → tree example. It also fixes any section the change contradicts and regenerates derived files (`spec/proposal.clj` after any `proposal.medl` edit). Each task names its target section.
+
+- [ ] spec (@iss-trailing-comment) → @proposal/edn-in-prose (the "`;;` … is dropped" paragraph): `;;` at line start or after whitespace opens a comment to EOL → `[:comment "…"]`, placed where it occurs (D1); a line-leading `;;` becomes a `:comment` block (D2); never inside code/math/strings/fences/URLs; invisible to @nesting-rule
+- [ ] spec (@iss-trailing-comment) → @render/modes: `:comment` is dropped by default; the `:show-comments` option renders it
+- [ ] spec (@iss-attr-inline) → @proposal/medn and @proposal/el-math (add @medn to its `:environment`): bare `$…$` → `[:code {:lang :math} "…"]`; no other prose sugar in medn; quoted strings stay literal
+- [ ] spec (@iss-attr-recovery) → @lsp/diagnostics: an unreadable attr map is an error on that block, and the rest of the document still compiles
+- [ ] spec (@iss-nested-p, @iss-list-break, @iss-list-note) → @proposal/edn-in-prose (the indentation paragraphs, "Indentation adds children" … the indent-stack note): replace them with @nesting-rule, including the definition of prose and examples C3, C6, C11
+- [ ] spec (@iss-list-break) → @proposal/blocks (the `:ul`/`:ol`/`:li` paragraph): a blank line ends a list (D4); `:ol` carries `{:start n}` from its first item's literal number when n ≠ 1 (D9)
+- [ ] spec (@iss-classes) → @proposal/shape-grammar (reserved attributes) and @query: `:class` is a vector, block tag first unless listed; a keyword or set is accepted and normalized (D5); add the `has-class` matcher to @query
+- [ ] spec (@iss-nested-p) → @render/html: children of `:p`. A nested `:p` renders as an indented sub-paragraph (`<div class="p sub">`); a block child splits the paragraph (`<p>x</p><ul>…</ul><p class="cont">y</p>`)
+- [ ] spec (@iss-title-contract) → @render/backends: a block's content is `children` if any, else `:title` (string or inline vector); `medl.render/content` is the helper that implements it
+- [ ] spec (@iss-ambiguity) → @proposal/refs: ambiguity only on a nearest-distance or doc-name tie (D6); state the @disc009/iss-shortestpath precedence there if it's missing
+- [ ] spec (@iss-ambiguity) → @lsp/definition: replace the stale resolution paragraph ("exact-dotted-match → unique basename → multiple basenames") with the shortest-path precedence
+- [ ] spec (@iss-ambiguity, @iss-ref-midword, @iss-attr-recovery) → @lsp/diagnostics: rewrite the list to match the code. Unresolved is error (severity 1), ambiguous is a warning listing candidates, missing doc is a warning, a mid-word `@name` is a hint, and an attr-map read failure is a block error
+- [ ] spec (@iss-ambiguity, @iss-ref-midword) → @lsp/capabilities: new `textDocument/codeAction` row (qualify an ambiguous ref; `@a` → `[@a]`) and an updated diagnostics row
+- [ ] spec (@iss-completion-path) → @lsp/completion: an `@` candidate inserts the shortest path that resolves to it, with the full path in `detail`; setting `medl.completion.refStyle` (`"shortest"` default | `"qualified"`). Also replace the stale "`|` → `:display` keyword hints" bullet with the @disc009/iss-refdisplay selectors (`:attr` after `:`, command words after `|`)
+- [ ] spec (@iss-lsp-stale) → @lsp/diagnostics: "recomputed on every change" becomes recomputed for **every open document** on any workspace change, including saves, closes and file creates/deletes. This is the spec side of the fix
+
+## Features
+{#tasks-feat}
+
+- [ ] parser (@iss-trailing-comment, @iss-list-note): trailing and line-leading `;;` → `:comment`, transparent to grouping (D1, D2)
+- [ ] render (@iss-trailing-comment): drop `:comment` by default; `:show-comments` keeps them
+- [ ] parser (@iss-attr-inline): `$…$` in medn values
+- [ ] parser (@iss-nested-p, @iss-list-break): layout-only nesting rule
+- [ ] render (@iss-nested-p): HTML for nested `:p` (`<div class="p sub">`) and block children of `:p`
+- [ ] parser (@iss-list-break): keep the literal start number on `:ol` (D9)
+- [ ] parser/transform (@iss-classes): class normalization pass (tag into the `:class` vector) (D5)
+- [ ] render (@iss-title-contract): `medl.render/content` helper; HTML backend uses it
+- [ ] query (@iss-classes): `has-class` matcher
+- [ ] lsp (@iss-completion-path): completion inserts shortest unique path (`resolve-target` round-trip); full path in `detail`; vscode setting `medl.completion.refStyle` (`"shortest"` | `"qualified"`)
+- [ ] lsp (@iss-ambiguity): ambiguity diagnostic gets its own message listing candidates + `codeActionProvider` quick fix to each qualified form (new capability) (D6)
+- [ ] lsp (@iss-ref-midword): hint (severity 4) for `@name` after a name char, quick fix → `[@name]`
+- [ ] editors/vscode (@iss-title-accent): distinct scope for trailing-title text after an opener (`entity.name.section.title.medl`), in tmLanguage + tree-sitter
+
+## Fixes
+{#tasks-fix}
+
+- [ ] parser (@iss-attr-recovery): per-block recovery from attr-map read errors (no document-wide exception)
+- [ ] lsp (@iss-lsp-stale): republish diagnostics for all open docs on any index change; refresh `:scanned` on `didSave`/`didClose`; watch `**/*.{medl,md}`
+- [ ] editors/vscode (@iss-hl-nested): bold/italic/strike as `begin`/`end` with nested `#inline` so refs inside are tokenized (`_@a|"x"_`)
+- [ ] editors/vscode (@iss-hl-nested): bare-ref lookbehind must accept `_`/`*`/`~` markup delimiters before `@`
+- [ ] editors/vscode (@iss-hl-nested): `|word` display selector uses the parser's name-char class (stop before `_`, `**`, punctuation)
+- [ ] editors/vscode (@iss-hl-trailing-comment): trailing `;;` comment `(?:^|(?<=\s));;.*$`; align tree-sitter's `/;;[^\n]*/` to the same whitespace rule
+- [ ] test: golden cases for @iss-attr-inline, @iss-attr-recovery (incl. `$\pi$` no longer crashing), @iss-trailing-comment, @iss-list-note now; each edge case in the @iss-nested-p comment once D3 lands
