@@ -135,6 +135,11 @@ function activate(context) {
     // scanned at initialize, so cross-document references ([[:other-doc/id]])
     // resolve and navigate even before the target buffer is opened.
     documentSelector: [{ scheme: "file", language: "medl" }],
+    // files created, changed or deleted outside an open buffer reach the server
+    // as workspace/didChangeWatchedFiles, so the scanned index never goes stale
+    synchronize: { fileEvents: workspace.createFileSystemWatcher("**/*.{medl,md}") },
+    // read once at server start; reload the window after changing it
+    initializationOptions: { refStyle: cfg.get("completion.refStyle") || "shortest" },
   };
 
   client = new LanguageClient(

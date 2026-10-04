@@ -31,6 +31,21 @@
 (defn children [x] (when (block? x) (if (map? (second x)) (drop 2 x) (rest x))))
 (defn id     [x] (:id (attr x)))
 
+(defn classes
+  "The block's classes: its tag first, then its `:class` keywords. The tag is a
+  class without being written into the tree (@disc010/iss-classes)."
+  [x]
+  (when (block? x)
+    (let [c (:class (attr x))]
+      (distinct (cons (tag x) (cond (keyword? c) [c] (coll? c) c :else nil))))))
+
+(defn has-class
+  "A selector for `blocks`: matches a block whose tag is `k` or whose `:class`
+  holds `k` — `(blocks tree (has-class :ref))` finds `[:ref …]` and
+  `[:sec {.ref}]` alike."
+  [k]
+  (fn [b] (boolean (some #{k} (classes b)))))
+
 ;; ---------------------------------------------------------------------------
 ;; selection
 ;; ---------------------------------------------------------------------------

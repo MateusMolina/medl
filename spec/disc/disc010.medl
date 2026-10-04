@@ -40,7 +40,7 @@ A third bug in the same rule: `|word` is `\|[^\s\]]+`. So `_@a|pl_` and `**@a|pl
 Consider @exm-wp: ;; complete.
 ```
 
-At least the highlight after ;; is off. It could be that the whole thing is off.
+At least the highlight after `;;` is off. It could be that the whole thing is off.
 
 The whole thing is off — see @iss-trailing-comment, which is the same bug seen from the parser side rather than the highlighter side.
 
@@ -904,7 +904,7 @@ Tally of exceptions each family needs: **S** needs one (Q5-ii: openers don't con
 {#nesting-rule}
 
 > **1. Parent.** A line's parent is the nearest line above it with *strictly less* indentation. Lines at the same indentation are siblings.
-> **2. Merge.** Some line sugars join adjacent sibling lines of their own kind into one block, each with its own join: prose lines → one `:p`, joined with a space (as in LaTeX); list items → one `:ul`/`:ol`; `>` lines → one `:quote`; `|` rows → one `:table`. Every other sibling stays its own block. A blank line breaks adjacency; a line's own children don't.
+> **2. Merge.** Some line sugars join adjacent sibling lines of their own kind into one block, each with its own join: consecutive prose lines → one `:p`, joined with a space (as in LaTeX); list items → one `:ul`/`:ol`; `>` lines → one `:quote`; `|` rows → one `:table`. Every other sibling stays its own block. A blank line breaks adjacency, and so do a paragraph's own children (D3a reverted, see below); `;;` lines never do.
 >
 > A line-leading `;;` attaches as a `:comment` to the block of the line above it (inline in a paragraph, last child of an item), else it is a sibling; it never breaks adjacency.
 >
@@ -1076,6 +1076,29 @@ Nearest `:sec` gives `4.2.3` inside a subsection. Papers usually want the top le
 ;; relayed from chat
 This is not medl business but @render business. Not deciding it now; left out of this disc.
 
+## D3a reverted: an indented outline
+{#iss-outline :author :claude :status :closed}
+
+Found while implementing @nesting-rule: diffing old vs new parses of every `.medl` file in the repo, merging prose across a paragraph's children (D3a) fired in exactly one place, and it was wrong there every time. It's the Process section of @template and of each disc copied from it:
+
+```medl
+Agents:
+    Command `contribute`:
+        Feel free to comment.
+    Command `implement`:
+        1. assess
+```
+
+With D3a, `Command implement:` continued the `Command contribute:` paragraph. Without it, a paragraph's own children close it, and the two commands are siblings:
+
+```clojure
+[:p "Agents:"
+ [:p "Command " [:code "contribute"] ":" [:p "Feel free to comment."]]
+ [:p "Command " [:code "implement"] ":" [:ol [:li "assess"]]]]
+```
+
+Decided (@mateus): revert D3a; this outline is now the golden edge case `test/golden/nesting-outline`. C3, C11 and C15 change accordingly: `a⏎····b⏎c` → `[:p "a" [:p "b"]] [:p "c"]`. List items still join across an item's children (C6), since each sugar has its own join (D10).
+
 # Tasks
 {:id :tasks}
 
@@ -1089,7 +1112,7 @@ Pending: none.
 Decided:
 - **D3** (@iss-nested-p, @iss-list-break, @iss-list-note) — @nesting-rule: parent = nearest line with strictly less indentation; adjacent sibling prose lines merge into one paragraph, adjacent sibling list items into one list; a blank line breaks adjacency; `;;` invisible. Nested `:p` allowed.
 - **D9** (@iss-list-break) — a list keeps its first item's literal number: `[:ol {:start 2} …]`.
-- **D3a** (@iss-nested-p) — prose after an *indented* child block continues the paragraph: `[:p "text" [:fig {:title "Cap"}] " more"]` (C11).
+- **D3a** (@iss-nested-p) — ~~prose after an indented child block continues the paragraph~~ **reverted** (@iss-outline): a paragraph's own children close it, so `text⏎····[:fig] Cap⏎more` → `[:p "text" [:fig {:title "Cap"}]] [:p "more"]`.
 - **D1** (@iss-trailing-comment) — a trailing note stays where it occurs: `[:p "line one" [:comment "note"] " line two."]`.
 - **D2** (@iss-trailing-comment, @iss-list-note) — line-leading `;;` becomes a `:comment` block, hidden by default; never structural.
 - **D4** (@iss-list-break) — a blank line ends a list; the next item starts a new one.
@@ -1107,47 +1130,47 @@ Defaults unless you object: setting `medl.completion.refStyle` (default `"shorte
 
 A spec task edits the spec documents so they state the decided behaviour as the rule, with at least one source → tree example. It also fixes any section the change contradicts and regenerates derived files (`spec/proposal.clj` after any `proposal.medl` edit). Each task names its target section.
 
-- [ ] spec (@iss-trailing-comment) → @proposal/edn-in-prose (the "`;;` … is dropped" paragraph): `;;` at line start or after whitespace opens a comment to EOL → `[:comment "…"]`, placed where it occurs (D1); a line-leading `;;` becomes a `:comment` block (D2); never inside code/math/strings/fences/URLs; invisible to @nesting-rule
-- [ ] spec (@iss-trailing-comment) → @render/modes: `:comment` is dropped by default; the `:show-comments` option renders it
-- [ ] spec (@iss-attr-inline) → @proposal/medn and @proposal/el-math (add @medn to its `:environment`): bare `$…$` → `[:code {:lang :math} "…"]`; no other prose sugar in medn; quoted strings stay literal
-- [ ] spec (@iss-attr-recovery) → @lsp/diagnostics: an unreadable attr map is an error on that block, and the rest of the document still compiles
-- [ ] spec (@iss-nested-p, @iss-list-break, @iss-list-note) → @proposal/edn-in-prose (the indentation paragraphs, "Indentation adds children" … the indent-stack note): replace them with @nesting-rule, including the definition of prose, the per-sugar merge (D10), comment attachment (D11) and examples C3, C6, C11
-- [ ] spec (@iss-list-break) → @proposal/blocks (the `:ul`/`:ol`/`:li` paragraph): a blank line ends a list (D4); `:ol` carries `{:start n}` from its first item's literal number when n ≠ 1 (D9)
-- [ ] spec (@iss-classes) → @proposal/shape-grammar (reserved attributes) and @query: `:class` is a vector; a keyword or set is accepted and normalized; the block tag counts as a class for queries without being written into the tree (D5); add the `has-class` matcher to @query
-- [ ] spec (@iss-nested-p) → @render/html: children of `:p`. A `:p` directly inside a `:p` renders as an indented sub-paragraph (`<div class="p sub">`); inside any other block it is a plain paragraph; a block child splits the paragraph (`<p>x</p><ul>…</ul><p class="cont">y</p>`)
-- [ ] spec (@iss-title-contract) → @render/backends: a block's content is `children` if any, else `:title` (string or inline vector); `medl.render/content` is the helper that implements it
-- [ ] spec (@iss-ambiguity) → @proposal/refs: ambiguity only on a nearest-distance or doc-name tie (D6); state the @disc009/iss-shortestpath precedence there if it's missing
-- [ ] spec (@iss-ambiguity) → @lsp/definition: replace the stale resolution paragraph ("exact-dotted-match → unique basename → multiple basenames") with the shortest-path precedence
-- [ ] spec (@iss-ambiguity, @iss-ref-midword, @iss-attr-recovery) → @lsp/diagnostics: rewrite the list to match the code. Unresolved is error (severity 1), ambiguous is a warning listing candidates, missing doc is a warning, a mid-word `@name` is a hint, and an attr-map read failure is a block error
-- [ ] spec (@iss-ambiguity, @iss-ref-midword) → @lsp/capabilities: new `textDocument/codeAction` row (qualify an ambiguous ref; `@a` → `[@a]`) and an updated diagnostics row
-- [ ] spec (@iss-completion-path) → @lsp/completion: an `@` candidate inserts the shortest path that resolves to it, with the full path in `detail`; setting `medl.completion.refStyle` (`"shortest"` default | `"qualified"`). Also replace the stale "`|` → `:display` keyword hints" bullet with the @disc009/iss-refdisplay selectors (`:attr` after `:`, command words after `|`)
-- [ ] spec (@iss-lsp-stale) → @lsp/diagnostics: "recomputed on every change" becomes recomputed for **every open document** on any workspace change, including saves, closes and file creates/deletes. This is the spec side of the fix
+- [x] spec (@iss-trailing-comment) → @proposal/comments (new section under @proposal/edn-in-prose): `;;` at line start or after whitespace opens a comment to EOL → `[:comment "…"]`, placed where it occurs (D1); a line-leading `;;` becomes a `:comment` block (D2); never inside code/math/strings/fences/URLs; invisible to @nesting-rule
+- [x] spec (@iss-trailing-comment) → @render/comments-render (new section, not @render/modes): `:comment` is dropped by default; the `:show-comments` option renders it
+- [x] spec (@iss-attr-inline) → @proposal/medn and @proposal/el-math (add @medn to its `:environment`): bare `$…$` → `[:code {:lang :math} "…"]`; no other prose sugar in medn; quoted strings stay literal
+- [x] spec (@iss-attr-recovery) → @lsp/diagnostics: an unreadable attr map is an error on that block, and the rest of the document still compiles
+- [x] spec (@iss-nested-p, @iss-list-break, @iss-list-note) → @proposal/nesting (new section replacing the indentation paragraphs): replace them with @nesting-rule, including the definition of prose, the per-sugar merge (D10), comment attachment (D11) and examples C3, C6, C11
+- [x] spec (@iss-list-break) → @proposal/blocks (the `:ul`/`:ol`/`:li` paragraph): a blank line ends a list (D4); `:ol` carries `{:start n}` from its first item's literal number when n ≠ 1 (D9)
+- [x] spec (@iss-classes) → @proposal/shape-grammar (reserved attributes) and @query: `:class` is a vector; a keyword or set is accepted and normalized; the block tag counts as a class for queries without being written into the tree (D5); add the `has-class` matcher to @query
+- [x] spec (@iss-nested-p) → @render/html: children of `:p`. A `:p` directly inside a `:p` renders as an indented sub-paragraph (`<div class="p sub">`); inside any other block it is a plain paragraph; a block child splits the paragraph (`<p>x</p><ul>…</ul><p class="cont">y</p>`)
+- [x] spec (@iss-title-contract) → @render/backends: a block's content is `children` if any, else `:title` (string or inline vector); `medl.render/content` is the helper that implements it
+- [x] spec (@iss-ambiguity) → @proposal/refs: ambiguity only on a nearest-distance or doc-name tie (D6); state the @disc009/iss-shortestpath precedence there if it's missing
+- [x] spec (@iss-ambiguity) → @lsp/definition: replace the stale resolution paragraph ("exact-dotted-match → unique basename → multiple basenames") with the shortest-path precedence
+- [x] spec (@iss-ambiguity, @iss-ref-midword, @iss-attr-recovery) → @lsp/diagnostics: rewrite the list to match the code. Unresolved is error (severity 1), ambiguous is a warning listing candidates, missing doc is a warning, a mid-word `@name` is a hint, and an attr-map read failure is a block error
+- [x] spec (@iss-ambiguity, @iss-ref-midword) → @lsp/capabilities: new `textDocument/codeAction` row (qualify an ambiguous ref; `@a` → `[@a]`) and an updated diagnostics row; new @lsp/code-actions section
+- [x] spec (@iss-completion-path) → @lsp/completion: an `@` candidate inserts the shortest path that resolves to it, with the full path in `detail`; setting `medl.completion.refStyle` (`"shortest"` default | `"qualified"`). Also replace the stale "`|` → `:display` keyword hints" bullet with the @disc009/iss-refdisplay selectors (`:attr` after `:`, command words after `|`)
+- [x] spec (@iss-lsp-stale) → @lsp/diagnostics: "recomputed on every change" becomes recomputed for **every open document** on any workspace change, including saves, closes and file creates/deletes. This is the spec side of the fix
 
 ## Features
 {#tasks-feat}
 
-- [ ] parser (@iss-trailing-comment, @iss-list-note): trailing and line-leading `;;` → `:comment`, transparent to grouping (D1, D2, D11); `[:def {#a}] A ;; note` → title `"A"` + comment
-- [ ] spec docs (@iss-trailing-comment): fix the 7 `;;` notes in `spec/` whose `@refs` become linted
-- [ ] render (@iss-trailing-comment): drop `:comment` by default; `:show-comments` keeps them
-- [ ] parser (@iss-attr-inline): `$…$` in medn values
-- [ ] parser (@iss-nested-p, @iss-list-break): layout-only nesting rule
-- [ ] render (@iss-nested-p): HTML for nested `:p` (`<div class="p sub">`) and block children of `:p`
-- [ ] parser (@iss-list-break): keep the literal start number on `:ol` (D9)
-- [ ] parser (@iss-classes): normalize `:class` keyword/set → vector (D5)
-- [ ] render (@iss-title-contract): `medl.render/content` helper; HTML backend uses it
-- [ ] query (@iss-classes): `has-class` matcher (tag ∪ `:class`)
-- [ ] lsp (@iss-completion-path): completion inserts shortest unique path (`resolve-target` round-trip); full path in `detail`; vscode setting `medl.completion.refStyle` (`"shortest"` | `"qualified"`)
-- [ ] lsp (@iss-ambiguity): ambiguity diagnostic gets its own message listing candidates + `codeActionProvider` quick fix to each qualified form (new capability) (D6)
-- [ ] lsp (@iss-ref-midword): hint (severity 4) for `@name` after a name char, quick fix → `[@name]`
-- [ ] editors/vscode (@iss-title-accent): distinct scope for trailing-title text after an opener (`entity.name.section.title.medl`), in tmLanguage + tree-sitter
+- [x] parser (@iss-trailing-comment, @iss-list-note): trailing and line-leading `;;` → `:comment`, transparent to grouping (D1, D2, D11); `[:def {#a}] A ;; note` → title `"A"` + comment
+- [x] spec docs (@iss-trailing-comment): ~~fix the 7 `;;` notes whose `@refs` become linted~~ no change needed — the analyzer already scanned `;;` lines for refs. Instead: one prose `;;` in this disc became a comment; wrapped in backticks
+- [x] render (@iss-trailing-comment): drop `:comment` by default; `:show-comments` keeps them
+- [x] parser (@iss-attr-inline): `$…$` in medn values — `parser/sugar-math` (first `desugar` pass, token-boundary only); golden `attr-inline`
+- [x] parser (@iss-nested-p, @iss-list-break): layout-only nesting rule — `add-sibling` (per-sugar merge), `read-list-item` (items are ordinary blocks), `parse-region` returns the trailing gap; replaces `parse-list`
+- [x] render (@iss-nested-p): HTML for nested `:p` (`<div class="p sub">`) and block children of `:p`
+- [x] parser (@iss-list-break): keep the literal start number on `:ol` (D9)
+- [x] parser (@iss-classes): normalize `:class` keyword/set → vector (D5)
+- [x] render (@iss-title-contract): `medl.render/content` helper; HTML backend uses it
+- [x] query (@iss-classes): `has-class` matcher (tag ∪ `:class`)
+- [x] lsp (@iss-completion-path): completion inserts shortest unique path (`resolve-target` round-trip); full path in `detail`; vscode setting `medl.completion.refStyle` (`"shortest"` | `"qualified"`)
+- [x] lsp (@iss-ambiguity): ambiguity diagnostic gets its own message listing candidates + `codeActionProvider` quick fix to each qualified form (new capability) (D6)
+- [x] lsp (@iss-ref-midword): hint (severity 4) for `@name` after a name char, quick fix → `[@name]`
+- [x] editors/vscode (@iss-title-accent): distinct scope for trailing-title text after an opener (`entity.name.section.title.medl`), in tmLanguage + tree-sitter. tree-sitter: one shallow `opener_title` token (refs inside a title aren't separately highlighted there); grammar regenerated and wasm rebuilt with tree-sitter 0.27
 
 ## Fixes
 {#tasks-fix}
 
-- [ ] parser (@iss-attr-recovery): per-block recovery from attr-map read errors (no document-wide exception)
-- [ ] lsp (@iss-lsp-stale): republish diagnostics for all open docs on any index change; refresh `:scanned` on `didSave`/`didClose`; watch `**/*.{medl,md}`
-- [ ] editors/vscode (@iss-hl-nested): bold/italic/strike as `begin`/`end` with nested `#inline` so refs inside are tokenized (`_@a|"x"_`)
-- [ ] editors/vscode (@iss-hl-nested): bare-ref lookbehind must accept `_`/`*`/`~` markup delimiters before `@`
-- [ ] editors/vscode (@iss-hl-nested): `|word` display selector uses the parser's name-char class (stop before `_`, `**`, punctuation)
-- [ ] editors/vscode (@iss-hl-trailing-comment): trailing `;;` comment `(?:^|(?<=\s));;.*$`; align tree-sitter's `/;;[^\n]*/` to the same whitespace rule
-- [ ] test: golden cases for @iss-attr-inline, @iss-attr-recovery (incl. `$\pi$` no longer crashing), @iss-trailing-comment (incl. opener-line comment), @iss-list-note, and catalogue cases C1–C17 under @nesting-rule
+- [x] parser (@iss-attr-recovery): per-block recovery from attr-map read errors (no document-wide exception). `parser/block-read-error` + `block-error-at`; `[:error {:message …} source]` node; `analyze/bad-block` diagnostic (severity 1); HTML `<pre class="medl-error">`; goldens `attr-recovery`, `attr-recovery-diagnostics`
+- [x] lsp (@iss-lsp-stale): republish diagnostics for all open docs on any index change; refresh `:scanned` on `didSave`/`didClose`; watch `**/*.{medl,md}`. `lsp/all-diagnostics`, `lsp/rescan`, `workspace/didChangeWatchedFiles`; client `synchronize.fileEvents`; tests in `lsp_test.clj`
+- [x] editors/vscode (@iss-hl-nested): bold/italic/strike as `begin`/`end` with nested `#inline` so refs inside are tokenized (`_@a|"x"_`)
+- [x] editors/vscode (@iss-hl-nested): bare-ref lookbehind must accept `_`/`*`/`~` markup delimiters before `@`
+- [x] editors/vscode (@iss-hl-nested): `|word` display selector uses the parser's name-char class (stop before `_`, `**`, punctuation)
+- [x] editors/vscode (@iss-hl-trailing-comment): trailing `;;` comment `(?:^\s*|(?<=\s));;.*$`, also inside inline content. tree-sitter needed no change: its longest-match lexer already reads `a;;b` as one word (verified with `tree-sitter parse`)
+- [x] test: golden cases for @iss-attr-inline, @iss-attr-recovery (incl. `$\pi$` no longer crashing), @iss-trailing-comment (incl. opener-line comment), @iss-list-note, and catalogue cases C1–C17 under @nesting-rule

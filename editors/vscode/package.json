@@ -36,6 +36,12 @@
           "type": "string",
           "default": "",
           "description": "Path to the medl server source (the repo's `src/`). Empty = the `src/` bundled in the extension, falling back to `../../src` when running from the repo."
+        },
+        "medl.completion.refStyle": {
+          "type": "string",
+          "enum": ["shortest", "qualified"],
+          "default": "shortest",
+          "description": "What `@` completion inserts for an id in another document: the shortest reference that resolves to it (`shortest`), or always `doc/id` (`qualified`). Takes effect after a window reload."
         }
       }
     }

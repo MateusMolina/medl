@@ -50,12 +50,29 @@
 (defn- resp [id result] {:jsonrpc "2.0" :id id :result result})
 (defn- notify [method params] {:jsonrpc "2.0" :method method :params params})
 
-(defn- diagnostics-notif [state uri]
-  (notify "textDocument/publishDiagnostics"
-          {:uri uri :diagnostics (a/diagnostics (get-in state [:docs uri :index]) (workspace state))}))
+(defn- all-diagnostics
+  "Diagnostics for every open buffer. Any index change can resolve or break a ref
+  in another open doc, so all of them are republished, not just the changed one
+  (@disc010/iss-lsp-stale)."
+  [state]
+  (let [ws (workspace state)]
+    (mapv (fn [[uri {:keys [index]}]]
+            (notify "textDocument/publishDiagnostics"
+                    {:uri uri :diagnostics (a/diagnostics index ws)}))
+          (:docs state))))
+
+(defn- rescan
+  "Re-read one file into `:scanned` (or drop it when gone), so a closed, saved or
+  externally created/deleted file is seen as it is on disk now, not as it was at
+  `initialize`."
+  [state uri]
+  (let [f (try (java.io.File. (java.net.URI. uri)) (catch Exception _ nil))]
+    (if (and f (.isFile f) (re-find #"(?i)\.(medl|md)$" (.getName f)))
+      (assoc-in state [:scanned uri] {:index (a/index uri (slurp f))})
+      (update state :scanned dissoc uri))))
 
 (def server-capabilities
-  {:textDocumentSync 1
+  {:textDocumentSync {:openClose true :change 1 :save {:includeText false}}
    :definitionProvider true
    :referencesProvider true
    :hoverProvider true
@@ -63,7 +80,8 @@
    :foldingRangeProvider true
    :renameProvider true
    :documentLinkProvider {:resolveProvider false}
-   :completionProvider {:triggerCharacters ["@" "/"]}})
+   :completionProvider {:triggerCharacters ["@" "/"]}
+   :codeActionProvider {:codeActionKinds ["quickfix"]}})
 
 (defn process
   "Handle one incoming message against `state` ({:docs {uri {:text :index}}}).
@@ -78,32 +96,40 @@
       "initialize"
       (let [root (or (:rootUri params) (some-> params :workspaceFolders first :uri))
             scanned (try (scan-root root) (catch Exception _ nil))]
-        [(assoc state :scanned (or scanned {}))
+        [(assoc state :scanned (or scanned {})
+                      :settings {:ref-style (get-in params [:initializationOptions :refStyle])})
          [(resp id {:capabilities server-capabilities
                     :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
 
       ("initialized" "exit") [state []]
       "shutdown" [state [(resp id nil)]]
 
-      "textDocument/didOpen"
-      (let [text  (get-in params [:textDocument :text])
+      ("textDocument/didOpen" "textDocument/didChange")
+      (let [text  (if (= method "textDocument/didOpen")
+                    (get-in params [:textDocument :text])
+                    (-> params :contentChanges last :text))
             state (assoc-in state [:docs uri] {:text text :index (a/index uri text)})]
-        [state [(diagnostics-notif state uri)]])
+        [state (all-diagnostics state)])
 
-      "textDocument/didChange"
-      (let [text  (-> params :contentChanges last :text)
-            state (assoc-in state [:docs uri] {:text text :index (a/index uri text)})]
-        [state [(diagnostics-notif state uri)]])
+      "textDocument/didSave"
+      (let [state (rescan state uri)] [state (all-diagnostics state)])
 
       "textDocument/didClose"
-      [(update state :docs dissoc uri) []]
+      (let [state (-> state (update :docs dissoc uri) (rescan uri))]
+        [state (into [(notify "textDocument/publishDiagnostics" {:uri uri :diagnostics []})]
+                     (all-diagnostics state))])
+
+      "workspace/didChangeWatchedFiles"
+      (let [state (reduce rescan state (map :uri (:changes params)))]
+        [state (all-diagnostics state)])
 
       "textDocument/definition"     [state [(resp id (or (a/definition idx ws pos) []))]]
       "textDocument/references"     [state [(resp id (or (a/references idx ws pos) []))]]
       "textDocument/hover"          [state [(resp id (a/hover idx ws pos))]]
       "textDocument/documentSymbol" [state [(resp id (a/document-symbols idx))]]
       "textDocument/foldingRange"   [state [(resp id (a/folding-ranges idx))]]
-      "textDocument/completion"     [state [(resp id (a/completion idx ws pos))]]
+      "textDocument/completion"     [state [(resp id (a/completion idx ws pos (:settings state)))]]
+      "textDocument/codeAction"     [state [(resp id (a/code-actions idx uri (get-in params [:context :diagnostics])))]]
       "textDocument/rename"         [state [(resp id {:changes (a/rename idx ws pos (:newName params))})]]
 
       [state (when id [(resp id nil)])])))

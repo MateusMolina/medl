@@ -20,10 +20,19 @@ medl render a.medl b.medl --to html        ;; many inputs at once
 
 A backend takes a compiled tree (the shape @proposal emits) and returns a string. Because the document is data, a backend is just a fold over the tree; `:eval` blocks are run first through the host pass (see @lsp/evaluation) so replace-mode evals become their value and cell evals gain their `[:result …]` sibling.
 
+**Content contract.** A block's content is its `children` when it has any (`;;` notes aside), else its `:title`, which is a string or an inline vector. Nothing in the tree marks which shape a block took: the trailing-title sugar puts `[:cite {#censi2016}] A. Censi, …` entirely in `:title`, so a backend that reads only `children` renders an empty bibliography with no error. `medl.render/content` implements the rule; backends call it rather than rediscover it.
+
 ## HTML (reference backend)
 {#html}
 
 `medl.render` is the reference backend: it folds the tree into a single self-contained HTML file — numbered sections, `@…` references resolved to in-page anchors, tables, figures, tasks, and MathJax-typeset math. It is deliberately dependency-light and doubles as the proof that a medl tree carries enough structure to render itself. It is **experimental**; see the roadmap for its status.
+
+**Paragraph children.** @proposal/nesting lets a `:p` hold blocks, which HTML forbids inside `<p>`. The backend splits the paragraph around them, and a `:p` directly inside a `:p` is an indented sub-paragraph; a `:p` inside any other block is a plain paragraph:
+
+```clojure
+[:p "x" [:ul [:li "a"]] "y"]   ;; <p>x</p><ul><li>a</li></ul><p class="cont">y</p>
+[:p "a" [:p "b"]]              ;; <p>a</p><div class="p sub"><p>b</p></div>
+```
 
 # Content handlers
 {#handlers}
@@ -82,6 +91,11 @@ The HTML backend's `render-block :default` arm renders an unknown tag as a gener
 {#eq-render}
 
 A math `:code-block` carrying an `:id` emits its id as an anchor, and a stamped `:num` as a MathJax `\tag{…}` — so the number shown beside the equation is exactly what `@that-eq` reads ("Eq. 3.2"), and the link lands on the equation itself.
+
+# Comments
+{#comments-render}
+
+A `;;` note is a `[:comment "…"]` block in the tree (@proposal/comments), so it can be linted and shown, but a backend **drops it by default**: notes are for authors and reviewers, not readers. A draft or review render opts in: `medl render --show-comments` (option `:show-comments true`) renders each note in place, in the HTML backend as `<span class="medl-comment">`.
 
 # Reference display
 {#ref-display}

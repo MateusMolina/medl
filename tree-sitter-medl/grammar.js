@@ -60,13 +60,15 @@ module.exports = grammar({
     h5: ($) => token(prec(6, /#####[ \t]+[^\n]*/)),
     h6: ($) => token(prec(6, /######[ \t]+[^\n]*/)),
 
-    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $.blockquote, $._inline, $._newline),
+    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $.blockquote, $.opener_title, $._inline, $._newline),
 
     _newline: ($) => token(/\r?\n/),
 
-    // `;;` line comment in prose. A single `;` is literal text in prose; inside
-    // an EDN island normal EDN applies (this shallow grammar does not model
-    // islands separately).
+    // `;;` note to end of line — at line start or trailing (@disc010/iss-trailing-comment).
+    // It opens only where a token starts: `a;;b` lexes as one longer `word`,
+    // matching the parser's "line start or after whitespace" rule. A single `;`
+    // is literal text in prose; inside an EDN island normal EDN applies (this
+    // shallow grammar does not model islands separately).
     comment: ($) => token(prec(2, /;;[^\n]*/)),
 
     // ```lang ... ``` — greedy; an external scanner would make this robust
@@ -76,6 +78,18 @@ module.exports = grammar({
     // $$ ... $$ display math; the body spans lines (LaTeX rarely nests a bare
     // `$`), mirroring the fenced_code block. Inline `$…$` is the `math` token.
     math_block: ($) => token(prec(2, seq("$$", /[^$]*/, "$$"))),
+
+    // Trailing-title sugar: an opener `[:tag]` / `[:tag {…}]` followed by text,
+    // which is the block's :title (@disc009/iss-titlesugar), accented like a
+    // heading (@disc010/iss-title-accent). Shallow like `blockquote`: the opener
+    // and title are one token, so refs inside a title are not highlighted
+    // separately here (the TextMate grammar does that). A content-complete form
+    // (`[:b "x"] more`) does not match: `]` must follow the tag or the map. The
+    // title stops before a `;;` note, which lexes as a `comment`.
+    opener_title: ($) =>
+      token(prec(4, seq("[:", /[A-Za-z][^\s\]{]*/,
+                        optional(seq(/[ \t]*\{/, /[^}\n]*/, "}")),
+                        "]", /[ \t]+/, /([^\n;]|;[^;\n])+/))),
 
     // `>`-prefixed blockquote line. Shallow, like the other block tokens: the
     // whole line is one token (the TextMate grammar splits marker vs. inline

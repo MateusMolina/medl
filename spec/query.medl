@@ -34,6 +34,8 @@ The `q/` helpers read the edge graph. They are pure functions of the compiled tr
 - `(q/to doc :id)` → the ids that reach `:id`
 - `(q/edge? doc {:from a :to b})` → whether such an edge exists
 - `(q/id block)` → a block's `:id`
+- `(q/classes block)` → a block's classes: its tag first, then its `:class` keywords
+- `(q/blocks doc (q/has-class :k))` → every block of class `:k`: tag `:k`, or `:k` in `:class` (@proposal/shape-grammar). `[:ref …]` and `[:sec {.ref}]` both match `(q/has-class :ref)`
 
 ```clojure
 ;; requirements verified by no test — the traceability gap, as data

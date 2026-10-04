@@ -48,8 +48,9 @@ The navigation requests — [@definition @references] — share the two indexes;
 | `textDocument/hover`             | cursor on a `:ref` or block              | the resolved label, the target kind, and a snippet          |
 | `textDocument/documentSymbol`    | —                                        | the `:sec` outline plus every `:id`-bearing block           |
 | `workspace/symbol`               | query string                             | ids across all open documents                               |
-| `textDocument/completion`        | inside `@`, `:ref`, or a `:display`     | candidate ids, `:display` hints, and tags                   |
-| `textDocument/publishDiagnostics`| on change                                | unresolved refs, duplicate ids, malformed EDN               |
+| `textDocument/completion`        | inside `@`, `:ref`, or a display selector | ids as their shortest resolving spelling, selectors, tags  |
+| `textDocument/publishDiagnostics`| any workspace change, every open doc     | unresolved/ambiguous refs, duplicate ids, malformed blocks  |
+| `textDocument/codeAction`        | on a diagnostic                          | quick fixes: qualify an ambiguous ref, `@a` → `[@a]`        |
 | `textDocument/rename`            | cursor on an `:id`                       | rewrite the id and every reference to it                    |
 | `textDocument/documentLink`      | —                                        | `:link` hrefs and cross-document references                 |
 {#capability-table}
@@ -64,7 +65,7 @@ The navigation requests — [@definition @references] — share the two indexes;
 3. a **bare doc keyword** (`:proposal`) jumps to the top of that document
 4. a multi-target reference (`[:ref [:definition :references]]`) returns every matching location — LSP permits a `Location[]` result
 
-The workspace is built by scanning the `rootUri` from `initialize` recursively into a `basename → uri` index (open buffers override the scanned copy), so a cross-document reference resolves whether or not the target buffer is open. Two same-named files in different directories do **not** fail: the reference resolves to *all* candidates (the `Location[]` of rule 4) and the ambiguity surfaces as a warning, not an error. An optional dotted qualifier `:dir.file/id` matches a path suffix to disambiguate; resolution order is exact-dotted-match → unique basename → multiple basenames (all + warn).
+The workspace is built by scanning the `rootUri` from `initialize` recursively (open buffers override the scanned copy, and saves, closes and file events keep it current), so a cross-document reference resolves whether or not the target buffer is open. A bare `@id` follows the shortest-path precedence of @proposal/refs (rule 6): this document, then the nearest-folder def, then a document named `id`. A namespaced `:doc/id` matches by basename, and a dotted `:dir.doc/id` by path suffix, which is how two same-named files are told apart. Only a tie is ambiguous: goto returns every candidate (the `Location[]` of rule 4) and diagnostics warn.
 
 # Find references
 {#references}
@@ -91,19 +92,29 @@ The workspace is built by scanning the `rootUri` from `initialize` recursively i
 
 `textDocument/completion` is context-sensitive:
 
-- inside an open `@` or after `[:ref `, complete known ids — same-document ids first, then `doc/id` candidates from the workspace
-- after the `|` in `@id|`, complete `:display` keyword hints
+- inside an open `@` or after `[:ref `, complete known ids — same-document ids first, then ids from the workspace. A workspace id inserts the **shortest spelling that resolves to it**: bare `id` when the precedence of @proposal/refs lands there, else `doc/id`, else a dotted `dir.doc/id`; its path is shown as the item's detail. The client setting `medl.completion.refStyle` (`"shortest"`, the default, or `"qualified"` for always `doc/id`) is passed as `initializationOptions.refStyle`
+- after `@id:`, complete display attributes (`:short`, `:plural`, …); after `@id|`, renderer command words (`pl`) — the selectors of @disc009/iss-refdisplay
 - at a block boundary, complete block tags from the medl vocabulary
 
 # Diagnostics
 {#diagnostics}
 
-`textDocument/publishDiagnostics`, recomputed on every change, surfaces the lint rules from [@proposal/refs|the reference rules]:
+`textDocument/publishDiagnostics` surfaces the lint rules from [@proposal/refs|the reference rules]. Diagnostics are recomputed for **every open document** on any workspace change — an edit, a save, a close, or a `.medl`/`.md` file created, changed or deleted on disk (`workspace/didChangeWatchedFiles`) — since a change in one document can resolve or break a reference in another:
 
-- an unresolved `:ref` is an **error** — never a silent fallback
+- an unresolved `:ref` is an **error** (severity 1) — never a silent fallback
+- an **ambiguous** ref (a tie under @proposal/refs rule 6) is a **warning** (severity 2) naming each candidate — `ambiguous reference @block: @a/block, @b/block` — with a quick fix per candidate (@code-actions)
 - a duplicate `:id` within one file is an **error**
-- a malformed EDN form in prose is an **error**, located at the offending span
+- a malformed EDN form in prose is an **error**, located at the offending span. A `[:…]` block that does not read (a bad literal such as `\pi`, or a form that never balances) is an error on **that block only**: the parser emits `[:error {:message …} "<source>"]` in its place and compiles the rest of the document, so every other LSP feature keeps working
 - a cross-document `:doc/id` whose file is absent from the workspace is a **warning**
+- an `@name` glued to a word (`per-@a`) is prose, not a reference; when `name` is a real target this is a **hint** (severity 4) with a quick fix to `[@a]`. An email such as `user@example.com` names no target and stays quiet
+
+# Code actions
+{#code-actions}
+
+`textDocument/codeAction` returns quick fixes for the diagnostics in the request, each a one-edit `WorkspaceEdit`:
+
+- an ambiguous ref → "Qualify as `@a/block`", one action per candidate; the edit rewrites only the target, so a display (`[@block|the block]`) is kept
+- a mid-word `@a` → "Write `[@a]`"
 
 # Rename
 {#rename}

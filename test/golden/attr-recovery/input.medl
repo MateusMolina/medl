@@ -1,0 +1,7 @@
+[:def {#a :symbol \pi}] A
+
+Still here.
+
+[:def {#b}
+
+After.

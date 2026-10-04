@@ -8,12 +8,23 @@
     { "include": "#math-block" },
     { "include": "#heading" },
     { "include": "#blockquote" },
+    { "include": "#opener-title" },
     { "include": "#inline" }
   ],
   "repository": {
     "comment": {
+      "comment": "a `;;` note at line start or after whitespace runs to end of line (@disc010/iss-trailing-comment); `a;;b` stays text, and code spans / strings that start earlier on the line win",
       "name": "comment.line.double-semicolon.medl",
-      "match": "^\\s*;;.*$"
+      "match": "(?:^\\s*|(?<=\\s));;.*$"
+    },
+    "opener-title": {
+      "comment": "trailing-title sugar: the text after an opener `[:tag]` / `[:tag {…}]` at line start is its :title (@disc009/iss-titlesugar), accented like a heading (@disc010/iss-title-accent); a trailing `;;` note stays a comment",
+      "match": "^(\\s*\\[:[A-Za-z][^\\s\\]{]*(?:\\s*\\{[^}\\n]*\\})?\\])[ \\t]+((?:(?!(?:^|\\s);;).)+?)(\\s;;.*)?$",
+      "captures": {
+        "1": { "patterns": [ { "include": "#inline" } ] },
+        "2": { "name": "entity.name.section.title.medl", "patterns": [ { "include": "#inline" } ] },
+        "3": { "patterns": [ { "include": "#comment" } ] }
+      }
     },
     "blockquote": {
       "comment": "a `>`-prefixed blockquote line; the marker is punctuation, the rest is ordinary inline content",
@@ -54,6 +65,7 @@
     },
     "inline": {
       "patterns": [
+        { "include": "#comment" },
         { "name": "markup.inline.raw.string.medl", "match": "``[^\\n]*?``" },
         { "name": "markup.inline.raw.string.medl", "match": "`[^`\\n]+`" },
         { "name": "markup.math.inline.medl string.other.math.inline.medl", "match": "\\$[^$\\n]+\\$" },
@@ -63,8 +75,8 @@
           "match": "(\\[)(@[^\\]\\n]+)(\\])"
         },
         {
-          "comment": "bare @name reference — the @ shares the name's colour; a :attr / |\"alias\" / |command display selector differs (@disc009/iss-refdisplay)",
-          "match": "(?<![A-Za-z0-9/._-])(@[A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(:[A-Za-z][A-Za-z0-9*+!?_-]*|\\|\"[^\"\\n]*\"|\\|[^\\s\\]]+)?",
+          "comment": "bare @name reference — the @ shares the name's colour; a :attr / |\"alias\" / |command display selector differs (@disc009/iss-refdisplay). An `@` after a markup opener (`_@a_`) starts a ref; after a word char it does not (`snake_@a`, `user@host`), as in the parser. A |command stops at the first non-word char, so a closing `_`/`**` or trailing punctuation is never swallowed",
+          "match": "(?<![A-Za-z0-9/.-])(?<![A-Za-z0-9]_)(@[A-Za-z][A-Za-z0-9/_-]*(?:\\.[A-Za-z0-9/_-]+)*)(:[A-Za-z][A-Za-z0-9*+!?_-]*|\\|\"[^\"\\n]*\"|\\|[A-Za-z][A-Za-z0-9-]*)?",
           "captures": {
             "1": { "name": "markup.link.reference.medl entity.name.reference.medl" },
             "2": { "name": "markup.italic.reference.display.medl" }
@@ -87,11 +99,16 @@
           }
         },
         { "name": "meta.eval.medl", "match": "!\\((?:[^()\\n]|\\([^()\\n]*\\))*\\)" },
-        { "name": "markup.bold.medl", "match": "\\*\\*[^*\\n]+\\*\\*" },
-        { "name": "markup.bold.medl", "match": "(?<![A-Za-z0-9_])__[^_\\n]+__(?![A-Za-z0-9_])" },
-        { "name": "markup.strikethrough.medl", "match": "~~[^~\\n]+~~" },
-        { "name": "markup.italic.medl", "match": "(?<!\\*)\\*(?!\\*)[^*\\n]+\\*(?!\\*)" },
-        { "name": "markup.italic.medl", "match": "(?<![A-Za-z0-9_])_(?!_)[^_\\n]+_(?![A-Za-z0-9_])" },
+        {
+          "comment": "inline markup spans are begin/end regions so refs, code and math inside them keep their own scopes (@disc010/iss-hl-nested); the lookahead only opens a span whose closer is on the same line",
+          "patterns": [
+            { "name": "markup.bold.medl", "begin": "\\*\\*(?=[^*\\n]+\\*\\*)", "end": "\\*\\*|$", "patterns": [ { "include": "#inline" } ] },
+            { "name": "markup.bold.medl", "begin": "(?<![A-Za-z0-9_])__(?=[^_\\n]+__(?![A-Za-z0-9_]))", "end": "__(?![A-Za-z0-9_])|$", "patterns": [ { "include": "#inline" } ] },
+            { "name": "markup.strikethrough.medl", "begin": "~~(?=[^~\\n]+~~)", "end": "~~|$", "patterns": [ { "include": "#inline" } ] },
+            { "name": "markup.italic.medl", "begin": "(?<!\\*)\\*(?!\\*)(?=[^*\\n]+\\*(?!\\*))", "end": "\\*(?!\\*)|$", "patterns": [ { "include": "#inline" } ] },
+            { "name": "markup.italic.medl", "begin": "(?<![A-Za-z0-9_])_(?!_)(?=[^_\\n]+_(?![A-Za-z0-9_]))", "end": "_(?![A-Za-z0-9_])|$", "patterns": [ { "include": "#inline" } ] }
+          ]
+        },
         { "include": "#edn" }
       ]
     },

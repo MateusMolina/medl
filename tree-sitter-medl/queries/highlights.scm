@@ -12,6 +12,7 @@
 (code)           @markup.raw.inline
 (fenced_code)    @markup.raw.block
 (blockquote)     @markup.quote
+(opener_title)   @markup.heading
 (math)           @markup.math
 (math_block)     @markup.math
 (reference)      @markup.link

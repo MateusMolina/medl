@@ -1,0 +1,7 @@
+;; @disc010/iss-attr-inline — bare `$…$` in medn reads as math; it is the only prose sugar there
+[{:name "symbol"        :input "[:def {#a :symbol $S$}] A"      :expect [:def {:id :a :symbol [:code {:lang :math} "S"] :title "A"}]}
+ {:name "backslash"     :input "[:def {#a :symbol $\\pi$}] A"   :expect [:def {:id :a :symbol [:code {:lang :math} "\\pi"] :title "A"}]}  ;; was a document-wide crash
+ {:name "quoted-literal" :input "[:def {#a :symbol \"$\\\\pi$\"}] A" :expect [:def {:id :a :symbol "$\\pi$" :title "A"}]}            ;; a string stays literal
+ {:name "in-vector"     :input "[:def {#a :pair [$x$ $y$]}] A"  :expect [:def {:id :a :pair [[:code {:lang :math} "x"] [:code {:lang :math} "y"]] :title "A"}]}
+ {:name "bold-stays"    :input "[:def {#a :title \"The **b** term\"}]" :expect [:def {:id :a :title "The **b** term"}]}             ;; no other prose sugar in medn
+ {:name "midword-dollar" :input "[:eval (str a$b)]"             :expect [:eval (str a$b)]}]

@@ -94,6 +94,10 @@
 ;; matched first and blanked out so their inner `@`-targets aren't double-counted
 ;; by the bare scan.
 (def ^:private group-ref-re #"\[\s*(@[^\]\n]*)\]")
+;; An `@name` glued to a preceding name char — `per-@a`, `pre@a` — is prose, not
+;; a ref (@disc010/iss-ref-midword); `[@a]` is the spelling that works mid-word.
+(def ^:private midword-ref-re #"(?<=[A-Za-z0-9-])@([A-Za-z][A-Za-z0-9_-]*)")
+
 (def ^:private bare-ref-re  #"(?<![A-Za-z0-9/._-])@([A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*(?::[A-Za-z][A-Za-z0-9*+!?_-]*|\|\"[^\"\n]*\"|\|[^\s\]]+)?)")
 ;; An id definition: explicit `:id :x`, or the `{#x}` shorthand.
 (def ^:private id-re        #":id\s+(:[A-Za-z][\w.*+!?/-]*)")
@@ -179,12 +183,23 @@
          :severity 2 :source "medl"
          :message "malformed attribute map — not read as EDN (a map key takes a single value; wrap mixed content like a string + a @ref in a vector)"}))))
 
+(defn- bad-block
+  "A `[:…]` line the parser could not read: an error on that block only — the
+  parser keeps compiling the rest of the document (@disc010/iss-attr-recovery)."
+  [l i message]
+  (let [start (- (count l) (count (str/triml l)))]
+    {:range {:start {:line i :character start} :end {:line i :character (count l)}}
+     :severity 1 :source "medl"
+     :message (str "malformed block — not read as EDN: " message)}))
+
 (defn- scan [src]
   (let [lines (vec (str/split-lines src))
         n     (count lines)]
     (loop [i 0, refs [], defs [], headings [], bad []]
       (if (>= i n)
-        {:lines lines :refs refs :defs defs :headings headings :bad-attrs bad}
+        {:lines lines :refs refs :defs defs :headings headings
+         :bad-attrs (vec (remove :midword bad))
+         :midword   (vec (keep :midword bad))}
         (let [l  (nth lines i)
               tl (str/triml l)]
           (cond
@@ -214,7 +229,11 @@
                      (if hm
                        (conj headings {:level (count (nth hm 1)) :title (str/trim (nth hm 2)) :line i})
                        headings)
-                     (if-let [b (bad-attr-map l i)] (conj bad b) bad)))))))))
+                     (cond-> (into bad (for [mt (find-all midword-ref-re ml)]
+                                         {:midword {:target (keyword (:g1 mt))
+                                                    :range  (rng (:start mt) (:end mt))}}))
+                       (bad-attr-map l i) (conj (bad-attr-map l i))
+                       (p/block-error-at lines i) (conj (bad-block l i (p/block-error-at lines i))))))))))))
 
 (defn- tree-defs
   "Map id -> {:tag .. :label ..} drawn from the compiled tree."
@@ -239,12 +258,12 @@
 (defn index
   "Compile a full analysis index for one document."
   [uri src]
-  (let [{:keys [lines refs defs headings bad-attrs]} (scan src)
+  (let [{:keys [lines refs defs headings bad-attrs midword]} (scan src)
         tree  (try (p/parse src) (catch Exception _ nil))
         tinfo (if tree (tree-defs tree) {})
         title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
-     :lines lines :refs refs :headings headings :defs defs :bad-attrs bad-attrs
+     :lines lines :refs refs :headings headings :defs defs :bad-attrs bad-attrs :midword midword
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
      :tree-info tinfo :doc-title title
      :frontmatter-title (:title (p/frontmatter src))}))
@@ -491,7 +510,29 @@
    "table" "thead" "tbody" "tr" "th" "td" "caption" "quote" "cite"
    "figure" "code-block" "sec"])
 
-(defn completion [idx workspace pos]
+(defn- shortest-ref
+  "The shortest spelling of a ref to `id` defined in workspace doc `d` that
+  resolves, from `idx`, to that very def (@disc010/iss-completion-path): bare
+  `id` when the shortest-path precedence lands there, else `doc/id`, else a
+  dotted path suffix `dir.doc/id`, longer until unique."
+  [idx workspace d id]
+  (let [segs  (:segs (:index d))
+        uri   (:uri (:index d))
+        hits? (fn [kw] (let [r (resolve-target idx workspace kw)]
+                         (and (= :ok (:status r)) (some #(= uri (:uri %)) (:locations r)))))
+        cands (cons (keyword (name id))
+                    (for [k (range 1 (inc (count segs)))]
+                      (keyword (str/join "." (take-last k segs)) (name id))))]
+    (or (first (filter hits? cands)) (second cands))))
+
+(defn- ref-text [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
+
+(defn completion
+  "Completion items at `pos`. `opts` `{:ref-style \"shortest\"|\"qualified\"}`:
+  an `@` candidate from another doc inserts the shortest spelling that resolves
+  to it (default), or always `doc/id`."
+  ([idx workspace pos] (completion idx workspace pos {}))
+  ([idx workspace pos opts]
   (let [line   (nth (:lines idx) (:line pos) "")
         before (subs line 0 (min (count line) (:character pos)))]
     (cond
@@ -511,18 +552,40 @@
              (map (fn [id] {:label (name id) :kind 18 :detail "id (this document)"})
                   (keys (:def-ranges idx)))
              (distinct
-               (for [{:keys [index]} (all-docs workspace)
-                     :when (not= (:basename index) (:basename idx))
-                     id (keys (:def-ranges index))]
-                 {:label (str (:basename index) "/" (name id)) :kind 18 :detail "id (other document)"}))))
+               (for [{:keys [index] :as d} (all-docs workspace)
+                     :when (not= (:uri index) (:uri idx))
+                     id (keys (:def-ranges index))
+                     :let [text (if (= "qualified" (:ref-style opts))
+                                  (str (:basename index) "/" (name id))
+                                  (ref-text (shortest-ref idx workspace d id)))]]
+                 {:label text :insertText text :kind 18
+                  :detail (str/join "/" (take-last 3 (:segs index)))}))))
 
       :else
-      (mapv (fn [t] {:label t :kind 14 :detail "block tag"}) tags))))
+      (mapv (fn [t] {:label t :kind 14 :detail "block tag"}) tags)))))
 
 ;; Reader tags a `{#name}` id could be confused with. A tagged literal as the
 ;; first key of a map is a non-pattern (tags live in value position), so the
 ;; `{#name}` shorthand always wins — but warn so the clash is never silent.
 (def ^:private reader-tags #{"inst" "uuid" "md"})
+
+(defn- ambiguous-spellings
+  "For an ambiguous `target`, the qualified spelling of each candidate that would
+  resolve to it alone (@disc010/iss-ambiguity): `doc/id` (dotted when basenames
+  collide) for a tied def, a dotted doc path for a tied doc name."
+  [idx workspace target locations]
+  (let [uris  (distinct (map :uri locations))
+        docs  (keep (fn [u] (first (filter #(= u (:uri (:index %))) (all-docs workspace)))) uris)
+        id    (keyword (name target))]
+    (vec (for [d docs]
+           (if (seq (get (:def-ranges (:index d)) id))
+             (ref-text (shortest-ref idx workspace d id))
+             (let [segs (:segs (:index d))]
+               (or (first (for [k (range 2 (inc (count segs)))
+                                :let [ns* (str/join "." (take-last k segs))]
+                                :when (= 1 (count (candidate-docs workspace ns*)))]
+                            ns*))
+                   (str/join "." segs))))))))
 
 (defn diagnostics [idx workspace]
   (let [dups (->> (:def-ranges idx)
@@ -536,14 +599,26 @@
                      :message (str "`{#" (name (:id d)) "}` id shorthand shadows the reader tag #"
                                    (name (:id d)) " — use `{:id :" (name (:id d)) "}` if a tagged literal was meant")})
         unresolved (for [r (:refs idx), t (:targets r)
-                         :let [{:keys [status candidates]} (resolve-target idx workspace t)]
+                         :let [{:keys [status locations]} (resolve-target idx workspace t)
+                               spell (when (= :ambiguous status)
+                                       (ambiguous-spellings idx workspace t locations))]
                          :when (not= :ok status)]
-                     {:range (:range r) :source "medl"
-                      :severity (if (= :error status) 1 2)   ; missing-doc/ambiguous are warnings
-                      :message (case status
-                                 :missing-doc (str "referenced document not in workspace: " t)
-                                 :ambiguous   (str "ambiguous reference: " t " (" candidates " candidates)")
-                                 (str "unresolved reference: " t))})
+                     (cond-> {:range (:range r) :source "medl"
+                              :severity (if (= :error status) 1 2)   ; missing-doc/ambiguous are warnings
+                              :message (case status
+                                         :missing-doc (str "referenced document not in workspace: " t)
+                                         :ambiguous   (str "ambiguous reference @" (ref-text t) ": "
+                                                           (str/join ", " (map #(str "@" %) spell)))
+                                         (str "unresolved reference: " t))}
+                       spell (assoc :data {:target (ref-text t) :candidates spell})))
+        ;; `per-@a` — an `@` glued to a word is prose; hint only when the name is
+        ;; a real target, so `user@example.com` stays quiet
+        midword (for [{:keys [target range]} (:midword idx)
+                      :when (= :ok (:status (resolve-target idx workspace target)))]
+                  {:range range :severity 4 :source "medl"
+                   :message (str "not a reference: an `@` after a word char is prose — write `[@"
+                                 (name target) "]`")
+                   :data {:replace (str "[@" (name target) "]")}})
         ;; @disc009/iss-firstheader. A leading `#` is now sugar for the document
         ;; title (promoted when the frontmatter sets none). Two lints:
         ;;   (b) a lone leading `#` *and* a frontmatter `:title` — redundant when
@@ -575,7 +650,26 @@
                         {:range (:range d) :severity 2 :source "medl"
                          :message (str "`{#" (name (:id d)) "}` on the document-title heading is ignored — "
                                        ":doc takes its identity from the filename, not an :id")})))]
-    (vec (concat dups tag-clash (:bad-attrs idx) unresolved firsthead))))
+    (vec (concat dups tag-clash (:bad-attrs idx) unresolved midword firsthead))))
+
+(defn code-actions
+  "Quick fixes for the diagnostics in a `textDocument/codeAction` request
+  (@disc010/iss-ambiguity, @disc010/iss-ref-midword): qualify an ambiguous ref
+  as each candidate, or bracket a mid-word `@name`."
+  [idx uri diags]
+  (vec
+    (for [d diags
+          :let [{:keys [target candidates replace]} (:data d)
+                {:keys [start end]} (:range d)
+                line  (nth (:lines idx) (:line start) "")
+                text  (subs line (min (count line) (:character start)) (min (count line) (:character end)))]
+          fix   (cond
+                  replace    [[(str "Write " replace) replace]]
+                  candidates (for [c candidates]
+                               [(str "Qualify as @" c)
+                                (str/replace-first text (str "@" target) (str "@" c))]))]
+      {:title (first fix) :kind "quickfix" :diagnostics [d]
+       :edit {:changes {uri [{:range (:range d) :newText (second fix)}]}}})))
 
 (defn- target->name [t] (if (namespace t) (str (namespace t) "/" (name t)) (name t)))
 

@@ -4,7 +4,8 @@
 (ns medl.render-test
   (:require [clojure.test :refer [deftest is testing]]
             [medl.parser :as p]
-            [medl.render :as r]))
+            [medl.render :as r]
+            [clojure.string :as str]))
 
 (deftest built-in-blocks
   (let [html (r/render (p/parse "{:title \"D\"}\n\n# Sec\n{#s}\n\nHi **bold** and @s.\n"))]
@@ -130,3 +131,18 @@
       (is (re-find #"<table" html) "a table was generated and rendered")
       (is (re-find #"<td>a</td>" html))
       (is (re-find #"<td>b</td>" html)))))
+
+(deftest comments-hidden-by-default
+  ;; @disc010/iss-trailing-comment — `;;` notes are in the tree, not the page
+  (let [tree [:doc {} [:p "Body." [:comment "why"]]]]
+    (is (not (str/includes? (r/render tree) "why")))
+    (is (str/includes? (r/render tree {:show-comments true}) "<span class=\"medl-comment\">why</span>"))))
+
+(deftest content-contract-and-paragraph-children
+  ;; @disc010/iss-title-contract and @render/html paragraph children
+  (is (str/includes? (r/render (p/parse "[:cite {#c}] A. Censi, 2016.")) "<cite id=\"c\">A. Censi, 2016.</cite>")
+      "a title-only block renders its :title")
+  (is (str/includes? (r/render [:doc {} [:p "x" [:ul [:li "a"]] "y"]])
+                     "<p>x</p><ul><li>a</li></ul><p class=\"cont\">y</p>"))
+  (is (str/includes? (r/render [:doc {} [:p "a" [:p "b"]]])
+                     "<p>a</p><div class=\"p sub\"><p>b</p></div>")))

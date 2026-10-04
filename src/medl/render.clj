@@ -33,6 +33,21 @@
 (defn- attrs-of [x] (when (map? (second x)) (second x)))
 (defn- kids-of  [x] (if (map? (second x)) (drop 2 x) (rest x)))
 
+(defn- comment? [x] (and (vector? x) (= :comment (first x))))
+
+(defn content
+  "A block's content, the contract every backend needs (@render/backends): its
+  children when it has any (notes aside), else its `:title` — a string or an
+  inline vector, as the trailing-title sugar leaves it — followed by any notes.
+  `[:cite {#x}] A. Censi, …` keeps its text in `:title`; a backend that reads
+  only children would render it blank (@disc010/iss-title-contract)."
+  [node]
+  (let [kids (kids-of node)]
+    (if (some (complement comment?) kids)
+      kids
+      (let [t (:title (attrs-of node))]
+        (concat (cond (nil? t) nil (string? t) [t] :else t) kids)))))
+
 (defn- id-attr [attrs]
   (if-let [id (:id attrs)] (str " id=\"" (name id) "\"") ""))
 
@@ -281,23 +296,54 @@
          (when (:num attrs) (str "<span class=\"secnum\">" (esc (:num attrs)) "</span> "))
          (esc (:title attrs)) "</h" h ">"
          (emit-seq ctx (inc level) kids) "</section>")))
-(defblock :p  [ctx level] (str "<p" id ">" (emit-seq ctx level kids) "</p>"))
-(defblock :b  [ctx level] (str "<strong" id ">" (emit-seq ctx level kids) "</strong>"))
-(defblock :i  [ctx level] (str "<em" id ">" (emit-seq ctx level kids) "</em>"))
-(defblock :s  [ctx level] (str "<s" id ">" (emit-seq ctx level kids) "</s>"))
+;; Inline nodes stay inside a paragraph's <p>; anything else is a block child,
+;; which HTML forbids inside <p> (@disc010/nesting-rule allows it in the tree).
+(def ^:private inline-tags #{:b :i :s :code :link :ref :eval :comment})
+
+(defn- inline-node? [x] (or (string? x) (not (vector? x)) (inline-tags (first x))))
+
+(defblock :p [ctx level]
+  ;; a paragraph with block children splits around them (@render/html):
+  ;; [:p "x" [:ul …] "y"] → <p>x</p><ul>…</ul><p class="cont">y</p>; a :p child
+  ;; is a sub-paragraph, indented
+  (let [runs (partition-by inline-node? (content node))]
+    (apply str
+           (map-indexed
+             (fn [k run]
+               (if (inline-node? (first run))
+                 (str "<p" (if (zero? k) id " class=\"cont\"") ">" (emit-seq ctx level run) "</p>")
+                 (apply str (for [b run]
+                              (if (= :p (first b))
+                                (str "<div class=\"p sub\">" (emit ctx level b) "</div>")
+                                (emit ctx level b))))))
+             runs))))
+(defblock :b  [ctx level] (str "<strong" id ">" (emit-seq ctx level (content node)) "</strong>"))
+(defblock :i  [ctx level] (str "<em" id ">" (emit-seq ctx level (content node)) "</em>"))
+(defblock :s  [ctx level] (str "<s" id ">" (emit-seq ctx level (content node)) "</s>"))
 (defblock :ul [ctx level] (str "<ul" id ">" (emit-seq ctx level kids) "</ul>"))
 (defblock :ol [ctx level] (str "<ol" id ">" (emit-seq ctx level kids) "</ol>"))
-(defblock :li [ctx level] (str "<li" id ">" (emit-seq ctx level kids) "</li>"))
+(defblock :li [ctx level] (str "<li" id ">" (emit-seq ctx level (content node)) "</li>"))
 (defblock :task [ctx level]
   (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
        (when (= :closed (:status attrs)) " checked") "> "
        (emit-seq ctx level kids) "</li>"))
 (defblock :quote [ctx level] (str "<blockquote" id ">" (emit-quote ctx level kids) "</blockquote>"))
-(defblock :cite  [ctx level] (str "<cite" id ">" (emit-seq ctx level kids) "</cite>"))
+(defblock :cite  [ctx level] (str "<cite" id ">" (emit-seq ctx level (content node)) "</cite>"))
 (defblock :link  [ctx level]
   (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
        (emit-seq ctx level kids) "</a>"))
 (defblock :ref [ctx _] (emit-ref ctx attrs (last node)))
+;; a block the parser could not read (@disc010/iss-attr-recovery): shown as its
+;; source, flagged, so the rest of the page still renders
+;; a `;;` note (@disc010/iss-trailing-comment): dropped by default; a draft or
+;; review render passes `:show-comments` to see them in place
+(defblock :comment [ctx _]
+  (if (:show-comments ctx)
+    (str "<span class=\"medl-comment\">" (esc (apply str kids)) "</span>")
+    ""))
+(defblock :error [_ _]
+  (str "<pre class=\"medl-error\" title=\"" (esc (:message attrs)) "\">"
+       (esc (apply str kids)) "</pre>"))
 ;; a paragraph-style definition (@proposal/def-block): the `:title` term as a
 ;; <dfn>, then the definition body. An id-bearing block like any other, so a
 ;; `@…` links to it and reads its label by the ref-display rules.
@@ -386,6 +432,10 @@ a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(13,122,1
 a:hover{border-bottom-color:var(--accent)}
 a.ref{border-bottom-style:dotted}
 .ref.unresolved{color:#b23b3b;border-bottom:1px dashed #b23b3b;cursor:help}
+.p.sub{margin-left:1.5em}
+.medl-comment{color:#6a737d;font-style:italic;background:#f6f8fa;padding:0 .3em}
+.medl-comment::before{content:\";; \"}
+.medl-error{color:#b23b3b;border-left:3px solid #b23b3b;padding-left:.5em;white-space:pre-wrap;cursor:help}
 .def{margin:0 0 1.05em}.def dfn{font-style:normal;font-weight:700}
 .def dfn::after{content:' — '}
 strong{font-weight:700}em{font-style:italic}s{color:var(--dim)}
@@ -478,7 +528,8 @@ h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:
          title  (or (:title (attrs-of tree)) "medl document")
          ctx    {:labels labels :resolve-ref (anchor-resolver labels)
                  :env-labels (t/env-labels modes)
-                 :footnote-tags (t/footnote-tags modes) :seen (atom #{})}
+                 :footnote-tags (t/footnote-tags modes) :seen (atom #{})
+                 :show-comments (:show-comments opts)}
          body   (str "<h1>" (esc title) "</h1>"
                      (render-children ctx 2 tree))]
      (page title body))))

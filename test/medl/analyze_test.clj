@@ -230,3 +230,43 @@
                 "r"     [{:uri "file:///r.medl" :index rd}]}
           locs (a/definition rd ws* {:line 2 :character 6})]
       (is (= ["file:///y/index.medl"] (map :uri locs))))))
+
+(deftest completion-inserts-shortest-path
+  ;; @disc010/iss-completion-path — insert what resolves, qualify only when needed
+  (let [mk   (fn [uri src] {:uri uri :index (a/index uri src)})
+        near (mk "file:///w/a/x.medl" "[:def {#ablock}] Near")
+        far  (mk "file:///w/other/adoc.medl" "[:def {#ablock}] Far\n\n[:def {#only}] Only")
+        me   (a/index "file:///w/a/notes.medl" "See @")
+        ws   (reduce (fn [m d] (update m (:basename (:index d)) (fnil conj []) d))
+                     {} [near far {:uri (:uri me) :index me}])
+        items (fn [opts] (set (map (juxt :insertText :detail)
+                                   (a/completion me ws {:line 0 :character 5} opts))))]
+    (is (contains? (items {}) ["ablock" "w/a/x"]) "the nearest #ablock is reachable bare")
+    (is (contains? (items {}) ["adoc/ablock" "w/other/adoc"]) "the shadowed one needs its doc")
+    (is (contains? (items {}) ["only" "w/other/adoc"]) "a unique id is bare even from afar")
+    (is (contains? (items {:ref-style "qualified"}) ["adoc/only" "w/other/adoc"]))))
+
+(deftest ambiguity-lists-candidates-and-quick-fixes
+  ;; @disc010/iss-ambiguity (D6): a true tie warns, names each candidate, and offers to qualify
+  (let [mk (fn [uri src] {:uri uri :index (a/index uri src)})
+        ga (mk "file:///w/a.medl" "[:def {#block}] A")
+        gb (mk "file:///w/b.medl" "[:def {#block}] B")
+        me (a/index "file:///w/sub/c.medl" "See [@block|the block].")
+        ws (reduce (fn [m d] (update m (:basename (:index d)) (fnil conj []) d))
+                   {} [ga gb {:uri (:uri me) :index me}])
+        d  (first (filter #(re-find #"ambiguous" (:message %)) (a/diagnostics me ws)))]
+    (is (= "ambiguous reference @block: @a/block, @b/block" (:message d)))
+    (is (= 2 (:severity d)))
+    (is (= #{"See [@a/block|the block]." "See [@b/block|the block]."}
+           (set (for [act (a/code-actions me (:uri me) [d])
+                      :let [{:keys [newText range]} (first (get-in act [:edit :changes (:uri me)]))]]
+                  (str "See " newText "."))))
+        "the fix keeps the display alias")))
+
+(deftest midword-at-is-a-hint-with-fix
+  ;; @disc010/iss-ref-midword — hint only when the name is a real target
+  (let [me (a/index "file:///m.medl" "[:def {#a}] A\n\nper-@a and user@example.com and `x@a`.")
+        ws {"m" [{:uri "file:///m.medl" :index me}]}
+        hs (filter #(= 4 (:severity %)) (a/diagnostics me ws))]
+    (is (= 1 (count hs)) "per-@a only — the email and the code span stay quiet")
+    (is (= "[@a]" (-> (a/code-actions me "file:///m.medl" hs) first :edit :changes (get "file:///m.medl") first :newText)))))

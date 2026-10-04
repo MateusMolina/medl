@@ -1,0 +1,3 @@
+;; @disc010/iss-attr-recovery — each malformed block is an error on its own line
+[{:name "bad-char-literal" :input "[:def {#a :symbol \\pi}] A\n\nok" :diagnostics ["malformed block"]}
+ {:name "unbalanced"       :input "[:def {#b}\n\nok"               :diagnostics ["unbalanced EDN block"]}]

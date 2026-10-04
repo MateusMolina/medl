@@ -1,0 +1,7 @@
+;; @disc010/nesting-rule — an indented outline (the disc template's Process section).
+;; A paragraph's own children close it, so `Command implement:` is a sibling of
+;; `Command contribute:`, not its continuation (the reason D3a was reverted).
+[:doc {}
+ [:p "Agents:"
+  [:p "Command " [:code "contribute"] ":" [:p "Feel free to comment."]]
+  [:p "Command " [:code "implement"] ":" [:ol [:li "assess"] [:li "implement"]]]]]

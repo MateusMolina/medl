@@ -11,7 +11,8 @@
   them — the pluggable-renderer split from the disc003 discussion (issue 1).
 
   Usage:
-    medl render <in.medl…> [--to html] [-o out]   compile + render each input
+    medl render <in.medl…> [--to html] [-o out] [--show-comments]
+                                                   compile + render each input
     medl parse  <in.medl>                          print the EDN tree
 
   Under babashka this is `bb medl <subcommand> …`."
@@ -36,8 +37,9 @@
   (str/replace in #"\.[^.]+$" (str "." fmt)))
 
 (defn- parse-render-args
-  "Split `render` args into {:inputs [..] :to fmt :out o}. Flags: --to/-t
-  <format> (default html), -o/--out <file> (only with a single input)."
+  "Split `render` args into {:inputs [..] :to fmt :out o :show-comments b}.
+  Flags: --to/-t <format> (default html), -o/--out <file> (only with a single
+  input), --show-comments (render `;;` notes, which are dropped by default)."
   [args]
   (loop [args args, acc {:inputs [] :to "html" :out nil}]
     (if (empty? args)
@@ -46,15 +48,16 @@
         (case a
           ("--to" "-t")  (recur (rest more) (assoc acc :to (first more)))
           ("-o" "--out") (recur (rest more) (assoc acc :out (first more)))
+          "--show-comments" (recur more (assoc acc :show-comments true))
           (recur more (update acc :inputs conj a)))))))
 
 (defn render-cmd [& args]
-  (let [{:keys [inputs to out]} (parse-render-args args)
+  (let [{:keys [inputs to out show-comments]} (parse-render-args args)
         backend (get renderers to)]
     (cond
       (empty? inputs)
       (do (binding [*out* *err*]
-            (println "usage: medl render <in.medl…> [--to html] [-o out]"))
+            (println "usage: medl render <in.medl…> [--to html] [-o out] [--show-comments]"))
           2)
 
       (nil? backend)
@@ -71,7 +74,7 @@
       :else
       (do (doseq [in inputs]
             (let [dest (or out (default-out in to))]
-              (spit dest (backend (compile-input in) {}))
+              (spit dest (backend (compile-input in) (cond-> {} show-comments (assoc :show-comments true))))
               (println "wrote" dest)))
           0))))
 

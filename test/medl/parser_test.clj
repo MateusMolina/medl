@@ -132,7 +132,7 @@
   (testing "`{#id}` is shorthand for an `{:id …}` attribute map"
     (is (= [:doc {} [:sec {:id :methods :title "Methods"} [:p "x"]]]
            (p/parse "## Methods\n{#methods}\n\nx")))
-    (is (= [:doc {} [:sec {:id :m :class :lead :title "M"} [:p "y"]]]
+    (is (= [:doc {} [:sec {:id :m :class [:lead] :title "M"} [:p "y"]]]
            (p/parse "## M\n{#m :class :lead}\n\ny"))
         "keys after the id ride along in the same map"))
   (testing "the `#{…}` set and reader discard `#_` are not id shorthand"
@@ -176,15 +176,66 @@
            (p/parse "```\n(foo)\n```")))))
 
 (deftest semicolon-comments
-  (testing "`;;` at line start is a medl comment, dropped from the tree"
-    (is (= [:doc {} [:p "before"] [:p "after"]]
+  (testing "a `;;` line inside a paragraph is a :comment where it occurs (D2, D11)"
+    (is (= [:doc {} [:p "before" [:comment "this is a comment"] " after"]]
            (p/parse "before\n;; this is a comment\nafter"))))
   (testing "a single `;` in prose is literal text, not a comment"
     (is (= [:doc {} [:p "see here; then there"]]
            (p/parse "see here; then there"))))
   (testing "a comment line between paragraphs does not merge them"
-    (is (= [:doc {} [:p "one"] [:p "two"]]
-           (p/parse "one\n\n;; note\n\ntwo")))))
+    (is (= [:doc {} [:p "one"] [:comment "note"] [:p "two"]]
+           (p/parse "one\n\n;; note\n\ntwo"))))
+  (testing "a trailing `;;` closes the line (@disc010/iss-trailing-comment, D1)"
+    (is (= [:doc {} [:p "Consider " [:ref :a] ":" [:comment "complete."]]]
+           (p/parse "Consider @a: ;; complete.")))
+    (is (= [:doc {} [:p "line one" [:comment "note"] " line two."]]
+           (p/parse "line one ;; note\nline two."))))
+  (testing "on an opener line the note is the block's first child"
+    (is (= [:doc {} [:def {:id :a :title "A"} [:comment "why"]]]
+           (p/parse "[:def {#a}] A ;; why"))))
+  (testing "`;;` inside code, math, a string, or glued to a word is not a comment"
+    (is (= [:doc {} [:p "a;;b " [:code "x ;; y"] " " [:code {:lang :math} "p ;; q"]]]
+           (p/parse "a;;b `x ;; y` $p ;; q$")))
+    (is (= [:doc {} [:p "s ;; t"]] (p/parse "[:p \"s ;; t\"]"))))
+  (testing "a `;;` line between items attaches to the item above; the list stays one"
+    (is (= [:doc {} [:ol [:li "a" [:comment "n"]] [:li "b"]]]
+           (p/parse "1. a\n;; n\n2. b")))))
+
+(deftest class-normalization
+  ;; @disc010/iss-classes (D5): `:class` is always a vector; the tag is not written in
+  (is (= [:sec {:id :a :class [:ref]}] (nth (p/parse "[:sec {#a :class :ref}]") 2)))
+  (is (= [:sec {:id :a :class [:ref]}] (nth (p/parse "[:sec {#a :class #{:ref}}]") 2)))
+  (is (= [:sec {:id :a :class [:ref]}] (nth (p/parse "[:sec {#a .ref}]") 2)))
+  (is (= [:sec {:id :a :class [:ref :sec]}] (nth (p/parse "[:sec {#a :class [:ref :sec]}]") 2))))
+
+(deftest nesting-rule
+  ;; @disc010/nesting-rule — the case catalogue
+  (let [body #(vec (drop 2 (p/parse %)))]
+    (testing "C2 deeper prose is a child :p"
+      (is (= [[:p "a" [:p "b"]]] (body "a\n    b"))))
+    (testing "C3 / C11 / C15 a paragraph's own children close it: prose after them is a new :p"
+      (is (= [[:p "a" [:p "b"]] [:p "c"]] (body "a\n    b\nc")))
+      (is (= [[:p "text" [:fig {:title "Cap"}]] [:p "more"]] (body "text\n    [:fig] Cap\nmore")))
+      (is (= [[:p "Intro:" [:ul [:li "a"] [:li "b"]]] [:p "after"]] (body "Intro:\n    - a\n    - b\nafter"))))
+    (testing "an indented outline keeps its siblings apart (the disc template's Process section)"
+      (is (= [[:p "Agents:"
+               [:p "Command a:" [:p "Do this."]]
+               [:p "Command b:" [:ol [:li "one"] [:li "two"]]]]]
+             (body "Agents:\n    Command a:\n        Do this.\n    Command b:\n        1. one\n        2. two"))))
+    (testing "C4 / C5 / C12 blocks at the same indent are siblings; block and prose never merge"
+      (is (= [[:p "Intro:"] [:ul [:li "a"] [:li "b"]]] (body "Intro:\n- a\n- b")))
+      (is (= [[:ul [:li "a"] [:li "b"]] [:p "after"]] (body "- a\n- b\nafter")))
+      (is (= [[:p "text"] [:fig {:title "Cap"}] [:p "more"]] (body "text\n[:fig] Cap\nmore"))))
+    (testing "C6 a deeper line under an item is its child and does not end the list"
+      (is (= [[:ol [:li "one" [:p "more"]] [:li "two"]]] (body "1. one\n    more\n2. two"))))
+    (testing "C7 a blank line ends a list; the next keeps its literal number (D4, D9)"
+      (is (= [[:ol [:li "a"]] [:ol {:start 2} [:li "b"]]] (body "1. a\n\n2. b")))
+      (is (= [[:ol {:start 3} [:li "three"] [:li "four"]]] (body "3. three\n4. four"))))
+    (testing "C8 / C10 openers at the same indent are siblings"
+      (is (= [[:cite {:id :x :title "X"}] [:cite {:id :y :title "Y"}]] (body "[:cite {#x}] X\n[:cite {#y}] Y")))
+      (is (= [[:def {:id :a :title "A"} [:p "body"]] [:p "after"]] (body "[:def {#a}] A\n    body\nafter"))))
+    (testing "an explicit [:p] is a block: it never merges with prose"
+      (is (= [[:p {:title "Hello"}] [:p "world"]] (body "[:p] Hello\nworld"))))))
 
 (deftest display-math-blocks
   (testing "single-line $$ … $$ is a math code-block"

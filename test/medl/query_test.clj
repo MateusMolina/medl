@@ -73,3 +73,10 @@
                             "[:req {#b :mandatory true}]\n\n"
                             "[:satisfy {:from @tb :to @b}]\n"))]
         (is (= [:a] (unverified t)))))))
+
+(deftest has-class-counts-the-tag
+  ;; @disc010/iss-classes — the tag is a class without being in :class
+  (let [t (p/parse "[:sec {#a .ref}]\n\n[:sec {#b}]\n\n@a")]
+    (is (= [:a] (keep q/id (q/blocks t (q/has-class :ref)))))
+    (is (= 1 (count (filter #(= :ref (q/tag %)) (q/blocks t (q/has-class :ref))))) "the inline [:ref :a] too")
+    (is (= [:sec :ref] (q/classes (q/by-id t :a))))))

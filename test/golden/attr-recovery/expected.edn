@@ -1,0 +1,7 @@
+;; @disc010/iss-attr-recovery — a malformed block degrades to an :error node
+;; carrying the reader message and its source; the rest of the document compiles
+[:doc {}
+ [:error {:message "Unsupported character: \\pi"} "[:def {#a :symbol \\pi}] A"]
+ [:p "Still here."]
+ [:error {:message "unbalanced EDN block"} "[:def {#b}"]
+ [:p "After."]]
