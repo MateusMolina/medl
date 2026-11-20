@@ -3,19 +3,17 @@
 Thanks for your interest in medl. This is a small, spec-driven project; the
 workflow is deliberately lightweight.
 
-## The discussion-first workflow
+## The specification workflow
 
-medl is designed in the open, in medl. Design decisions live in
-[`spec/disc/`](spec/disc/) — each `discNNN.medl` is a discussion log of issues,
-comments, and the tasks they produce. The process at the top of each file is:
+medl is specified in medl: the requirements in `spec/*.medl` are the contract,
+and [`spec/workflow.medl`](spec/workflow.medl) says how they, the conformance
+corpus and the implementation stay in step. A person approves a requirement by
+committing it (`spec(…)`); a `deflate(…)` then brings tests and code into line,
+and a `fix(…)` names the requirement it restores. Open questions, decisions and
+escalations are GitHub issues.
 
-- Raise issues and answer existing ones directly in the discussion file.
-- Stage concrete work under the file's `Tasks` section — nothing is implemented
-  until the tasks are agreed and a "perform tasks" round happens.
-- Close a settled issue by adding `:status :closed` to its attribute map.
-
-If you are proposing a change to the language or tooling, open (or continue) a
-discussion there first. Bug fixes and docs can go straight to a PR.
+If you are proposing a change to the language or tooling, open an issue first.
+Bug fixes and docs can go straight to a PR.
 
 ## Building and testing
 
