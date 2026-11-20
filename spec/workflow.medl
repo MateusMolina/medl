@@ -59,6 +59,7 @@ They are @rationale, not @requirement|pl.
 
 [:def {#open}] Open
     A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@proposal/refs) a `:def` that changed since.
+    It is also open when the last @deflate named it as escalated (@deflate-names), until a @deflate names it as deflated.
     Versions are matched by `:id` and compared as compiled blocks (@proposal/pipeline).
 
 [:def {#area}] Area
@@ -131,12 +132,13 @@ An @inspection is for what no @test can check, such as how people or agents carr
     Whether a @requirement or a `:def` changed MUST be decided by comparing its compiled blocks (@proposal/pipeline) for equality, so that a change to the source layout alone never makes a @requirement @open.
 
 [:req {#open-report}]
-    A tool MUST list the @open @requirement|pl, each marked as added, removed, changed, or opened by a changed `:def` it names.
+    A tool MUST list the @open @requirement|pl, each marked as added, removed, changed, escalated, or opened by a changed `:def` it names.
 
 Committing a `spec` @change is the approval: the person who makes it takes responsibility for the text, whoever drafted it.
 Nothing about approval is stored in the @specification, so nothing in it can go stale, and the history answers who approved what.
 An @inspection works the same way: committing it is the person's verdict.
 Because a @change that opens a @requirement withdraws its @inspection|pl (@inspection-withdraw), an @inspection always refers to the text its inspector read.
+An escalated @requirement stays @open, so the next @deflate takes it up again, even when the @change that resolves the escalation leaves its text as it was.
 
 A changed `:def` opens only the @requirement|pl that reference it directly, not the @requirement|pl that reference those.
 Deeper effects are left to the @test|pl: every @deflate runs the whole suite (@deflate-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
@@ -208,31 +210,43 @@ Every @requirement in the @specification has been committed by a person (@spec-h
     A deflate is complete when every @requirement it names as deflated is @covered, the @test|pl satisfying each of them have been checked against its current content, and every @test passes.
 
 [:req {#deflate-remove}]
-    A deflate MUST remove every @test whose @satisfy relations all point to @requirement|pl removed from the @specification.
-    It SHOULD remove implementation that only those @test|pl needed.
+    For every @satisfy relation to a @requirement removed from the @specification, a deflate MUST point it at the @requirement|pl that now ask what its @test checks, or drop it when none does.
+    It MUST remove every @test left with no @satisfy relation, and SHOULD remove implementation that only those @test|pl needed.
+
+[:req {#deflate-test-wrong}]
+    A deflate that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and the @requirement in its @change.
+
+A @requirement that is renamed, merged or split keeps its @test|pl this way, and a @test is never kept to defend a reading its @requirement does not state.
 
 ## Escalation
 {#escalation}
 
-A @deflate stops and hands the problem back to people when the @specification, not the implementation, is at fault.
+A @deflate hands the problem back to people when the @specification, not the implementation, is at fault.
 It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
 
 [:req {#esc-underspecified}]
-    When a @deflate finds a @requirement underspecified, it MUST stop work on that @requirement and escalate with a @witness.
+    When a @deflate finds a @requirement underspecified, it MUST escalate with a @witness, and MAY carry on under one of the readings the @witness separates, naming it.
+
+An underspecified @requirement need not stop the @deflate: it carries on under one reading and leaves the choice to people, who settle it with a `spec` @change.
+The @requirement stays @open meanwhile, so its @test|pl are a proposal, not an approval.
+A conflict between @requirement|pl and an exhausted budget still stop the @deflate, since no reading satisfies both @requirement|pl and no further round is allowed.
 
 [:req {#esc-inconsistent}]
-    When a @test satisfying a @requirement outside the @deflate fails, the @deflate MUST treat the failure as an implementation defect, unless it can produce a @witness that the two @requirement|pl conflict.
+    When a @test satisfying a @requirement outside the @deflate fails, the @deflate MUST treat the failure as an implementation defect, unless the @test contradicts that @requirement (@deflate-test-wrong) or the @deflate can produce a @witness that the two @requirement|pl conflict.
     With a @witness, it MUST stop and escalate.
 
 [:req {#esc-budget}]
     A @deflate MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
 
 [:req {#esc-record}]
-    An escalation MUST be recorded as an issue in the project's discussion log, naming the @requirement|pl involved and containing its @witness when it has one.
+    An escalation MUST be recorded in the @change of the @deflate that makes it, naming the @requirement|pl involved, its @witness when it has one, and the reading the @deflate followed, if any.
 
 [:req {#esc-resolve}]
     An escalation MUST be resolved by a `spec` @change.
-    When the escalation has a @witness, the @deflate that follows MUST add a @test built on it.
+    When the escalation has a @witness, the @deflate that follows MUST leave a @test built on it that expects the result the resolving @change settles.
+
+The history is the record: an escalated @requirement stays @open, so every later session finds it, with its @witness, in the @change that escalated it.
+An issue in the project's discussion log is optional; it makes an escalation visible to people outside the session that made it.
 
 ## Checks
 {#checks}
