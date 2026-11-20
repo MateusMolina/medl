@@ -77,7 +77,7 @@ The workspace is built by scanning the `rootUri` from `initialize` recursively (
 
 `textDocument/hover`. The content depends on what is under the cursor:
 
-- on a `:ref` — the **resolved label** (rule 4 of [@proposal/refs|the reference rules]: section title, figure caption, table caption, or document title), the target's tag, and a short snippet of its content
+- on a `:ref` — the **resolved label** (rule 4 of [@proposal/refs|the reference rules]: the target's @tree/head), the target's tag, and a short snippet of its content
 - on any block — its tag and attribute map
 - when a `:ref` carries a keyword `:display` hint, the hint is shown so authors can see how a renderer will treat it
 - an `:eval` block is shown as its literal form — the server never runs it (see @evaluation)
@@ -85,7 +85,7 @@ The workspace is built by scanning the `rootUri` from `initialize` recursively (
 ## Document symbols
 {#symbols}
 
-`textDocument/documentSymbol` returns the `:sec` tree as a nested outline, each node titled by its section `:title`. Figures, tables, and any other `:id`-bearing block appear as leaf symbols under their enclosing section, so the outline mirrors the document structure exactly. Each section's range spans its whole body — from its heading to the line before the next heading of the same-or-shallower level — so editors can collapse sections like ordinary markdown; the `:selectionRange` stays on the heading line. `workspace/symbol` flattens the definition index into a cross-document id search.
+`textDocument/documentSymbol` returns the `:sec` tree as a nested outline, each node titled by its section's @tree/head. Figures, tables, and any other `:id`-bearing block appear as leaf symbols under their enclosing section, so the outline mirrors the document structure exactly. Each section's range spans its whole body — from its heading to the line before the next heading of the same-or-shallower level — so editors can collapse sections like ordinary markdown; the `:selectionRange` stays on the heading line. `workspace/symbol` flattens the definition index into a cross-document id search.
 
 ## Completion
 {#completion}

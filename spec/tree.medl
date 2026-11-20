@@ -17,6 +17,9 @@ Requirements follow @workflow: the keywords `MUST`, `MUST NOT`, `SHOULD` and `MA
 A block keeps what is said *about* it apart from what is *in* it: the @attribute-map holds the first, the @children the second.
 A component can therefore read a block's properties without knowing its @tag.
 Every child's role follows from its kind alone: strings and @block|pl are @content, and any other value is data.
+A block's @head is ordinary @content, so a @block's name, caption or term is text like any other, never an attribute.
+What it means is up to the components that know the @block's @tag: a section's heading, a figure's caption, a definition's term, a cell's text; a component that only needs a label, as an outline or a reference's text, reads the @head without knowing the @tag.
+Like every child, a @head plays its role by its @tag alone, wherever it stands among the @children: a caption written below a figure is still its caption.
 
 ## Concepts
 {#concepts}
@@ -45,6 +48,9 @@ Every child's role follows from its kind alone: strings and @block|pl are @conte
     The @children of a @block that are strings or @block|pl.
     Other children (keywords, numbers, lists) are data that only a component that knows the block's @tag interprets, such as the targets of a @reference.
 
+[:def {#head}] Head
+    A @block's child of @tag `:h`: the text that heads the @block.
+
 [:def {#document-name}] Document Name
     The basename of the file a @tree was compiled from, without its extension: `tree.medl` is the document `tree`.
 
@@ -64,6 +70,9 @@ Every child's role follows from its kind alone: strings and @block|pl are @conte
 
 [:req {#block-map}]
     A map in a @block MUST be its second item, where it is the @attribute-map.
+
+[:req {#head-one}]
+    A @block MUST NOT have more than one @head.
 
 [:req {#id-keyword}]
     An `:id` MUST be a keyword without a namespace.
