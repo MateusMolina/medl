@@ -31,7 +31,7 @@ Handle `:removed` first, so you work in a smaller codebase.
   2. Choose how a conformance case checks it: an existing case shape, or a new shape added to the golden runner when the interface takes data in and gives data out. Conformance cases are data, independent of the implementation. Do not substitute an implementation test (Clojure under `test/medl/`) for a conformance case: implementation tests never count towards coverage.
   3. Write the cases, each with `:satisfy [:doc/id]` (or a `satisfy.edn` in a directory case). Run them and confirm they fail for the reason the requirement gives.
   4. Implement until `bb test` passes. Prefer the general rule over a special case, and delete code that the change makes unnecessary.
-     Run the implementation tests of every part of the `impl` area you touched (`:impl-tests` in `workflow.edn`). Code that no conformance case can reach (protocol plumbing, file and git I/O, an invariant over every input) gets an implementation test there, in that part's own language and framework, in the same deflate. A part with no test command (`nil`) gets a line in the commit body saying what went untested. Implementation tests never count towards coverage; they guard what the corpus cannot.
+     Run the implementation tests of every part of the `impl` area you touched: `bb medl impl-test` runs the commands `:impl-tests` in `workflow.edn` declares for the files you changed (`@workflow/impl-test-run`). Code that no conformance case can reach (protocol plumbing, file and git I/O, an invariant over every input) gets an implementation test there (`@workflow/impl-test-reach`), in that part's own language and framework, in the same deflate. A part with no test command (`nil`; `bb medl impl-test` names it) gets a line in the commit body saying what went untested. Implementation tests never count towards coverage; they guard what the corpus cannot.
   5. For a changed requirement, check every case that already satisfies it (`bb medl index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/deflate-complete`).
   6. An earlier escalation with a witness that a `spec` change has since resolved: leave a case built on that witness, expecting the result the resolution settles (`@workflow/esc-resolve`).
 
@@ -52,7 +52,7 @@ An issue is optional. When the session ends with escalations the person has not 
 
 ## 4. Finish
 
-- `bb test` passes, and so does the `:impl-tests` command of every part you touched.
+- `bb test` passes, and so does `bb medl impl-test` (the tests of every part you touched).
 - `bb medl trace`: no violation for the requirements you deflated. Report the remaining violations (other requirements, orphan cases) without fixing them in this deflate.
 - Every open requirement is either deflated or escalated (`@workflow/deflate-names`).
 

@@ -519,6 +519,16 @@
 
 ;; --- commands --------------------------------------------------------------
 
+(defn impl-test-plan
+  "Which implementation tests a change to `paths` must run
+  (@workflow/impl-test-run): `impl-tests` maps each part of the `impl` area, a
+  path glob, to its test command, or nil when it has none. Returns {:run
+  [command …] :untested [glob …]}, each distinct, in the order of `impl-tests`."
+  [paths impl-tests]
+  (let [touched (filter (fn [[glob _]] (some #(re-find (glob->regex glob) %) paths)) impl-tests)]
+    {:run      (vec (distinct (keep second touched)))
+     :untested (vec (distinct (map first (remove second touched))))}))
+
 (defn- project []
   (let [root   (str/trim (git "rev-parse" "--show-toplevel"))
         config (or (read-config root)
@@ -554,6 +564,29 @@
             (doseq [{:keys [where message]} group]
               (println (str "  " (if (keyword? where) (fmt-id where) where) "  " message))))))
     (if (or (seq vs) (some #(= :error (:severity %)) lint)) 1 0)))
+
+(defn impl-test-cmd
+  "Run the implementation tests of every part of the `impl` area that the
+  working tree changes since HEAD, or since `--since <rev>`
+  (@workflow/impl-test-run), as `workflow.edn`'s `:impl-tests` declares them;
+  name the touched parts that declare none. Exit 1 when a command fails."
+  [& args]
+  (let [{:keys [root]} (project)
+        tests (:impl-tests (read-config root))
+        since (second (drop-while #(not= "--since" %) args))
+        paths (distinct (concat (str/split-lines (git "diff" "--name-only" (or since "HEAD")))
+                                (when-not since (str/split-lines (git "ls-files" "--others" "--exclude-standard")))))
+        {:keys [run untested]} (impl-test-plan (remove str/blank? paths) tests)
+        results (doall (for [cmd run]
+                         (do (println (str "impl-test: " cmd))
+                             (let [{:keys [exit out err]} (sh/sh "sh" "-c" cmd :dir root)]
+                               (print out) (binding [*out* *err*] (print err)) (flush)
+                               exit))))]
+    (doseq [glob untested]
+      (println (str "impl-test: " glob " declares no implementation tests; say what went untested")))
+    (when (and (empty? run) (empty? untested))
+      (println "impl-test: no part of the impl area changed"))
+    (if (every? zero? results) 0 1)))
 
 (defn open-cmd
   "List the open requirements (@workflow/open-report): the working tree against
