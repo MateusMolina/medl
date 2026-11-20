@@ -207,7 +207,8 @@ Every @requirement in the @specification has been committed by a person (@spec-h
     A deflate MUST name every @open @requirement, each as deflated or as escalated (@escalation).
 
 [:req {#deflate-complete}]
-    A deflate is complete when every @requirement it names as deflated is @covered, the @test|pl satisfying each of them have been checked against its current content, and every @test passes.
+    Every @requirement a deflate names as deflated MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
+    Every @test MUST pass in the @change of the deflate.
 
 [:req {#deflate-remove}]
     For every @satisfy relation to a @requirement removed from the @specification, a deflate MUST point it at the @requirement|pl that now ask what its @test checks, or drop it when none does.
