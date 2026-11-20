@@ -1,0 +1,325 @@
+# medl — parser
+
+The parser compiles medl text, markdown with EDN wherever markdown runs out, into a @tree/tree.
+This document specifies the syntax: how lines become blocks, which markdown notations medl reads, and how EDN is read in the middle of prose.
+What the resulting tree may contain is specified in @tree; how references resolve, in the analysis.
+
+Requirements follow @workflow.
+
+## Principles
+{#principles}
+
+- **Markdown you already know.** Common markdown notations compile to the block they mean.
+- **EDN anywhere.** Every @tree/block can be written literally, in the middle of prose, as the EDN it compiles to.
+- **Sugar desugars.** Every shorthand stands for EDN an author could have written by hand.
+
+## Concepts
+{#concepts}
+
+[:def {#line}] Line
+    One line of the source text; its indentation is the column of its first character that is not a space or a tab.
+
+[:def {#opener}] Opener
+    A line that is a @tree/tag with an optional attribute map and no children, `[:tag {…}]`, optionally followed by text on the same line.
+
+[:def {#block-line}] Block Line
+    A @line that is a single block: an @opener, a complete bracketed block alone, a list item, a heading, a table row, a quote line, a fence or `$$`.
+
+[:def {#attached-line}] Attached Line
+    A @line that is a whole comment, or a balanced map `{…}` alone: it adds to a block rather than making one (@attached).
+
+[:def {#prose-line}] Prose Line
+    A @line that is neither a @block-line nor an @attached-line.
+
+[:def {#head-line}] Head Line
+    The @line that opens a block written by line: an @opener, or a heading.
+
+[:def {#environment}] Environment
+    The rules a span of text is read under: @prose, @medn or @clj.
+
+[:def {#prose}] Prose
+    The @environment of running text: the markdown notations of @inline-notations are read, and balanced brackets and braces are read as EDN (@edn-in-prose).
+
+[:def {#medn}] Medn
+    The @environment inside an attribute map and a bracketed block: plain EDN plus the shorthands of @medn-rules, and no other markdown.
+
+[:def {#clj}] Clojure
+    The @environment of the form of an `:eval`: Clojure, handed on unevaluated, with no medl shorthand.
+
+## Reading
+{#reading}
+
+[:req {#parse-total}]
+    For any input, the parser MUST return a @tree/tree; a part it cannot read MUST become an `[:error {:message m} source]` block in its place, and the parser MUST read on after it.
+
+[:req {#parse-valid}]
+    The parser's output MUST satisfy every requirement of @tree.
+
+[:req {#delim-unclosed}]
+    An inline delimiter of @inline-notations with no closing partner MUST be read as literal text, and the parser MUST report a diagnostic with its line and column.
+
+## Document
+{#document}
+
+Every @line is a child of the `:doc` block or of one of its descendants; a map on the first @line is the document's attribute map (@attached).
+
+[:req {#edn-file}]
+    A file whose content is a single `[:doc …]` form MUST compile to that form.
+
+The `:doc` block never carries an `:id` (@tree/doc-identity); an `:id` given to it is dropped with a diagnostic.
+
+## Structure
+{#structure}
+
+Indentation and line adjacency decide the block structure.
+
+[:req {#nest-parent}]
+    A @line's parent MUST be the nearest @line above it with strictly less indentation; @line|pl at the same indentation under one parent are siblings.
+
+[:req {#nest-columns}]
+    Indentation MUST be measured in columns, a tab advancing to the next multiple of 4.
+
+[:req {#head-title}]
+    The text on a @head-line, after the @opener or after the heading's `#` characters, MUST become the block's `:title`, read in @prose: a string, or a vector when it holds markup.
+
+[:req {#attached}]
+    An @attached-line MUST add to its previous sibling, or to its parent when it has none or a blank @line comes between them: a comment as a child at its position, a map merged into the attribute map.
+
+### Joins
+{#join-rules}
+
+Some @line|pl join with their neighbours into one block:
+
+| line                         | joins into                    | each line gives                                    |
+|------------------------------|-------------------------------|----------------------------------------------------|
+| a @prose-line                | `:p`                          | its text, joined to the previous with a space      |
+| an item, `- ` or `* `        | `:list`                       | an `:item` of the text after the marker            |
+| an item, `1. `, `2. `, …     | `:list` with `:ordered true`  | an `:item` of the text after the marker            |
+| a quote line, `> `           | `:quote`                      | its text after `> `, joined with a newline and read as medl |
+| a table row                  | `:table`                      | a `:row` (@table-rows)                             |
+{#joins}
+
+[:req {#join}]
+    Adjacent sibling @line|pl of one kind of @joins MUST join into one block, each giving what @joins says; no other sibling @line|pl join.
+
+[:req {#join-parent}]
+    When the parent of joining @line|pl is a block of the @tree/tag they join into, they MUST join into that parent, and the attributes the join gives MUST merge into the parent's.
+
+[:req {#join-break}]
+    A blank @line or a child of the joined block MUST end a join; an @attached-line MUST NOT.
+
+```medl
+text
+  child                → [:p "text" [:p "child"]]
+
+- point
+  - child point
+  - other child point
+- other point          → [:list [:item "point" [:list [:item "child point"] [:item "other child point"]]]
+                                [:item "other point"]]
+
+[:list {:style :roman}]
+  1. a
+  2. b                 → [:list {:style :roman :ordered true} [:item "a"] [:item "b"]]
+
+[:p {#x}]
+  one
+  two                  → [:p {:id :x} "one two"]
+
+a
+{:x 1}
+b                      → [:p {:x 1} "a b"]
+
+- item
+  {:unverified true}
+- two                  → [:list [:item {:unverified true} "item"] [:item "two"]]
+
+[:p] Hello
+world                  → [:p {:title "Hello"}] [:p "world"]
+```
+
+## Markdown blocks
+{#md-blocks}
+
+[:req {#heading}]
+    A @line of one `#` and a text MUST be the `:doc` block's @head-line, wherever it stands; a @line of `n` `#` characters, `n` at least 2, and a text MUST open a `:sec` at depth `n - 1`, whose children are the @line|pl after it up to the next heading of `n` or fewer `#` characters.
+
+The document is the outermost level: `#` heads it, and `##` opens a top-level section.
+A heading's text is written in its block, so a map on the heading @line belongs to that block (@attrs-enclosing), as an @attached-line below it does:
+
+```medl
+## Methods {#methods}            → [:sec {:title "Methods" :id :methods} …]
+## Methods
+{#methods}                       → [:sec {:title "Methods" :id :methods} …]
+```
+
+[:req {#list-start}]
+    An ordered `:list` whose first item's number is not 1 MUST carry that number as `:start`.
+
+[:req {#task-item}]
+    An item whose text starts with `[ ]` MUST carry `:status :open`, and one whose text starts with `[x]` or `[X]` `:status :closed`; the box is not part of its text.
+
+[:req {#table-rows}]
+    A table row is a @line between `|` characters; its `|`-separated cells MUST become `:cell` blocks of their text, read in @prose, the row before a separator row of dashes MUST carry `:head true`, and the separator row produces nothing.
+
+[:req {#code-fence}]
+    A fence of three backticks and a language MUST produce a `:code-block` whose `:lang` is that language as a keyword and whose only child is the text up to the closing fence, verbatim.
+
+[:req {#math-block}]
+    The text between two `$$` @line|pl MUST produce a `:code-block` with `:lang :math`.
+
+A fence takes an attribute map on its opening @line after the language, or on the @line after its closing fence.
+
+## Inline notations
+{#inlines}
+
+[:req {#inline-pairs}]
+    In @prose, the text between a delimiter and its closing partner MUST produce the block @inline-notations gives it.
+
+| notation             | produces                       |
+|----------------------|--------------------------------|
+| `**…**`, `__…__`     | `[:b …]`                       |
+| `*…*`, `_…_`         | `[:i …]`                       |
+| `~~…~~`              | `[:s …]`                       |
+| `` `…` ``            | `[:code "…"]`, verbatim        |
+| `$…$`                | `[:code {:lang :math} "…"]`    |
+| `[text](url)`        | `[:link {:href "url"} …]`      |
+| `!(…)`               | `[:eval (…)]`                  |
+{#inline-notations}
+
+[:req {#underscore-intraword}]
+    An underscore between two letters or digits MUST be literal text, so `snake_case` is never emphasis.
+
+[:req {#eval-form}]
+    The form of an `:eval`, written `!(…)` or `[:eval …]`, MUST be read in @clj.
+
+## EDN in prose
+{#edn-in-prose}
+
+[:req {#edn-block}]
+    In @prose, a balanced `[…]` whose first item is a keyword MUST be read in @medn as a block and kept in place.
+
+[:req {#attrs-glued}]
+    A balanced `{…}` in @prose that follows an inline block with no whitespace between them MUST be read in @medn and merged into that block's attribute map.
+
+[:req {#attrs-enclosing}]
+    Any other balanced `{…}` in @prose MUST be read in @medn and merged into the attribute map of the block it is written in.
+
+[:req {#attrs-conflict}]
+    When a block receives the same key twice, from maps, shorthands or a title, the first written MUST win, and the parser MUST report a diagnostic.
+
+```medl
+What happens _here_{#here}?      → [:p "What happens " [:i {:id :here} "here"] "?"]
+What happens _here_ {#here}?     → [:p {:id :here} "What happens " [:i "here"] "?"]
+- abc {#point1}                  → [:list [:item {:id :point1} "abc"]]
+```
+
+[:req {#edn-escape}]
+    `\[`, `\]`, `\{` and `\}` in @prose MUST produce the bracket or brace alone, as text.
+
+Any other bracket or brace in @prose stays text.
+
+## Openers
+{#openers}
+
+[:req {#opener-hidden}]
+    An @opener whose tag ends in `-` MUST produce the tag without it and the attribute `:hidden true`.
+
+[:req {#opener-body}]
+    A complete bracketed block followed by text on its @line MUST be a block in @prose, the text following it, and not an @opener.
+
+## Medn
+{#medn-rules}
+
+Every item written in a block plays one role, decided by its kind alone and never by its neighbours or its position:
+
+| item                                        | role                                       |
+|---------------------------------------------|--------------------------------------------|
+| a map, `#name`, `.name`                     | a property                                 |
+| a string, a block, `$…$`, `` `…` ``, `@…`   | @tree/content                              |
+| any other EDN value                         | data, for the components that know the tag |
+{#roles}
+
+A keyword is data: `[:x :p "v"]` is a keyword and a string, never the property `:p`; a property with a value is written in braces.
+A quoted form plays the role of the EDN it reads as: `'{…}` is a property, `'.sym` data.
+
+[:req {#medn-id}]
+    `#name`, where `name` has no namespace and is neither `inst` nor `uuid`, MUST read as the map `{:id :name}`.
+
+[:req {#medn-flag}]
+    `.name` MUST read as the map `{:name true}`.
+
+[:req {#medn-quote}]
+    A form after `'` MUST be read by a plain EDN reader, with no shorthand, and the `'` dropped.
+
+[:req {#medn-props}]
+    A property of @roles written directly in a block MUST be merged into the block's attribute map, wherever it stands; written directly in a map, into that map; anywhere else, it MUST produce an `:error` block.
+
+[:req {#medn-content}]
+    A `$…$` and a `` `…` `` that start a token in @medn MUST read as `[:code {:lang :math} "…"]` and `[:code "…"]`; inside a string they stay text.
+
+[:req {#medn-edn}]
+    EDN that an EDN reader accepts, and in which no token starts with `.`, `$`, a backtick, or a `#name` of @medn-id, MUST be read in @medn as that EDN, its maps merged by @medn-props.
+
+```medl
+[:figure #f .wide "Caption" {:src "x.png"}]   → [:figure {:id :f :wide true :src "x.png"} "Caption"]
+[:x {:a 1} "t" {:b 2}]                       → [:x {:a 1 :b 2} "t"]
+[:x {:at #inst "2020-01-01" :p #geo/point [1 2]}]
+                                             → [:x {:at #inst "2020-01-01T…" :p #geo/point [1 2]}]
+[:x '.sym '$y$]                              → [:x .sym $y$]
+[:x '{:a .b :c $d$}]                         → [:x {:a .b :c $d$}]
+```
+
+A user's tag has a namespace (EDN reserves the others), and an `:id` never does (@tree/id-keyword), so `#ns/tag` is always a tagged literal and `#name` an id; `inst` and `uuid`, EDN's own tags, are the two names an id cannot take.
+`#{…}`, `#_` and `##Inf` stay EDN, and any form that clashes with a shorthand is quoted, so medn loses no EDN.
+Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, as Lisp does.
+
+## References
+{#refs}
+
+[:req {#ref-at}]
+    `@name` MUST produce `[:ref :name]`, and `@doc/name` `[:ref :doc/name]`.
+
+[:req {#ref-group}]
+    A bracketed group `[@a @b …]` MUST be read in @medn as one reference whose keyword children are its targets, separated by whitespace: `[:ref :a :b]`.
+
+[:req {#ref-display}]
+    A display selector after a reference MUST set its `:display`: `|word` to the keyword `:word`, and `|"alias"`, or a group's `|alias text`, to the string.
+
+[:req {#ref-punctuation}]
+    Sentence punctuation that ends a `|word` selector MUST stay in the text after the reference.
+
+[:req {#ref-medn}]
+    A reference shorthand MUST be read in @medn as well as in @prose, so an attribute value can be a reference.
+
+```medl
+@a{:locator "S"}                 → [:ref {:locator "S"} :a]
+[@a @b]{:pages "3"}              → [:ref {:pages "3"} :a :b]
+[@a @b {:pages "3"}]             → [:ref {:pages "3"} :a :b]
+see @ox|pl.                      → [:p "see " [:ref {:display :pl} :ox] "."]
+```
+
+A `]` inside a quoted string does not close a group (`{:locator "Table [3]"}`); `;` has no meaning inside a group.
+
+## Comments
+{#comments}
+
+[:req {#comment-open}]
+    `;;` at the start of a @line or after whitespace MUST open a comment `[:comment s]`, `s` the text up to the end of the @line, except inside a code span, a `$…$` span, a string, a fence or a `$$` block.
+
+[:req {#comment-place}]
+    A comment after text MUST stay at its position in that text, and one on a @head-line MUST be the block's first child.
+
+A whole comment @line is an @attached-line.
+
+```medl
+Consider @a: ;; complete.        → [:p "Consider " [:ref :a] ":" [:comment "complete."]]
+[:def {#a}] A ;; why             → [:def {:id :a :title "A"} [:comment "why"]]
+line one
+;; note
+line two.                        → [:p "line one" [:comment "note"] " line two."]
+1. a
+;; n
+2. b                             → [:list {:ordered true} [:item "a" [:comment "n"]] [:item "b"]]
+a; b                             → [:p "a; b"]
+```

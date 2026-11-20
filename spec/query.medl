@@ -2,7 +2,7 @@
 
 A medl document is plain EDN, so the traceability you *author* is also data you can *query*. This document specifies **relations** (typed edges between blocks), the **query** helpers that read them, and the **views** that render them back into the document. It builds on the reference model of @proposal/refs: every endpoint is an ordinary `@`-reference, so relations are navigable, renamable, and lint-checked like any other link.
 
-# Relations
+## Relations
 {#relations}
 
 A **relation** is any block whose attribute map carries both `:from` and `:to`, with reference values. The block's *tag* is the relation type; `:rel` is the untyped default:
@@ -15,7 +15,7 @@ So `[:satisfy {:from @test :to @req}]`, `[:depends {:from @a :to @b}]`, and `[:r
 
 A multi-target endpoint **fans out**: `{:from @a :to [@x @y]}` is two edges, `a→x` and `a→y`.
 
-## Endpoints
+### Endpoints
 {#endpoints}
 
 The endpoint attributes default to `:from` and `:to`. A tag may name its own through a per-tag endpoint map (`{:from :from :to :to}` by default), so a block joins the graph under its natural attributes. An activity, for instance, maps `:act` → `{:from :in :to :out}`:
@@ -24,7 +24,7 @@ The endpoint attributes default to `:from` and `:to`. A tag may name its own thr
 [:act {:in @raw :out @clean}]   ;; the edge raw→clean, typed :act
 ```
 
-# Queries
+## Queries
 {#queries}
 
 The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the eval context (@proposal/eval):
@@ -34,15 +34,18 @@ The `q/` helpers read the edge graph. They are pure functions of the compiled tr
 - `(q/to doc :id)` → the ids that reach `:id`
 - `(q/edge? doc {:from a :to b})` → whether such an edge exists
 - `(q/id block)` → a block's `:id`
-- `(q/classes block)` → a block's classes: its tag first, then its `:class` keywords
-- `(q/blocks doc (q/has-class :k))` → every block of class `:k`: tag `:k`, or `:k` in `:class` (@proposal/shape-grammar). `[:ref …]` and `[:sec {.ref}]` both match `(q/has-class :ref)`
+- `(q/classes block)` → a block's @classes
+- `(q/blocks doc (q/has-class :k))` → every block of class `:k`: tag `:k`, or the attribute `:k true`. `[:ref …]` and `[:sec {.ref}]` both match `(q/has-class :ref)`
+
+[:def {#classes}] Classes
+    A block's @tree/tag followed by the keys of its attributes whose value is `true`.
 
 ```clojure
 ;; requirements verified by no test — the traceability gap, as data
 (remove #(seq (q/from doc (q/id %))) (reqs doc))
 ```
 
-# Views
+## Views
 {#views}
 
 A **view** is a function `data → block`: it queries the tree and emits a plain `:table` / `:ul` block, spliced into the document by an `:eval` cell (@proposal/eval). The library is unprivileged and structure-only (no styling); it ships three, and a user `defn` is a fourth — no renderer change, since every view emits the one block shape:
@@ -59,7 +62,7 @@ A **view** is a function `data → block`: it queries the tree and emits a plain
    (fn [r t] (when (q/edge? doc {:from (q/id t) :to (q/id r)}) "×")))]
 ```
 
-# Enforcement
+## Enforcement
 {#enforcement}
 
 Because a relation is data and `q/` is pure, a traceability rule can be enforced *inside* the document as an **assertion eval** — an `:eval` whose result is a diagnostic rather than a splice. The check then fails at edit-time in the LSP and in CI alike, so a mandatory requirement verified by no test breaks the build:

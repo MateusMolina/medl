@@ -1,0 +1,96 @@
+# medl — tree
+
+The compiled tree is the interface every medl component shares.
+Parsing produces it (@parser); analysis, queries, evaluation and rendering consume it; and a tree written by hand as EDN is as good as a parsed one.
+This document specifies the tree's shape.
+How medl text compiles to a tree, how references resolve and how blocks render are specified by the components that do it.
+
+Requirements follow @workflow: the keywords `MUST`, `MUST NOT`, `SHOULD` and `MAY` are used as in RFC 2119, and only requirements are normative.
+
+## Principles
+{#principles}
+
+- **Consistent blocks.** Every block has one shape (@shape-grammar), with no special cases, so every component folds over the same data.
+- **Easy referentiability.** Any block can carry an `:id` and be the target of a @reference.
+- **Plain EDN.** A tree is EDN data and nothing else: any EDN tool can read, write and transform it.
+
+A block keeps what is said *about* it apart from what is *in* it: the @attribute-map holds the first, the @children the second.
+A component can therefore read a block's properties without knowing its @tag.
+Every child's role follows from its kind alone: strings and @block|pl are @content, and any other value is data.
+
+## Concepts
+{#concepts}
+
+[:def {#tree}] Tree
+    The compiled form of one medl document: a single @block whose @tag is `:doc`.
+
+[:def {#block}] Block
+    A vector whose first item is a keyword, its @tag, followed by an optional @attribute-map and the block's @children.
+
+> [tag {attr-key attr-val ...}? & children]
+{#shape-grammar}
+
+[:def {#tag}] Tag
+    The keyword that names a @block's kind.
+    Any keyword is a tag; each component specifies the tags it produces or gives a meaning to.
+
+[:def {#attribute-map}] Attribute Map
+    A @block's optional second item: an EDN map from keywords to values, holding the block's properties.
+    One key is reserved, `:id`; the values of the others are any EDN, including @reference|pl.
+
+[:def {#children}] Children
+    A @block's items after its @tag and its @attribute-map, in document order: any EDN value but a map.
+
+[:def {#content}] Content
+    The @children of a @block that are strings or @block|pl.
+    Other children (keywords, numbers, lists) are data that only a component that knows the block's @tag interprets, such as the targets of a @reference.
+
+[:def {#document-name}] Document Name
+    The basename of the file a @tree was compiled from, without its extension: `tree.medl` is the document `tree`.
+
+[:def {#reference}] Reference
+    A @block of @tag `:ref` that names one or more @reference-target|pl.
+
+[:def {#reference-target}] Reference Target
+    What a @reference points at.
+    A simple keyword names the `:id` of a @block, or a @document-name; a namespaced keyword `:doc/id` names the block `id` of the document `doc`.
+    How a target resolves to a @block is not part of the @tree.
+
+## Block shape
+{#block-shape}
+
+[:req {#tree-root}]
+    A @tree MUST be a single @block with @tag `:doc`.
+
+[:req {#block-map}]
+    A map in a @block MUST be its second item, where it is the @attribute-map.
+
+[:req {#id-keyword}]
+    An `:id` MUST be a keyword without a namespace.
+
+[:req {#id-unique}]
+    Two @block|pl in a @tree MUST NOT share an `:id`.
+
+[:req {#doc-identity}]
+    The `:doc` block MUST NOT carry an `:id`: a @tree's identity is its @document-name.
+
+[:req {#tag-open}]
+    A component MUST NOT fail on a @block for its @tag or its attributes alone, and a component that returns a @tree MUST carry the attributes it does not know through unchanged.
+
+[:req {#tree-plain}]
+    Printing a @tree as EDN and reading it back MUST give an equal @tree, and MUST NOT change the result of any component.
+
+Authors can therefore attach any metadata to any @block, as `:author`, `:revised` or `:unverified`.
+A property every component should see goes in the @attribute-map; positional @children that are not @content serve the components that know one @tag, as the endpoints of a diagram's connection do.
+
+## References
+{#refs}
+
+[:req {#ref-shape}]
+    A @reference MUST have at least one keyword child, and its keyword children MUST be its @reference-target|pl, in order.
+
+[:req {#ref-only}]
+    Only a @reference names a @reference-target: a keyword anywhere else in a @tree, an attribute value or a child of another @block included, MUST NOT be read as one.
+
+A @reference may appear anywhere in a @tree, as a child or as an attribute value, so a block's metadata can point at other blocks; relations build on this (@query/relations).
+Its `:display` attribute is a hint to whoever shows it (@render/ref-display).
