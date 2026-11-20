@@ -44,6 +44,9 @@
   :input "[:x {:id \"a\" :k 1}]" :doc [:doc {} [:x {:k 1}]] :diagnostics [{}] :holds [:tree/id-keyword]}
  {:name "reference-with-no-target" :satisfy [:parser/parse-valid]
   :input "[:ref \"x\"]" :doc [:doc {} [:error {:message _} _]] :diagnostics [{}] :holds [:tree/ref-shape]}
+ {:name "unreadable-fence-language" :satisfy [:parser/parse-valid]
+  ;; found by the generative parser test: `:[:x` does not read back as EDN
+  :input "```[:x\nbody\n```" :doc [:doc {} [:code-block "body"]] :diagnostics [{}] :holds [:tree/tree-plain]}
  {:name "second-head" :satisfy [:parser/parse-valid :tree/head-one]
   ;; the witness of the parse-valid escalation in b0f21a7
   :input "[:x [:h \"a\"] [:h \"b\"]]" :doc [:doc {} [:x [:h "a"] [:error {:message _} _]]]

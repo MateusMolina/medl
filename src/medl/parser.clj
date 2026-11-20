@@ -1168,18 +1168,35 @@
         (contains? seen id) "another block already has this :id"
         :else nil))
 
+(defn- plain?
+  "Does `v` print as EDN that reads back as itself (@tree/tree-plain)?"
+  [v]
+  (= v (try (edn/read-string {:default tagged-literal} (pr-str v)) (catch Exception _ ::unreadable))))
+
+(defn- plain-attrs
+  "`attrs` without the attributes whose value does not read back as itself,
+  each reported (@parser/parse-valid): a fence's language that is no keyword."
+  [attrs]
+  (reduce-kv (fn [a k v]
+               (if (and (plain? k) (plain? v))
+                 a
+                 (do (diag! [0 0] (str "attribute " (pr-str k) " does not read back as EDN; dropped"))
+                     (dissoc a k))))
+             attrs attrs))
+
 (defn- validate
   "Make the parser's output satisfy @tree before anything else
   (@parser/parse-valid): an attribute that breaks a requirement is dropped,
   the one written last first; a block that breaks one with no attribute to
   blame becomes an `:error` block — a reference with no target, and every head
-  after a block's first (@tree/head-one). Blocks are visited in document order,
+  after a block's first (@tree/head-one). An attribute that would not read
+  back as itself is dropped too (@tree/tree-plain). Blocks are visited in document order,
   so of two equal ids the later is dropped."
   [tree]
   (let [seen (volatile! #{})]
     (letfn [(walk [b]
               (let [tag   (first b)
-                    attrs (attrs-of b)
+                    attrs (plain-attrs (attrs-of b))
                     id    (:id attrs)
                     why   (when (contains? attrs :id) (valid-id tag id @seen))
                     attrs (if why
