@@ -14,14 +14,10 @@
     medl render <in.medl…> [--to html] [-o out] [--show-comments]
                                                    compile + render each input
     medl parse  <in.medl>                          print the EDN tree
-    medl check-commit <msg-file>                   check a commit against the
-                                                   workflow (@workflow/kinds)
-    medl open [--since <rev>] [--edn]              requirements open since the
-                                                   last deflate (@workflow/open)
-    medl trace [--edn]                             traceability violations
-                                                   (@workflow/traceability)
-    medl index                                     the spec + corpus relation
-                                                   graph as EDN
+
+  The specification workflow's tools (@workflow) are not part of it: they are
+  bb tasks (`bb check-commit`, `bb open`, `bb trace`, `bb index`,
+  `bb impl-test`) over medl.workflow.
 
   Under babashka this is `bb medl <subcommand> …`."
   (:require [clojure.string :as str]
@@ -97,12 +93,8 @@
   (case sub
     "render" (apply render-cmd args)
     "parse"  (apply parse-cmd args)
-    "check-commit" ((requiring-resolve 'medl.workflow/check-commit) (first args))
-    "open"   (apply (requiring-resolve 'medl.workflow/open-cmd) args)
-    "trace"  (apply (requiring-resolve 'medl.workflow/trace-cmd) args)
-    "index"  (apply (requiring-resolve 'medl.workflow/index-cmd) args)
     (do (binding [*out* *err*]
-          (println "usage: medl <render|parse|check-commit|open|trace|index> …"))
+          (println "usage: medl <render|parse> …"))
         2)))
 
 (defn -main [& args]

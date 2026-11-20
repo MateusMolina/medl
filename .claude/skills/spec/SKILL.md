@@ -15,9 +15,9 @@ Read before starting:
 
 ## Steps
 
-1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the last deflate's commit: `bb medl open` lists them as `escalated`, and `git log -1 --format=%B <rev>` of that deflate gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
+1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the last deflate's commit: `bb open` lists them as `escalated`, and `git log -1 --format=%B <rev>` of that deflate gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
 
-2. **Remove before adding.** Search for requirements and definitions that already cover the ground (`bb medl index`, or grep for `[:req` and `[:def` in the spec area). Propose, in this order: deleting something that the change makes unnecessary, generalizing an existing requirement, and only then adding one. Show the candidates you found.
+2. **Remove before adding.** Search for requirements and definitions that already cover the ground (`bb index`, or grep for `[:req` and `[:def` in the spec area). Propose, in this order: deleting something that the change makes unnecessary, generalizing an existing requirement, and only then adding one. Show the candidates you found.
 
 3. **Find the abstraction.** Ask what general rule covers the case. A requirement states that rule, not the case that motivated it. If the person describes one use case, offer the rule and check that the use case follows from it.
 
@@ -32,7 +32,7 @@ Read before starting:
 7. **Check the draft:**
    - `bb medl parse <file>` shows no `:error` node.
    - every reference resolves (the language server's diagnostics, or check each `@id` has a `{#id}`).
-   - `bb medl open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed definition opens every requirement that references it; say so when that happens.
+   - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed definition opens every requirement that references it; say so when that happens.
 
 8. **Hand over.** Summarize what changed and the open list, then give the person the commit to make themselves, with no agent trailer:
 

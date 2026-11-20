@@ -27,7 +27,7 @@ bb medl render spec/proposal.medl       # render to spec/proposal.html
 
 The specs are themselves medl documents and are **dogfooded**: the conformance
 corpus under `test/golden` checks the implementation against their requirements
-(`bb medl trace` lists the requirements no case covers yet). When you change a
+(`bb trace` lists the requirements no case covers yet). When you change a
 spec, confirm every `@…` reference still resolves (an unresolved reference is a
 lint error, surfaced by the language server and the analyzer).
 

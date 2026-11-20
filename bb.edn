@@ -25,9 +25,19 @@
              (apply (resolve 'medl.render/-main) *command-line-args*))}
 
   medl
-  {:doc "The medl CLI front door: bb medl <render|parse|check-commit|open|trace|index> … (see medl.cli)"
+  {:doc "The medl CLI front door: bb medl <render|parse> … (see medl.cli)"
    :task (do (require 'medl.cli)
              (apply (resolve 'medl.cli/-main) *command-line-args*))}
+
+  check-commit
+  {:doc "Check a commit message against the staged changes (spec/workflow.medl, the commit-msg hook): bb check-commit <msg-file>"
+   :task (do (require 'medl.workflow)
+             (System/exit ((resolve 'medl.workflow/check-commit) (first *command-line-args*))))}
+
+  index
+  {:doc "Print the relation graph of the specification and the corpus as EDN: bb index"
+   :task (do (require 'medl.workflow)
+             (System/exit ((resolve 'medl.workflow/index-cmd))))}
 
   impl-test
   {:doc "Run the implementation tests of every part of the impl area the working tree changes (workflow.edn :impl-tests): bb impl-test [--since <rev>]"

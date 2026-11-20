@@ -14,7 +14,7 @@ Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and t
 
 1. **Read the report.** For an issue, `gh issue view <n>`. Get the smallest input that shows the wrong behaviour, the output expected and the output observed. If the report has no input, build one and confirm it reproduces.
 
-2. **Find the requirement** that the behaviour violates: search the `spec` area (`bb medl index`, grep `[:req`). Then decide:
+2. **Find the requirement** that the behaviour violates: search the `spec` area (`bb index`, grep `[:req`). Then decide:
    - A requirement clearly demands the expected output: continue.
    - No requirement covers the behaviour: stop. Summarize the gap (input, expected, why it matters) and hand over to `/spec`. Do not fix it as a bug.
    - A requirement covers it but allows both outputs: that is an underspecified requirement. Hand over to `/spec` with the input as the witness.
