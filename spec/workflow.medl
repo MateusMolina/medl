@@ -3,7 +3,7 @@
 This document specifies how a project whose @specification is written in medl keeps it, its tests and its implementation in step.
 The @specification is a set of @requirement|pl.
 @test|pl point at the @requirement|pl they check, people approve @requirement|pl by committing them, and every @change declares one @change-kind whose footprint can be checked.
-The checks are assertion evals over the compiled tree (@query/enforcement), so the workflow adds no privileged block to the language (@proposal/block-shape): `:req`, `:test`, `:satisfy` and `:refines` are ordinary blocks and relations (@query/relations).
+The checks are assertion evals over the compiled tree (@query/enforcement), so the workflow adds no privileged block to the language (@tree/block-shape): `:req`, `:test`, `:satisfy` and `:refines` are ordinary blocks and relations (@query/relations).
 
 The keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` are used as in RFC 2119.
 Only @requirement|pl are normative; everything else here is @rationale.
@@ -16,17 +16,17 @@ They are @rationale, not @requirement|pl.
 
 - **Remove before adding** (via negativa). Before adding a @requirement, a @test or a line of implementation, look for one that can be removed or generalized instead. A @change that removes as much as it adds is a good change.
 - **The abstraction over the use case.** A @requirement states the general rule that covers a use case, not the use case itself, so that the @specification stays one consistent abstraction and does not grow into a list of special cases.
-- **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@proposal/refs), not restated or paraphrased. A new `:def` (@proposal/def-block) is added only when no existing one fits, and in the document where the concept belongs.
+- **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@tree/reference), not restated or paraphrased. A new `:def` is added only when no existing one fits, and in the document where the concept belongs.
 
 ## Concepts
 {#concepts}
 
 [:def {#specification}] Specification
-    The medl documents (@proposal/document) in a project's `spec` @area.
+    The medl documents in a project's `spec` @area.
 
 [:def {#requirement}] Requirement
-    A block of class `:req` (@proposal/shape-grammar) whose content (@render/backends) states one testable property.
-    Its `:id` makes it a @proposal/reference-target.
+    A block of @tree/tag `:req` whose content (@render/backends) states one testable property.
+    Its `:id` makes it a @tree/reference-target.
 
 [:def {#rationale}] Rationale
     Any content of a @specification that is not a @requirement.
@@ -58,9 +58,9 @@ They are @rationale, not @requirement|pl.
     A @requirement is covered when it is the `:to` endpoint (@query/endpoints) of a @satisfy relation, or when it is the `:to` endpoint of at least one @refines relation and every @requirement refining it is covered.
 
 [:def {#open}] Open
-    A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@proposal/refs) a `:def` that changed since.
+    A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@tree/reference) a `:def` that changed since.
     It is also open when the last @deflate named it as escalated (@deflate-names), until a @deflate names it as deflated.
-    Versions are matched by `:id` and compared as compiled blocks (@proposal/pipeline).
+    Versions are matched by `:id` and compared as compiled @tree/block|pl.
 
 [:def {#area}] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of path patterns.
@@ -85,10 +85,10 @@ A @requirement that cannot be written as one testable statement is either @ratio
 That judgement is the author's; the @requirement|pl below are the parts a tool can check.
 
 [:req {#req-id}]
-    Every @requirement MUST carry an `:id` (@proposal/shape-grammar).
+    Every @requirement MUST carry an `:id` (@tree/attribute-map).
 
 [:req {#req-normative}]
-    The content of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@proposal/el-code).
+    The content of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
     @rationale SHOULD NOT contain one, and a tool SHOULD report each occurrence as a warning diagnostic (@lsp/diagnostics).
 
 ## Traceability
@@ -129,7 +129,7 @@ An @inspection is for what no @test can check, such as how people or agents carr
     A @change that opens a @requirement (@open) MUST remove or rewrite every @inspection that satisfies it.
 
 [:req {#open-compare}]
-    Whether a @requirement or a `:def` changed MUST be decided by comparing its compiled blocks (@proposal/pipeline) for equality, so that a change to the source layout alone never makes a @requirement @open.
+    Whether a @requirement or a `:def` changed MUST be decided by comparing its compiled @tree/block|pl for equality, so that a change to the source layout alone never makes a @requirement @open.
 
 [:req {#open-report}]
     A tool MUST list the @open @requirement|pl, each marked as added, removed, changed, escalated, or opened by a changed `:def` it names.
@@ -263,7 +263,7 @@ An issue in the project's discussion log is optional; it makes an escalation vis
 ## Status
 {#status}
 
-This document follows its own workflow (@proposal/dogfooding).
+This document follows its own workflow.
 The list below is generated by a view (@query/views) on every render: the @requirement|pl no @satisfy relation reaches yet.
 
 [:eval {:id :uncovered}

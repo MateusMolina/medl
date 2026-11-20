@@ -1,0 +1,54 @@
+# medl — analysis
+
+Analysis reads the @tree/tree|pl of many documents together: it resolves each @tree/reference to the @tree/block|pl it names, and reports the ones it cannot.
+The language server builds on it (@lsp).
+This document specifies how a @tree/reference-target resolves.
+
+Requirements follow @workflow.
+
+## Concepts
+{#concepts}
+
+[:def {#workspace}] Workspace
+    The medl documents a @tree/reference-target resolves against: every document under one root folder.
+
+[:def {#folder-distance}] Folder Distance
+    The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
+
+## Resolution
+{#resolution}
+
+A simple @tree/reference-target looks near before far: in its own document, then in the nearest other document that has the `:id`, and only then for a document of that name.
+
+[:req {#resolve-local}]
+    A simple @tree/reference-target MUST resolve to the @tree/block of its own document whose `:id` it is, when there is one.
+
+[:req {#resolve-nearest}]
+    Otherwise it MUST resolve to the @tree/block with that `:id` in the other document of the @workspace at the smallest @folder-distance from its own.
+
+[:req {#resolve-document}]
+    Otherwise it MUST resolve to the document whose @tree/document-name it is.
+
+[:req {#resolve-qualified}]
+    A namespaced @tree/reference-target `:doc/id` MUST resolve to the @tree/block `id` of the document `doc`; a namespace `dir.doc` names only the documents `doc` whose folder is named `dir`.
+
+A nearer @tree/block shadows a document of the same name; `@x/x` names the block `x` of the document `x`, and a dotted namespace tells apart two documents that share a name.
+
+```medl
+;; /glossary.medl  [:def {#term}] Term
+;; /notes.medl     See @term.            → the block term of glossary
+;; /a.medl  [:def {#block}]   /b.medl  [:def {#block}]   /sub/c.medl
+@block                                   → ambiguous: @a/block, @b/block
+@a/block                                 → the block block of a
+```
+
+## Reporting
+{#reporting}
+
+[:req {#resolve-ambiguous}]
+    When two candidates tie, two @tree/block|pl at the same smallest @folder-distance or two documents a namespace names equally, a @tree/reference-target MUST NOT resolve, and analysis MUST report it as ambiguous, naming every candidate.
+
+[:req {#resolve-unresolved}]
+    A @tree/reference-target that resolves to nothing MUST be reported as unresolved, never resolved to a fallback.
+
+How a report is shown, as a diagnostic with a fix for each candidate, is up to the component that shows it (@lsp/diagnostics).

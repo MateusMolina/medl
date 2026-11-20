@@ -68,11 +68,15 @@ How a number and its label are shown, as "Theorem 3.1", is the @backend's choice
 
 A footnote is an ordinary block with an `:id` and a reference to it, numbered by a `:counter` configured `:prefixed false`; where its text appears is the @backend's choice.
 
-## Handlers
-{#handlers}
+## Splicing
+{#splicing}
 
-[:req {#handler-splice}]
-    A `:code-block` in a handled language MUST be replaced by its @handler's result when it has no `:id`, and MUST be kept, with a `[:result {:for id} …]` sibling after it, when it has one.
+Two passes compute a block's result from the block itself: the evaluation host runs an `:eval` (@lsp/evaluation), and a @handler renders a `:code-block` in a handled language.
+
+[:req {#splice}]
+    A block whose result a pass computes MUST be replaced by its result when it has no `:id`, and MUST be kept, with a `[:result {:for id} …]` sibling after it holding the result, when it has one.
+
+No `:id` means the source is a means to its result; an `:id` makes the block a cell, like a notebook's, whose source stays referenceable and whose result is computed again on each run.
 
 Handlers are pure, so they run in every host; a language is added with a `defmethod` on `medl.handlers/handle`.
 A language a @backend can show from the `:code-block` itself, as a diagram language, needs no handler.

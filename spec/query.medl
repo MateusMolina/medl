@@ -1,6 +1,6 @@
 {:title "medl — relations, queries, and views"}
 
-A medl document is plain EDN, so the traceability you *author* is also data you can *query*. This document specifies **relations** (typed edges between blocks), the **query** helpers that read them, and the **views** that render them back into the document. It builds on the reference model of @proposal/refs: every endpoint is an ordinary `@`-reference, so relations are navigable, renamable, and lint-checked like any other link.
+A medl document is plain EDN, so the traceability you *author* is also data you can *query*. This document specifies **relations** (typed edges between blocks), the **query** helpers that read them, and the **views** that render them back into the document. It builds on the reference model of @tree/reference and @analysis: every endpoint is an ordinary `@`-reference, so relations are navigable, renamable, and lint-checked like any other link.
 
 ## Relations
 {#relations}
@@ -27,7 +27,7 @@ The endpoint attributes default to `:from` and `:to`. A tag may name its own thr
 ## Queries
 {#queries}
 
-The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the eval context (@proposal/eval):
+The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the eval context (@lsp/evaluation):
 
 - `(q/edges doc)` → `{:from kw :to kw :type kw :attrs {…}}` for every edge in the document
 - `(q/from doc :id)` → the ids reachable *from* `:id`
@@ -48,7 +48,7 @@ The `q/` helpers read the edge graph. They are pure functions of the compiled tr
 ## Views
 {#views}
 
-A **view** is a function `data → block`: it queries the tree and emits a plain `:table` / `:ul` block, spliced into the document by an `:eval` cell (@proposal/eval). The library is unprivileged and structure-only (no styling); it ships three, and a user `defn` is a fourth — no renderer change, since every view emits the one block shape:
+A **view** is a function `data → block`: it queries the tree and emits a plain `:table` / `:ul` block, spliced into the document by an `:eval` cell (@render/splice). The library is unprivileged and structure-only (no styling); it ships three, and a user `defn` is a fourth — no renderer change, since every view emits the one block shape:
 
 - `view/table` — rows of block attributes
 - `view/matrix` — a traceability grid (rows × cols + a cell fn)

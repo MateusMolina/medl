@@ -2,7 +2,7 @@
 
 This document is the **single source of truth** for what medl can do today and what is planned. The landing page (`site/`) and the README author their capability claims from this table — every present-tense claim there must trace to a `:shipped` row here (an editorial check, not an automated projection: the specs own the content, the page keeps design freedom). Status values are `:shipped` (works today), `:experimental` (usable, rough edges), and `:planned` (not yet built).
 
-# Capabilities
+## Capabilities
 {#capabilities}
 
 | capability                                   | status          | notes                                                                 |
@@ -15,16 +15,16 @@ This document is the **single source of truth** for what medl can do today and w
 | tree-sitter grammar + queries                | `:experimental` | community/best-effort highlight+fold for non-LSP editors (Neovim, Helix, Zed, Emacs); the LSP emits no semantic tokens, so this is the only syntax highlighting outside VS Code |
 | `medl` CLI (`render`, `parse`)               | `:shipped`      | `--to` format dispatch; only the html backend registered so far       |
 | HTML render backend (`medl.render`)          | `:experimental` | self-contained HTML; MathJax; rough edges — see @render/html        |
-| Content handlers (`medl.handlers`)           | `:experimental` | pluggable code-block handlers via the `:result` pattern; mermaid ships; see @render/handlers |
+| Content handlers (`medl.handlers`)           | `:experimental` | pluggable code-block handlers via the `:result` pattern; mermaid ships; see @render/splicing |
 | Sandboxed eval pass (`medl.eval`, SCI)       | `:experimental` | a library pass over the tree; host supplies the context               |
 | LSP-integrated eval provider                 | `:planned`      | opt-in `!(…)` splice via codeLens/inlay, off the core server          |
 | Additional render backends (pdf, …)          | `:planned`      | register in `medl.cli/renderers`; see @render/backends             |
 | Zero-prerequisite install (native-image)     | `:planned`      | drop the `bb` requirement; deferred (disc001 issue 7)                 |
 {#capability-table}
 
-# Near-term
+## Near-term
 {#near-term}
 
 - Land the LSP-integrated eval provider so the no-Clojure user gets safe `!(…)` splicing out of the box.
 - Mature the HTML backend past experimental; document its supported subset in @render.
-- Two-audience README + landing page authored from this roadmap (see @landing).
+- Two-audience README + landing page authored from this roadmap.

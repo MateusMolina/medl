@@ -2,7 +2,7 @@
 
 The parser compiles medl text, markdown with EDN wherever markdown runs out, into a @tree/tree.
 This document specifies the syntax: how lines become blocks, which markdown notations medl reads, and how EDN is read in the middle of prose.
-What the resulting tree may contain is specified in @tree; how @tree/reference|pl resolve, in the analysis.
+What the resulting tree may contain is specified in @tree; how @tree/reference|pl resolve, in @analysis.
 
 Requirements follow @workflow.
 
@@ -36,7 +36,7 @@ Requirements follow @workflow.
     A bracketed block may close on a later @line; the @line|pl up to the close are part of it, as a @fence's are.
 
 [:def {#attached-line}] Attached Line
-    A @line that is a whole comment, or a balanced map `{…}` alone: it adds to a block rather than making one (@attached).
+    A @line that is a whole comment, or a balanced `{…}` alone whose first item is a keyword, a `#name` or a `.name`, as a @prose-map's: it adds to a block rather than making one (@attached).
 
 [:def {#prose-line}] Prose Line
     A @line that is neither a @block-line nor an @attached-line.
@@ -66,7 +66,9 @@ Requirements follow @workflow.
     For any input, the parser MUST return a @tree/tree; a part it cannot read MUST become an `[:error {:message m} source]` block in its place, and the parser MUST read on after it.
 
 [:req {#parse-valid}]
-    The parser's output MUST satisfy every requirement of @tree, before every other requirement of this document: where a reading would break one, the parser MUST drop the attribute written last among those that break it, or, when no attribute breaks it, put an `:error` block in place of the block that does, and MUST report a diagnostic.
+    The parser's output MUST satisfy every requirement of @tree, before every other requirement of this document: where a reading would break one, the parser MUST drop the attribute written last among those that break it; when no attribute breaks it, put an `:error` block in place of the child written last among those that break it, or else of the block itself; and MUST report a diagnostic.
+
+Of two heads in one block (@tree/head-one), the second becomes the `:error`: `[:x [:h "a"] [:h "b"]]` gives `[:x [:h "a"] [:error …]]`; a reference with no target has no child to blame, so the reference itself does.
 
 [:req {#delim-unclosed}]
     An inline delimiter of @inline-notations with no closing partner MUST be read as literal text, and the parser MUST report a diagnostic with its line and column.
@@ -148,20 +150,25 @@ A bracketed block with @tree/children is not an @opener, so text after it on its
 Indentation and line adjacency decide the block structure.
 
 [:req {#nest-parent}]
-    Apart from the sections of @heading, a @line's parent MUST be the nearest @line above it with strictly less indentation; @line|pl at the same indentation under one parent are siblings.
+    Apart from the sections of @heading, a @line's parent MUST be the nearest @line above it with strictly less indentation; @line|pl with the same parent are siblings, whatever their indentation.
 
 [:req {#nest-columns}]
     Indentation MUST be measured in columns, a tab advancing to the next multiple of 4.
 
 [:req {#attached}]
     An @attached-line MUST add to the block its previous sibling joined into (@join), or else to the block that sibling is (@block-line); or to its parent's block, when it has no previous sibling or a blank @line comes between them.
-    A map MUST merge into that block's @tree/attribute-map, and a comment MUST become its child at the comment's position; a comment that would be the child of a `:code-block` MUST instead follow it as its sibling.
+    A map MUST merge into that block's @tree/attribute-map, and a comment MUST become its child at the comment's position, except that a comment added to a `:quote` MUST join the quote's text as a @line of it, and a comment that would be the child of a `:code-block` MUST instead follow it as its sibling.
 
-A @table-row's map therefore goes to the table, and a comment between two items stays between them, in the list (@comments):
+A @table-row's map therefore goes to the table, and a comment between two items stays between them, in the list (@comments).
+A quote's text is medl, so a comment among its lines reads as it would unquoted, and the join goes on (@join-break):
 
 ```medl
 | a | b |
 {#t}                   → [:table {:id :t} [:row [:cell "a"] [:cell "b"]]]
+
+> a
+;; n
+> b                    → [:quote [:p "a" [:comment "n"] " b"]]
 ```
 
 ### Joins
@@ -181,6 +188,10 @@ Some @line|pl join with their neighbours into one block, as the last column of @
 ```medl
 text
   child                → [:p "text" [:p "child"]]
+
+a
+    b
+  c                    → [:p "a" [:p "b c"]]
 
 - point
   - child point
@@ -316,7 +327,7 @@ What happens _here_ {#here}?     → [:p {:id :here} "What happens " [:i "here"]
 [:req {#edn-text}]
     In @prose, a bracket or brace that no notation of this document reads MUST stay text.
 
-`the set {x, y}` is text, and so are `{}` and `[tag {attr-key attr-val ...}? & children]`.
+`the set {x, y}` is text, and so are `{}` and `[tag {attr-key attr-val ...}? & children]`, on a @line of their own as in a sentence.
 
 ## Medn
 {#medn-rules}
