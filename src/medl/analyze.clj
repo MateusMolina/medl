@@ -11,7 +11,8 @@
   (:require [clojure.string :as str]
             [clojure.edn :as edn]
             [clojure.walk :as walk]
-            [medl.parser :as p]))
+            [medl.parser :as p]
+            [medl.query :as q]))
 
 ;; ---------------------------------------------------------------------------
 ;; targets
@@ -222,7 +223,9 @@
         (when (and (vector? x) (keyword? (first x)) (map? (second x)) (:id (second x)))
           (let [attrs (second x), tag (first x)
                 label (cond
-                        (:title attrs) (:title attrs)
+                        ;; the head is a block's label (@tree/head)
+                        (q/head-text x) (q/head-text x)
+                        (string? (:title attrs)) (:title attrs)
                         (= tag :table) (some #(when (and (vector? %) (= :caption (first %)))
                                                 (apply str (filter string? (rest %))))
                                              (drop 2 x))
@@ -240,7 +243,7 @@
         {:keys [tree diagnostics]} (try (p/parse* src) (catch Exception _ nil))
         bad-attrs (vec (parser-diagnostics lines diagnostics))
         tinfo (if tree (tree-defs tree) {})
-        title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
+        title (when (vector? tree) (or (q/head-text tree) (:title (q/attr tree))))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :headings headings :defs defs :bad-attrs bad-attrs :midword midword
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)

@@ -23,6 +23,10 @@
  {:name "after-a-line-of-a-paragraph" :satisfy [:parser/comment-place]
   :input "a ;; x\nb" :expect [:p "a" [:comment "x"] " b"]}
  {:name "on-an-opener" :satisfy [:parser/comment-place]
-  :input "[:def {#a}] A ;; why\n    body" :expect [:def {:id :a :title "A"} [:comment "why"] [:p "body"]]}
+  :input "[:def {#a}] A ;; why\n    body" :expect [:def {:id :a} [:h "A" [:comment "why"]] [:p "body"]]}
  {:name "on-a-heading" :satisfy [:parser/comment-place]
-  :input "## H ;; note" :expect [:sec {:title "H"} [:comment "note"]]}]
+  :input "## H ;; note" :expect [:sec [:h "H" [:comment "note"]]]}
+ {:name "in-an-item" :satisfy [:parser/comment-place]
+  :input "- a ;; n" :expect [:item "a" [:comment "n"]]}
+ {:name "in-a-cell" :satisfy [:parser/comment-place]
+  :input "[:cell] a ;; n" :expect [:cell [:h "a" [:comment "n"]]]}]

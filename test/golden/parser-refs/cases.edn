@@ -31,13 +31,4 @@
  {:name "parenthesis-and-comma" :satisfy [:parser/ref-punctuation]
   :input "(see @ox|pl), then" :expect [:p "(see " [:ref {:display :pl} :ox] "), then"]}
  {:name "question-mark" :satisfy [:parser/ref-punctuation]
-  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}
-
- {:name "attribute-value" :satisfy [:parser/ref-medn]
-  :input "[:x {:see @a}]" :expect [:x {:see [:ref :a]}]}
- {:name "group-in-an-attribute" :satisfy [:parser/ref-medn]
-  :input "[:rel {:to [@x @y]}]" :expect [:rel {:to [:ref :x :y]}]}
- {:name "child" :satisfy [:parser/ref-medn]
-  :input "[:x @a|pl]" :expect [:x [:ref {:display :pl} :a]]}
- {:name "map-in-prose" :satisfy [:parser/ref-medn]
-  :input "para {:author @b}" :expect [:p {:author [:ref :b]} "para"]}]
+  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}]

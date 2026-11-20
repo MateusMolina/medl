@@ -1,19 +1,44 @@
-;; @parser/structure — indentation, head lines and joins.
+;; @parser/structure — indentation, attached lines and joins.
 [{:name "tab-is-four-columns" :satisfy [:parser/nest-columns]
   :input "a\n  b\n\tc" :doc [:doc {} [:p "a" [:p "b" [:p "c"]]]]}
  {:name "space-then-tab" :satisfy [:parser/nest-columns]
   :input "a\n    b\n \tc" :doc [:doc {} [:p "a" [:p "b c"]]]}
  {:name "tab-equals-four-spaces" :satisfy [:parser/nest-columns]
-  :input "[:x] X\n    one\n\ttwo" :doc [:doc {} [:x {:title "X"} [:p "one two"]]]}
+  :input "[:x] X\n    one\n\ttwo" :doc [:doc {} [:x [:h "X"] [:p "one two"]]]}
 
- {:name "opener-text" :satisfy [:parser/head-title]
-  :input "[:ablock] A captured title" :expect [:ablock {:title "A captured title"}]}
- {:name "opener-markup" :satisfy [:parser/head-title]
-  :input "[:ablock] a **bold** title" :expect [:ablock {:title ["a " [:b "bold"] " title"]}]}
- {:name "heading-markup" :satisfy [:parser/head-title]
-  :input "## Methods and *tools*" :expect [:sec {:title ["Methods and " [:i "tools"]]}]}
- {:name "bare-opener" :satisfy [:parser/head-title]
-  :input "[:ablock]" :expect [:ablock]}
+ {:name "deeper-is-a-child" :satisfy [:parser/nest-parent]
+  :input "[:x]\n  a\n    b" :doc [:doc {} [:x [:p "a" [:p "b"]]]]}
+ {:name "nearest-shallower-line-is-the-parent" :satisfy [:parser/nest-parent]
+  :input "[:x]\n  [:y]\n    a\n  b" :doc [:doc {} [:x [:y [:p "a"]] [:p "b"]]]}
+ {:name "bracketed-block-across-lines" :satisfy [:parser/nest-parent]
+  ;; witness 3 of #7: the lines up to the close are part of the block
+  :input "[:x\n \"a\"]" :doc [:doc {} [:x "a"]]}
+ {:name "bracketed-block-across-lines-takes-children" :satisfy [:parser/nest-parent]
+  :input "[:x {:k 1\n     :j 2}]\n  body" :doc [:doc {} [:x {:k 1 :j 2} [:p "body"]]]}
+
+ {:name "map-after-a-table" :satisfy [:parser/attached]
+  :input "| a | b |\n{#t}" :doc [:doc {} [:table {:id :t} [:row [:cell "a"] [:cell "b"]]]]}
+ {:name "map-between-items-goes-to-the-list" :satisfy [:parser/attached :parser/join-break]
+  :input "- a\n{#l}\n- b" :doc [:doc {} [:list {:id :l} [:item "a"] [:item "b"]]]}
+ {:name "comment-between-rows" :satisfy [:parser/attached]
+  :input "| a |\n;; n\n| b |" :doc [:doc {} [:table [:row [:cell "a"]] [:comment "n"] [:row [:cell "b"]]]]}
+ {:name "map-after-a-quote" :satisfy [:parser/attached]
+  :input "> a\n{#q}\n> b" :doc [:doc {} [:quote {:id :q} [:p "a b"]]]}
+ {:name "map-after-a-block-line" :satisfy [:parser/attached]
+  :input "[:x] T\n{:k 1}" :doc [:doc {} [:x {:k 1} [:h "T"]]]}
+ {:name "comment-after-a-block-line" :satisfy [:parser/attached]
+  :input "[:x] T\n;; c" :doc [:doc {} [:x [:h "T"] [:comment "c"]]]}
+ {:name "map-with-no-previous-sibling" :satisfy [:parser/attached]
+  :input "[:x]\n  {:k 1}\n  a" :doc [:doc {} [:x {:k 1} [:p "a"]]]}
+ {:name "map-after-a-blank-line" :satisfy [:parser/attached]
+  :input "[:x]\n  a\n\n  {:k 1}" :doc [:doc {} [:x {:k 1} [:p "a"]]]}
+ {:name "first-line-map-is-the-documents" :satisfy [:parser/attached]
+  :input "{:k 1}\ntext" :doc [:doc {:k 1} [:p "text"]]}
+ {:name "comment-after-a-fence" :satisfy [:parser/attached]
+  ;; the witness of #10
+  :input "```clj\nx\n```\n;; why" :doc [:doc {} [:code-block {:lang :clj} "x"] [:comment "why"]]}
+ {:name "map-after-a-fence" :satisfy [:parser/attached]
+  :input "```clj\nx\n```\n{#c}" :doc [:doc {} [:code-block {:lang :clj :id :c} "x"]]}
 
  {:name "prose-lines" :satisfy [:parser/join]
   :input "one\ntwo\nthree" :doc [:doc {} [:p "one two three"]]}
@@ -30,7 +55,9 @@
   :input "| a | b |\n| c | d |"
   :doc [:doc {} [:table [:row [:cell "a"] [:cell "b"]] [:row [:cell "c"] [:cell "d"]]]]}
  {:name "openers-do-not-join" :satisfy [:parser/join]
-  :input "[:x] A\n[:x] B" :doc [:doc {} [:x {:title "A"}] [:x {:title "B"}]]}
+  :input "[:x] A\n[:x] B" :doc [:doc {} [:x [:h "A"]] [:x [:h "B"]]]}
+ {:name "an-opener-does-not-join-the-prose-after-it" :satisfy [:parser/join]
+  :input "[:p] Hello\nworld" :doc [:doc {} [:p [:h "Hello"]] [:p "world"]]}
  {:name "prose-and-item-do-not-join" :satisfy [:parser/join]
   :input "text\n- item" :doc [:doc {} [:p "text"] [:list [:item "item"]]]}
  {:name "block-alone-does-not-join-prose" :satisfy [:parser/join]
@@ -47,10 +74,13 @@
  {:name "quote-into-a-quote" :satisfy [:parser/join-parent]
   :input "[:quote {#q}]\n  > a\n  > b" :doc [:doc {} [:quote {:id :q} [:p "a b"]]]}
  {:name "another-parent-gets-the-join" :satisfy [:parser/join-parent]
-  :input "[:sec] S\n  - a" :doc [:doc {} [:sec {:title "S"} [:list [:item "a"]]]]}
+  :input "[:sec] S\n  - a" :doc [:doc {} [:sec [:h "S"] [:list [:item "a"]]]]}
  {:name "parent-attribute-written-first-wins" :satisfy [:parser/join-parent :parser/attrs-conflict]
   :input "[:list {:ordered false}]\n  1. a"
   :doc [:doc {} [:list {:ordered false} [:item "a"]]] :diagnostics [{}]}
+ {:name "attached-map-into-the-parent" :satisfy [:parser/join-parent :parser/attached]
+  :input "[:list]\n  - a\n  {#l}\n  - b"
+  :doc [:doc {} [:list {:id :l} [:item "a"] [:item "b"]]]}
 
  {:name "blank-line" :satisfy [:parser/join-break]
   :input "a\n\nb" :doc [:doc {} [:p "a"] [:p "b"]]}
@@ -61,8 +91,10 @@
  {:name "child-of-an-item-is-not-a-child-of-the-list" :satisfy [:parser/join-break]
   :input "1. one\n    more\n2. two"
   :doc [:doc {} [:list {:ordered true} [:item "one" [:p "more"]] [:item "two"]]]}
+ {:name "map-line-in-prose" :satisfy [:parser/join-break :parser/attached]
+  :input "a\n{:x 1}\nb" :doc [:doc {} [:p {:x 1} "a b"]]}
  {:name "comment-line-in-prose" :satisfy [:parser/join-break :parser/comment-place]
   :input "line one\n;; note\nline two."
   :doc [:doc {} [:p "line one" [:comment "note"] " line two."]]}
- {:name "comment-line-between-items" :satisfy [:parser/join-break]
-  :input "1. a\n;; n\n2. b" :doc [:doc {} [:list {:ordered true} _ [:item "b"]]]}]
+ {:name "comment-line-between-items" :satisfy [:parser/join-break :parser/attached]
+  :input "1. a\n;; n\n2. b" :doc [:doc {} [:list {:ordered true} [:item "a"] [:comment "n"] [:item "b"]]]}]

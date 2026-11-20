@@ -48,14 +48,14 @@
   (let [src  (str "{:title \"D\"}\n\n"
                   "[:render-modes [:thm {:label \"Theorem\"}]]\n\n"
                   "## Sec one\n\n"
-                  "[:thm {#t :title \"Bayes\"}]\n    body\n\n"
+                  "[:thm {#t}] Bayes\n    body\n\n"
                   "[:proof {#pr}]\n    steps\n\n"
                   "$$\nE=mc^2\n$$\n{#eq-e}\n\nsee @eq-e.\n")
         html (r/render (p/parse src) {:eval? false})]
     (testing "a [:render-modes] block configures numbering and never renders itself"
       (is (not (re-find #"render-modes" html)))
       (is (re-find #"<span class=\"secnum\">1</span> Sec one" html)))
-    (testing "environments carry kind + number + title"
+    (testing "environments carry kind + number + head"
       (is (re-find #"class=\"env env-thm\" id=\"t\"" html))
       (is (re-find #"<span class=\"env-kind\">Theorem 1</span> <span class=\"env-title\">\(Bayes\)</span>" html)))
     (testing "an unnumbered :proof still shows its label"
@@ -114,8 +114,8 @@
       (is (re-find #"<a class=\"ref\" href=\"#afoot\">see the note</a>" html)))))
 
 (deftest def-block-render
-  (testing ":def renders the :title as a <dfn>, then its body"
-    (let [html (r/render (p/parse "{:title \"D\"}\n\n[:def {#am :title \"attribute map\"}]\n    An EDN map of attributes.\n")
+  (testing ":def renders its head as a <dfn>, then its body"
+    (let [html (r/render (p/parse "{:title \"D\"}\n\n[:def {#am}] attribute map\n    An EDN map of attributes.\n")
                          {:eval? false})]
       (is (re-find #"<div class=\"def\" id=\"am\"><span class=\"env-kind\">Definition 1</span> <dfn>attribute map</dfn>" html))
       (is (re-find #"An EDN map of attributes" html)))))
@@ -140,7 +140,7 @@
 (deftest content-contract-and-paragraph-children
   ;; @disc010/iss-title-contract and @render/html paragraph children
   (is (str/includes? (r/render (p/parse "[:cite {#c}] A. Censi, 2016.")) "<cite id=\"c\">A. Censi, 2016.</cite>")
-      "a title-only block renders its :title")
+      "a head-only block renders its head")
   (is (str/includes? (r/render [:doc {} [:p "x" [:list [:item "a"]] "y"]])
                      "<p>x</p><ul><li>a</li></ul><p class=\"cont\">y</p>"))
   (is (str/includes? (r/render [:doc {} [:p "a" [:p "b"]]])

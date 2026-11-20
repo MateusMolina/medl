@@ -15,7 +15,7 @@ Read before starting:
 
 ## Steps
 
-1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first (`gh issue view <n>`) and restate its witness: the input on which the specification is silent or contradicts itself.
+1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the last deflate's commit: `bb medl open` lists them as `escalated`, and `git log -1 --format=%B <rev>` of that deflate gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
 
 2. **Remove before adding.** Search for requirements and definitions that already cover the ground (`bb medl index`, or grep for `[:req` and `[:def` in the spec area). Propose, in this order: deleting something that the change makes unnecessary, generalizing an existing requirement, and only then adding one. Show the candidates you found.
 

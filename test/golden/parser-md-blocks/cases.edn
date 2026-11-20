@@ -1,5 +1,19 @@
 ;; @parser/md-blocks — markdown block notations.
-[{:name "start-three" :satisfy [:parser/list-start]
+[{:name "section-takes-the-lines-after-it" :satisfy [:parser/heading]
+  ;; witness 1 of #7
+  :input "## A\ntext" :doc [:doc {} [:sec [:h "A"] [:p "text"]]]}
+ {:name "deeper-section-with-none-before" :satisfy [:parser/heading]
+  ;; witness 2 of #7
+  :input "### A\ntext" :doc [:doc {} [:sec [:h "A"] [:p "text"]]]}
+ {:name "sections-nest-by-level" :satisfy [:parser/heading]
+  :input "## A\ntext\n### B\nmore\n## C"
+  :doc [:doc {} [:sec [:h "A"] [:p "text"] [:sec [:h "B"] [:p "more"]]] [:sec [:h "C"]]]}
+ {:name "section-under-a-block" :satisfy [:parser/heading]
+  :input "[:x]\n  ### A\n  t\nafter" :doc [:doc {} [:x [:sec [:h "A"] [:p "t"]]] [:p "after"]]}
+ {:name "single-hash-heads-the-document" :satisfy [:parser/heading]
+  :input "# T\n\n## A\nx" :doc [:doc {} [:h "T"] [:sec [:h "A"] [:p "x"]]]}
+
+ {:name "start-three" :satisfy [:parser/list-start]
   :input "3. three\n4. four" :expect [:list {:ordered true :start 3} [:item "three"] [:item "four"]]}
  {:name "start-zero" :satisfy [:parser/list-start]
   :input "0. zero" :expect [:list {:ordered true :start 0} [:item "zero"]]}
@@ -19,13 +33,21 @@
 
  {:name "head-and-body" :satisfy [:parser/table-rows]
   :input "| a | b |\n|---|:-:|\n| 1 | **2** |"
-  :doc [:doc {} [:table [:row {:head true} [:cell "a"] [:cell "b"]] [:row [:cell "1"] [:cell [:b "2"]]]]]}
+  :doc [:doc {} [:table [:row {:header true} [:cell "a"] [:cell "b"]] [:row [:cell "1"] [:cell [:b "2"]]]]]}
  {:name "no-separator" :satisfy [:parser/table-rows]
   :input "| a |\n| b |" :doc [:doc {} [:table [:row [:cell "a"]] [:row [:cell "b"]]]]}
  {:name "cells-read-in-prose" :satisfy [:parser/table-rows]
   :input "| *a* | @r |" :expect [:row [:cell [:i "a"]] [:cell [:ref :r]]]}
 
- {:name "display" :satisfy [:parser/math-block]
+ {:name "language-and-body" :satisfy [:parser/code-fence]
+  :input "```clj\n(f 1)\n```" :doc [:doc {} [:code-block {:lang :clj} "(f 1)"]]}
+ {:name "no-language" :satisfy [:parser/code-fence]
+  :input "```\nx\n```" :doc [:doc {} [:code-block "x"]]}
+ {:name "body-verbatim" :satisfy [:parser/code-fence]
+  :input "```\n  **a**\n\n b @c\n```" :doc [:doc {} [:code-block "  **a**\n\n b @c"]]}
+ {:name "map-on-the-opening-line" :satisfy [:parser/code-fence]
+  :input "```clj {#c}\n(f)\n```" :doc [:doc {} [:code-block {:lang :clj :id :c} "(f)"]]}
+ {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc {} [:code-block {:lang :math} "x^2 + y^2"]]}
- {:name "several-lines" :satisfy [:parser/math-block]
-  :input "$$\na\nb\n$$" :doc [:doc {} [:code-block {:lang :math} "a\nb"]]}]
+ {:name "several-lines" :satisfy [:parser/code-fence]
+  :input "$$\na\n  b\n$$" :doc [:doc {} [:code-block {:lang :math} "a\n  b"]]}]

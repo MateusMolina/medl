@@ -18,13 +18,13 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 1. The work list
 
-`bb medl open --edn` gives the open requirements since the last deflate (`--since <rev>` to override). Each is `:added`, `:changed`, `:removed`, or `:def` (opened by the changed definition in `:via`). Nothing open means nothing to deflate: say so and stop.
+`bb medl open --edn` gives the open requirements since the last deflate (`--since <rev>` to override). Each is `:added`, `:changed`, `:removed`, `:def` (opened by the changed definition in `:via`), or `:escalated` (the last deflate escalated it and no `spec` change has touched it since). For an escalated one, read the last deflate's message (`git log -1 --format=%B <rev>`): it holds the witness and the reading that deflate followed. Nothing open means nothing to deflate: say so and stop.
 
 ## 2. For each open requirement
 
 Handle `:removed` first, so you work in a smaller codebase.
 
-- **Removed:** delete every conformance case whose `:satisfy` entries all point to removed requirements (`@workflow/deflate-remove`), then delete implementation that only those cases needed.
+- **Removed:** for each `:satisfy` entry pointing to a removed requirement, point it at the requirements that now ask what the case checks, or drop it when none does: a renamed, merged or split requirement keeps its cases this way (`@workflow/deflate-remove`). Delete every case left with no `:satisfy` entry, then delete implementation that only those cases needed.
 
 - **Added, changed, or opened by a definition:**
   1. Read the requirement and every definition it references. For `:def`, read the old and new definition (`git show <last-deflate>:<file>`) and decide whether the requirement's meaning changed.
@@ -32,17 +32,22 @@ Handle `:removed` first, so you work in a smaller codebase.
   3. Write the cases, each with `:satisfy [:doc/id]` (or a `satisfy.edn` in a directory case). Run them and confirm they fail for the reason the requirement gives.
   4. Implement until `bb test` passes. Prefer the general rule over a special case, and delete code that the change makes unnecessary.
   5. For a changed requirement, check every case that already satisfies it (`bb medl index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/deflate-complete`).
+  6. An earlier escalation with a witness that a `spec` change has since resolved: leave a case built on that witness, expecting the result the resolution settles (`@workflow/esc-resolve`).
+
+A case that contradicts the text of a requirement it satisfies is wrong, whichever requirement is open: correct or delete it, and name the case and the requirement in the commit (`@workflow/deflate-test-wrong`). Never keep a case to defend a reading its requirement does not state.
 
 ## 3. When to stop and escalate
 
 Escalate only with evidence. Without it, the problem is the implementation's and you keep working.
 
-- **Underspecified** (`@workflow/esc-underspecified`): you can describe two implementations that both satisfy the requirement and an input on which they differ. That input and the two readings are the witness. Stop work on that requirement and continue with the others.
-- **Inconsistent** (`@workflow/esc-inconsistent`): a case satisfying another requirement fails. Treat it as an implementation defect, unless you can produce an input on which the two requirements demand different results. With that witness, escalate both.
+- **Underspecified** (`@workflow/esc-underspecified`): you can describe two implementations that both satisfy the requirement and an input on which they differ. That input and the two readings are the witness. Escalate it, and you may carry on under one reading, naming it: the requirement stays open, so its cases are a proposal the person confirms or overturns with a `spec` change. Choose the reading that keeps the most of the specification's principles and the least special-casing.
+- **Inconsistent** (`@workflow/esc-inconsistent`): a case satisfying another requirement fails. Treat it as an implementation defect, unless the case contradicts that requirement (then it is a wrong case, above), or you can produce an input on which the two requirements demand different results. With that witness, stop work on both and escalate them.
 - **Not checkable by a test:** no conformance case can check the requirement (it constrains people or agents rather than an interface). This is not an escalation: do what implementing it takes (code, skill text, documentation), then list it under `to inspect:` in the commit with one line on what the person should check. Only a person can write the `:inspection` that covers it (`@workflow/inspection`); do not write it for them, and do not write a test that only pretends to check it.
 - **Budget** (`@workflow/esc-budget`): use `:deflate-budget` from `workflow.edn` if present, else 5 implement-and-test rounds per requirement. When it runs out, escalate with what you tried and which cases still fail.
 
-Draft each escalation as an issue: title `escalation: @doc/id <one line>`, body with the requirements involved, the witness (input, readings, expected results), and what you tried (`@workflow/esc-record`). Show the drafts to the person and file them with `gh issue create` once they agree, or directly if they told you to file without asking. If `gh` is unavailable, give them the text.
+Record each escalation in the deflate's commit (`@workflow/esc-record`): the requirements involved, the witness (input, readings, the result each reading gives), and the reading you followed, if any. The history is the record: the requirement stays open, and the next session finds the witness in your commit through `bb medl open`.
+
+An issue is optional. When the session ends with escalations the person has not settled, offer to draft them as issues (title `escalation: @doc/id <one line>`, the same body); file them with `gh issue create` once they agree.
 
 ## 4. Finish
 
@@ -57,13 +62,18 @@ Commit tests, implementation and free files (runner, tooling) together; never fi
 ```
 deflate(<scope>): <what>
 
+<body: what changed; for each escalation, the witness and the reading followed;
+each wrong case corrected, with the requirement it contradicted>
+
 deflated: @doc/a @doc/b
 to inspect: @doc/e (check that …)
-escalated: @doc/c (#12)
+escalated: @doc/c (underspecified, reading 1 followed; witness above)
 ```
+
+Put every escalated requirement on the `escalated:` lines and nothing else there: `bb medl open` reads them from the last deflate.
 
 Never bypass the hook with `--no-verify`. If the hook rejects the commit, fix the cause.
 
 ## Report to the person
 
-What was deflated, what awaits the person's inspection and what to check, what was escalated and why (with the witnesses), what `bb medl trace` still reports, and any code you removed.
+What was deflated, what awaits the person's inspection and what to check, what was escalated and why (with the witnesses and the reading followed), what `bb medl trace` still reports, and any code you removed.

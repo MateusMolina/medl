@@ -17,6 +17,7 @@
             [clojure.walk :as walk]
             [medl.eval :as ev]
             [medl.handlers :as h]
+            [medl.query :as q]
             [medl.transform :as t]))
 
 ;; ---------------------------------------------------------------------------
@@ -37,16 +38,18 @@
 
 (defn content
   "A block's content, the contract every backend needs (@render/backends): its
-  children when it has any (notes aside), else its `:title` — a string or an
-  inline vector, as the trailing-title sugar leaves it — followed by any notes.
-  `[:cite {#x}] A. Censi, …` keeps its text in `:title`; a backend that reads
-  only children would render it blank (@disc010/iss-title-contract)."
+  children, its head among them — a head is ordinary content (@tree/head), so
+  `[:cite {#x}] A. Censi, …` renders its text wherever the block puts it."
   [node]
-  (let [kids (kids-of node)]
-    (if (some (complement comment?) kids)
-      kids
-      (let [t (:title (attrs-of node))]
-        (concat (cond (nil? t) nil (string? t) [t] :else t) kids)))))
+  (kids-of node))
+
+(defn- head? [x] (= :h (q/tag x)))
+
+(defn- body-of
+  "A block's children without its head, for a block that shows its head apart
+  (a section's heading, a definition's term, an environment's title)."
+  [node]
+  (remove head? (kids-of node)))
 
 (defn- id-attr [attrs]
   (if-let [id (:id attrs)] (str " id=\"" (name id) "\"") ""))
@@ -84,10 +87,11 @@
           (let [tag   (first x)
                 attrs (second x)
                 label (cond
-                        ;; a :title is the natural name — a ref to a titled
-                        ;; theorem/section reads its name even when the
-                        ;; render-mode pass also stamped :num
-                        (:title attrs) (:title attrs)
+                        ;; the head is the natural name (@tree/head) — a ref to
+                        ;; a headed theorem/section reads its name even when
+                        ;; the render-mode pass also stamped :num
+                        (q/head-text x) (q/head-text x)
+                        (string? (:title attrs)) (:title attrs)
                         ;; the render-mode pass stamped :num and :label — a ref
                         ;; to it reads "Theorem 3" / "Eq. 1.2"
                         (:num attrs) (str (some-> (:label attrs) (str " ")) (num-str (:num attrs)))
@@ -236,7 +240,7 @@
   "The default rendering for a custom block — an *environment* in the LaTeX
   sense (theorem, proposition, example, proof, …): a `<div class=\"env
   env-<tag>\">` opening with a head line built from the block's kind label, its
-  `:num` (as stamped by the render-mode pass), and its `:title`, followed by
+  `:num` (as stamped by the render-mode pass), and its head (@tree/head), followed by
   the body. The kind label is the stamped `:label`, else the tag's
   entry in ctx's `:env-labels` map (a backend's mode configuration), else the
   capitalized tag name. Public so a backend arm can delegate to it after
@@ -244,14 +248,15 @@
   [ctx level node]
   (let [tag   (first node)
         attrs (attrs-of node)
-        kids  (kids-of node)
+        kids  (body-of node)
+        title (some->> (q/head node) kids-of (emit-seq ctx level))
         kind  (or (:label attrs)
                   (get (:env-labels ctx) tag)
                   (str/capitalize (name tag)))
         head  (str "<span class=\"env-kind\">" (esc kind)
                    (when (:num attrs) (str " " (esc (num-str (:num attrs))))) "</span>"
-                   (when (:title attrs)
-                     (str " <span class=\"env-title\">(" (esc (:title attrs)) ")</span>"))
+                   (when (seq title)
+                     (str " <span class=\"env-title\">(" title ")</span>"))
                    ".")]
     (str "<div class=\"env env-" (name tag) "\"" (id-attr attrs) ">"
          "<p class=\"env-head\">" head "</p>"
@@ -259,13 +264,12 @@
          "</div>")))
 
 (defmethod render-block :default [ctx level node]
-  ;; an unknown tag with content (or a :title/:num) is an environment — see
+  ;; an unknown tag with content (its head included) is an environment — see
   ;; render-env; an attribute-only block (e.g. a :from/:to edge) renders nothing,
   ;; keeping the old wrapper-dropping fallback for invisible metadata blocks
-  (let [attrs (attrs-of node)]
-    (if (or (seq (kids-of node)) (:title attrs))
-      (render-env ctx level node)
-      "")))
+  (if (seq (kids-of node))
+    (render-env ctx level node)
+    ""))
 
 (defmacro ^:private defblock
   "Define a `render-block` arm with the usual `node`/`attrs`/`kids`/`id`/`labels`
@@ -279,18 +283,21 @@
            ~'labels (:labels ~ctx)]
        ~@body)))
 
-(defblock :doc [ctx level] (emit-seq ctx level kids))
+(defblock :doc [ctx level] (emit-seq ctx level (body-of node)))
+;; a head that its block does not show apart renders as its text, in place
+;; (@tree/head): a cell's text, a citation's, a figure's caption
+(defblock :h [ctx level] (emit-seq ctx level kids))
 (defblock :sec [ctx level]
   ;; the render-mode pass stamps :num (hierarchical [2 1 3] → "2.1.3"); a section
   ;; it leaves unnumbered is numbered by the stylesheet
   (let [h (min 6 level)]
     (str "<section" id "><h" h ">"
          (when (:num attrs) (str "<span class=\"secnum\">" (esc (num-str (:num attrs))) "</span> "))
-         (esc (:title attrs)) "</h" h ">"
-         (emit-seq ctx (inc level) kids) "</section>")))
+         (some->> (q/head node) kids-of (emit-seq ctx level)) "</h" h ">"
+         (emit-seq ctx (inc level) (body-of node)) "</section>")))
 ;; Inline nodes stay inside a paragraph's <p>; anything else is a block child,
 ;; which HTML forbids inside <p> (@disc010/nesting-rule allows it in the tree).
-(def ^:private inline-tags #{:b :i :s :code :link :ref :eval :comment})
+(def ^:private inline-tags #{:b :i :s :code :link :ref :eval :comment :h})
 
 (defn- inline-node? [x] (or (string? x) (not (vector? x)) (inline-tags (first x))))
 
@@ -342,7 +349,7 @@
 (defblock :error [_ _]
   (str "<pre class=\"medl-error\" title=\"" (esc (:message attrs)) "\">"
        (esc (apply str kids)) "</pre>"))
-;; a paragraph-style definition (@proposal/def-block): the `:title` term as a
+;; a paragraph-style definition (@proposal/def-block): the head term as a
 ;; <dfn>, then the definition body. An id-bearing block like any other, so a
 ;; `@…` links to it and reads its label by the ref-display rules.
 (defblock :def [ctx level]
@@ -351,8 +358,8 @@
        (when (:num attrs)
          (str "<span class=\"env-kind\">" (esc (or (:label attrs) "Definition"))
               " " (esc (num-str (:num attrs))) "</span> "))
-       "<dfn>" (esc (:title attrs)) "</dfn> "
-       (emit-seq ctx level kids) "</div>"))
+       "<dfn>" (some->> (q/head node) kids-of (emit-seq ctx level)) "</dfn> "
+       (emit-seq ctx level (body-of node)) "</div>"))
 (defblock :code [_ _]
   (let [body (apply str kids)]
     (if (= :math (:lang attrs))
@@ -372,7 +379,7 @@
        (when (seq kids) (str "<figcaption>" (emit-seq ctx level kids) "</figcaption>"))
        "</figure>"))
 ;; a table of rows of cells (@parser/table-rows): its head rows go in <thead>
-(defn- head-row? [x] (and (vector? x) (= :row (first x)) (:head (attrs-of x))))
+(defn- head-row? [x] (and (vector? x) (= :row (first x)) (:header (attrs-of x))))
 (defblock :table [ctx level]
   (let [[head body] (split-with #(not (and (vector? %) (= :row (first %)) (not (head-row? %)))) kids)]
     (str "<table" id ">"
@@ -381,7 +388,7 @@
            (str "<tbody>" (emit-seq ctx level kids) "</tbody>"))
          "</table>")))
 (defblock :row [ctx level]
-  (str "<tr" id ">" (emit-seq (assoc ctx :head-row (:head attrs)) level kids) "</tr>"))
+  (str "<tr" id ">" (emit-seq (assoc ctx :head-row (:header attrs)) level kids) "</tr>"))
 (defblock :cell [ctx level]
   (let [t (if (:head-row ctx) "th" "td")]
     (str "<" t id ">" (emit-seq (dissoc ctx :head-row) level (content node)) "</" t ">")))
@@ -548,7 +555,7 @@ h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:
    (let [modes  (modes tree opts)
          tree   (gather-footnotes (prepare tree opts))
          labels (collect-labels tree)
-         title  (or (:title (attrs-of tree)) "medl document")
+         title  (or (q/head-text tree) (:title (attrs-of tree)) "medl document")
          ctx    {:labels labels :resolve-ref (anchor-resolver labels)
                  :env-labels (t/env-labels modes) :seen (atom #{})
                  :show-comments (:show-comments opts)}

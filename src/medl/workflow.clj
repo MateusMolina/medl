@@ -292,11 +292,32 @@
                      :when (= block (:block (get rb id)))]
                  id)))))
 
+(def ^:private label-re #"(?i)^\s*(deflated|escalated|to inspect)\s*:")
+
+(defn escalated-in
+  "The requirements a deflate's commit `message` names as escalated
+  (@workflow/deflate-names), as the strings its `@…` references give (\"doc/id\"
+  or a bare \"id\"): every reference from an `escalated:` label up to the next
+  label or blank line."
+  [message]
+  (loop [lines (str/split-lines (str message)), label nil, out []]
+    (if-let [l (first lines)]
+      (let [m      (re-find label-re l)
+            label' (cond m (str/lower-case (second m))
+                         (str/blank? l) nil
+                         :else label)]
+        (recur (rest lines) label'
+               (if (= "escalated" label') (into out (message-refs (if m (subs l (count (first m))) l))) out)))
+      (vec (distinct out)))))
+
 (defn open-reqs
   "The open requirements (@workflow/open) going from `before` to `after`, both
-  {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:def
-  :via doc/id?} …], sorted by id."
-  [before after]
+  {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:def|:escalated
+  :via doc/id?} …], sorted by id. `escalated` lists the references the last
+  deflate named as escalated (`escalated-in`); each requirement of `after` they
+  name is open, unless it is open for another reason already."
+  ([before after] (open-reqs before after []))
+  ([before after escalated]
   (let [b    (spec-blocks before)
         a    (spec-blocks after)
         req? (fn [m id] (= :req (:tag (get m id))))
@@ -314,8 +335,13 @@
                      :when (and (= :req (:tag x)) (not (seen id)))
                      :let [d (first (sort (filter changed-defs (:refs x))))]
                      :when d]
-                 {:id id :status :def :via d})]
-    (vec (sort-by (comp str :id) (concat direct by-def)))))
+                 {:id id :status :def :via d})
+        seen   (into seen (map :id by-def))
+        esc    (for [id (keys a)
+                     :when (and (req? a id) (not (seen id))
+                                (named? escalated (str (namespace id) "/" (name id))))]
+                 {:id id :status :escalated})]
+    (vec (sort-by (comp str :id) (concat direct by-def esc))))))
 
 ;; --- the corpus ------------------------------------------------------------
 
@@ -403,6 +429,13 @@
   (let [h (str/trim (git "log" "-1" "--format=%H" "-E" "--grep=^deflate(\\(|:)"))]
     (when (seq h) h)))
 
+(defn- escalated-at
+  "The references the deflate commit `rev` names as escalated; [] when `rev` is
+  nil or not a deflate."
+  [rev]
+  (let [msg (when rev (git "log" "-1" "--format=%B" rev))]
+    (if (and msg (re-find #"^deflate(\(|:)" msg)) (escalated-in msg) [])))
+
 (defn- req-strings [docs]
   (set (for [[id {:keys [tag]}] (spec-blocks docs) :when (= tag :req)]
          (str (namespace id) "/" (name id)))))
@@ -429,7 +462,8 @@
                             :files   (staged-files)
                             :reqs    (req-strings staged)
                             :open    (when deflate?
-                                       (for [{:keys [id]} (open-reqs (docs-at (last-deflate) areas :spec) staged)]
+                                       (for [{:keys [id]} (let [rev (last-deflate)]
+                                                            (open-reqs (docs-at rev areas :spec) staged (escalated-at rev)))]
                                          (str (namespace id) "/" (name id))))
                             :stale-inspections (stale-inspections (docs-at head areas :spec) staged
                                                           (docs-at head areas :inspection) (docs-at ":" areas :inspection))}
@@ -477,7 +511,7 @@
   (let [{:keys [root areas]} (project)
         since (second (drop-while #(not= "--since" %) args))
         rev   (or since (last-deflate))
-        open  (open-reqs (docs-at rev areas :spec) (docs-now root areas :spec))]
+        open  (open-reqs (docs-at rev areas :spec) (docs-now root areas :spec) (escalated-at rev))]
     (if (some #{"--edn"} args)
       (prn open)
       (do (println (str "open since " (if rev (subs rev 0 (min 7 (count rev))) "the beginning")

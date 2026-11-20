@@ -5,12 +5,14 @@
   "Compile medl text into its tree (spec: @parser, @tree).
 
   Three passes. The line pass classifies every line (@parser/concepts): a block
-  line, an attached line or a prose line; fences, `$$` blocks and bracketed
-  forms that span lines are one record. The structure pass nests records by
-  indentation (@parser/nest-parent) and groups headings into sections. The block
-  pass joins adjacent sibling lines (@parser/joins), attaches maps and comments
-  (@parser/attached) and reads text in its environment: prose for running text,
-  medn inside brackets and braces, Clojure in an `:eval` form.
+  line, an attached line or a prose line; fences and bracketed forms that span
+  lines are one record. The structure pass nests records by indentation
+  (@parser/nest-parent) and groups headings into sections. The block pass joins
+  adjacent sibling lines (@parser/join), attaches maps and comments
+  (@parser/attached), makes a line's text its block's head or content
+  (@parser/line-marker) and reads text in its environment: prose for running
+  text, medn inside brackets and braces, Clojure in an `:eval` form. A last pass
+  makes the tree satisfy @tree (@parser/parse-valid).
 
   `parse` returns the tree; `parse*` returns {:tree :diagnostics}, each
   diagnostic {:line :col :severity :message}, 0-based like LSP positions."
@@ -109,6 +111,14 @@
         (cond (nil? k) nil
               (= m (run-length s k \`)) (+ k m)
               :else (recur (+ k (run-length s k \`))))))))
+
+(defn- code-body
+  "The text of a code span between its backtick runs: one space of padding on
+  each side is dropped when both are there and the text is not all spaces."
+  [raw]
+  (if (and (> (count raw) 1) (str/starts-with? raw " ") (str/ends-with? raw " ") (not (str/blank? raw)))
+    (subs raw 1 (dec (count raw)))
+    raw))
 
 (defn- boundary? [^String s i]
   (or (>= i (count s)) (let [c (.charAt s i)] (or (ws? c) (terminators c)))))
@@ -309,14 +319,14 @@
          (if (and (= role :prop) shorthand) (property-error pos it) v))))
 
 (defn- read-map-items
-  "A map's items: shorthand properties merge wherever they stand, a map in key
-  position merges, other items pair up as key and value."
+  "A map's items: `#name` and `.name` merge wherever they stand, and every other
+  item, a map included, is a key or a value as in EDN (@parser/medn-props)."
   [items pos]
   (loop [items items, m {}, pending ::none]
     (if-let [{:keys [role v shorthand at] :as it} (first items)]
       (cond
         (= role :discard) (recur (rest items) m pending)
-        (and (= role :prop) (or shorthand (= pending ::none))) (recur (rest items) (merge-into m v (pos at)) pending)
+        (and (= role :prop) shorthand) (recur (rest items) (merge-into m v (pos at)) pending)
         (= pending ::none) (recur (rest items) m v)
         :else (recur (rest items) (merge-into m {pending v} (pos at)) ::none))
       (if (= pending ::none)
@@ -358,13 +368,13 @@
       (= c \') (let [j (skip-ws s (inc i))
                      e (or (form-end s j :medn) (throw (ex-info "' needs a form" {::at i})))
                      v (read-edn (subs s j e))]
-                 [{:role (role-of v) :v v :shorthand (map? v)} e])
+                 [{:role (role-of v) :v v} e])
       (and (= c \$) (math-span-end s i))
       (let [e (math-span-end s i)]
         [{:role :content :v [:code {:lang :math} (subs s (inc i) (dec e))]} e])
       (= c \`) (let [e (or (code-span-end s i) (throw (ex-info "unclosed code span" {::at i})))
                      m (run-length s i \`)]
-                 [{:role :content :v [:code (subs s (+ i m) (- e m))]} e])
+                 [{:role :content :v [:code (code-body (subs s (+ i m) (- e m)))]} e])
       (= c \@) (if-let [[r e] (read-bare-ref s i)]
                  [{:role :content :v r} e]
                  (throw (ex-info "a reference needs a name after @" {::at i})))
@@ -529,6 +539,13 @@
       (when-let [rp (str/index-of s ")" (+ rb 2))]
         [rb (+ rb 2) rp]))))
 
+(defn- prose-map-start?
+  "Does the `{` at `i` open a @parser/prose-map: is its first item a keyword,
+  a `#name` or a `.name`?"
+  [^String s i]
+  (let [j (skip-ws s (inc i))]
+    (boolean (re-find #"^(?::[^\s,;()\[\]{}\"]|#[A-Za-z]|\.[A-Za-z])" (subs s j)))))
+
 (declare inline)
 
 (defn- flush-text [^StringBuilder sb out]
@@ -582,12 +599,7 @@
              (= c \`)
              (if-let [e (code-span-end s i)]
                (let [m    (run-length s i \`)
-                     raw  (subs s (+ i m) (- e m))
-                     body (if (and (> (count raw) 1) (str/starts-with? raw " ") (str/ends-with? raw " ")
-                                   (not (str/blank? raw)))
-                            (subs raw 1 (dec (count raw)))
-                            raw)
-                     [out e] (emit [:code body] e)]
+                     [out e] (emit [:code (code-body (subs s (+ i m) (- e m)))] e)]
                  (recur e out attrs e))
                (let [m (run-length s i \`)]
                  (diag! (pos i) (str "unclosed " (apply str (repeat m \`)) "; read as text"))
@@ -647,7 +659,8 @@
 
                  :else (do (.append sb c) (recur (inc i) out attrs glue))))
 
-             (= c \{)
+             ;; a prose map (@parser/prose-map); any other brace stays text (@parser/edn-text)
+             (and (= c \{) (prose-map-start? s i))
              (if-let [e (balanced-end s i)]
                (let [res (try (let [[v role] (read-medn s i pos)]
                                 (if (= role :prop) {:map v} {:error "not a map"}))
@@ -681,13 +694,6 @@
 
              :else (do (.append sb c) (recur (inc i) out attrs glue)))))))))
 
-(defn- title-of
-  "A head line's text as its `:title` (@parser/head-title): a string, or a
-  vector when it holds markup; nil when empty."
-  [kids]
-  (cond (empty? kids) nil
-        (and (= 1 (count kids)) (string? (first kids))) (first kids)
-        :else (vec kids)))
 
 ;; ---------------------------------------------------------------------------
 ;; the line pass
@@ -745,27 +751,21 @@
           (cond
             (str/blank? l) (recur (inc i) (conj out {:kind :blank :line i}))
 
-            (str/starts-with? t "```")
-            (let [info  (str/trim (subs t 3))
+            ;; a fence: three backticks and a language, or `$$` alone (@parser/fence)
+            (or (str/starts-with? t "```") (= "$$" (str/trimr t)))
+            (let [math? (str/starts-with? t "$$")
+                  delim (if math? "$$" "```")
+                  info  (if math? "" (str/trim (subs t 3)))
                   brace (str/index-of info "{")
-                  lang  (str/trim (if brace (subs info 0 brace) info))
-                  close (or (some #(when (str/starts-with? (str/triml (nth lines %)) "```") %) (range (inc i) n)) n)
+                  lang  (if math? "math" (str/trim (if brace (subs info 0 brace) info)))
+                  closes? (fn [l] (if math? (= "$$" (str/trim l)) (str/starts-with? (str/triml l) delim)))
+                  close (or (some #(when (closes? (nth lines %)) %) (range (inc i) n)) n)
                   strip (fn [bl] (let [[_ k] (indent-of bl)] (subs bl (min k c0))))
-                  body  (str/join "\n" (map strip (subvec lines (inc i) close)))]
+                  body  (str/join "\n" (map strip (subvec lines (inc i) (min close n))))]
               (recur (inc close)
                      (conj out (assoc rec :kind :fence :lang (when (seq lang) (keyword lang))
                                       :info (when brace (subs info brace)) :info-col (when brace (+ c0 3 (str/index-of (subs t 3) "{")))
                                       :body body :last close))))
-
-            (str/starts-with? t "$$")
-            (let [rest-of (subs t 2)]
-              (if-let [k (str/index-of rest-of "$$")]
-                (recur (inc i) (conj out (assoc rec :kind :math :body (str/trim (subs rest-of 0 k)))))
-                (if-let [close (some #(when (str/starts-with? (str/triml (nth lines %)) "$$") %) (range (inc i) n))]
-                  (recur (inc close)
-                         (conj out (assoc rec :kind :math :last close
-                                          :body (str/trim (str/join "\n" (cons rest-of (subvec lines (inc i) close)))))))
-                  (recur (inc i) (conj out (assoc rec :kind :error :message "unclosed $$ block" :source t))))))
 
             (re-matches #"(#+)\s+.*" t)
             (let [[_ hashes title] (re-matches #"(#+)\s+(.*)" t)
@@ -777,10 +777,15 @@
             (str/starts-with? t ";;")
             (recur (inc i) (conj out (assoc rec :kind :comment :text (str/trim (subs t 2)))))
 
-            ;; a balanced map alone is an attached line (@parser/attached-line)
+            ;; a balanced map alone is an attached line (@parser/attached-line); a
+            ;; brace group that is no map and no prose map is prose (@parser/edn-text)
             (and (str/starts-with? t "{") (extend-form lines i c0 :medn)
                  (let [[text e] (extend-form lines i c0 :medn)]
-                   (str/blank? (first (split-comment (subs text e))))))
+                   (and (str/blank? (first (split-comment (subs text e))))
+                        (or (prose-map-start? text 0)
+                            (= :prop (second (binding [*diags* nil]   ; a trial read reports nothing
+                                               (try (read-medn text 0 (text-pos text [i c0]))
+                                                    (catch Exception _ nil)))))))))
             (let [[text e j] (extend-form lines i c0 :medn)
                   pos (text-pos text [i c0])
                   res (try (let [[v role] (read-medn text 0 pos)]
@@ -890,8 +895,8 @@
 ;; ---------------------------------------------------------------------------
 
 (def ^:private ^:dynamic *doc*
-  "An atom of the `:doc` block's attribute maps, [[map pos] …] in order, and its
-  `:title`."
+  "An atom of what `#` lines give the `:doc` block: `:attrs`, its attribute maps
+  [[map pos] …] in order, and `:heads`, the heads they give it."
   nil)
 
 (def ^:private ^:dynamic *map-pos*
@@ -907,17 +912,20 @@
 (declare build-kids parse-lines)
 
 (defn- head-block
-  "A block from a head line: its block, `:title` and the maps written in its
-  text (@parser/head-title, @parser/attrs-enclosing), a comment first child
-  (@parser/comment-place), then its kids."
-  [tag attrs rec]
+  "What a line's text gives the block it opens, when the text is its head
+  (@parser/line-marker): the block's attributes with the maps written in the
+  text merged (@parser/attrs-enclosing), and its first children — the `[:h …]`
+  head, holding the line's comment at its position (@parser/comment-place), or
+  the comment alone when the line has no text."
+  [attrs rec]
   (let [{:keys [kids] :as res} (if (seq (:text rec))
                                  (inline (:text rec) (line-pos rec (:text-col rec)))
                                  {:kids [] :attrs []})
-        title (title-of kids)
-        attrs (cond-> attrs title (merge-into {:title title} (at (:line rec) (:col rec))))
-        attrs (reduce (fn [a [m p]] (merge-into a m p)) attrs (:attrs res))]
-    [attrs (cond-> [] (:comment rec) (conj [:comment (:comment rec)]))]))
+        attrs (reduce (fn [a [m p]] (merge-into a m p)) attrs (:attrs res))
+        note  (when (:comment rec) [:comment (:comment rec)])]
+    [attrs (cond (seq kids) [(into [:h] (cond-> kids note (conj note)))]
+                 note       [note]
+                 :else      [])]))
 
 (defn- finish
   "A block with the kids and parent-attrs that `build-kids` returned for it."
@@ -972,10 +980,11 @@
                {:kids [(make-block :p (reduce (fn [a [m p]] (merge-into a m p)) {} attrs)
                                    (concat (:kids res) (:after g)))]}))
     :item  (let [given (cond-> [] (:ordered g) (conj [(cond-> {:ordered true} (not= 1 (:start g 1)) (assoc :start (:start g)))
-                                                      (:pos g)]))]
+                                                      (:pos g)]))
+                 attrs (concat given (:attached g))]
              (if (:into g)
-               {:kids (:items g) :attrs-in given}
-               {:kids [(make-block :list (reduce (fn [a [m p]] (merge-into a m p)) {} given) (:items g))]}))
+               {:kids (:items g) :attrs-in attrs}
+               {:kids [(make-block :list (reduce (fn [a [m p]] (merge-into a m p)) {} attrs) (:items g))]}))
     :quote (let [qlines (:lines g)
                  body   (str/join "\n" (map :text qlines))
                  res    (binding [*map-pos* (let [outer *map-pos*]
@@ -988,10 +997,13 @@
                {:kids [(make-block :quote (reduce (fn [a [m p]] (merge-into a m p)) {} attrs)
                                    (concat (:kids res) (:after g)))]}))
     :row   (if (:into g)
-             {:kids (:rows g)}
-             {:kids [(make-block :table {} (:rows g))]})))
+             {:kids (:rows g) :attrs-in (:attached g)}
+             {:kids [(make-block :table (reduce (fn [a [m p]] (merge-into a m p)) {} (:attached g)) (:rows g))]})))
 
-(defn- leaf? [b] (contains? #{:code-block :error} (first b)))
+(defn- leaf?
+  "A comment never becomes a `:code-block`'s child (@parser/attached)."
+  [b]
+  (= :code-block (first b)))
 
 (defn- add-to-last
   "Add an attached map or comment to the block `b` (@parser/attached)."
@@ -1001,29 +1013,40 @@
     (conj b [:comment text])))
 
 (defn- attach-to-group
-  "Add an attached line to the open join it follows."
+  "Add an attached line to the block the open join `g` makes (@parser/attached):
+  a map to its attributes, a comment as its child at the comment's position."
   [g nd]
-  (let [map? (= :map (:kind nd))
-        p    (at (:line nd) (:col nd))]
-    (case (:type g)
-      :prose (if map? (update g :attached conj [(:map nd) p]) (update g :segs conj {:comment (:text nd)}))
-      :quote (if map? (update g :attached conj [(:map nd) p])
-                 (update g :lines conj {:text (str ";; " (:text nd)) :line (:line nd) :col (:col nd)}))
-      :item  (update g :items #(conj (pop %) (add-to-last (peek %) nd)))
-      :row   (if (seq (:rows g)) (update g :rows #(conj (pop %) (add-to-last (peek %) nd))) g))))
+  (if (= :map (:kind nd))
+    (update g :attached conj [(:map nd) (at (:line nd) (:col nd))])
+    (let [c [:comment (:text nd)]]
+      (case (:type g)
+        :prose (update g :segs conj {:comment (:text nd)})
+        ;; a comment line is read with the quote's text, so it lands where that
+        ;; reading puts it (escalated: @parser/attached against @parser/join-break)
+        :quote (update g :lines conj {:text (str ";; " (:text nd)) :line (:line nd) :col (:col nd)})
+        :item  (update g :items conj c)
+        :row   (update g :rows conj c)))))
+
+(defn- mark-header
+  "The row before a separator row carries `:header true` (@parser/table-rows)."
+  [rows]
+  (if-let [k (last (keep-indexed (fn [k r] (when (= :row (first r)) k)) rows))]
+    (update rows k merge-block {:header true} nil)
+    rows))
+
 
 (defn- block-of
   "The block a block line makes, with its kids: [block] or more."
   [nd]
   (case (:kind nd)
-    :heading (let [[attrs lead] (head-block :sec {} nd)]
+    :heading (let [[attrs lead] (head-block {} nd)]
                [(finish :sec attrs lead (build-kids (:kids nd) {:tag :sec}))])
     :opener  (let [form  (:form nd)
                    nm    (name (first form))
                    hide? (and (str/ends-with? nm "-") (> (count nm) 1) (nil? (namespace (first form))))
                    tag   (if hide? (keyword (subs nm 0 (dec (count nm)))) (first form))
                    attrs (cond-> (attrs-of form) hide? (merge-into {:hidden true} nil))
-                   [attrs lead] (head-block tag attrs nd)]
+                   [attrs lead] (head-block attrs nd)]
                [(finish tag attrs lead (build-kids (:kids nd) {:tag tag :block-line true}))])
     :form    (let [form (cond-> (:form nd) (:comment nd) (conj [:comment (:comment nd)]))]
                [(finish (first form) (attrs-of form) (kids-of form)
@@ -1035,7 +1058,6 @@
                                 (catch Exception ex (diag! (at (:line nd) (:info-col nd)) (error-message ex)) attrs))
                            attrs)]
                (into [(make-block :code-block attrs [(:body nd)])] (:kids (build-kids (:kids nd) {:tag :doc}))))
-    :math    (into [[:code-block {:lang :math} (:body nd)]] (:kids (build-kids (:kids nd) {:tag :doc})))
     :error   (into [(error-block (or (:at nd) (at (:line nd) (:col nd))) (:message nd) (:source nd))]
                    (:kids (build-kids (:kids nd) {:tag :doc})))))
 
@@ -1104,17 +1126,18 @@
                            (recur (next nodes) out g :group attrs-in)))
                 :item  (recur (next nodes) out (update g :items conj (item-block nd)) :group attrs-in)
                 :row   (if (:sep nd)
-                         (recur (next nodes) out
-                                (if (seq (:rows g)) (update g :rows #(conj (pop %) (merge-block (peek %) {:head true} nil))) g)
-                                :group attrs-in)
+                         (recur (next nodes) out (update g :rows mark-header) :group attrs-in)
                          (recur (next nodes) out (update g :rows conj (row-block nd)) :group attrs-in))))
 
             (let [[out a] (close out g)
                   attrs-in (into attrs-in a)]
               (if (and (= kind :heading) (= 1 (:level nd)))
-                ;; `#` heads the document, wherever it stands (@parser/heading)
-                (let [[attrs lead] (head-block :doc {} nd)]
-                  (swap! *doc* update :attrs conj [attrs (at (:line nd) (:col nd))])
+                ;; `#` opens the document, wherever it stands (@parser/heading);
+                ;; its head goes first (@parser/line-marker)
+                (let [[attrs lead] (head-block {} nd)
+                      [heads lead] (if (= :h (ffirst lead)) [lead []] [[] lead])]
+                  (swap! *doc* #(-> % (update :attrs conj [attrs (at (:line nd) (:col nd))])
+                                    (update :heads into heads)))
                   (recur (next nodes) (into (into out lead) (:kids (build-kids (:kids nd) {:tag :doc})))
                          nil :doc attrs-in))
                 (recur (next nodes) (into out (block-of nd)) nil :block attrs-in)))))
@@ -1138,26 +1161,60 @@
       (try (let [[v] (read-medn t 0 (text-pos t [0 0]))] (when (block? v) v))
            (catch Exception _ nil)))))
 
-(defn- drop-doc-id
-  "The `:doc` block never carries an `:id` (@tree/doc-identity)."
-  [doc]
-  (if-let [id (:id (attrs-of doc))]
-    (do (diag! [0 0] (str "the document's identity is its name; :id " id " dropped"))
-        (into [:doc (dissoc (attrs-of doc) :id)] (kids-of doc)))
-    doc))
+(defn- head? [x] (and (block? x) (= :h (first x))))
+
+(defn- valid-id
+  "The `:id` of a block at the given place, or nil when the @tree forbids it
+  there (@tree/doc-identity, @tree/id-keyword, @tree/id-unique)."
+  [tag id seen]
+  (cond (= :doc tag) "the document's identity is its name"
+        (not (and (keyword? id) (nil? (namespace id)))) "an :id is a keyword without a namespace"
+        (contains? seen id) "another block already has this :id"
+        :else nil))
+
+(defn- validate
+  "Make the parser's output satisfy @tree before anything else
+  (@parser/parse-valid): an attribute that breaks a requirement is dropped,
+  the one written last first; a block that breaks one with no attribute to
+  blame becomes an `:error` block — a reference with no target, and every head
+  after a block's first (@tree/head-one). Blocks are visited in document order,
+  so of two equal ids the later is dropped."
+  [tree]
+  (let [seen (volatile! #{})]
+    (letfn [(walk [b]
+              (let [tag   (first b)
+                    attrs (attrs-of b)
+                    id    (:id attrs)
+                    why   (when (contains? attrs :id) (valid-id tag id @seen))
+                    attrs (if why
+                            (do (diag! [0 0] (str why "; :id " (pr-str id) " dropped")) (dissoc attrs :id))
+                            (do (when (contains? attrs :id) (vswap! seen conj id)) attrs))
+                    kids  (loop [ks (seq (kids-of b)), out [], head false]
+                            (if ks
+                              (let [k (first ks)]
+                               (cond
+                                (not (block? k)) (recur (next ks) (conj out k) head)
+                                (and (head? k) head)
+                                (recur (next ks) (conj out (error-block [0 0] "a block has one head; this one is not kept" (pr-str k))) head)
+                                :else (recur (next ks) (conj out (walk k)) (or head (head? k)))))
+                              out))]
+                (if (and (= :ref tag) (not-any? keyword? kids))
+                  (error-block [0 0] "a reference needs a target keyword" (pr-str b))
+                  (make-block tag attrs kids))))]
+      (let [t (walk tree)]
+        (if (map? (second t)) t (into [:doc {}] (rest t)))))))
 
 (defn parse*
   "Compile `src` to {:tree t :diagnostics [{:line :col :severity :message} …]}."
   [src]
   (binding [*diags* (atom [])
-            *doc*   (atom {:attrs []})]
+            *doc*   (atom {:attrs [] :heads []})]
     (let [tree (or (edn-file src)
                    (let [{:keys [kids attrs-in]} (parse-lines (str/split-lines src) :doc)
                          attrs (reduce (fn [a [m p]] (merge-into a m p)) {}
                                        (concat attrs-in (:attrs @*doc*)))]
-                     (make-block :doc attrs kids)))
-          tree (if (map? (second tree)) tree (into [:doc {}] (rest tree)))]
-      {:tree (drop-doc-id tree) :diagnostics @*diags*})))
+                     (make-block :doc attrs (concat (:heads @*doc*) kids))))]
+      {:tree (validate tree) :diagnostics @*diags*})))
 
 (defn parse
   "Compile a medl string into its tree."

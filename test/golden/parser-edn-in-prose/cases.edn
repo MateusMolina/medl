@@ -22,24 +22,22 @@
  {:name "item" :satisfy [:parser/attrs-enclosing]
   :input "- abc {#point1}" :expect [:list [:item {:id :point1} "abc"]]}
  {:name "heading" :satisfy [:parser/attrs-enclosing]
-  :input "## Methods {#methods}" :expect [:sec {:title "Methods" :id :methods}]}
+  :input "## Methods {#methods}" :expect [:sec {:id :methods} [:h "Methods"]]}
  {:name "inside-emphasis" :satisfy [:parser/attrs-enclosing]
   :input "**bold {:k 1}**" :expect [:b {:k 1} "bold"]}
  {:name "cell" :satisfy [:parser/attrs-enclosing]
   :input "| a {#c} |" :expect [:cell {:id :c} "a"]}
  {:name "opener-title" :satisfy [:parser/attrs-enclosing]
-  :input "[:def] Term {:k 1}" :expect [:def {:title "Term" :k 1}]}
+  :input "[:def] Term {:k 1}" :expect [:def {:k 1} [:h "Term"]]}
 
  {:name "two-maps" :satisfy [:parser/attrs-conflict]
   :input "[:x {:a 1} {:a 2}]" :expect [:x {:a 1}] :diagnostics [{:line 1}]}
  {:name "shorthand-then-map" :satisfy [:parser/attrs-conflict]
   :input "[:x #a {:id :b}]" :expect [:x {:id :a}] :diagnostics [{:line 1}]}
- {:name "map-then-title" :satisfy [:parser/attrs-conflict]
-  :input "[:def {:title \"U\"}] T" :expect [:def {:title "U"}] :diagnostics [{:line 1}]}
- {:name "title-then-map" :satisfy [:parser/attrs-conflict]
-  :input "[:def] T {:title \"U\"}" :expect [:def {:title "T"}] :diagnostics [{:line 1}]}
- {:name "opener-then-enclosing-map" :satisfy [:parser/attrs-conflict]
-  :input "[:p {:a 1}] t {:a 2}" :expect [:p {:a 1 :title "t"}] :diagnostics [{:line 1}]}
+ {:name "opener-then-head-map" :satisfy [:parser/attrs-conflict]
+  :input "[:p {:a 1}] t {:a 2}" :expect [:p {:a 1} [:h "t"]] :diagnostics [{:line 1}]}
+ {:name "head-map-then-attached-map" :satisfy [:parser/attrs-conflict]
+  :input "[:p] t {#a}\n{#b}" :expect [:p {:id :a} [:h "t"]] :diagnostics [{:line 2}]}
  {:name "no-repeat-no-diagnostic" :satisfy [:parser/attrs-conflict]
   :input "[:x {:a 1} {:b 2}]" :expect [:x {:a 1 :b 2}] :no-diagnostics true}
 
@@ -48,4 +46,26 @@
  {:name "braces" :satisfy [:parser/edn-escape]
   :input "set \\{#x\\} here" :expect [:p "set {#x} here"] :no-diagnostics true}
  {:name "no-attribute-map" :satisfy [:parser/edn-escape]
-  :input "x \\{:k 1\\}" :doc [:doc {} [:p "x {:k 1}"]]}]
+  :input "x \\{:k 1\\}" :doc [:doc {} [:p "x {:k 1}"]]}
+ {:name "any-punctuation" :satisfy [:parser/edn-escape]
+  :input "\\*not\\* \\@a \\$5 \\`c\\`" :expect [:p "*not* @a $5 `c`"] :no-diagnostics true}
+ {:name "not-punctuation" :satisfy [:parser/edn-escape]
+  :input "a\\b" :expect [:p "a\\b"]}
+
+ {:name "brace-group-of-symbols" :satisfy [:parser/edn-text]
+  :input "the set {x, y}" :doc [:doc {} [:p "the set {x, y}"]] :no-diagnostics true}
+ {:name "empty-braces" :satisfy [:parser/edn-text]
+  :input "an empty map {} here" :doc [:doc {} [:p "an empty map {} here"]] :no-diagnostics true}
+ {:name "grammar-in-prose" :satisfy [:parser/edn-text]
+  ;; the witness of #12
+  :input "plain [tag {attr-key attr-val ...}? & children]"
+  :doc [:doc {} [:p "plain [tag {attr-key attr-val ...}? & children]"]] :no-diagnostics true}
+ {:name "grammar-in-a-quote" :satisfy [:parser/edn-text]
+  :input "> [tag {attr-key attr-val ...}? & children]"
+  :doc [:doc {} [:quote [:p "[tag {attr-key attr-val ...}? & children]"]]] :no-diagnostics true}
+ {:name "brace-group-after-an-inline-block" :satisfy [:parser/edn-text :parser/attrs-glued]
+  :input "@a{x y}" :doc [:doc {} [:p [:ref :a] "{x y}"]] :no-diagnostics true}
+ {:name "brace-group-alone-on-a-line" :satisfy [:parser/edn-text]
+  :input "a\n\n{x}" :doc [:doc {} [:p "a"] [:p "{x}"]] :no-diagnostics true}
+ {:name "unbalanced" :satisfy [:parser/edn-text]
+  :input "a [:b and {:c" :doc [:doc {} [:p "a [:b and {:c"]]}]

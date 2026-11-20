@@ -19,7 +19,8 @@
   It shares its `blocks`/selector primitive with the numbering pass in
   medl.transform, and is the tree-oriented companion to the position-aware
   medl.analyze (which the language server uses)."
-  (:refer-clojure :exclude [to]))
+  (:refer-clojure :exclude [to])
+  (:require [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
 ;; block accessors
@@ -30,6 +31,25 @@
 (defn attr   [x] (if (and (block? x) (map? (second x))) (second x) {}))
 (defn children [x] (when (block? x) (if (map? (second x)) (drop 2 x) (rest x))))
 (defn id     [x] (:id (attr x)))
+
+(defn head
+  "A block's head (@tree/head): its child of tag `:h`, or nil."
+  [x]
+  (some #(when (= :h (tag %)) %) (children x)))
+
+(defn text
+  "The plain text of a node: its strings and those of the content blocks in
+  it, in order; comments are not text."
+  [x]
+  (cond (string? x) x
+        (and (block? x) (not= :comment (tag x))) (apply str (map text (children x)))
+        :else ""))
+
+(defn head-text
+  "A block's head as plain text, trimmed; nil when it has no head or an empty
+  one. What a component that only needs a label reads (@tree/head)."
+  [x]
+  (some-> (head x) text str/trim not-empty))
 
 (defn classes
   "The block's @classes: its tag, then the keys of its attributes whose value is

@@ -1,0 +1,34 @@
+;; @parser/lines — a line's marker decides the block it opens and what its text becomes.
+[{:name "item" :satisfy [:parser/line-marker]
+  :input "- milk" :doc [:doc {} [:list [:item "milk"]]]}
+ {:name "opener-text-is-its-head" :satisfy [:parser/line-marker]
+  :input "[:figure {:src \"cat.png\"}] A **big** cat"
+  :doc [:doc {} [:figure {:src "cat.png"} [:h "A " [:b "big"] " cat"]]]}
+ {:name "head-before-the-children" :satisfy [:parser/line-marker]
+  :input "[:def {#line}] Line\n    One line of the source text."
+  :doc [:doc {} [:def {:id :line} [:h "Line"] [:p "One line of the source text."]]]}
+ {:name "cell-text" :satisfy [:parser/line-marker]
+  :input "[:cell] an @opener" :doc [:doc {} [:cell [:h "an " [:ref :opener]]]]}
+ {:name "heading-text-is-its-head" :satisfy [:parser/line-marker]
+  :input "## Methods and *tools*" :doc [:doc {} [:sec [:h "Methods and " [:i "tools"]]]]}
+ {:name "document-head-comes-first" :satisfy [:parser/line-marker :parser/heading]
+  :input "text\n# Title" :doc [:doc {} [:h "Title"] [:p "text"]]}
+ {:name "bare-opener-has-no-head" :satisfy [:parser/line-marker]
+  :input "[:ablock]" :doc [:doc {} [:ablock]]}
+ {:name "quote-text-is-content" :satisfy [:parser/line-marker]
+  :input "> a *b*" :doc [:doc {} [:quote [:p "a " [:i "b"]]]]}
+ {:name "block-then-text-is-prose" :satisfy [:parser/line-marker :parser/edn-block]
+  :input "[:b \"bold text\"]. tail" :doc [:doc {} [:p [:b "bold text"] ". tail"]]}
+ {:name "block-then-text-joins-with-prose" :satisfy [:parser/line-marker :parser/edn-block]
+  :input "intro\n[:b \"x\"] more" :doc [:doc {} [:p "intro " [:b "x"] " more"]]}
+ {:name "an-opener-takes-a-head" :satisfy [:parser/line-marker]
+  :input "[:b] text" :doc [:doc {} [:b [:h "text"]]]}
+
+ {:name "bare" :satisfy [:parser/opener-hidden]
+  :input "[:def-]" :expect [:def {:hidden true}]}
+ {:name "with-id" :satisfy [:parser/opener-hidden]
+  :input "[:def- {#scratch}]" :expect [:def {:id :scratch :hidden true}]}
+ {:name "with-head" :satisfy [:parser/opener-hidden]
+  :input "[:def-] Draft" :expect [:def {:hidden true} [:h "Draft"]]}
+ {:name "interior-hyphen" :satisfy [:parser/opener-hidden]
+  :input "[:code-block {:lang :clojure}]" :expect [:code-block {:lang :clojure}]}]

@@ -18,13 +18,13 @@
 (defn- cell-str [x] (cond (nil? x) "" (keyword? x) (name x) :else (str x)))
 
 (defn- label-of [b]
-  (or (:title (q/attr b)) (some-> (q/id b) name) ""))
+  (or (q/head-text b) (some-> (q/id b) name) ""))
 
 (defn table
   "A `:table` of `blocks`, a head row of `cols` and one row per block. A cell is
   the block's attribute value for that key (its `:id` for the `:id` column)."
   [blocks cols]
-  (into [:table (into [:row {:head true}] (for [c cols] [:cell (name c)]))]
+  (into [:table (into [:row {:header true}] (for [c cols] [:cell (name c)]))]
         (for [b blocks]
           (into [:row]
                 (for [c cols]
@@ -33,15 +33,15 @@
 (defn matrix
   "A traceability grid: `rows` down the side, `cols` across the top, and
   `(cell row col)` in each body cell (nil ⇒ blank). Header labels default to a
-  block's `:title` or `:id`; pass `:label` to override."
+  block's head (@tree/head) or `:id`; pass `:label` to override."
   [rows cols cell & {:keys [label] :or {label label-of}}]
-  (into [:table (into [:row {:head true} [:cell ""]] (for [c cols] [:cell (label c)]))]
+  (into [:table (into [:row {:header true} [:cell ""]] (for [c cols] [:cell (label c)]))]
         (for [r rows]
           (into [:row [:cell (label r)]]
                 (for [c cols] [:cell (cell-str (cell r c))])))))
 
 (defn list
-  "A `:list` of `blocks`; item text defaults to a block's `:title`/`:id`, override
+  "A `:list` of `blocks`; item text defaults to a block's head/`:id`, override
   with `:text`."
   [blocks & {:keys [text] :or {text label-of}}]
   (into [:list] (for [b blocks] [:item (cell-str (text b))])))

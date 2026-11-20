@@ -28,4 +28,29 @@
  {:name "in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5}]}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
-  :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}]
+  :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
+
+ {:name "id-on-the-edn-document" :satisfy [:parser/parse-valid :parser/edn-file]
+  ;; witness 1 of #8
+  :input "[:doc {:id :x}]" :doc [:doc {}] :diagnostics [{}] :holds [:tree/doc-identity]}
+ {:name "namespaced-id" :satisfy [:parser/parse-valid :parser/medn-edn]
+  ;; witness 2 of #8
+  :input "[:x {:id :a/b}]" :doc [:doc {} [:x]] :diagnostics [{}] :holds [:tree/id-keyword]}
+ {:name "repeated-id-written-last-is-dropped" :satisfy [:parser/parse-valid]
+  :input "[:a #x]\n\n[:b #x]" :doc [:doc {} [:a {:id :x}] [:b]] :diagnostics [{}] :holds [:tree/id-unique]}
+ {:name "id-on-the-first-line" :satisfy [:parser/parse-valid]
+  :input "{#d}\ntext" :doc [:doc {} [:p "text"]] :diagnostics [{}] :holds [:tree/doc-identity]}
+ {:name "string-id" :satisfy [:parser/parse-valid]
+  :input "[:x {:id \"a\" :k 1}]" :doc [:doc {} [:x {:k 1}]] :diagnostics [{}] :holds [:tree/id-keyword]}
+ {:name "reference-with-no-target" :satisfy [:parser/parse-valid]
+  :input "[:ref \"x\"]" :doc [:doc {} [:error {:message _} _]] :diagnostics [{}] :holds [:tree/ref-shape]}
+ {:name "second-head" :satisfy [:parser/parse-valid :tree/head-one]
+  :input "[:x [:h \"a\"] [:h \"b\"]]" :doc [:doc {} [:x [:h "a"] [:error {:message _} _]]]
+  :diagnostics [{}] :holds [:tree/head-one]}
+ {:name "second-document-heading" :satisfy [:parser/parse-valid :tree/head-one]
+  :input "# A\n\n# B" :doc [:doc {} [:h "A"] [:error {:message _} _]] :diagnostics [{}] :holds [:tree/head-one]}
+
+ {:name "edn-document" :satisfy [:parser/edn-file]
+  :input "[:doc {:k 1}\n [:p \"x\"]]" :doc [:doc {:k 1} [:p "x"]]}
+ {:name "edn-document-read-in-medn" :satisfy [:parser/edn-file]
+  :input "[:doc\n [:x #a .f {:n 1} $m$]]" :doc [:doc {} [:x {:id :a :f true :n 1} [:code {:lang :math} "m"]]]}]

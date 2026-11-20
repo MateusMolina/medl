@@ -27,7 +27,8 @@
     *.medl + expected.edn       a *workspace* case: build the index over every
                                 doc, assert each \"doc/ref\" resolution (subset)
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks,
-    open.edn, withdraw.edn      traceability, open requirements, stale inspections
+    open.edn, withdraw.edn      traceability, open requirements (with the message
+                                of the last deflate, :last-deflate), stale inspections
 
   In a pattern, `_` matches any value. Positions in the corpus are 1-based, as
   an editor shows them; this parser reports them 0-based. The handled language
@@ -101,6 +102,8 @@
    :tree/id-unique    (fn [t] (let [ids (keep (comp :id attrs) (all-blocks t))] (= (count ids) (count (set ids)))))
    :tree/doc-identity (fn [t] (not (contains? (attrs t) :id)))
    :tree/ref-shape    (fn [t] (every? (fn [b] (some keyword? (kids b))) (q/blocks t :ref)))
+   :tree/head-one     (fn [t] (every? (fn [b] (>= 1 (count (filter #(and (block? %) (= :h (first %))) (kids b)))))
+                                      (all-blocks t)))
    :tree/tree-plain   (fn [t] (let [t' (read-back t)]
                                 (and (= t t')
                                      (= (r/prepare t {:eval? false}) (r/prepare t' {:eval? false}))
@@ -221,10 +224,10 @@
           (is ((tree-checks req) tree) (str req " fails on graph document " doc ": " (pr-str tree))))))))
 
 (defn- run-open [file]
-  (doseq [{:keys [name before after expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name before after last-deflate expect]} (:cases (read-edn file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
-                          (wf/open-reqs before after)))]
+                          (wf/open-reqs before after (wf/escalated-in last-deflate))))]
         (is (= expect got) (str "open case " name))))))
 
 (defn- run-withdraw [file]

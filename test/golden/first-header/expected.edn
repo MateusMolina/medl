@@ -1,4 +1,5 @@
-;; @disc009/iss-firstheader — a leading `#` (no frontmatter :title) becomes the title
-[:doc {:title "This is a test file"}
- [:sec {:title "This is a sec in the doc"}
+;; @disc009/iss-firstheader — a leading `#` heads the document (@parser/heading)
+[:doc {}
+ [:h "This is a test file"]
+ [:sec [:h "This is a sec in the doc"]
   [:p "body"]]]
