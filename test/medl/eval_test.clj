@@ -22,15 +22,15 @@
   (testing "an :eval with an :id keeps its source and gains a sibling :result"
     (is (= [:doc {}
             [:eval {:id :x} '(+ 1 2)]
-            [:result {:eval :x} 3]]
+            [:result {:for :x} 3]]
            (e/eval-tree [:doc {} [:eval {:id :x} '(+ 1 2)]]))))
   (testing "a stale :result is refreshed, not duplicated"
     (is (= [:doc {}
             [:eval {:id :x} '(+ 1 2)]
-            [:result {:eval :x} 3]]
+            [:result {:for :x} 3]]
            (e/eval-tree [:doc {}
                          [:eval {:id :x} '(+ 1 2)]
-                         [:result {:eval :x} 999]]))))
+                         [:result {:for :x} 999]]))))
   (testing "replace-mode (no :id) still substitutes the node"
     (is (= [:doc {} 3] (e/eval-tree [:doc {} [:eval '(+ 1 2)]])))))
 

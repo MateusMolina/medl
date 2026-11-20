@@ -777,15 +777,11 @@
             (str/starts-with? t ";;")
             (recur (inc i) (conj out (assoc rec :kind :comment :text (str/trim (subs t 2)))))
 
-            ;; a balanced map alone is an attached line (@parser/attached-line); a
-            ;; brace group that is no map and no prose map is prose (@parser/edn-text)
-            (and (str/starts-with? t "{") (extend-form lines i c0 :medn)
+            ;; a balanced `{…}` alone that starts like a prose map is an attached
+            ;; line (@parser/attached-line); any other is prose (@parser/edn-text)
+            (and (str/starts-with? t "{") (prose-map-start? t 0) (extend-form lines i c0 :medn)
                  (let [[text e] (extend-form lines i c0 :medn)]
-                   (and (str/blank? (first (split-comment (subs text e))))
-                        (or (prose-map-start? text 0)
-                            (= :prop (second (binding [*diags* nil]   ; a trial read reports nothing
-                                               (try (read-medn text 0 (text-pos text [i c0]))
-                                                    (catch Exception _ nil)))))))))
+                   (str/blank? (first (split-comment (subs text e))))))
             (let [[text e j] (extend-form lines i c0 :medn)
                   pos (text-pos text [i c0])
                   res (try (let [[v role] (read-medn text 0 pos)]

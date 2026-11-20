@@ -1,0 +1,22 @@
+;; @render/splicing — a block whose result a pass computes: an `:eval` (the
+;; evaluation host) or a `:code-block` in a handled language (`:medl-test`, the
+;; corpus's own, whose handler gives [:handled source]). Children are matched on
+;; the attributes listed.
+[{:name "replaced-without-an-id" :satisfy [:render/splice]
+  :input "```medl-test\nsrc\n```"
+  :expect-kids [[:handled "src"]]}
+ {:name "kept-with-a-result-when-it-has-an-id" :satisfy [:render/splice]
+  :input "```medl-test {#c}\nsrc\n```"
+  :expect-kids [[:code-block {:id :c :lang :medl-test} "src"] [:result {:for :c} [:handled "src"]]]}
+ {:name "inside-a-block" :satisfy [:render/splice]
+  :input "[:box [:code-block {:lang :medl-test} \"a\"] [:code-block {:id :k :lang :medl-test} \"b\"]]"
+  :expect-kids [[:box [:handled "a"] [:code-block {:id :k} "b"] [:result {:for :k} [:handled "b"]]]]}
+ {:name "eval-replaced-without-an-id" :satisfy [:render/splice]
+  :input "[:eval (+ 1 2)]"
+  :expect-kids [3]}
+ {:name "eval-kept-with-a-result-when-it-has-an-id" :satisfy [:render/splice]
+  :input "[:eval {#x} (+ 1 2)]"
+  :expect-kids [[:eval {:id :x} (+ 1 2)] [:result {:for :x} 3]]}
+ {:name "eval-result-refreshed" :satisfy [:render/splice]
+  :input "[:eval {#x} (+ 1 2)]\n[:result {:for :x} 999]"
+  :expect-kids [[:eval {:id :x} _] [:result {:for :x} 3]]}]

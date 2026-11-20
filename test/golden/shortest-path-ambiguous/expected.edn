@@ -1,2 +1,3 @@
-;; @disc009/iss-shortestpath — two equally-near defs → :ambiguous (force @doc/id)
-{"notes.medl" {"@term" {:status :ambiguous :candidates 2}}}
+;; @analysis/resolve-ambiguous — two blocks at the same smallest folder distance
+;; tie: the target does not resolve, and every candidate is named.
+{"notes.medl" {"@term" {:status :ambiguous :candidates ["g1.medl" "g2.medl"]}}}

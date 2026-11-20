@@ -1,0 +1,14 @@
+;; @workflow/indexer — the corpus under :files, written to a fresh directory, as
+;; [test-id satisfy] pairs: a case file holds one test per case, any other case
+;; directory is one test whose relations come from its satisfy.edn.
+{:cases
+ [{:name "relations-from-the-cases" :satisfy [:workflow/trace-indexer]
+   :areas {:test ["test/golden/**"]}
+   :files {"test/golden/p/cases.edn" "[{:name \"one\" :satisfy [:d/r1]} {:name \"two\" :satisfy [:d/r1 :d/r2]}]"
+           "test/golden/w/open.edn"  "{:cases [{:name \"o\" :satisfy [:d/r3]}]}"
+           "test/golden/doc/input.medl" "x"
+           "test/golden/doc/expected.edn" "[:doc {} [:p \"x\"]]"
+           "test/golden/doc/satisfy.edn" "[:d/r4]"
+           "test/golden/bare/input.medl" "y"
+           "spec/d.medl" "[:req {#r1}]\n    It MUST hold.\n"}
+   :expect #{[:p/one [:d/r1]] [:p/two [:d/r1 :d/r2]] [:w/o [:d/r3]] [:doc [:d/r4]] [:bare []]}}]}

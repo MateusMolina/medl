@@ -25,10 +25,15 @@
                                 with :files in a fresh directory; compare :exit,
                                 what :err includes, and a file :written-any holds
     *.medl + expected.edn       a *workspace* case: build the index over every
-                                doc, assert each \"doc/ref\" resolution (subset)
+                                doc, assert each \"doc/ref\" resolution (subset):
+                                {:status :ok|:ambiguous|:unresolved :target
+                                 :candidates [file …]}
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks,
-    open.edn, withdraw.edn      traceability, open requirements (with the message
-                                of the last deflate, :last-deflate), stale inspections
+    open.edn, withdraw.edn,     traceability, open requirements (with the message
+    lint.edn, indexer.edn       of the last deflate, :last-deflate), stale
+                                inspections, a requirement's text, and the
+                                corpus indexer over :files written to a fresh
+                                directory
 
   In a pattern, `_` matches any value. Positions in the corpus are 1-based, as
   an editor shows them; this parser reports them 0-based. The handled language
@@ -192,6 +197,15 @@
               (update ws (:basename idx) (fnil conj []) {:uri rel :index idx})))
           {} (medl-files dir)))
 
+(defn- resolution
+  "This analyzer's answer in the corpus's terms (@analysis): `:status` is :ok,
+  :ambiguous or :unresolved; `:target` the target it resolved to; `:candidates`
+  the files of an ambiguous target's candidates, sorted."
+  [{:keys [status target locations]}]
+  (cond-> {:status (if (#{:error :missing-doc} status) :unresolved status)}
+    (= :ok status)        (assoc :target target)
+    (= :ambiguous status) (assoc :candidates (vec (sort (distinct (map :uri locations)))))))
+
 (defn- run-workspace [dir]
   (let [ws  (build-workspace dir)
         exp (read-edn (io/file dir "expected.edn"))]
@@ -200,7 +214,7 @@
       (testing (str (.getName dir) " " doc " " ref-str)
         (let [idx    (:index (first (filter #(= doc (:uri %)) (mapcat val ws))))
               target (-> (p/parse ref-str) (q/blocks :ref) first q/children first)
-              got    (a/resolve-target idx ws target)]
+              got    (resolution (a/resolve-target idx ws target))]
           (is (= want (select-keys got (keys want)))
               (str ref-str " → " got)))))))
 
@@ -230,6 +244,21 @@
                           (wf/open-reqs before after (wf/escalated-in last-deflate))))]
         (is (= expect got) (str "open case " name))))))
 
+(defn- run-lint [file]
+  (doseq [{:keys [name spec expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [got (set (map (juxt :req :where :severity) (wf/spec-lint spec)))]
+        (is (= expect got) (str "lint case " name))))))
+
+(defn- run-indexer [file]
+  (doseq [{:keys [name areas files expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-index" (make-array java.nio.file.attribute.FileAttribute 0)))]
+        (doseq [[path text] files]
+          (let [f (io/file dir path)] (io/make-parents f) (spit f text)))
+        (let [got (set (map (juxt :id :satisfy) (wf/corpus-tests (.getPath dir) areas)))]
+          (is (= expect got) (str "indexer case " name)))))))
+
 (defn- run-withdraw [file]
   (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-edn file))]
     (testing (str (.. file getParentFile getName) "/" name)
@@ -252,6 +281,8 @@
           (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
           (contains? files "open.edn")      (run-open (io/file dir "open.edn"))
           (contains? files "withdraw.edn")  (run-withdraw (io/file dir "withdraw.edn"))
+          (contains? files "lint.edn")      (run-lint (io/file dir "lint.edn"))
+          (contains? files "indexer.edn")   (run-indexer (io/file dir "indexer.edn"))
           (and (contains? files "input.medl")
                (contains? files "expected.edn")) (run-document dir)
           (contains? files "expected.edn")  (run-workspace dir)

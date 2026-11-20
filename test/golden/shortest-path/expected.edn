@@ -1,3 +1,9 @@
-;; @disc009/iss-shortestpath — bare @term resolves to the nearest def.
-{"notes.medl"    {"@term" {:status :ok :target :glossary/term}}   ;; cross-doc fall-through
- "glossary.medl" {"@term" {:status :ok :target :term}}}           ;; local def wins
+;; @analysis/resolution — a simple target looks in its own document, then in the
+;; nearest other document, then for a document of that name.
+{"notes.medl"    {"@term"             {:status :ok :target :glossary/term}   ;; nearest other document
+                  "@glossary"         {:status :ok :target :glossary}        ;; a document by name
+                  "@glossary/term"    {:status :ok :target :glossary/term}   ;; qualified
+                  "@nothing"          {:status :unresolved}
+                  "@missing/term"     {:status :unresolved}
+                  "@glossary/nothing" {:status :unresolved}}
+ "glossary.medl" {"@term"             {:status :ok :target :term}}}          ;; own document first

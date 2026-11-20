@@ -4,12 +4,13 @@
 (ns medl.render
   "A small, dependency-light HTML renderer for a compiled medl tree.
 
-  The input is the pure-EDN document tree — the shape medl.parser emits and
-  spec/proposal.clj stores — so rendering is just a fold over data. A `.medl`
+  The input is the pure-EDN document tree (@tree) — the shape medl.parser
+  emits, or one written by hand — so rendering is just a fold over data. A `.medl`
   source is accepted too and parsed first (see `-main`).
 
   `:eval` blocks are run first through medl.eval so replace-mode evals become
-  their value and cell evals gain their `[:result …]` sibling; pass
+  their value and cell evals gain their `[:result {:for id} …]` sibling
+  (@render/splice); pass
   `{:eval? false}` to render the source tree verbatim. References resolve to
   in-document anchors from a single pre-pass that maps every `:id` to its label."
   (:require [clojure.string :as str]
@@ -349,8 +350,8 @@
 (defblock :error [_ _]
   (str "<pre class=\"medl-error\" title=\"" (esc (:message attrs)) "\">"
        (esc (apply str kids)) "</pre>"))
-;; a paragraph-style definition (@proposal/def-block): the head term as a
-;; <dfn>, then the definition body. An id-bearing block like any other, so a
+;; a `:def` is an ordinary block; this backend shows it as a paragraph-style
+;; definition: its head (@tree/head) as a <dfn>, then the body. An id-bearing block like any other, so a
 ;; `@…` links to it and reads its label by the ref-display rules.
 (defblock :def [ctx level]
   (str "<div class=\"def\"" id ">"

@@ -1,0 +1,8 @@
+;; @analysis/resolution across folders: the nearest folder wins, a nearer block
+;; shadows a document of the same name, and a dotted namespace tells apart two
+;; documents that share a name.
+{"sub/y.medl" {"@term"    {:status :ok :target :near/term}}                ;; same folder beats the root
+ "lib/x.medl" {"@term"    {:status :ok :target :a/term}}                   ;; parent (1) beats a sibling folder (2)
+ "a.medl"     {"@term"    {:status :ok :target :term}
+               "@x/k"     {:status :ambiguous :candidates ["lib/x.medl" "sub/x.medl"]}
+               "@sub.x/k" {:status :ok :target :sub.x/k}}}

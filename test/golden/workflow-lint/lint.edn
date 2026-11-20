@@ -1,0 +1,26 @@
+;; @workflow/requirement — a requirement's text: an :id, and an RFC 2119 keyword
+;; outside inline code; a keyword in rationale is a warning. Each violation is
+;; [requirement where severity], `where` the requirement's doc/id or the
+;; document's name.
+{:cases
+ [{:name "conforming" :satisfy [:workflow/req-id :workflow/req-normative]
+   :spec {"a" "Rationale explains.\n\n[:req {#r1}]\n    It MUST hold.\n"}
+   :expect #{}}
+  {:name "no-id" :satisfy [:workflow/req-id]
+   :spec {"a" "[:req]\n    It MUST hold.\n"}
+   :expect #{[:req-id "a" :error]}}
+  {:name "no-keyword" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req {#r1}]\n    It holds.\n"}
+   :expect #{[:req-normative :a/r1 :error]}}
+  {:name "lower-case-is-no-keyword" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req {#r1}]\n    It must hold.\n"}
+   :expect #{[:req-normative :a/r1 :error]}}
+  {:name "keyword-in-inline-code-only" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req {#r1}]\n    The word `MUST` is reserved.\n"}
+   :expect #{[:req-normative :a/r1 :error]}}
+  {:name "keyword-in-rationale" :satisfy [:workflow/req-normative]
+   :spec {"a" "Every reader MUST see this.\n\n[:req {#r1}]\n    It SHOULD hold.\n"}
+   :expect #{[:req-normative "a" :warning]}}
+  {:name "keyword-in-rationale-code" :satisfy [:workflow/req-normative]
+   :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req {#r1}]\n    It MAY hold.\n"}
+   :expect #{}}]}

@@ -17,6 +17,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
+            [clojure.walk :as walk]
             [medl.parser :as p]
             [medl.query :as q]))
 
@@ -278,6 +279,49 @@
       (for [t (sort tests) :when (not (contains? (set (map :from sat)) t))]
         (v :trace-orphan t "this test or inspection satisfies no requirement"))))))
 
+;; --- requirements as text (@workflow/req-id, @workflow/req-normative) -------
+
+(def ^:private rfc2119-re
+  #"\b(?:MUST NOT|MUST|REQUIRED|SHALL NOT|SHALL|SHOULD NOT|SHOULD|NOT RECOMMENDED|RECOMMENDED|MAY|OPTIONAL)\b")
+
+(defn- plain-text
+  "The text of a node outside inline code, code blocks and comments
+  (@parser/inline-notations): what a reader takes as words."
+  [x]
+  (cond (string? x) x
+        (and (q/block? x) (#{:code :code-block :comment} (q/tag x))) " "
+        (q/block? x) (str/join " " (map plain-text (q/children x)))
+        :else ""))
+
+(defn spec-lint
+  "Violations of the requirements on a requirement's text in `docs` ({doc-name
+  medl-source}), each {:req :where :severity :message}: a `:req` with no `:id`
+  (@workflow/req-id) and one whose text has no RFC 2119 keyword
+  (@workflow/req-normative) are errors; each keyword in @workflow/rationale, any
+  content outside a `:req`, is a warning. `:where` is the requirement's
+  doc/id, or the document's name when there is no id."
+  [docs]
+  (vec
+   (for [[doc src] (sort-by key docs)
+         :let [tree (p/parse src)]
+         v (concat
+            (for [b (q/blocks tree :req)
+                  :let [id (q/id b)
+                        where (if id (qualify doc id) doc)]
+                  v [(when-not id
+                       {:req :req-id :where where :severity :error
+                        :message "a requirement must carry an :id"})
+                     (when-not (re-find rfc2119-re (plain-text b))
+                       {:req :req-normative :where where :severity :error
+                        :message "a requirement must state at least one RFC 2119 keyword"})]
+                  :when v]
+              v)
+            (let [outside (walk/prewalk (fn [x] (if (= :req (q/tag x)) "" x)) tree)]
+              (for [k (re-seq rfc2119-re (plain-text outside))]
+                {:req :req-normative :where doc :severity :warning
+                 :message (str "rationale uses the keyword " k)})))]
+     v)))
+
 (declare open-reqs)
 
 (defn stale-inspections
@@ -345,7 +389,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn"})
+(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s
@@ -491,18 +535,25 @@
     0))
 
 (defn trace-cmd
-  "Report @workflow/traceability violations; exit 1 when there are any.
+  "Report @workflow/traceability violations, and the errors and warnings of
+  `spec-lint`; exit 1 when there is a violation or an error.
   `--edn` prints them as data."
   [& args]
   (let [{:keys [root areas]} (project)
-        vs (trace (graph (docs-now root areas :spec) (corpus-tests root areas) (docs-now root areas :inspection)))]
+        spec (docs-now root areas :spec)
+        vs   (trace (graph spec (corpus-tests root areas) (docs-now root areas :inspection)))
+        lint (spec-lint spec)]
     (if (some #{"--edn"} args)
-      (prn vs)
-      (doseq [[req group] (group-by :req vs)]
-        (println (str (name req) " (" (count group) "):"))
-        (doseq [{:keys [id message]} group]
-          (println (str "  " (fmt-id id) "  " message)))))
-    (if (seq vs) 1 0)))
+      (prn (into vs lint))
+      (do (doseq [[req group] (group-by :req vs)]
+            (println (str (name req) " (" (count group) "):"))
+            (doseq [{:keys [id message]} group]
+              (println (str "  " (fmt-id id) "  " message))))
+          (doseq [[[req sev] group] (group-by (juxt :req :severity) lint)]
+            (println (str (name req) " " (name sev) " (" (count group) "):"))
+            (doseq [{:keys [where message]} group]
+              (println (str "  " (if (keyword? where) (fmt-id where) where) "  " message))))))
+    (if (or (seq vs) (some #(= :error (:severity %)) lint)) 1 0)))
 
 (defn open-cmd
   "List the open requirements (@workflow/open-report): the working tree against

@@ -45,6 +45,7 @@
  {:name "reference-with-no-target" :satisfy [:parser/parse-valid]
   :input "[:ref \"x\"]" :doc [:doc {} [:error {:message _} _]] :diagnostics [{}] :holds [:tree/ref-shape]}
  {:name "second-head" :satisfy [:parser/parse-valid :tree/head-one]
+  ;; the witness of the parse-valid escalation in b0f21a7
   :input "[:x [:h \"a\"] [:h \"b\"]]" :doc [:doc {} [:x [:h "a"] [:error {:message _} _]]]
   :diagnostics [{}] :holds [:tree/head-one]}
  {:name "second-document-heading" :satisfy [:parser/parse-valid :tree/head-one]

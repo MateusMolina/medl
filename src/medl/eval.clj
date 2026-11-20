@@ -53,26 +53,26 @@
       {:error {:form form :message (or (ex-message e) (str e))}})))
 
 ;; An :eval block has two splice semantics, selected by its `:id` (see the
-;; disc001 discussion and lsp/evaluation). Whether and how a result is spliced
+;; @render/splice and @lsp/evaluation). Whether and how a result is spliced
 ;; back is the *host's* job, not the parser's — this namespace is that host
 ;; pass:
 ;;
 ;;   replace  `[:eval form]`            no :id  -> the node becomes its value
 ;;   cell     `[:eval {:id :x} form]`   has :id -> source is kept and a sibling
-;;                                                 `[:result {:eval :x} value]`
+;;                                                 `[:result {:for :x} value]`
 ;;                                                 is spliced/refreshed after it
 
 (defn- cell-eval? [x]
   (and (vector? x) (= :eval (first x)) (map? (second x)) (:id (second x))))
 
 (defn- result-for? [x id]
-  (and (vector? x) (= :result (first x)) (= id (:eval (second x)))))
+  (and (vector? x) (= :result (first x)) (= id (:for (second x)))))
 
 (declare eval-node)
 
 (defn- splice-results
   "Walk an already-evaluated child seq; after each cell eval, splice or refresh
-  its `[:result {:eval id} value]` sibling, replacing any stale one."
+  its `[:result {:for id} value]` sibling, replacing any stale one (@render/splice)."
   [ctx children {:keys [on-error]}]
   (loop [cs (seq children), out []]
     (if (empty? cs)
@@ -82,7 +82,7 @@
           (let [id   (:id (second c))
                 {:keys [ok error]} (eval-form ctx (last c))
                 res  (if error (if on-error (on-error error) [:eval-error error])
-                         [:result {:eval id} ok])
+                         [:result {:for id} ok])
                 tail (if (result-for? (second cs) id) (nnext cs) (next cs))]
             (recur tail (conj out c res)))
           (recur (next cs) (conj out c)))))))
@@ -106,7 +106,7 @@
 
   Replace-mode evals (no `:id`) are substituted by their value, spliced in
   verbatim — the caller decides the value's shape. Cell evals (`:id` present)
-  keep their source and gain a refreshed `[:result {:eval id} value]` sibling.
+  keep their source and gain a refreshed `[:result {:for id} value]` sibling.
   A failed form becomes `[:eval-error {:form .. :message ..}]`, unless an
   `:on-error` fn maps the error map to a replacement node."
   ([tree] (eval-tree (context) tree))

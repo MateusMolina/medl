@@ -15,10 +15,10 @@
         "folding is advertised so VS Code can collapse sections (disc002 issue 1.2)")))
 
 (deftest folding-range-request
-  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.medl")
+  (let [s (open {:docs {}} "file:///parser.medl" "spec/parser.medl")
         [_ [r]] (lsp/process s {:id 11 :method "textDocument/foldingRange"
-                                :params {:textDocument {:uri "file:///proposal.md"}}})]
-    (is (seq (:result r)) "the real proposal yields foldable section ranges")
+                                :params {:textDocument {:uri "file:///parser.medl"}}})]
+    (is (seq (:result r)) "a real spec yields foldable section ranges")
     (is (every? #(and (contains? % :startLine) (< (:startLine %) (:endLine %)))
                 (:result r)))))
 
@@ -45,33 +45,33 @@
     (is (seq (get-in (first outs) [:params :diagnostics])))))
 
 (deftest end-to-end-cross-document-definition
-  (testing "open the real specs and jump from a @proposal/... ref into proposal.md"
+  (testing "open the real specs and jump from a @tree/... ref into tree.medl"
     (let [s (-> {:docs {}}
-                (open "file:///proposal.md" "spec/proposal.medl")
+                (open "file:///tree.medl" "spec/tree.medl")
                 (open "file:///lsp.medl" "spec/lsp.medl"))
           ;; locate a cross-document ref token in lsp.medl
           lsp-idx (a/index "file:///lsp.medl" (slurp "spec/lsp.medl"))
-          xref (first (filter #(some (fn [t] (= "proposal" (namespace t))) (:targets %))
+          xref (first (filter #(some (fn [t] (= "tree" (namespace t))) (:targets %))
                               (:refs lsp-idx)))
           [_ [r]] (lsp/process s {:id 7 :method "textDocument/definition"
                                   :params {:textDocument {:uri "file:///lsp.medl"}
                                            :position (:start (:range xref))}})]
-      (is (= "file:///proposal.md" (-> r :result first :uri))))))
+      (is (= "file:///tree.medl" (-> r :result first :uri))))))
 
 (deftest rooturi-scan-resolves-unopened-doc
-  (testing "a @proposal/... ref resolves against the scanned root, target never opened"
+  (testing "an @analysis/... ref resolves against the scanned root, target never opened"
     (let [root (.toString (.toURI (java.io.File. "spec")))
           s0   (first (lsp/process {:docs {}}
                                    {:id 1 :method "initialize" :params {:rootUri root}}))
           s    (open s0 "file:///lsp.medl" "spec/lsp.medl")
           lsp-idx (a/index "file:///lsp.medl" (slurp "spec/lsp.medl"))
-          xref (first (filter #(some (fn [t] (= "proposal" (namespace t))) (:targets %))
+          xref (first (filter #(some (fn [t] (= "analysis" (namespace t))) (:targets %))
                               (:refs lsp-idx)))
           [_ [r]] (lsp/process s {:id 7 :method "textDocument/definition"
                                   :params {:textDocument {:uri "file:///lsp.medl"}
                                            :position (:start (:range xref))}})]
-      (is (seq (:result r)) "resolves even though proposal.medl was never opened")
-      (is (re-find #"proposal" (-> r :result first :uri))))))
+      (is (seq (:result r)) "resolves even though analysis.medl was never opened")
+      (is (re-find #"analysis" (-> r :result first :uri))))))
 
 (deftest hover-over-real-ref
   (let [s (open {:docs {}} "file:///workflow.medl" "spec/workflow.medl")

@@ -6,6 +6,9 @@
  {:name "tab-equals-four-spaces" :satisfy [:parser/nest-columns]
   :input "[:x] X\n    one\n\ttwo" :doc [:doc {} [:x [:h "X"] [:p "one two"]]]}
 
+ {:name "children-of-one-parent-are-siblings" :satisfy [:parser/nest-parent]
+  ;; the witness of the nest-parent escalation in b0f21a7
+  :input "a\n    b\n  c" :doc [:doc {} [:p "a" [:p "b c"]]]}
  {:name "deeper-is-a-child" :satisfy [:parser/nest-parent]
   :input "[:x]\n  a\n    b" :doc [:doc {} [:x [:p "a" [:p "b"]]]]}
  {:name "nearest-shallower-line-is-the-parent" :satisfy [:parser/nest-parent]
@@ -22,6 +25,13 @@
   :input "- a\n{#l}\n- b" :doc [:doc {} [:list {:id :l} [:item "a"] [:item "b"]]]}
  {:name "comment-between-rows" :satisfy [:parser/attached]
   :input "| a |\n;; n\n| b |" :doc [:doc {} [:table [:row [:cell "a"]] [:comment "n"] [:row [:cell "b"]]]]}
+ {:name "comment-in-a-quote-joins-its-text" :satisfy [:parser/attached :parser/join-break]
+  ;; the witness of the attached/join-break escalation in b0f21a7
+  :input "> a\n;; n\n> b" :doc [:doc {} [:quote [:p "a" [:comment "n"] " b"]]]}
+ {:name "brace-group-alone-is-not-attached" :satisfy [:parser/attached :parser/edn-text]
+  :input "text\n{x y}" :doc [:doc {} [:p "text {x y}"]] :no-diagnostics true}
+ {:name "empty-braces-alone-are-not-attached" :satisfy [:parser/attached]
+  :input "{}\n\ntext" :doc [:doc {} [:p "{}"] [:p "text"]]}
  {:name "map-after-a-quote" :satisfy [:parser/attached]
   :input "> a\n{#q}\n> b" :doc [:doc {} [:quote {:id :q} [:p "a b"]]]}
  {:name "map-after-a-block-line" :satisfy [:parser/attached]
