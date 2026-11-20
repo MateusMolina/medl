@@ -37,7 +37,7 @@ They are @rationale, not @requirement|pl.
     It enters the relation graph (@query/relations) as a block of class `:test` emitted by an @indexer.
 
 [:def {#impl-test}] Implementation Test
-    A test written in an implementation's host language against its internals.
+    A test written in an implementation's own language and framework, against that implementation.
     It belongs to the `impl` @area with the code it tests, and does not enter the relation graph.
 
 [:def {#inspection}] Inspection
@@ -117,6 +117,15 @@ Only @test|pl and @inspection|pl count towards @covered.
 A @test is preferred wherever one can check the @requirement: it is data that any implementation can run, so the @specification and its corpus outlive the implementation of the day.
 An @inspection is for what no @test can check, such as how people or agents carry out the workflow.
 @impl-test|pl are the implementation's own business: they need no @requirement, and a @change that may touch the `impl` @area may add, change or remove them.
+They guard what no @test can reach, such as protocol plumbing, file and history access, or a property over every input.
+
+[:req {#impl-test-run}]
+    Every @impl-test of each part of the `impl` @area that a @change touches MUST pass after the @change.
+
+[:req {#impl-test-reach}]
+    A @change that adds implementation no @test can reach SHOULD add an @impl-test for it.
+
+The project declares the command that runs each part's @impl-test|pl, as it declares its @area|pl, so these rules hold whatever language each part is written in; a part with no @impl-test|pl yet declares none, and a @change that touches it says what went untested.
 
 ## Approval and tracking
 {#tracking}
