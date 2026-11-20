@@ -1,0 +1,13 @@
+;; @tree/refs — only a reference names a target; its keyword children are its
+;; targets. `:edges` are the relations a query reads (@query/relations).
+[{:name "keyword-attribute-names-nothing" :satisfy [:tree/ref-only]
+  :input "[:rel {:from :a :to :b}]" :edges #{}}
+ {:name "keyword-child-names-nothing" :satisfy [:tree/ref-only]
+  :input "[:rel {:from [:x :a] :to [:y :b]}]" :edges #{}}
+ {:name "reference-names-its-target" :satisfy [:tree/ref-only]
+  :input "[:rel {:from @a :to @b}]" :edges #{[:a :b]}}
+ {:name "group-targets-in-order" :satisfy [:tree/ref-shape]
+  :input "[@c @a @b]" :expect [:ref :c :a :b] :holds [:tree/ref-shape]}
+ {:name "attributes-keep-targets" :satisfy [:tree/ref-shape]
+  :input "see @a|pl and [@a @b|both]{:pages \"3\"}."
+  :contains [:ref {:display "both" :pages "3"} :a :b] :holds [:tree/ref-shape]}]

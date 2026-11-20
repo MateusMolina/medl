@@ -8,8 +8,8 @@
             [clojure.string :as str]))
 
 (deftest built-in-blocks
-  (let [html (r/render (p/parse "{:title \"D\"}\n\n# Sec\n{#s}\n\nHi **bold** and @s.\n"))]
-    (is (re-find #"<h2>Sec</h2>" html))
+  (let [html (r/render (p/parse "{:title \"D\"}\n\n## Sec\n{#s}\n\nHi **bold** and @s.\n"))]
+    (is (re-find #"<h2><span class=\"secnum\">1</span> Sec</h2>" html))
     (is (re-find #"<strong>bold</strong>" html))
     (is (re-find #"<a class=\"ref\" href=\"#s\">Sec</a>" html) "ref label from section title")))
 
@@ -18,7 +18,7 @@
     (let [html (r/render (p/parse "{:title \"D\"}\n\n[:req {#x} \"keep me\"]\n") {:eval? false})]
       (is (re-find #"keep me" html))
       (is (re-find #"class=\"env env-req\" id=\"x\"" html))
-      (is (re-find #"<span class=\"env-kind\">Req</span>" html) "kind falls back to the capitalized tag")
+      (is (re-find #"<span class=\"env-kind\">Req 1</span>" html) "kind falls back to the capitalized tag")
       (is (not (re-find #"<req" html)))))
   (testing "an attribute-only block (e.g. an edge) still renders nothing"
     (let [html (r/render (p/parse "{:title \"D\"}\n\n[:satisfy {:from :a :to :b}]\n") {:eval? false})]
@@ -32,28 +32,27 @@
       (finally (remove-method r/render-block :req)))))
 
 (deftest numbered-ref-label
-  (testing "medl.transform numbering flows into the @ref label"
-    (let [t   (p/parse "{:title \"D\"}\n\n[:theorem {#pythag} \"a\"]\n\nsee @pythag.\n")
-          num (medl.transform/number t {:tag :theorem :label "Theorem"})
-          html (r/render num {:eval? false})]
+  (testing "the render-mode numbering flows into the @ref label"
+    (let [t   (p/parse "[:render-modes [:theorem {:label \"Theorem\"}]]\n\n[:theorem {#pythag} \"a\"]\n\nsee @pythag.\n")
+          html (r/render t {:eval? false})]
       (is (re-find #">Theorem 1</a>" html))))
   (testing "a titled numbered target reads its title; :display selects the number"
-    (let [t    (p/parse (str "{:title \"D\"}\n\n[:theorem {#t :title \"Bayes Rule\"} \"a\"]\n\n"
-                             "see @t.\n\n[:ref {:display [:kind :num]} :t]\n"))
-          num  (medl.transform/number t {:tag :theorem :label "Theorem"})
-          html (r/render num {:eval? false})]
+    (let [t    (p/parse (str "[:render-modes [:theorem {:label \"Theorem\"}]]\n\n"
+                             "[:theorem {#t :title \"Bayes Rule\"} \"a\"]\n\n"
+                             "see @t.\n\n[:ref {:display [:label :num]} :t]\n"))
+          html (r/render t {:eval? false})]
       (is (re-find #">Bayes Rule</a>" html))
       (is (re-find #">Theorem 1</a>" html)))))
 
-(deftest render-modes-opt-in
+(deftest render-modes
   (let [src  (str "{:title \"D\"}\n\n"
                   "[:render-modes [:thm {:label \"Theorem\"}]]\n\n"
-                  "# Sec one\n\n"
+                  "## Sec one\n\n"
                   "[:thm {#t :title \"Bayes\"}]\n    body\n\n"
                   "[:proof {#pr}]\n    steps\n\n"
                   "$$\nE=mc^2\n$$\n{#eq-e}\n\nsee @eq-e.\n")
         html (r/render (p/parse src) {:eval? false})]
-    (testing "a [:render-modes] block turns numbering on and never renders itself"
+    (testing "a [:render-modes] block configures numbering and never renders itself"
       (is (not (re-find #"render-modes" html)))
       (is (re-find #"<span class=\"secnum\">1</span> Sec one" html)))
     (testing "environments carry kind + number + title"
@@ -85,7 +84,7 @@
       (is (= ["target"] (go (str (defn* ":title \"reference target\" :short \"target\"") "see @rt:short."))))
       (is (= ["reference targets"]
              (go (str "[:def {:id :rt :title \"reference target\"} \"x\"]\n\nsee @rt:plural.")))))
-    (testing "a |command display dispatches a renderer command; :command/pl → plural"
+    (testing "a |word display is a keyword hint; :pl → plural"
       (is (= ["reference targets"]
              (go (str "[:def {:id :rt :title \"reference target\"} \"x\"]\n\nsee @rt|pl."))))
       (is (= ["oxen"]
@@ -118,7 +117,7 @@
   (testing ":def renders the :title as a <dfn>, then its body"
     (let [html (r/render (p/parse "{:title \"D\"}\n\n[:def {#am :title \"attribute map\"}]\n    An EDN map of attributes.\n")
                          {:eval? false})]
-      (is (re-find #"<div class=\"def\" id=\"am\"><dfn>attribute map</dfn>" html))
+      (is (re-find #"<div class=\"def\" id=\"am\"><span class=\"env-kind\">Definition 1</span> <dfn>attribute map</dfn>" html))
       (is (re-find #"An EDN map of attributes" html)))))
 
 (deftest in-document-query-splice
@@ -142,7 +141,7 @@
   ;; @disc010/iss-title-contract and @render/html paragraph children
   (is (str/includes? (r/render (p/parse "[:cite {#c}] A. Censi, 2016.")) "<cite id=\"c\">A. Censi, 2016.</cite>")
       "a title-only block renders its :title")
-  (is (str/includes? (r/render [:doc {} [:p "x" [:ul [:li "a"]] "y"]])
+  (is (str/includes? (r/render [:doc {} [:p "x" [:list [:item "a"]] "y"]])
                      "<p>x</p><ul><li>a</li></ul><p class=\"cont\">y</p>"))
   (is (str/includes? (r/render [:doc {} [:p "a" [:p "b"]]])
                      "<p>a</p><div class=\"p sub\"><p>b</p></div>")))

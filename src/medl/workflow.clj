@@ -155,7 +155,7 @@
   (if (namespace k) k (keyword doc (name k))))
 
 (defn- ref-target-ids [node]
-  (mapcat (fn [r] (let [t (last r)] (if (vector? t) t [t]))) (q/refs node)))
+  (mapcat (fn [r] (filter keyword? (q/children r))) (q/refs node)))
 
 (defn- canonical
   "A block as compared for change (@workflow/open-compare): adjacent strings
@@ -188,13 +188,12 @@
                             :refs  (set (map #(qualify doc %) (filter keyword? (ref-target-ids b))))}])))
 
 (defn- attr-targets
-  "The target keywords of a reference-valued attribute: a ref, a vector of refs,
-  or bare keywords."
+  "The targets of a reference-valued attribute: a ref or a vector of refs; a bare
+  keyword names nothing (@tree/ref-only)."
   [v]
   (cond
-    (and (vector? v) (= :ref (first v))) (let [t (last v)] (if (vector? t) t [t]))
+    (and (vector? v) (= :ref (first v))) (filter keyword? (q/children v))
     (vector? v)  (mapcat attr-targets v)
-    (keyword? v) [v]
     :else        []))
 
 (defn inspection-blocks
@@ -224,13 +223,13 @@
          (for [[doc src] docs
                e (q/edges (p/parse src))
                :when (= :refines (:type e))]
-           [:refines {:from (qualify doc (:from e)) :to (qualify doc (:to e))}])
+           [:refines {:from [:ref (qualify doc (:from e))] :to [:ref (qualify doc (:to e))]}])
          (for [{:keys [id]} tests] [:test {:id id}])
          (for [{:keys [id satisfy]} tests, r satisfy]
-           [:satisfy {:from id :to r}])
+           [:satisfy {:from [:ref id] :to [:ref r]}])
          (for [[id _] (sort-by key (inspection-blocks inspections))] [:inspection {:id id}])
          (for [[id {:keys [satisfy]}] (sort-by key (inspection-blocks inspections)), r (sort satisfy)]
-           [:satisfy {:from id :to r}])))))
+           [:satisfy {:from [:ref id] :to [:ref r]}])))))
 
 (defn trace
   "Violations of @workflow/traceability in graph `g`, each {:req :id :message}."
@@ -308,7 +307,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn"})
+(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s
@@ -328,7 +327,7 @@
                  dname (.getName dir)
                  case-file (first (filter per-case-files names))]
            t (if case-file
-               (let [data  (edn/read-string (slurp (io/file dir case-file)))
+               (let [data  (edn/read-string {:default tagged-literal} (slurp (io/file dir case-file)))
                      cases (if (map? data) (:cases data) data)]
                  (for [c cases] {:id (keyword dname (str (:name c))) :satisfy (vec (:satisfy c))}))
                [{:id (keyword dname)

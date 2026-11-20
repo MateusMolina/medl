@@ -1,0 +1,51 @@
+;; @parser/edn-in-prose — blocks and maps written in running text.
+[{:name "block-in-prose" :satisfy [:parser/edn-block]
+  :input "see [:b \"x\"] here" :expect [:p "see " [:b "x"] " here"]}
+ {:name "read-in-medn" :satisfy [:parser/edn-block]
+  :input "a [:x #i .f \"s\" [:y \"t\"]] b" :expect [:p "a " [:x {:id :i :f true} "s" [:y "t"]] " b"]}
+ {:name "no-keyword-stays-text" :satisfy [:parser/edn-block]
+  :input "an array [1, 2] here" :expect [:p "an array [1, 2] here"]}
+ {:name "in-an-item" :satisfy [:parser/edn-block]
+  :input "- item [:b \"x\"]" :expect [:item "item " [:b "x"]]}
+
+ {:name "on-emphasis" :satisfy [:parser/attrs-glued]
+  :input "What happens _here_{#here}?" :expect [:p "What happens " [:i {:id :here} "here"] "?"]}
+ {:name "on-a-block" :satisfy [:parser/attrs-glued]
+  :input "a [:b \"x\"]{:k 1} c" :expect [:p "a " [:b {:k 1} "x"] " c"]}
+ {:name "on-code" :satisfy [:parser/attrs-glued]
+  :input "call `f`{#fn} now" :expect [:p "call " [:code {:id :fn} "f"] " now"]}
+ {:name "on-a-reference" :satisfy [:parser/attrs-glued]
+  :input "@a{:locator \"S\"}" :expect [:ref {:locator "S"} :a]}
+
+ {:name "paragraph" :satisfy [:parser/attrs-enclosing]
+  :input "What happens _here_ {#here}?" :expect [:p {:id :here} "What happens " [:i "here"] "?"]}
+ {:name "item" :satisfy [:parser/attrs-enclosing]
+  :input "- abc {#point1}" :expect [:list [:item {:id :point1} "abc"]]}
+ {:name "heading" :satisfy [:parser/attrs-enclosing]
+  :input "## Methods {#methods}" :expect [:sec {:title "Methods" :id :methods}]}
+ {:name "inside-emphasis" :satisfy [:parser/attrs-enclosing]
+  :input "**bold {:k 1}**" :expect [:b {:k 1} "bold"]}
+ {:name "cell" :satisfy [:parser/attrs-enclosing]
+  :input "| a {#c} |" :expect [:cell {:id :c} "a"]}
+ {:name "opener-title" :satisfy [:parser/attrs-enclosing]
+  :input "[:def] Term {:k 1}" :expect [:def {:title "Term" :k 1}]}
+
+ {:name "two-maps" :satisfy [:parser/attrs-conflict]
+  :input "[:x {:a 1} {:a 2}]" :expect [:x {:a 1}] :diagnostics [{:line 1}]}
+ {:name "shorthand-then-map" :satisfy [:parser/attrs-conflict]
+  :input "[:x #a {:id :b}]" :expect [:x {:id :a}] :diagnostics [{:line 1}]}
+ {:name "map-then-title" :satisfy [:parser/attrs-conflict]
+  :input "[:def {:title \"U\"}] T" :expect [:def {:title "U"}] :diagnostics [{:line 1}]}
+ {:name "title-then-map" :satisfy [:parser/attrs-conflict]
+  :input "[:def] T {:title \"U\"}" :expect [:def {:title "T"}] :diagnostics [{:line 1}]}
+ {:name "opener-then-enclosing-map" :satisfy [:parser/attrs-conflict]
+  :input "[:p {:a 1}] t {:a 2}" :expect [:p {:a 1 :title "t"}] :diagnostics [{:line 1}]}
+ {:name "no-repeat-no-diagnostic" :satisfy [:parser/attrs-conflict]
+  :input "[:x {:a 1} {:b 2}]" :expect [:x {:a 1 :b 2}] :no-diagnostics true}
+
+ {:name "brackets" :satisfy [:parser/edn-escape]
+  :input "a \\[:b\\] c" :expect [:p "a [:b] c"]}
+ {:name "braces" :satisfy [:parser/edn-escape]
+  :input "set \\{#x\\} here" :expect [:p "set {#x} here"] :no-diagnostics true}
+ {:name "no-attribute-map" :satisfy [:parser/edn-escape]
+  :input "x \\{:k 1\\}" :doc [:doc {} [:p "x {:k 1}"]]}]

@@ -91,16 +91,21 @@
     (do (prn (compile-input in)) 0)
     (do (binding [*out* *err*] (println "usage: medl parse <in.medl>")) 2)))
 
-(defn -main [& [sub & args]]
-  (let [code (case sub
-               "render" (apply render-cmd args)
-               "parse"  (apply parse-cmd args)
-               "check-commit" ((requiring-resolve 'medl.workflow/check-commit) (first args))
-               "open"   (apply (requiring-resolve 'medl.workflow/open-cmd) args)
-               "trace"  (apply (requiring-resolve 'medl.workflow/trace-cmd) args)
-               "index"  (apply (requiring-resolve 'medl.workflow/index-cmd) args)
-               (do (binding [*out* *err*]
-                     (println "usage: medl <render|parse|check-commit|open|trace|index> …"))
-                   2))]
+(defn run
+  "Run one `medl` command line; returns its exit code."
+  [& [sub & args]]
+  (case sub
+    "render" (apply render-cmd args)
+    "parse"  (apply parse-cmd args)
+    "check-commit" ((requiring-resolve 'medl.workflow/check-commit) (first args))
+    "open"   (apply (requiring-resolve 'medl.workflow/open-cmd) args)
+    "trace"  (apply (requiring-resolve 'medl.workflow/trace-cmd) args)
+    "index"  (apply (requiring-resolve 'medl.workflow/index-cmd) args)
+    (do (binding [*out* *err*]
+          (println "usage: medl <render|parse|check-commit|open|trace|index> …"))
+        2)))
+
+(defn -main [& args]
+  (let [code (apply run args)]
     (when (and (integer? code) (pos? code))
       (System/exit code))))

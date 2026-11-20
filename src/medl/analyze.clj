@@ -45,7 +45,7 @@
   "Parse a reference payload (`@` sigils already stripped) into
   {:targets [kw...] :display d}. Three bare-form display selectors mirror the
   reader (@disc009/iss-refdisplay): `name:attr` → an attribute keyword; `name|word`
-  → a `:command/word`; `name|\"alias\"` → a string alias. A bracket group's
+  → the keyword `:word` (@parser/ref-display); `name|\"alias\"` → a string alias. A bracket group's
   space-separated targets carry a plain string `|alias`."
   [content]
   (if-let [[_ nm attr] (re-matches #"([A-Za-z][A-Za-z0-9/_.-]*):([A-Za-z][A-Za-z0-9*+!?_-]*)" content)]
@@ -56,7 +56,7 @@
                     (let [t (str/trim dpart)]
                       (cond
                         (str/starts-with? t "\"") (str/replace t #"^\"|\"$" "")  ; quoted string alias
-                        (= 1 (count targets))     (keyword "command" t)          ; bare word → command
+                        (= 1 (count targets))     (keyword (str/replace t #"[.,;:!?)\]}\"']+$" "")) ; |word → :word
                         :else                     t)))]                          ; group alias → string
       {:targets targets :display display})))
 
@@ -164,33 +164,14 @@
 ;; not live medl, so ids/refs inside it must be ignored (disc002 issue 1).
 (def ^:private code-island-re #"^\[:code(-block)?(\s|\]|$)")
 
-;; A whole-line `{…}` that looks like an intended attribute map (a `:keyword`
-;; key or the `{#id}` shorthand), so a malformed one can be flagged rather than
-;; silently demoted to prose — the trap that bit a `:title "x" @ref` (two values
-;; for one key). A brace form with no keyword (e.g. a prose `{a, b}`) is ignored.
-(def ^:private attr-map-attempt-re #"^\{\s*(?:#[A-Za-z]|:)")
-
-(defn- bad-attr-map
-  "When line `l` is a single-line `{…}` attribute-map attempt that does NOT read
-  as a map, return its {:range :message}; else nil."
-  [l i]
-  (let [tl (str/triml l)]
-    (when (and (str/ends-with? tl "}") (re-find attr-map-attempt-re tl)
-               (not (try (map? (edn/read-string (p/desugar tl))) (catch Exception _ false))))
-      (let [start (- (count l) (count tl))]
-        {:range {:start {:line i :character start}
-                 :end   {:line i :character (count l)}}
-         :severity 2 :source "medl"
-         :message "malformed attribute map — not read as EDN (a map key takes a single value; wrap mixed content like a string + a @ref in a vector)"}))))
-
-(defn- bad-block
-  "A `[:…]` line the parser could not read: an error on that block only — the
-  parser keeps compiling the rest of the document (@disc010/iss-attr-recovery)."
-  [l i message]
-  (let [start (- (count l) (count (str/triml l)))]
-    {:range {:start {:line i :character start} :end {:line i :character (count l)}}
-     :severity 1 :source "medl"
-     :message (str "malformed block — not read as EDN: " message)}))
+(defn- parser-diagnostics
+  "The parser's diagnostics as LSP diagnostics: an unreadable block or map, an
+  unclosed delimiter, an attribute given twice (@parser/reading)."
+  [lines diags]
+  (for [{:keys [line col severity message]} diags]
+    {:range {:start {:line line :character col}
+             :end   {:line line :character (max (inc col) (count (nth lines line "")))}}
+     :severity severity :source "medl" :message message}))
 
 (defn- scan [src]
   (let [lines (vec (str/split-lines src))
@@ -198,7 +179,6 @@
     (loop [i 0, refs [], defs [], headings [], bad []]
       (if (>= i n)
         {:lines lines :refs refs :defs defs :headings headings
-         :bad-attrs (vec (remove :midword bad))
          :midword   (vec (keep :midword bad))}
         (let [l  (nth lines i)
               tl (str/triml l)]
@@ -229,11 +209,9 @@
                      (if hm
                        (conj headings {:level (count (nth hm 1)) :title (str/trim (nth hm 2)) :line i})
                        headings)
-                     (cond-> (into bad (for [mt (find-all midword-ref-re ml)]
-                                         {:midword {:target (keyword (:g1 mt))
-                                                    :range  (rng (:start mt) (:end mt))}}))
-                       (bad-attr-map l i) (conj (bad-attr-map l i))
-                       (p/block-error-at lines i) (conj (bad-block l i (p/block-error-at lines i))))))))))))
+                     (into bad (for [mt (find-all midword-ref-re ml)]
+                                 {:midword {:target (keyword (:g1 mt))
+                                            :range  (rng (:start mt) (:end mt))}}))))))))))
 
 (defn- tree-defs
   "Map id -> {:tag .. :label ..} drawn from the compiled tree."
@@ -258,8 +236,9 @@
 (defn index
   "Compile a full analysis index for one document."
   [uri src]
-  (let [{:keys [lines refs defs headings bad-attrs midword]} (scan src)
-        tree  (try (p/parse src) (catch Exception _ nil))
+  (let [{:keys [lines refs defs headings midword]} (scan src)
+        {:keys [tree diagnostics]} (try (p/parse* src) (catch Exception _ nil))
+        bad-attrs (vec (parser-diagnostics lines diagnostics))
         tinfo (if tree (tree-defs tree) {})
         title (when (and (vector? tree) (map? (second tree))) (:title (second tree)))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
@@ -441,7 +420,7 @@
 ;; LSP SymbolKind numbers for the block tags we surface as symbols.
 (def ^:private block-symbol-kind
   {:sec 3 :figure 23 :table 23 :code-block 15 :quote 10
-   :uc 23 :task 23 :result 12 :eval 12 :ol 18 :ul 18})
+   :uc 23 :result 12 :eval 12 :list 18 :item 23})
 
 (defn document-symbols
   "`textDocument/documentSymbol`: the `:sec` outline plus every other
@@ -543,7 +522,7 @@
 
       ;; after `@name|` → a renderer command (or a quoted "alias")
       (re-find #"@[A-Za-z0-9/_.-]+\|[A-Za-z0-9*+!?_-]*$" before)
-      [{:label "pl" :kind 3 :detail "command: plural"}]
+      [{:label "pl" :kind 3 :detail "plural"}]
 
       ;; a ref name context: an `@` (optionally opened by `[`) with only ref-name
       ;; chars typed since it — bare `@id` or the start of a `[@id` group.

@@ -1,0 +1,32 @@
+;; @tree/block-shape — every tree the parser returns has the one block shape.
+;; `:holds` names the @tree requirements the result is checked against.
+[{:name "empty-input" :satisfy [:tree/tree-root]
+  :input "" :doc [:doc {}] :holds [:tree/tree-root]}
+ {:name "comments-only" :satisfy [:tree/tree-root]
+  :input ";; nothing but a note" :holds [:tree/tree-root]}
+ {:name "assorted" :satisfy [:tree/tree-root :tree/block-map :tree/id-keyword :tree/id-unique
+                             :tree/doc-identity :tree/ref-shape :tree/tree-plain]
+  :input "# Title\n\n## A {#a}\n\nText {:k 1} with @b and [@a @b]{:pages \"2\"}.\n\n- one {#one}\n- two\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\n> quoted {#q}\n\n[:def {#b}] B\n    body"
+  :holds [:tree/tree-root :tree/block-map :tree/id-keyword :tree/id-unique
+          :tree/doc-identity :tree/ref-shape :tree/tree-plain]}
+ {:name "maps-written-after-content" :satisfy [:tree/block-map]
+  :input "[:x \"t\" {:b 2} \"u\" {:c 3}]"
+  :expect [:x {:b 2 :c 3} "t" "u"] :holds [:tree/block-map]}
+ {:name "maps-in-prose-and-below" :satisfy [:tree/block-map]
+  :input "a {:k 1} b\n\n- item\n  {:u true}\n- two"
+  :holds [:tree/block-map]}
+ {:name "shorthand-ids-are-plain" :satisfy [:tree/id-keyword]
+  :input "[:x #a [:y {#b}]]\n\n## H {#c}"
+  :contains [:y {:id :b}] :holds [:tree/id-keyword]}
+ {:name "joins-keep-one-id" :satisfy [:tree/id-unique]
+  :input "[:p {#x}]\n  one\n  two\n\n[:list {#l}]\n  - a\n  - b\n\n[:quote {#q}]\n  > c\n  > d"
+  :holds [:tree/id-unique]}
+ {:name "doc-title-gives-no-id" :satisfy [:tree/doc-identity]
+  :input "# My Title\n\ntext"
+  :doc [:doc {:title "My Title"} [:p "text"]] :holds [:tree/doc-identity]}
+ {:name "unknown-tag-and-attributes-carried" :satisfy [:tree/tag-open]
+  :input "[:zz-unknown {:weird/key [1 2] :x \"y\"} \"body\"]"
+  :expect [:zz-unknown {:weird/key [1 2] :x "y"} "body"]}
+ {:name "plain-with-tagged-literals" :satisfy [:tree/tree-plain]
+  :input "[:x {:at #inst \"2020-01-01T00:00:00.000-00:00\" :p #geo/point [1 2]} \"t\"]"
+  :holds [:tree/tree-plain]}]

@@ -2,13 +2,13 @@
 [{:name "C1-prose-joins"        :input "a\nb"                        :expect [:p "a b"]}
  {:name "C2-deeper-prose-child" :input "a\n    b"                    :expect [:p "a" [:p "b"]]}
  {:name "C3-children-close-p"   :input "a\n    b\nc"                 :expect [:p "a" [:p "b"]]}
- {:name "C6-item-child"         :input "1. one\n    more\n2. two"    :expect [:ol [:li "one" [:p "more"]] [:li "two"]]}
- {:name "C7-start-number"       :input "3. three\n4. four"           :expect [:ol {:start 3} [:li "three"] [:li "four"]]}
+ {:name "C6-item-child"         :input "1. one\n    more\n2. two"    :expect [:list {:ordered true} [:item "one" [:p "more"]] [:item "two"]]}
+ {:name "C7-start-number"       :input "3. three\n4. four"           :expect [:list {:ordered true :start 3} [:item "three"] [:item "four"]]}
  {:name "C9-opener-then-prose"  :input "[:fig {#f}] Caption\nmore"   :expect [:fig {:id :f :title "Caption"}]}
  {:name "C10-opener-body"       :input "[:def {#a}] A\n    body\nafter" :expect [:def {:id :a :title "A"} [:p "body"]]}
  {:name "C11-indented-display"  :input "text\n    [:fig] Cap\nmore"   :expect [:p "text" [:fig {:title "Cap"}]]}
  {:name "C14-in-between-dedent" :input "[:sec] S\n    [:def] D\n        body\n  odd" :expect [:sec {:title "S"} [:def {:title "D"} [:p "body"]] [:p "odd"]]}
- {:name "C17-nested-list"       :input "- a\n    - a1\n- b"           :expect [:ul [:li "a" [:ul [:li "a1"]]] [:li "b"]]}
+ {:name "C17-nested-list"       :input "- a\n    - a1\n- b"           :expect [:list [:item "a" [:list [:item "a1"]]] [:item "b"]]}
  {:name "comment-inline"        :input "Text one\n;; note\ntext two" :expect [:p "Text one" [:comment "note"] " text two"]}
  {:name "comment-opener-line"   :input "[:def {#a}] A ;; note"       :expect [:def {:id :a :title "A"} [:comment "note"]]}
- {:name "comment-between-items" :input "1. a\n;; n\n2. b"            :expect [:ol [:li "a" [:comment "n"]] [:li "b"]]}]
+ {:name "comment-between-items" :input "1. a\n;; n\n2. b"            :expect [:list {:ordered true} [:item "a" [:comment "n"]] [:item "b"]]}]

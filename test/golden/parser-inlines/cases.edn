@@ -1,0 +1,29 @@
+;; @parser/inlines — inline notations in prose.
+[{:name "each-notation" :satisfy [:parser/inline-pairs]
+  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$ [t](u) !(f 1)"
+  :expect [:p [:b "b"] " " [:b "b"] " " [:i "i"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
+           [:code {:lang :math} "m"] " " [:link {:href "u"} "t"] " " [:eval (f 1)]]}
+ {:name "nested" :satisfy [:parser/inline-pairs]
+  :input "**a *b* c**" :expect [:p [:b "a " [:i "b"] " c"]]}
+ {:name "code-is-verbatim" :satisfy [:parser/inline-pairs]
+  :input "`**not bold** $x$`" :expect [:p [:code "**not bold** $x$"]]}
+ {:name "math-is-verbatim" :satisfy [:parser/inline-pairs]
+  :input "$a_1 *b*$" :expect [:p [:code {:lang :math} "a_1 *b*"]]}
+ {:name "link-text-is-prose" :satisfy [:parser/inline-pairs]
+  :input "[a **b**](http://x.y/z?q=1)" :expect [:p [:link {:href "http://x.y/z?q=1"} "a " [:b "b"]]]}
+
+ {:name "snake-case" :satisfy [:parser/underscore-intraword]
+  :input "snake_case and a_b_c" :expect [:p "snake_case and a_b_c"] :no-diagnostics true}
+ {:name "double-intraword" :satisfy [:parser/underscore-intraword]
+  :input "x__init__y" :expect [:p "x__init__y"] :no-diagnostics true}
+ {:name "digits" :satisfy [:parser/underscore-intraword]
+  :input "1_000_000" :expect [:p "1_000_000"] :no-diagnostics true}
+ {:name "emphasis-around-words" :satisfy [:parser/underscore-intraword]
+  :input "_a_ and __b__" :expect [:p [:i "a"] " and " [:b "b"]]}
+
+ {:name "shorthand" :satisfy [:parser/eval-form]
+  :input "!(f .x $y$ 'z @w)" :expect [:eval (f .x $y$ (quote z) (clojure.core/deref w))]}
+ {:name "bracketed" :satisfy [:parser/eval-form]
+  :input "[:eval {#c} (f #{1} @w)]" :expect [:eval {:id :c} (f #{1} (clojure.core/deref w))]}
+ {:name "dollar-in-a-symbol" :satisfy [:parser/eval-form]
+  :input "[:eval (str a$b)]" :expect [:eval (str a$b)]}]

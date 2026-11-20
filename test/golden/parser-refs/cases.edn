@@ -1,0 +1,43 @@
+;; @parser/refs — reference shorthands.
+[{:name "simple" :satisfy [:parser/ref-at]
+  :input "see @a" :expect [:p "see " [:ref :a]]}
+ {:name "cross-document" :satisfy [:parser/ref-at]
+  :input "@doc/name" :expect [:ref :doc/name]}
+ {:name "sentence-period" :satisfy [:parser/ref-at]
+  :input "see @a." :expect [:p "see " [:ref :a] "."]}
+
+ {:name "group" :satisfy [:parser/ref-group]
+  :input "[@a @b]" :expect [:ref :a :b]}
+ {:name "map-inside" :satisfy [:parser/ref-group]
+  :input "[@a @b {:pages \"3\"}]" :expect [:ref {:pages "3"} :a :b]}
+ {:name "map-glued" :satisfy [:parser/ref-group :parser/attrs-glued]
+  :input "[@a @b]{:pages \"3\"}" :expect [:ref {:pages "3"} :a :b]}
+ {:name "bracket-in-a-string" :satisfy [:parser/ref-group]
+  :input "[@a {:locator \"Table [3]\"}]" :expect [:ref {:locator "Table [3]"} :a]}
+ {:name "cross-document-targets" :satisfy [:parser/ref-group]
+  :input "[@x/a @b]" :expect [:ref :x/a :b]}
+
+ {:name "word" :satisfy [:parser/ref-display]
+  :input "@aref|pl" :expect [:ref {:display :pl} :aref]}
+ {:name "quoted" :satisfy [:parser/ref-display]
+  :input "@aref|\"alias\"" :expect [:ref {:display "alias"} :aref]}
+ {:name "group-alias" :satisfy [:parser/ref-display]
+  :input "[@aref|the alias]" :expect [:ref {:display "the alias"} :aref]}
+ {:name "cross-document" :satisfy [:parser/ref-display]
+  :input "@lsp/eval|short" :expect [:ref {:display :short} :lsp/eval]}
+
+ {:name "period" :satisfy [:parser/ref-punctuation]
+  :input "see @ox|pl." :expect [:p "see " [:ref {:display :pl} :ox] "."]}
+ {:name "parenthesis-and-comma" :satisfy [:parser/ref-punctuation]
+  :input "(see @ox|pl), then" :expect [:p "(see " [:ref {:display :pl} :ox] "), then"]}
+ {:name "question-mark" :satisfy [:parser/ref-punctuation]
+  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}
+
+ {:name "attribute-value" :satisfy [:parser/ref-medn]
+  :input "[:x {:see @a}]" :expect [:x {:see [:ref :a]}]}
+ {:name "group-in-an-attribute" :satisfy [:parser/ref-medn]
+  :input "[:rel {:to [@x @y]}]" :expect [:rel {:to [:ref :x :y]}]}
+ {:name "child" :satisfy [:parser/ref-medn]
+  :input "[:x @a|pl]" :expect [:x [:ref {:display :pl} :a]]}
+ {:name "map-in-prose" :satisfy [:parser/ref-medn]
+  :input "para {:author @b}" :expect [:p {:author [:ref :b]} "para"]}]

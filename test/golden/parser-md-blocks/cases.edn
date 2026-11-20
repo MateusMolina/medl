@@ -1,0 +1,31 @@
+;; @parser/md-blocks — markdown block notations.
+[{:name "start-three" :satisfy [:parser/list-start]
+  :input "3. three\n4. four" :expect [:list {:ordered true :start 3} [:item "three"] [:item "four"]]}
+ {:name "start-zero" :satisfy [:parser/list-start]
+  :input "0. zero" :expect [:list {:ordered true :start 0} [:item "zero"]]}
+ {:name "start-one-is-not-given" :satisfy [:parser/list-start]
+  :input "1. a" :expect [:list {:ordered true} [:item "a"]]}
+ {:name "unordered-has-no-start" :satisfy [:parser/list-start]
+  :input "- a" :expect [:list [:item "a"]]}
+
+ {:name "open" :satisfy [:parser/task-item]
+  :input "- [ ] buy milk" :expect [:item {:status :open} "buy milk"]}
+ {:name "closed" :satisfy [:parser/task-item]
+  :input "- [x] done" :expect [:item {:status :closed} "done"]}
+ {:name "closed-capital" :satisfy [:parser/task-item]
+  :input "1. [X] Done" :expect [:item {:status :closed} "Done"]}
+ {:name "not-a-box" :satisfy [:parser/task-item]
+  :input "- [y] maybe" :expect [:item "[y] maybe"]}
+
+ {:name "head-and-body" :satisfy [:parser/table-rows]
+  :input "| a | b |\n|---|:-:|\n| 1 | **2** |"
+  :doc [:doc {} [:table [:row {:head true} [:cell "a"] [:cell "b"]] [:row [:cell "1"] [:cell [:b "2"]]]]]}
+ {:name "no-separator" :satisfy [:parser/table-rows]
+  :input "| a |\n| b |" :doc [:doc {} [:table [:row [:cell "a"]] [:row [:cell "b"]]]]}
+ {:name "cells-read-in-prose" :satisfy [:parser/table-rows]
+  :input "| *a* | @r |" :expect [:row [:cell [:i "a"]] [:cell [:ref :r]]]}
+
+ {:name "display" :satisfy [:parser/math-block]
+  :input "$$\nx^2 + y^2\n$$" :doc [:doc {} [:code-block {:lang :math} "x^2 + y^2"]]}
+ {:name "several-lines" :satisfy [:parser/math-block]
+  :input "$$\na\nb\n$$" :doc [:doc {} [:code-block {:lang :math} "a\nb"]]}]

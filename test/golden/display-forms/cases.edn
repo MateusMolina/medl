@@ -1,6 +1,6 @@
 ;; @disc009/iss-refdisplay — three display selectors on a bare ref
 [{:name "attribute"    :input "@aref:short"        :expect [:ref {:display :short} :aref]}
- {:name "command"      :input "@aref|pl"           :expect [:ref {:display :command/pl} :aref]}  ;; bare word after | → command
+ {:name "command"      :input "@aref|pl"           :expect [:ref {:display :pl} :aref]}          ;; bare word after | → keyword
  {:name "alias-quoted" :input "@aref|\"alias\""    :expect [:ref {:display "alias"} :aref]}      ;; quotes → string alias (no spaces bare)
  {:name "alias-spaced" :input "[@aref|the alias]"  :expect [:ref {:display "the alias"} :aref]}   ;; spaced alias needs brackets
  {:name "cross-doc"    :input "@lsp/eval:short"    :expect [:ref {:display :short} :lsp/eval]}]   ;; selector binds after doc/id

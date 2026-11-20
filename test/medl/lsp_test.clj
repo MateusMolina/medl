@@ -74,14 +74,14 @@
       (is (re-find #"proposal" (-> r :result first :uri))))))
 
 (deftest hover-over-real-ref
-  (let [s (open {:docs {}} "file:///proposal.md" "spec/proposal.medl")
-        idx (get-in s [:docs "file:///proposal.md" :index])
-        ;; first ref whose single target is the same-doc :blocks section
-        r (first (filter #(= [:blocks] (:targets %)) (:refs idx)))
+  (let [s (open {:docs {}} "file:///workflow.medl" "spec/workflow.medl")
+        idx (get-in s [:docs "file:///workflow.medl" :index])
+        ;; first ref whose single target is the same-doc :traceability section
+        r (first (filter #(= [:traceability] (:targets %)) (:refs idx)))
         [_ [resp]] (lsp/process s {:id 9 :method "textDocument/hover"
-                                   :params {:textDocument {:uri "file:///proposal.md"}
+                                   :params {:textDocument {:uri "file:///workflow.medl"}
                                             :position (:start (:range r))}})]
-    (is (re-find #"Blocks" (get-in resp [:result :contents :value])))))
+    (is (re-find #"Traceability" (get-in resp [:result :contents :value])))))
 
 ;; @disc010/iss-lsp-stale — diagnostics follow the workspace, not just the edited buffer
 

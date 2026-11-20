@@ -4,4 +4,4 @@
 [:doc {}
  [:p "Agents:"
   [:p "Command " [:code "contribute"] ":" [:p "Feel free to comment."]]
-  [:p "Command " [:code "implement"] ":" [:ol [:li "assess"] [:li "implement"]]]]]
+  [:p "Command " [:code "implement"] ":" [:list {:ordered true} [:item "assess"] [:item "implement"]]]]]

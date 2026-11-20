@@ -61,6 +61,12 @@
   [nodes]
   (-> (->> nodes (filter string?) (apply str)) str/trim not-empty))
 
+(defn- num-str
+  "A stamped `:num` (@render/mode-stamp), a vector of integers, as this backend
+  shows it: `[2 1 3]` → \"2.1.3\"."
+  [num]
+  (when (seq num) (str/join "." num)))
+
 ;; ---------------------------------------------------------------------------
 ;; reference labels — one pre-pass over the tree
 ;; ---------------------------------------------------------------------------
@@ -79,13 +85,12 @@
                 attrs (second x)
                 label (cond
                         ;; a :title is the natural name — a ref to a titled
-                        ;; theorem/section reads its name even when a numbering
-                        ;; pass also stamped :num (select the number explicitly
-                        ;; with @id:num or [:ref {:display [:kind :num]} :id])
+                        ;; theorem/section reads its name even when the
+                        ;; render-mode pass also stamped :num
                         (:title attrs) (:title attrs)
-                        ;; a numbering pass (medl.transform) stamped :num/:kind —
-                        ;; a ref to it reads "Theorem 3" / "Eq. 1.2"
-                        (:num attrs) (str (some-> (:kind attrs) (str " ")) (:num attrs))
+                        ;; the render-mode pass stamped :num and :label — a ref
+                        ;; to it reads "Theorem 3" / "Eq. 1.2"
+                        (:num attrs) (str (some-> (:label attrs) (str " ")) (num-str (:num attrs)))
                         (= tag :figure) (text-of (drop 2 x))
                         (= tag :table)  (some #(when (and (vector? %) (= :caption (first %)))
                                                  (text-of (rest %)))
@@ -135,52 +140,40 @@
       first?       (or (:full attrs) (str base " (" short ")"))
       :else        short)))
 
-(defn- display-command
-  "A shipped `:command/…` display command (@render/ref-display) — logic a backend
-  defines. `:command/pl` renders the target's plural (its `:plural` attr, else the
-  naive default); an unknown command returns nil so the caller falls back to the
-  default label."
-  [attrs base cmd]
-  (case cmd
-    "pl" (or (:plural attrs) (pluralize base))
-    nil))
-
 (defn- display-label
   "A keyword or vector `:display` hint resolved against the target's `attrs`:
   a form selector (`:title`/`:short`/`:full`/`:plural`/`:plural-short`/
-  `:plural-full`), any attribute name, or a `:command/…` display command; a
-  vector shows several, in order. Returns nil for an unrecognised hint with no
+  `:plural-full`, `:pl` for the plural), `:num`, or any attribute name; a vector
+  shows several, in order. Returns nil for an unrecognised hint with no
   matching attr, so the caller can fall back to the default label."
   [attrs base d]
   (let [one (fn [k]
-              (if (= "command" (namespace k))
-                (display-command attrs base (name k))
-                (case k
-                  :title        base
-                  :short        (:short attrs)
-                  :full         (:full attrs)
-                  :plural       (or (:plural attrs) (pluralize base))
-                  :plural-short (or (:plural-short attrs) (pluralize (:short attrs)))
-                  :plural-full  (or (:plural-full attrs) (pluralize (:full attrs)))
-                  (some-> (get attrs k) str))))]
+              (case k
+                :title        base
+                :short        (:short attrs)
+                :full         (:full attrs)
+                (:plural :pl) (or (:plural attrs) (pluralize base))
+                :plural-short (or (:plural-short attrs) (pluralize (:short attrs)))
+                :plural-full  (or (:plural-full attrs) (pluralize (:full attrs)))
+                :num          (num-str (:num attrs))
+                (some-> (get attrs k) str)))]
     (if (vector? d)
       (not-empty (->> d (map one) (remove str/blank?) (str/join " ")))
       (one d))))
 
 (defn- emit-ref
-  "Render `[:ref target]` where `target` is one keyword or a vector of them,
+  "Render a `[:ref …]` to its `targets`, its keyword children (@tree/ref-shape),
   resolving each through `ctx`'s `:resolve-ref`. The label follows
   @render/ref-display: a string `:display` is a literal alias; a keyword/vector
   `:display` selects the target's attributes; with none, the default first-vs-
   remaining rule applies, tracked in `ctx`'s `:seen` set. A ref to a numbered
-  footnote-mode target (ctx's `:footnote-tags`, @render/footnotes) renders as a
-  superscript marker instead — unless a `:display` overrides. A target the
-  resolver returns nil for is shown as plain, marked-unresolved text."
-  [ctx attrs target]
+  `:footnote` (@render/footnotes) renders as a superscript marker instead —
+  unless a `:display` overrides. A target the resolver returns nil for is shown
+  as plain, marked-unresolved text."
+  [ctx attrs targets]
   (let [resolve* (:resolve-ref ctx)
         labels   (:labels ctx)
         seen     (:seen ctx)
-        targets  (if (vector? target) target [target])
         display  (:display attrs)]
     (->> targets
          (map (fn [t]
@@ -197,10 +190,9 @@
                                  base)]
                   (cond
                     ;; a numbered footnote target: a superscript marker
-                    (and r (nil? display) (:num tattrs)
-                         (contains? (:footnote-tags ctx) (:tag info)))
+                    (and r (nil? display) (:num tattrs) (= :footnote (:tag info)))
                     (str "<sup class=\"footnote-ref\"><a href=\"" (esc (:href r)) "\">"
-                         (esc (:num tattrs)) "</a></sup>")
+                         (esc (num-str (:num tattrs))) "</a></sup>")
 
                     r
                     (str "<a class=\"ref\" href=\"" (esc (:href r)) "\">" (esc label) "</a>")
@@ -214,7 +206,7 @@
   (let [cite? #(and (vector? %) (= :cite (first %)))
         cites (filter cite? kids)
         body  (remove cite? kids)
-        block? (some #(and (vector? %) (#{:p :ul :ol :table :figure :code-block :quote} (first %))) body)
+        block? (some #(and (vector? %) (#{:p :list :table :figure :code-block :quote} (first %))) body)
         inner (if block? (emit-seq ctx level body)
                   (str "<p>" (emit-seq ctx level body) "</p>"))]
     (str inner (emit-seq ctx level cites))))
@@ -244,8 +236,8 @@
   "The default rendering for a custom block — an *environment* in the LaTeX
   sense (theorem, proposition, example, proof, …): a `<div class=\"env
   env-<tag>\">` opening with a head line built from the block's kind label, its
-  `:num` (as stamped by a medl.transform numbering pass), and its `:title`,
-  followed by the body. The kind label is the stamped `:kind`, else the tag's
+  `:num` (as stamped by the render-mode pass), and its `:title`, followed by
+  the body. The kind label is the stamped `:label`, else the tag's
   entry in ctx's `:env-labels` map (a backend's mode configuration), else the
   capitalized tag name. Public so a backend arm can delegate to it after
   specializing only what it needs."
@@ -253,11 +245,11 @@
   (let [tag   (first node)
         attrs (attrs-of node)
         kids  (kids-of node)
-        kind  (or (:kind attrs)
+        kind  (or (:label attrs)
                   (get (:env-labels ctx) tag)
                   (str/capitalize (name tag)))
         head  (str "<span class=\"env-kind\">" (esc kind)
-                   (when (:num attrs) (str " " (esc (:num attrs)))) "</span>"
+                   (when (:num attrs) (str " " (esc (num-str (:num attrs))))) "</span>"
                    (when (:title attrs)
                      (str " <span class=\"env-title\">(" (esc (:title attrs)) ")</span>"))
                    ".")]
@@ -271,7 +263,7 @@
   ;; render-env; an attribute-only block (e.g. a :from/:to edge) renders nothing,
   ;; keeping the old wrapper-dropping fallback for invisible metadata blocks
   (let [attrs (attrs-of node)]
-    (if (or (seq (kids-of node)) (:title attrs) (:num attrs))
+    (if (or (seq (kids-of node)) (:title attrs))
       (render-env ctx level node)
       "")))
 
@@ -289,11 +281,11 @@
 
 (defblock :doc [ctx level] (emit-seq ctx level kids))
 (defblock :sec [ctx level]
-  ;; a numbering pass may have stamped :num (e.g. hierarchical "2.1.3");
-  ;; without one the heading is bare and any numbering is the stylesheet's
+  ;; the render-mode pass stamps :num (hierarchical [2 1 3] → "2.1.3"); a section
+  ;; it leaves unnumbered is numbered by the stylesheet
   (let [h (min 6 level)]
     (str "<section" id "><h" h ">"
-         (when (:num attrs) (str "<span class=\"secnum\">" (esc (:num attrs)) "</span> "))
+         (when (:num attrs) (str "<span class=\"secnum\">" (esc (num-str (:num attrs))) "</span> "))
          (esc (:title attrs)) "</h" h ">"
          (emit-seq ctx (inc level) kids) "</section>")))
 ;; Inline nodes stay inside a paragraph's <p>; anything else is a block child,
@@ -304,7 +296,7 @@
 
 (defblock :p [ctx level]
   ;; a paragraph with block children splits around them (@render/html):
-  ;; [:p "x" [:ul …] "y"] → <p>x</p><ul>…</ul><p class="cont">y</p>; a :p child
+  ;; [:p "x" [:list …] "y"] → <p>x</p><ul>…</ul><p class="cont">y</p>; a :p child
   ;; is a sub-paragraph, indented
   (let [runs (partition-by inline-node? (content node))]
     (apply str
@@ -320,19 +312,25 @@
 (defblock :b  [ctx level] (str "<strong" id ">" (emit-seq ctx level (content node)) "</strong>"))
 (defblock :i  [ctx level] (str "<em" id ">" (emit-seq ctx level (content node)) "</em>"))
 (defblock :s  [ctx level] (str "<s" id ">" (emit-seq ctx level (content node)) "</s>"))
-(defblock :ul [ctx level] (str "<ul" id ">" (emit-seq ctx level kids) "</ul>"))
-(defblock :ol [ctx level] (str "<ol" id ">" (emit-seq ctx level kids) "</ol>"))
-(defblock :li [ctx level] (str "<li" id ">" (emit-seq ctx level (content node)) "</li>"))
-(defblock :task [ctx level]
-  (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
-       (when (= :closed (:status attrs)) " checked") "> "
-       (emit-seq ctx level kids) "</li>"))
+;; a list (@parser/joins): ordered from its :start; an item with a :status is a
+;; task (@parser/task-item)
+(defblock :list [ctx level]
+  (if (:ordered attrs)
+    (str "<ol" id (when-let [s (:start attrs)] (str " start=\"" (esc s) "\"")) ">"
+         (emit-seq ctx level kids) "</ol>")
+    (str "<ul" id ">" (emit-seq ctx level kids) "</ul>")))
+(defblock :item [ctx level]
+  (if-let [st (:status attrs)]
+    (str "<li class=\"task\"" id "><input type=\"checkbox\" disabled"
+         (when (= :closed st) " checked") "> "
+         (emit-seq ctx level (content node)) "</li>")
+    (str "<li" id ">" (emit-seq ctx level (content node)) "</li>")))
 (defblock :quote [ctx level] (str "<blockquote" id ">" (emit-quote ctx level kids) "</blockquote>"))
 (defblock :cite  [ctx level] (str "<cite" id ">" (emit-seq ctx level (content node)) "</cite>"))
 (defblock :link  [ctx level]
   (str "<a" id " href=\"" (esc (:href attrs)) "\" rel=\"noopener\">"
        (emit-seq ctx level kids) "</a>"))
-(defblock :ref [ctx _] (emit-ref ctx attrs (last node)))
+(defblock :ref [ctx _] (emit-ref ctx attrs (filter keyword? kids)))
 ;; a block the parser could not read (@disc010/iss-attr-recovery): shown as its
 ;; source, flagged, so the rest of the page still renders
 ;; a `;;` note (@disc010/iss-trailing-comment): dropped by default; a draft or
@@ -351,8 +349,8 @@
   (str "<div class=\"def\"" id ">"
        ;; a numbered definition leads with its kind + number, environment-style
        (when (:num attrs)
-         (str "<span class=\"env-kind\">" (esc (or (:kind attrs) "Definition"))
-              " " (esc (:num attrs)) "</span> "))
+         (str "<span class=\"env-kind\">" (esc (or (:label attrs) "Definition"))
+              " " (esc (num-str (:num attrs))) "</span> "))
        "<dfn>" (esc (:title attrs)) "</dfn> "
        (emit-seq ctx level kids) "</div>"))
 (defblock :code [_ _]
@@ -366,19 +364,27 @@
       ;; an id makes a display equation referreable; a stamped :num becomes a
       ;; MathJax \tag so the shown equation number matches what @ref reads
       (str "<div class=\"math-block\"" id ">\\[" (esc body)
-           (when (:num attrs) (str "\\tag{" (esc (:num attrs)) "}")) "\\]</div>")
+           (when (:num attrs) (str "\\tag{" (esc (num-str (:num attrs))) "}")) "\\]</div>")
       (str "<pre" id "><code" (lang-class attrs) ">" (esc body) "</code></pre>"))))
 (defblock :figure [ctx level]
   (str "<figure" id "><img src=\"" (esc (:src attrs)) "\" alt=\""
        (esc (:alt attrs)) "\">"
        (when (seq kids) (str "<figcaption>" (emit-seq ctx level kids) "</figcaption>"))
        "</figure>"))
-(defblock :table   [ctx level] (str "<table" id ">" (emit-seq ctx level kids) "</table>"))
-(defblock :thead   [ctx level] (str "<thead>" (emit-seq ctx level kids) "</thead>"))
-(defblock :tbody   [ctx level] (str "<tbody>" (emit-seq ctx level kids) "</tbody>"))
-(defblock :tr      [ctx level] (str "<tr>" (emit-seq ctx level kids) "</tr>"))
-(defblock :th      [ctx level] (str "<th>" (emit-seq ctx level kids) "</th>"))
-(defblock :td      [ctx level] (str "<td>" (emit-seq ctx level kids) "</td>"))
+;; a table of rows of cells (@parser/table-rows): its head rows go in <thead>
+(defn- head-row? [x] (and (vector? x) (= :row (first x)) (:head (attrs-of x))))
+(defblock :table [ctx level]
+  (let [[head body] (split-with #(not (and (vector? %) (= :row (first %)) (not (head-row? %)))) kids)]
+    (str "<table" id ">"
+         (if (some head-row? head)
+           (str "<thead>" (emit-seq ctx level head) "</thead><tbody>" (emit-seq ctx level body) "</tbody>")
+           (str "<tbody>" (emit-seq ctx level kids) "</tbody>"))
+         "</table>")))
+(defblock :row [ctx level]
+  (str "<tr" id ">" (emit-seq (assoc ctx :head-row (:head attrs)) level kids) "</tr>"))
+(defblock :cell [ctx level]
+  (let [t (if (:head-row ctx) "th" "td")]
+    (str "<" t id ">" (emit-seq (dissoc ctx :head-row) level (content node)) "</" t ">")))
 (defblock :caption [ctx level] (str "<caption>" (emit-seq ctx level kids) "</caption>"))
 ;; a content handler's output (see medl.handlers). :mermaid renders client-side,
 ;; the same CDN approach as MathJax; an unknown kind falls back to showing source.
@@ -397,14 +403,14 @@
 ;; a document's render-mode configuration (@render/modes) — consumed by
 ;; medl.transform/apply-modes before emission, never shown
 (defblock :render-modes [_ _] "")
-;; footnotes (@render/footnotes): the [:footnotes …] group apply-modes collects
-;; at the document end, and one [:footnote {#id} …] entry inside it. `value`
-;; keeps each list number equal to the stamped :num the markers show.
+;; footnotes (@render/footnotes): this backend shows them at the document end, in
+;; a [:footnotes …] group of [:footnote {#id} …] entries; `value` keeps each list
+;; number equal to the stamped :num the markers show.
 (defblock :footnotes [ctx level]
   (str "<section class=\"footnotes\"" id "><ol>" (emit-seq ctx level kids) "</ol></section>"))
 (defblock :footnote [ctx level]
   (str "<li class=\"footnote\"" id
-       (when-let [n (:num attrs)] (str " value=\"" (esc n) "\"")) ">"
+       (when-let [n (:num attrs)] (str " value=\"" (esc (num-str n)) "\"")) ">"
        (emit-seq ctx level kids) "</li>"))
 
 ;; ---------------------------------------------------------------------------
@@ -494,16 +500,37 @@ h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:
        "<article class=\"medl\">" body "</article>\n"
        "</body>\n</html>\n"))
 
+(defn modes
+  "The render-mode configuration for `tree` (@render/mode-config): each tag's
+  `[:render-modes …]` config, then the `:modes` option, merged over this
+  backend's (medl.transform/default-modes)."
+  [tree opts]
+  (t/configure t/default-modes (t/doc-modes tree) (:modes opts)))
+
 (defn prepare
-  "Run the render-time tree passes that must precede emission: evaluate against a
-  doc-aware context (so an in-document `:eval` cell can query the document), then
-  run the pluggable content handlers (medl.handlers) that turn ```mermaid and
-  friends into diagrams via the `:result` pattern. `:eval? false` skips the eval
-  pass. Public so a downstream backend runs the same canonical pipeline before
-  it takes over emission."
-  [tree {:keys [eval?] :or {eval? true}}]
-  (-> (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
-      h/apply-handlers))
+  "The tree a backend emits (@render/pass-order): the evaluation host runs the
+  `:eval` blocks against a doc-aware context, then the handlers (medl.handlers),
+  then the render-mode pass (medl.transform), with the `:prefix` option. `:eval?
+  false` skips evaluation. Public so every backend emits the same tree."
+  [tree {:keys [eval? prefix] :or {eval? true} :as opts}]
+  (let [tree (-> (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
+                 h/apply-handlers)]
+    (t/apply-modes tree (modes tree opts) {:prefix prefix})))
+
+(defn- gather-footnotes
+  "This backend shows `:footnote` blocks at the end, in a `[:footnotes …]`."
+  [tree]
+  (let [acc  (atom [])
+        step (fn step [node]
+               (if (and (vector? node) (keyword? (first node)))
+                 (into (if (map? (second node)) [(first node) (second node)] [(first node)])
+                       (keep (fn [k] (if (and (vector? k) (= :footnote (first k)))
+                                       (do (swap! acc conj k) nil)
+                                       (step k))))
+                       (kids-of node))
+                 node))
+        tree (step tree)]
+    (if (seq @acc) (conj tree (into [:footnotes] @acc)) tree)))
 
 (defn render-children
   "Emit the inner HTML of `tree`'s children with `ctx` at heading depth `level`.
@@ -513,22 +540,17 @@ h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:
   (emit-seq ctx level (kids-of tree)))
 
 (defn render
-  "Render a compiled medl tree to a standalone HTML string. Render modes
-  (@render/modes) opt in per document: a tree carrying a [:render-modes …]
-  block — or a `:modes` option, tag → config — is numbered first by
-  medl.transform/apply-modes, its config merged per-tag over
-  medl.transform/default-modes; a tree with neither renders as before."
+  "Render a compiled medl tree to a standalone HTML string, emitting the tree
+  `prepare` returns. Options: `:eval?`, `:modes` (tag → config), `:prefix`
+  (@render/mode-prefix) and `:show-comments`."
   ([tree] (render tree {}))
   ([tree opts]
-   (let [tree   (prepare tree opts)
-         doc-m  (t/doc-modes tree)          ; nil when the doc declares none
-         modes  (merge-with merge t/default-modes doc-m (:modes opts))
-         tree   (if (or doc-m (:modes opts)) (t/apply-modes tree modes) tree)
+   (let [modes  (modes tree opts)
+         tree   (gather-footnotes (prepare tree opts))
          labels (collect-labels tree)
          title  (or (:title (attrs-of tree)) "medl document")
          ctx    {:labels labels :resolve-ref (anchor-resolver labels)
-                 :env-labels (t/env-labels modes)
-                 :footnote-tags (t/footnote-tags modes) :seen (atom #{})
+                 :env-labels (t/env-labels modes) :seen (atom #{})
                  :show-comments (:show-comments opts)}
          body   (str "<h1>" (esc title) "</h1>"
                      (render-children ctx 2 tree))]

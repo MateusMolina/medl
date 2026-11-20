@@ -7,12 +7,12 @@
        "\n"                              ; 1
        "See @b and @missing.\n"          ; 2
        "\n"                              ; 3
-       "# Alpha\n"                       ; 4
+       "## Alpha\n"                       ; 4
        "{#a}\n"                          ; 5
        "\n"                              ; 6
        "body links @a.\n"                ; 7
        "\n"                              ; 8
-       "# Beta\n"                        ; 9
+       "## Beta\n"                        ; 9
        "{#b}\n"                          ; 10
        "\n"                              ; 11
        "an example `{:id :ignored}` and `@also-ignored` in code"))           ; 12
@@ -81,17 +81,17 @@
   (testing "a `@`/`[@…]` ref inside an attribute map is indexed, navigable, completable"
     (let [s (str "{:title \"D\"}\n"                 ; 0
                  "\n"                                ; 1
-                 "# Alpha\n"                         ; 2
+                 "## Alpha\n"                         ; 2
                  "{#a}\n"                            ; 3
                  "\n"                                ; 4
                  "[:rel {:from @a :to @b}]\n"        ; 5  literal-block attr map
                  "\n"                                ; 6
-                 "# Beta\n"                          ; 7
+                 "## Beta\n"                          ; 7
                  "{:author @a}\n"                    ; 8  heading attr map
                  "\n"                                ; 9
                  "para {:author @b}\n"               ; 10 inline attr map
                  "\n"                                ; 11
-                 "# B2\n"                            ; 12
+                 "## B2\n"                            ; 12
                  "{#b}\n")                           ; 13
           i   (a/index "file:///r.md" s)
           ws* {"r" [{:uri "file:///r.md" :index i}]}]
@@ -106,13 +106,13 @@
                               (a/references i ws* {:line 3 :character 2}))))
           "find-references sees the attribute-map refs to :a"))))
 
-(deftest malformed-attribute-map-warns
-  (testing "a `{…}` that looks like an attribute map but is not valid EDN warns"
+(deftest malformed-attribute-map-is-reported
+  (testing "a `{…}` that does not read as a map is reported on its line"
     (let [;; :title gets two values (a string AND a @ref) — invalid EDN
           i  (a/index "file:///m.md" "```mermaid\nx\n```\n{#fig :title \"by \" @cite/w}")
           ws {"m" [{:uri "file:///m.md" :index i}]}
           ds (a/diagnostics i ws)]
-      (is (some #(and (= 2 (:severity %)) (re-find #"malformed attribute map" (:message %))) ds))))
+      (is (some #(= 3 (get-in % [:range :start :line])) ds))))
   (testing "the vector-wrapped fix reads as EDN and does not warn"
     (let [i  (a/index "file:///m.md" "```mermaid\nx\n```\n{#fig :title [\"by \" @cite/w]}")
           ws {"m" [{:uri "file:///m.md" :index i}]}]

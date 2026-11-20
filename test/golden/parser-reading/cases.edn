@@ -1,0 +1,31 @@
+;; @parser/reading — the parser reads every input, and reports what it cannot.
+;; An `:error` block's message is the implementation's own (`_`).
+[{:name "unreadable-block" :satisfy [:parser/parse-total]
+  :input "[:def {#a :symbol \\pi}]\n\nStill here."
+  :doc [:doc {} [:error {:message _} "[:def {#a :symbol \\pi}]"] [:p "Still here."]]}
+ {:name "unclosed-block" :satisfy [:parser/parse-total]
+  :input "[:def {#b}\n\nAfter."
+  :doc [:doc {} [:error {:message _} "[:def {#b}"] [:p "After."]]}
+ {:name "unreadable-map-in-prose" :satisfy [:parser/parse-total]
+  :input "text {:a} more\n\nnext"
+  :doc [:doc {} [:p "text " [:error {:message _} "{:a}"] " more"] [:p "next"]]}
+ {:name "unreadable-eval" :satisfy [:parser/parse-total]
+  :input "x !(f #y) z"
+  :doc [:doc {} [:p "x " [:error {:message _} "!(f #y)"] " z"]]}
+
+ {:name "star" :satisfy [:parser/delim-unclosed]
+  :input "an *open delimiter" :doc [:doc {} [:p "an *open delimiter"]] :diagnostics [{:line 1 :col 4}]}
+ {:name "backtick-on-a-later-line" :satisfy [:parser/delim-unclosed]
+  :input "first line\nsecond `open" :doc [:doc {} [:p "first line second `open"]] :diagnostics [{:line 2 :col 8}]}
+ {:name "dollar" :satisfy [:parser/delim-unclosed]
+  :input "costs $5" :expect [:p "costs $5"] :diagnostics [{:line 1 :col 7}]}
+ {:name "double-underscore" :satisfy [:parser/delim-unclosed]
+  :input "a __b" :expect [:p "a __b"] :diagnostics [{:line 1 :col 3}]}
+ {:name "tildes" :satisfy [:parser/delim-unclosed]
+  :input "a ~~b" :expect [:p "a ~~b"] :diagnostics [{:line 1 :col 3}]}
+ {:name "eval" :satisfy [:parser/delim-unclosed]
+  :input "x !(f" :expect [:p "x !(f"] :diagnostics [{:line 1 :col 3}]}
+ {:name "in-an-item" :satisfy [:parser/delim-unclosed]
+  :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5}]}
+ {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
+  :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}]

@@ -32,16 +32,15 @@
 (defn id     [x] (:id (attr x)))
 
 (defn classes
-  "The block's classes: its tag first, then its `:class` keywords. The tag is a
-  class without being written into the tree (@disc010/iss-classes)."
+  "The block's @classes: its tag, then the keys of its attributes whose value is
+  `true`."
   [x]
   (when (block? x)
-    (let [c (:class (attr x))]
-      (distinct (cons (tag x) (cond (keyword? c) [c] (coll? c) c :else nil))))))
+    (distinct (cons (tag x) (for [[k v] (attr x) :when (true? v)] k)))))
 
 (defn has-class
-  "A selector for `blocks`: matches a block whose tag is `k` or whose `:class`
-  holds `k` — `(blocks tree (has-class :ref))` finds `[:ref …]` and
+  "A selector for `blocks`: matches a block whose tag is `k` or whose attribute
+  `k` is `true` — `(blocks tree (has-class :ref))` finds `[:ref …]` and
   `[:sec {.ref}]` alike."
   [k]
   (fn [b] (boolean (some #{k} (classes b)))))
@@ -77,10 +76,9 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- ref->targets
-  "The target keywords of a single `[:ref … target]` node (target may be one
-  keyword or a vector of them)."
+  "The targets of a reference: its keyword children, in order (@tree/ref-shape)."
   [ref-node]
-  (let [t (last ref-node)] (if (vector? t) (vec t) [t])))
+  (filterv keyword? (children ref-node)))
 
 (defn refs
   "Every `[:ref …]` node within `node` (deep)."
@@ -120,14 +118,13 @@
   "The attribute keys that name an edge's endpoints, by default." {:from :from :to :to})
 
 (defn- endpoint-ids
-  "The keyword ids an endpoint attribute value denotes: a ref `[:ref k]` /
-  `[:ref [k…]]`, a bare keyword, or a vector of keywords."
+  "The ids an endpoint attribute value denotes: the targets of a reference, or
+  of a vector of references. A bare keyword names nothing (@tree/ref-only)."
   [v]
   (cond
     (and (vector? v) (= :ref (first v))) (ref->targets v)
-    (keyword? v) [v]
-    (vector? v)  (vec v)
-    :else        []))
+    (vector? v) (into [] (mapcat endpoint-ids) v)
+    :else       []))
 
 (defn edges
   "Seq of `{:from k :to k :type tag :attrs m :block b}` for every block that

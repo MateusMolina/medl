@@ -1,0 +1,36 @@
+;; @parser/medn-rules — EDN with medl's shorthands, inside blocks and maps.
+[{:name "id" :satisfy [:parser/medn-id]
+  :input "[:figure #f]" :expect [:figure {:id :f}]}
+ {:name "id-in-a-map" :satisfy [:parser/medn-id]
+  :input "[:x {#a :k 1}]" :expect [:x {:id :a :k 1}]}
+ {:name "inst-is-a-literal" :satisfy [:parser/medn-id]
+  :input "[:x {:at #inst \"2020-01-01T00:00:00.000-00:00\"}]" :expect [:x {:at #inst "2020-01-01T00:00:00.000-00:00"}]}
+ {:name "uuid-is-a-literal" :satisfy [:parser/medn-id]
+  :input "[:x {:u #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"}]" :expect [:x {:u #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}]}
+ {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id]
+  :input "[:x {:p #geo/point [1 2]}]" :expect [:x {:p #geo/point [1 2]}]}
+
+ {:name "flag" :satisfy [:parser/medn-flag]
+  :input "[:figure .wide]" :expect [:figure {:wide true}]}
+ {:name "flags-in-a-map" :satisfy [:parser/medn-flag]
+  :input "[:x {.a .b}]" :expect [:x {:a true :b true}]}
+ {:name "with-the-other-items" :satisfy [:parser/medn-flag :parser/medn-id]
+  :input "[:figure #f .wide \"Caption\" {:src \"x.png\"}]" :expect [:figure {:id :f :wide true :src "x.png"} "Caption"]}
+
+ {:name "symbols" :satisfy [:parser/medn-quote]
+  :input "[:x '.sym '$y$]" :expect [:x .sym $y$]}
+ {:name "quoted-map" :satisfy [:parser/medn-quote]
+  :input "[:x '{:a .b :c $d$}]" :expect [:x {:a .b :c $d$}]}
+ {:name "quoted-set" :satisfy [:parser/medn-quote]
+  :input "[:x '#{1}]" :expect [:x #{1}]}
+
+ {:name "math-and-code" :satisfy [:parser/medn-content]
+  :input "[:x $m$ `c`]" :expect [:x [:code {:lang :math} "m"] [:code "c"]]}
+ {:name "spaced-math" :satisfy [:parser/medn-content]
+  :input "[:x $a + b$]" :expect [:x [:code {:lang :math} "a + b"]]}
+ {:name "inside-a-string" :satisfy [:parser/medn-content]
+  :input "[:x \"$m$ and `c`\"]" :expect [:x "$m$ and `c`"]}
+ {:name "attribute-value" :satisfy [:parser/medn-content]
+  :input "[:def {#a :symbol $\\pi$}] A" :expect [:def {:id :a :symbol [:code {:lang :math} "\\pi"] :title "A"}]}
+ {:name "not-at-a-token-start" :satisfy [:parser/medn-content]
+  :input "[:x a$b]" :expect [:x a$b]}]

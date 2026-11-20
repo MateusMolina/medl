@@ -1,0 +1,10 @@
+;; @render/pass-order — the tree a backend emits has been through the evaluation
+;; host, the handlers and the render-mode pass, in that order. Here an `:eval`
+;; yields a code block, the handler turns it into a block of its own, and the
+;; render-mode pass numbers that block.
+[{:name "eval-then-handlers-then-modes" :satisfy [:render/pass-order]
+  :input "[:render-modes [:handled {:mode :counter :label \"H\"}]]\n\n!(vector :code-block {:lang :medl-test} \"from eval\")"
+  :expect {:handled [{:num [1] :label "H"}] :eval [] :code-block []}}
+ {:name "a-cell-eval-result-is-handled-and-numbered" :satisfy [:render/pass-order]
+  :input "[:render-modes [:handled {:mode :counter}]]\n\n[:eval {#e} (vector :code-block {:lang :medl-test} \"x\")]"
+  :expect {:handled [{:num [1]}] :code-block []}}]

@@ -17,9 +17,9 @@
 (deftest table-view
   (let [tbl (v/table (q/blocks doc :req) [:id :mandatory])]
     (is (= :table (first tbl)))
-    (is (= [:tr [:th "id"] [:th "mandatory"]] (-> tbl (nth 1) second)))
-    (is (= [:tr [:td "a"] [:td "true"]] (-> tbl (nth 2) (nth 1))))
-    (is (= [:tr [:td "b"] [:td ""]] (-> tbl (nth 2) (nth 2))) "missing attr ⇒ blank cell")))
+    (is (= [:row {:head true} [:cell "id"] [:cell "mandatory"]] (nth tbl 1)))
+    (is (= [:row [:cell "a"] [:cell "true"]] (nth tbl 2)))
+    (is (= [:row [:cell "b"] [:cell ""]] (nth tbl 3)) "missing attr ⇒ blank cell")))
 
 (deftest matrix-view
   (let [reqs  (q/blocks doc :req)
@@ -27,10 +27,10 @@
         m (v/matrix reqs tests
                     (fn [r t] (when (q/edge? doc {:from (q/id t) :to (q/id r)}) "x")))]
     (is (= :table (first m)))
-    (is (= [:tr [:th ""] [:th "t1"]] (-> m (nth 1) second)) "corner blank + col headers")
+    (is (= [:row {:head true} [:cell ""] [:cell "t1"]] (nth m 1)) "corner blank + col headers")
     ;; row :a is satisfied by test :t1 → "x"; row :b is not → blank
-    (is (= [:tr [:th "a"] [:td "x"]] (-> m (nth 2) (nth 1))))
-    (is (= [:tr [:th "b"] [:td ""]] (-> m (nth 2) (nth 2))))))
+    (is (= [:row [:cell "a"] [:cell "x"]] (nth m 2)))
+    (is (= [:row [:cell "b"] [:cell ""]] (nth m 3)))))
 
 (deftest list-view
-  (is (= [:ul [:li "a"] [:li "b"]] (v/list (q/blocks doc :req)))))
+  (is (= [:list [:item "a"] [:item "b"]] (v/list (q/blocks doc :req)))))

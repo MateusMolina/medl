@@ -27,15 +27,10 @@ bb medl parse spec/proposal.medl        # print the compiled EDN tree
 bb medl render spec/proposal.medl       # render to spec/proposal.html
 ```
 
-The specs are themselves medl documents and are **dogfooded**: the parser test
-compiles `spec/proposal.medl` and compares it against the golden
-`spec/proposal.clj`. If you change `spec/proposal.medl`, regenerate the golden:
-
-```sh
-bb medl parse spec/proposal.medl > spec/proposal.clj
-```
-
-and confirm every `@…` reference still resolves (an unresolved reference is a
+The specs are themselves medl documents and are **dogfooded**: the conformance
+corpus under `test/golden` checks the implementation against their requirements
+(`bb medl trace` lists the requirements no case covers yet). When you change a
+spec, confirm every `@…` reference still resolves (an unresolved reference is a
 lint error, surfaced by the language server and the analyzer).
 
 ## Before you open a PR

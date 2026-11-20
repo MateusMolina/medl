@@ -1,0 +1,28 @@
+;; @parser/comments — `;;` comments, and where they land.
+[{:name "line-start" :satisfy [:parser/comment-open]
+  :input ";; a note" :doc [:doc {} [:comment "a note"]]}
+ {:name "after-whitespace" :satisfy [:parser/comment-open]
+  :input "text ;; note" :expect [:p "text" [:comment "note"]]}
+ {:name "not-after-a-word" :satisfy [:parser/comment-open]
+  :input "a;;b" :expect [:p "a;;b"]}
+ {:name "one-semicolon" :satisfy [:parser/comment-open]
+  :input "a; b" :expect [:p "a; b"]}
+ {:name "not-in-code" :satisfy [:parser/comment-open]
+  :input "`a ;; b` x" :expect [:p [:code "a ;; b"] " x"]}
+ {:name "not-in-math" :satisfy [:parser/comment-open]
+  :input "$x ;; y$" :expect [:p [:code {:lang :math} "x ;; y"]]}
+ {:name "not-in-a-string" :satisfy [:parser/comment-open]
+  :input "[:x \"s ;; t\"]" :expect [:x "s ;; t"]}
+ {:name "not-in-a-fence" :satisfy [:parser/comment-open]
+  :input "```clj\n(f) ;; c\n```" :contains [:code-block _ "(f) ;; c"]}
+ {:name "not-in-a-math-block" :satisfy [:parser/comment-open]
+  :input "$$\na ;; b\n$$" :contains [:code-block _ "a ;; b"]}
+
+ {:name "after-text" :satisfy [:parser/comment-place]
+  :input "Consider @a: ;; complete." :expect [:p "Consider " [:ref :a] ":" [:comment "complete."]]}
+ {:name "after-a-line-of-a-paragraph" :satisfy [:parser/comment-place]
+  :input "a ;; x\nb" :expect [:p "a" [:comment "x"] " b"]}
+ {:name "on-an-opener" :satisfy [:parser/comment-place]
+  :input "[:def {#a}] A ;; why\n    body" :expect [:def {:id :a :title "A"} [:comment "why"] [:p "body"]]}
+ {:name "on-a-heading" :satisfy [:parser/comment-place]
+  :input "## H ;; note" :expect [:sec {:title "H"} [:comment "note"]]}]
