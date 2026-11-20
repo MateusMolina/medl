@@ -101,9 +101,8 @@
     "open"   (apply (requiring-resolve 'medl.workflow/open-cmd) args)
     "trace"  (apply (requiring-resolve 'medl.workflow/trace-cmd) args)
     "index"  (apply (requiring-resolve 'medl.workflow/index-cmd) args)
-    "impl-test" (apply (requiring-resolve 'medl.workflow/impl-test-cmd) args)
     (do (binding [*out* *err*]
-          (println "usage: medl <render|parse|check-commit|open|trace|index|impl-test> …"))
+          (println "usage: medl <render|parse|check-commit|open|trace|index> …"))
         2)))
 
 (defn -main [& args]

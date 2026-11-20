@@ -21,7 +21,7 @@ Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and t
 
 3. **Red first.** Add a conformance case, or strengthen an existing one, with `:satisfy [:doc/id]` for that requirement. Run `bb test` and confirm it fails, and fails for the reported reason. If it passes, the bug is not what the report says: go back to the person with what you found.
 
-4. **Fix the cause,** not the symptom. Prefer the general correction over a special case for the reported input, and remove code the correction makes unnecessary. `bb test` must pass, including every case that passed before, and so must `bb medl impl-test`, which runs the tests `workflow.edn` declares for every part of the `impl` area you touched (`@workflow/impl-test-run`). When the cause lies in code no conformance case can reach, also add an implementation test there, in that part's own language and framework.
+4. **Fix the cause,** not the symptom. Prefer the general correction over a special case for the reported input, and remove code the correction makes unnecessary. `bb test` must pass, including every case that passed before, and so must `bb impl-test`, which runs the tests `workflow.edn` declares for every part of the `impl` area you touched (`@workflow/impl-test-run`). When the cause lies in code no conformance case can reach, also add an implementation test there, in that part's own language and framework.
 
 5. **Commit** the case and the fix together, naming the requirement; the hook requires both the reference and a touched conformance case:
 

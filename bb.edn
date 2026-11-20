@@ -29,6 +29,11 @@
    :task (do (require 'medl.cli)
              (apply (resolve 'medl.cli/-main) *command-line-args*))}
 
+  impl-test
+  {:doc "Run the implementation tests of every part of the impl area the working tree changes (workflow.edn :impl-tests): bb impl-test [--since <rev>]"
+   :task (do (require 'medl.workflow)
+             (System/exit (apply (resolve 'medl.workflow/impl-test-cmd) *command-line-args*)))}
+
   trace
   {:doc "Check every requirement is covered by a test or an inspection (spec/workflow.medl): bb trace [--edn]"
    :task (do (require 'medl.workflow)
