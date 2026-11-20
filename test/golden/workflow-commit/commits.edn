@@ -1,0 +1,109 @@
+;; @workflow/kinds — commits as data: message + staged files + the specification's
+;; requirement ids -> the requirements the commit violates (:expect, by :id).
+{:config {:areas {:spec ["spec/*.medl"]
+                  :test ["test/golden/**"]
+                  :inspection ["test/inspections.medl"]
+                  :impl ["src/**" "test/medl/**"]}
+          :agent-pattern "(?im)^Co-Authored-By:.*Claude"}
+ :reqs #{"workflow/kind-fix" "proposal/refs"}
+ :cases
+ [{:name "undeclared" :satisfy [:workflow/kind-declared]
+   :message "disc011" :files [] :expect #{:kind-declared}}
+  {:name "unknown-kind" :satisfy [:workflow/kind-declared]
+   :message "feat: x" :files [] :expect #{:kind-declared}}
+  {:name "scoped-header" :satisfy [:workflow/kind-declared]
+   :message "deflate(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "merge" :satisfy [:workflow/kind-declared]
+   :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
+
+  {:name "spec-in-spec" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
+  {:name "spec-free-files" :satisfy [:workflow/kind-spec]
+   :message "spec: x"
+   :files [{:status "M" :path "spec/a.medl"} {:status "A" :path "spec/disc/d.medl"} {:status "M" :path "README.md"}]
+   :expect #{}}
+  {:name "spec-touches-impl" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "src/a.clj"}]
+   :expect #{:kind-spec}}
+  {:name "spec-by-agent" :satisfy [:workflow/spec-human]
+   :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+   :files [{:status "M" :path "spec/a.medl"}] :expect #{:spec-human}}
+
+  {:name "deflate-test-impl" :satisfy [:workflow/kind-deflate]
+   :message "deflate: x" :files [{:status "A" :path "test/golden/c/cases.edn"} {:status "M" :path "src/a.clj"}]
+   :expect #{}}
+  {:name "deflate-touches-spec" :satisfy [:workflow/kind-deflate]
+   :message "deflate: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-deflate}}
+
+  {:name "refactor-impl-test" :satisfy [:workflow/kind-refactor]
+   :message "refactor: x" :files [{:status "M" :path "src/a.clj"} {:status "M" :path "test/medl/a_test.clj"}]
+   :expect #{}}
+  {:name "refactor-touches-test" :satisfy [:workflow/kind-refactor]
+   :message "refactor: x" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-refactor}}
+
+  {:name "fix-ok" :satisfy [:workflow/kind-fix]
+   :message "fix: x, restores @workflow/kind-fix."
+   :files [{:status "M" :path "src/a.clj"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{}}
+  {:name "fix-bare-id" :satisfy [:workflow/kind-fix]
+   :message "fix: x (@kind-fix)"
+   :files [{:status "A" :path "test/golden/c/cases.edn"}] :expect #{}}
+  {:name "fix-names-no-req" :satisfy [:workflow/kind-fix]
+   :message "fix: x" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
+  {:name "fix-names-a-non-req" :satisfy [:workflow/kind-fix]
+   :message "fix: x @workflow/nope" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
+  {:name "fix-no-test" :satisfy [:workflow/kind-fix]
+   :message "fix: x @workflow/kind-fix" :files [{:status "M" :path "src/a.clj"} {:status "D" :path "test/golden/c/cases.edn"}]
+   :expect #{:kind-fix}}
+  {:name "fix-touches-spec" :satisfy [:workflow/kind-fix]
+   :message "fix: x @workflow/kind-fix"
+   :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
+
+  {:name "tool-free-files" :satisfy [:workflow/kind-tool]
+   :message "tool: ci" :files [{:status "M" :path "bb.edn"} {:status "A" :path ".githooks/commit-msg"}] :expect #{}}
+  {:name "tool-touches-impl" :satisfy [:workflow/kind-tool]
+   :message "tool: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-tool}}
+
+  {:name "chore-pure-rename" :satisfy [:workflow/kind-chore]
+   :message "chore: rename" :files [{:status "R100" :from "spec/a.medl" :path "spec/b.medl"}] :expect #{}}
+  {:name "chore-rename-with-edits" :satisfy [:workflow/kind-chore]
+   :message "chore: rename" :files [{:status "R087" :from "src/a.clj" :path "src/b.clj"}] :expect #{:kind-chore}}
+  {:name "chore-edits-area" :satisfy [:workflow/kind-chore]
+   :message "chore: x" :files [{:status "M" :path "README.md"} {:status "M" :path "test/medl/a_test.clj"}]
+   :expect #{:kind-chore}}
+
+  {:name "deflate-names-every-open" :satisfy [:workflow/deflate-names]
+   :message "deflate: x
+
+deflated: @workflow/kind-fix
+escalated: @esc-budget"
+   :open ["workflow/kind-fix" "workflow/esc-budget"]
+   :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "deflate-misses-an-open" :satisfy [:workflow/deflate-names]
+   :message "deflate: x
+
+deflated: @workflow/kind-fix"
+   :open ["workflow/kind-fix" "workflow/esc-budget"]
+   :files [{:status "M" :path "src/a.clj"}] :expect #{:deflate-names}}
+  {:name "deflate-nothing-open" :satisfy [:workflow/deflate-names]
+   :message "deflate: tidy" :open []
+   :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+
+  {:name "inspection-by-person" :satisfy [:workflow/kind-inspect :workflow/spec-human]
+   :message "inspect: escalation rules" :files [{:status "M" :path "test/inspections.medl"}] :expect #{}}
+  {:name "inspection-by-agent" :satisfy [:workflow/spec-human]
+   :message "inspect: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+   :files [{:status "M" :path "test/inspections.medl"}] :expect #{:spec-human}}
+  {:name "inspection-touches-spec" :satisfy [:workflow/kind-inspect]
+   :message "inspect: x" :files [{:status "M" :path "test/inspections.medl"} {:status "M" :path "spec/a.medl"}]
+   :expect #{:kind-inspect}}
+  {:name "spec-withdraws-inspection" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/inspections.medl"}]
+   :expect #{}}
+  {:name "deflate-touches-inspection" :satisfy [:workflow/kind-deflate]
+   :message "deflate: x" :files [{:status "M" :path "test/inspections.medl"}] :expect #{:kind-deflate}}
+  {:name "fix-touches-inspection" :satisfy [:workflow/kind-fix]
+   :message "fix: x @workflow/kind-fix"
+   :files [{:status "M" :path "test/inspections.medl"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
+  {:name "stale-inspection-left" :satisfy [:workflow/inspection-withdraw]
+   :message "spec: x" :stale-inspections [:inspections/r1]
+   :files [{:status "M" :path "spec/a.medl"}] :expect #{:inspection-withdraw}}]}

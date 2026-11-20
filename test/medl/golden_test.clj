@@ -12,14 +12,25 @@
                                 compare the first block matching :expect's tag,
                                 or assert the emitted :diagnostics set
     *.medl + expected.edn       a *workspace* case: build the index over every
-                                doc, assert each \"doc/ref\" resolution (subset)"
+                                doc, assert each \"doc/ref\" resolution (subset)
+    commits.edn                 a *commit* vector: per case, check a commit
+                                (message + staged files) against the workflow
+                                and compare the violated requirement ids
+    trace.edn                   a *trace* vector: per case, build the relation
+                                graph of a spec and its tests and compare the
+                                traceability violations, as [req id] pairs
+    open.edn                    an *open* vector: per case, compare two versions
+                                of a spec and the requirements they open
+    withdraw.edn                a *withdraw* vector: per case, a change to a spec
+                                and its inspections, and the inspections it leaves stale"
   (:require [clojure.test :refer [deftest testing is]]
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [clojure.string :as str]
             [medl.parser :as p]
             [medl.query :as q]
-            [medl.analyze :as a]))
+            [medl.analyze :as a]
+            [medl.workflow :as wf]))
 
 (def ^:private root (io/file "test" "golden"))
 
@@ -81,6 +92,35 @@
           (is (= want (select-keys got (keys want)))
               (str ref-str " → " got)))))))
 
+;; --- commit case -----------------------------------------------------------
+
+(defn- run-commits [file]
+  (let [{:keys [config reqs cases]} (read-edn file)]
+    (doseq [{:keys [name message files open stale-inspections expect]} cases]
+      (testing (str (.. file getParentFile getName) "/" name)
+        (let [got (set (map :req (wf/check {:message message :files files :reqs reqs :open open
+                                            :stale-inspections stale-inspections} config)))]
+          (is (= expect got) (str "commit case " name)))))))
+
+(defn- run-trace [file]
+  (doseq [{:keys [name spec tests inspections expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [got (set (map (juxt :req :id) (wf/trace (wf/graph spec tests (or inspections {})))))]
+        (is (= expect got) (str "trace case " name))))))
+
+(defn- run-open [file]
+  (doseq [{:keys [name before after expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
+                          (wf/open-reqs before after)))]
+        (is (= expect got) (str "open case " name))))))
+
+(defn- run-withdraw [file]
+  (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (is (= expect (set (wf/stale-inspections spec-before spec-after inspections-before inspections-after)))
+          (str "withdraw case " name)))))
+
 ;; --- discovery -------------------------------------------------------------
 
 (defn- case-dirs [] (filter #(.isDirectory %) (.listFiles root)))
@@ -91,6 +131,10 @@
       (let [files (into #{} (map #(.getName %)) (.listFiles dir))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
+          (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
+          (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
+          (contains? files "open.edn")      (run-open (io/file dir "open.edn"))
+          (contains? files "withdraw.edn")  (run-withdraw (io/file dir "withdraw.edn"))
           (and (contains? files "input.medl")
                (contains? files "expected.edn")) (run-document dir)
           (contains? files "expected.edn")  (run-workspace dir)

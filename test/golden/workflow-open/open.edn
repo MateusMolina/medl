@@ -1,0 +1,35 @@
+;; @workflow/open — two versions of a spec ({doc source}) -> the requirements
+;; they open, as [id status] or [id :def via-def] entries.
+{:cases
+ [{:name "added" :satisfy [:workflow/open-report]
+   :before {}
+   :after {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :expect #{[:a/r1 :added]}}
+  {:name "removed" :satisfy [:workflow/open-report]
+   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :after {"a" "Nothing left.\n"}
+   :expect #{[:a/r1 :removed]}}
+  {:name "changed" :satisfy [:workflow/open-report :workflow/open-compare]
+   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :after {"a" "[:req {#r1}]\n    It MUST always hold.\n"}
+   :expect #{[:a/r1 :changed]}}
+  {:name "unchanged" :satisfy [:workflow/open-compare]
+   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :after {"a" "Some new rationale.\n\n[:req {#r1}]\n    It MUST hold.\n"}
+   :expect #{}}
+  {:name "layout-only" :satisfy [:workflow/open-compare]
+   :before {"a" "[:req {#r1}]\n    It MUST hold\n    in every case.\n"}
+   :after {"a" "[:req {#r1}]\n    It MUST   hold in every case.\n"}
+   :expect #{}}
+  {:name "via-changed-def" :satisfy [:workflow/open-report]
+   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    It MUST hold.\n"}
+   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    It MUST hold.\n"}
+   :expect #{[:a/r1 :def :a/d]}}
+  {:name "changed-wins-over-def" :satisfy [:workflow/open-report]
+   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n"}
+   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold, always.\n"}
+   :expect #{[:a/r1 :changed]}}
+  {:name "one-reference-deep" :satisfy [:workflow/open-report]
+   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    @r1 MUST be checked.\n"}
+   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    @r1 MUST be checked.\n"}
+   :expect #{[:a/r1 :def :a/d]}}]}

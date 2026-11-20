@@ -14,6 +14,14 @@
     medl render <in.medl…> [--to html] [-o out] [--show-comments]
                                                    compile + render each input
     medl parse  <in.medl>                          print the EDN tree
+    medl check-commit <msg-file>                   check a commit against the
+                                                   workflow (@workflow/kinds)
+    medl open [--since <rev>] [--edn]              requirements open since the
+                                                   last deflate (@workflow/open)
+    medl trace [--edn]                             traceability violations
+                                                   (@workflow/traceability)
+    medl index                                     the spec + corpus relation
+                                                   graph as EDN
 
   Under babashka this is `bb medl <subcommand> …`."
   (:require [clojure.string :as str]
@@ -87,8 +95,12 @@
   (let [code (case sub
                "render" (apply render-cmd args)
                "parse"  (apply parse-cmd args)
+               "check-commit" ((requiring-resolve 'medl.workflow/check-commit) (first args))
+               "open"   (apply (requiring-resolve 'medl.workflow/open-cmd) args)
+               "trace"  (apply (requiring-resolve 'medl.workflow/trace-cmd) args)
+               "index"  (apply (requiring-resolve 'medl.workflow/index-cmd) args)
                (do (binding [*out* *err*]
-                     (println "usage: medl <render|parse> …"))
+                     (println "usage: medl <render|parse|check-commit|open|trace|index> …"))
                    2))]
     (when (and (integer? code) (pos? code))
       (System/exit code))))
