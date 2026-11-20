@@ -1,0 +1,12 @@
+;; The specification workflow's project config (spec/workflow.medl).
+;; Areas: which files each change kind may touch (@workflow/area). Files in no
+;; area — discussions, docs, site, CI, this file — are free in every kind.
+;; test/golden holds the implementation-independent conformance corpus; the
+;; Clojure tests under test/medl test this implementation and belong to it.
+;; test/inspections.medl holds the inspections: what a person checked that no test can.
+{:areas {:spec ["spec/*.medl"]
+         :test ["test/golden/**"]
+         :inspection ["test/inspections.medl"]
+         :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**"]}
+ ;; how history marks a change made by an agent (@workflow/spec-human)
+ :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com)"}

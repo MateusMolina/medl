@@ -1,0 +1,38 @@
+---
+name: fix
+description: Fix a bug in a medl implementation against the requirement it breaks - find the requirement, reproduce the bug as a failing conformance case, fix the code, and commit as a fix naming the requirement; hand over to /medl:spec when no requirement covers the behaviour. Use when the user says /fix, reports a bug, points at an issue, or describes medl behaving wrongly.
+argument-hint: <issue number | description of the wrong behaviour>
+---
+
+# /medl:fix: red first, against a requirement
+
+A fix corrects an implementation that violates a requirement (`@workflow/kind-fix`). A defect that no requirement covers is not a fix: it is a missing requirement, and belongs to `/medl:spec`.
+
+Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and the golden runner (`test/medl/golden_test.clj`) for the case shapes.
+
+## Steps
+
+1. **Read the report.** For an issue, `gh issue view <n>`. Get the smallest input that shows the wrong behaviour, the output expected and the output observed. If the report has no input, build one and confirm it reproduces.
+
+2. **Find the requirement** that the behaviour violates: search the `spec` area (`bb medl index`, grep `[:req`). Then decide:
+   - A requirement clearly demands the expected output: continue.
+   - No requirement covers the behaviour: stop. Summarize the gap (input, expected, why it matters) and hand over to `/medl:spec`. Do not fix it as a bug.
+   - A requirement covers it but allows both outputs: that is an underspecified requirement. Hand over to `/medl:spec` with the input as the witness.
+
+3. **Red first.** Add a conformance case, or strengthen an existing one, with `:satisfy [:doc/id]` for that requirement. Run `bb test` and confirm it fails, and fails for the reported reason. If it passes, the bug is not what the report says: go back to the person with what you found.
+
+4. **Fix the cause,** not the symptom. Prefer the general correction over a special case for the reported input, and remove code the correction makes unnecessary. `bb test` must pass, including every case that passed before.
+
+5. **Commit** the case and the fix together, naming the requirement; the hook requires both the reference and a touched conformance case:
+
+   ```
+   fix(<scope>): <what> @doc/id
+
+   Fixes #<n>.
+   ```
+
+   Never touch the `spec` area in a fix, and never bypass the hook with `--no-verify`.
+
+## Report to the person
+
+The requirement restored, the case that now guards it, the cause, and anything you handed over to `/medl:spec` instead.

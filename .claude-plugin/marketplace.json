@@ -1,0 +1,14 @@
+{
+  "name": "medl",
+  "owner": {
+    "name": "medl"
+  },
+  "description": "Claude Code skills that ship with medl.",
+  "plugins": [
+    {
+      "name": "medl",
+      "source": "./claude-plugin",
+      "description": "Skills for the medl specification workflow: shape requirements, deflate them into tests and implementation, fix bugs against requirements, and report medl problems from other projects."
+    }
+  ]
+}
