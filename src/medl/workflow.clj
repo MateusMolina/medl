@@ -208,35 +208,47 @@
           [(qualify doc i) {:block   (canonical b)
                             :satisfy (set (map #(qualify doc %) (attr-targets (:satisfy (q/attr b)))))}])))
 
+(defn- split-id
+  "[document id] of a document-qualified id; a bare one (a directory case of the
+  corpus) belongs to the document `corpus`."
+  [k]
+  [(or (namespace k) "corpus") (keyword (name k))])
+
 (defn graph
-  "The relation graph (@workflow/traceability) as a medl tree: a `:req` per
-  requirement of `docs`, their `:refines` relations, a `:test` per corpus case of
-  `tests` ([{:id kw :satisfy [doc/id …]}]), an `:inspection` per inspection of `inspections`
-  ({doc-name medl-source}), and their `:satisfy` relations. Every id is
-  document-qualified."
+  "The relation graph (@workflow/traceability) as medl documents, {doc-name tree}
+  (@workflow/indexer): a `:req` per requirement of `docs` and their `:refines`
+  relations, in the document they come from; a `:test` per corpus case of `tests`
+  ([{:id doc/id :satisfy [doc/id …]}]) and an `:inspection` per inspection of
+  `inspections` ({doc-name medl-source}), with their `:satisfy` relations, in
+  the document their id names. Ids are plain within their document
+  (@tree/id-keyword); a reference to another document's block is `doc/id`."
   ([docs tests] (graph docs tests {}))
   ([docs tests inspections]
-  (into [:doc {}]
-        (concat
-         (for [[id {:keys [tag]}] (sort-by key (spec-blocks docs)) :when (= tag :req)]
-           [:req {:id id}])
-         (for [[doc src] docs
-               e (q/edges (p/parse src))
-               :when (= :refines (:type e))]
-           [:refines {:from [:ref (qualify doc (:from e))] :to [:ref (qualify doc (:to e))]}])
-         (for [{:keys [id]} tests] [:test {:id id}])
-         (for [{:keys [id satisfy]} tests, r satisfy]
-           [:satisfy {:from [:ref id] :to [:ref r]}])
-         (for [[id _] (sort-by key (inspection-blocks inspections))] [:inspection {:id id}])
-         (for [[id {:keys [satisfy]}] (sort-by key (inspection-blocks inspections)), r (sort satisfy)]
-           [:satisfy {:from [:ref id] :to [:ref r]}])))))
+   (let [block (fn [tag id satisfy]
+                 (let [[doc i] (split-id id)]
+                   [doc (cons [tag {:id i}]
+                              (for [r satisfy] [:satisfy {:from [:ref i] :to [:ref r]}]))]))
+         parts (concat
+                (for [[id {:keys [tag]}] (sort-by key (spec-blocks docs)) :when (= tag :req)]
+                  (let [[doc i] (split-id id)] [doc [[:req {:id i}]]]))
+                (for [[doc src] docs
+                      e (q/edges (p/parse src))
+                      :when (= :refines (:type e))]
+                  [doc [[:refines {:from [:ref (:from e)] :to [:ref (:to e)]}]]])
+                (for [{:keys [id satisfy]} tests] (block :test id satisfy))
+                (for [[id {:keys [satisfy]}] (sort-by key (inspection-blocks inspections))]
+                  (block :inspection id (sort satisfy))))]
+     (reduce (fn [g [doc blocks]] (update g doc (fnil into [:doc {}]) blocks)) (sorted-map) parts))))
 
 (defn trace
-  "Violations of @workflow/traceability in graph `g`, each {:req :id :message}."
+  "Violations of @workflow/traceability in graph `g` ({doc-name tree}), each
+  {:req :id :message}, every id document-qualified."
   [g]
-  (let [reqs      (set (map q/id (q/blocks g :req)))
-        tests     (set (map q/id (concat (q/blocks g :test) (q/blocks g :inspection))))
-        es        (q/edges g)
+  (let [ids-of    (fn [& tags] (set (for [[doc t] g, tag tags, b (q/blocks t tag)] (qualify doc (q/id b)))))
+        reqs      (ids-of :req)
+        tests     (ids-of :test :inspection)
+        es        (for [[doc t] g, e (q/edges t)]
+                    (assoc e :from (qualify doc (:from e)) :to (qualify doc (:to e))))
         sat       (filter #(= :satisfy (:type %)) es)
         refs      (filter #(= :refines (:type %)) es)
         satisfied (set (map :to sat))

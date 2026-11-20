@@ -52,4 +52,11 @@
   {:name "orphan" :satisfy [:workflow/trace-orphan]
    :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]} {:id :c/t2 :satisfy []}]
-   :expect #{[:trace-orphan :c/t2]}}]}
+   :expect #{[:trace-orphan :c/t2]}}
+  ;; the graph is medl documents (@workflow/indexer), so each is a @tree
+  {:name "graph-documents-are-trees" :satisfy [:tree/id-keyword]
+   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    Precisely, it MUST hold here.\n\n[:refines {:from @r2 :to @r1}]\n"}
+   :tests [{:id :c/t :satisfy [:a/r2]} {:id :dircase :satisfy [:a/r1]}]
+   :inspections {"inspections" "[:inspection {#rv :satisfy [@a/r1]}]\n    Checked by hand.\n"}
+   :holds [:tree/id-keyword :tree/id-unique]
+   :expect #{}}]}

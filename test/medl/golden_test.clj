@@ -212,10 +212,13 @@
           (is (= expect got) (str "commit case " name)))))))
 
 (defn- run-trace [file]
-  (doseq [{:keys [name spec tests inspections expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name spec tests inspections expect holds]} (:cases (read-edn file))]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [got (set (map (juxt :req :id) (wf/trace (wf/graph spec tests (or inspections {})))))]
-        (is (= expect got) (str "trace case " name))))))
+      (let [g   (wf/graph spec tests (or inspections {}))
+            got (set (map (juxt :req :id) (wf/trace g)))]
+        (is (= expect got) (str "trace case " name))
+        (doseq [req holds, [doc tree] g]
+          (is ((tree-checks req) tree) (str req " fails on graph document " doc ": " (pr-str tree))))))))
 
 (defn- run-open [file]
   (doseq [{:keys [name before after expect]} (:cases (read-edn file))]
