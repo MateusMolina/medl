@@ -8,5 +8,14 @@
          :test ["test/golden/**"]
          :inspection ["test/inspections.medl"]
          :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**"]}
+ ;; Implementation tests: for each part of the :impl area, the command that runs
+ ;; its own tests, in its own language and framework (nil: none yet). A change
+ ;; runs the command of every part it touches; code no conformance case reaches
+ ;; gets a test there. They never count towards coverage (@workflow/traceability).
+ :impl-tests {"src/**"              "bb test"
+              "test/medl/**"        "bb test"
+              "bin/**"              "bb test"
+              "tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test" ; passes with no corpus yet
+              "editors/**"          nil}
  ;; how history marks a change made by an agent (@workflow/spec-human)
  :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com)"}
