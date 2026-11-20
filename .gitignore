@@ -1,5 +1,6 @@
 .lsp
 .clj-kondo
-.claude
+.claude/*
+!.claude/skills/
 .cpcache
 .vscode

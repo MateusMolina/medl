@@ -4,7 +4,7 @@ description: Shape a change to a medl specification together with the person - a
 argument-hint: <topic | issue number | escalation>
 ---
 
-# /medl:spec: the person decides, you draft and challenge
+# /spec: the person decides, you draft and challenge
 
 A `spec` change is the one change a person leads (`@workflow/spec-human`). You help them state it well; they approve it by committing it. You never commit a spec change, and a commit you made would be rejected by the hook anyway.
 
@@ -41,7 +41,7 @@ Read before starting:
    git commit -m "spec(<scope>): <what>"
    ```
 
-   Tell them the commit is the approval, and that `/medl:deflate` is the next step.
+   Tell them the commit is the approval, and that `/deflate` is the next step.
 
 ## Do not
 

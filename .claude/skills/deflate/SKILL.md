@@ -4,7 +4,7 @@ description: Deflate a medl specification - turn every open requirement (added, 
 argument-hint: [--since <rev>] [requirement ids to start with]
 ---
 
-# /medl:deflate: from approved requirements to tests and code
+# /deflate: from approved requirements to tests and code
 
 Every requirement in the committed specification is approved (`@workflow/spec-human`). Your job is to bring the conformance corpus and the implementation into line with it, and to hand back, with evidence, what the specification does not settle. This runs mostly without the person; they see the result and the escalations.
 
@@ -12,7 +12,7 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 0. Preconditions
 
-- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and ask the person to commit it (via `/medl:spec`).
+- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and ask the person to commit it (via `/spec`).
 - `git config core.hooksPath` is `.githooks`, so the commit will be checked.
 - `bb test` passes before you start. If it does not, report it; do not fold unrelated repairs into the deflate.
 

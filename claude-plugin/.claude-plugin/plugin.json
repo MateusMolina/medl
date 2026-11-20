@@ -1,5 +1,0 @@
-{
-  "name": "medl",
-  "version": "0.1.0",
-  "description": "Skills for the medl specification workflow (spec/workflow.medl): /medl:spec, /medl:deflate, /medl:fix, /medl:report."
-}
