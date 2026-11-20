@@ -1,0 +1,257 @@
+# medl — specification workflow
+
+This document specifies how a project whose @specification is written in medl keeps it, its tests and its implementation in step.
+The @specification is a set of @requirement|pl.
+@test|pl point at the @requirement|pl they check, people approve @requirement|pl by committing them, and every @change declares one @change-kind whose footprint can be checked.
+The checks are assertion evals over the compiled tree (@query/enforcement), so the workflow adds no privileged block to the language (@proposal/block-shape): `:req`, `:test`, `:satisfy` and `:refines` are ordinary blocks and relations (@query/relations).
+
+The keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` are used as in RFC 2119.
+Only @requirement|pl are normative; everything else here is @rationale.
+
+## Principles
+{#principles}
+
+Three principles steer every @change.
+They are @rationale, not @requirement|pl.
+
+- **Remove before adding** (via negativa). Before adding a @requirement, a @test or a line of implementation, look for one that can be removed or generalized instead. A @change that removes as much as it adds is a good change.
+- **The abstraction over the use case.** A @requirement states the general rule that covers a use case, not the use case itself, so that the @specification stays one consistent abstraction and does not grow into a list of special cases.
+- **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@proposal/refs), not restated or paraphrased. A new `:def` (@proposal/def-block) is added only when no existing one fits, and in the document where the concept belongs.
+
+## Concepts
+{#concepts}
+
+[:def {#specification}] Specification
+    The medl documents (@proposal/document) in a project's `spec` @area.
+
+[:def {#requirement}] Requirement
+    A block of class `:req` (@proposal/shape-grammar) whose content (@render/backends) states one testable property.
+    Its `:id` makes it a @proposal/reference-target.
+
+[:def {#rationale}] Rationale
+    Any content of a @specification that is not a @requirement.
+    It explains and motivates; it binds nothing and needs no @test.
+
+[:def {#test}] Test
+    A case in a project's conformance corpus: data that gives an input to a public interface and the output expected, independent of any implementation.
+    It enters the relation graph (@query/relations) as a block of class `:test` emitted by an @indexer.
+
+[:def {#impl-test}] Implementation Test
+    A test written in an implementation's host language against its internals.
+    It belongs to the `impl` @area with the code it tests, and does not enter the relation graph.
+
+[:def {#inspection}] Inspection
+    A block of class `:inspection` in the `inspection` @area, recording that a person checked @requirement|pl that no @test can check.
+    Its `:satisfy` attribute references those @requirement|pl; its content says what was checked.
+    The author of the @change that added it is the inspector.
+
+[:def {#indexer}] Indexer
+    A tool that reads a project's conformance corpus and emits a medl document with one `:test` block per @test and that test's @satisfy relations.
+
+[:def {#satisfy}] Satisfy
+    A relation (@query/relations) of type `:satisfy` from a @test or an @inspection to a @requirement it checks.
+
+[:def {#refines}] Refines
+    A relation of type `:refines` from a @requirement to a more general @requirement it makes precise.
+
+[:def {#covered }] Covered
+    A @requirement is covered when it is the `:to` endpoint (@query/endpoints) of a @satisfy relation, or when it is the `:to` endpoint of at least one @refines relation and every @requirement refining it is covered.
+
+[:def {#open}] Open
+    A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@proposal/refs) a `:def` that changed since.
+    Versions are matched by `:id` and compared as compiled blocks (@proposal/pipeline).
+
+[:def {#area}] Area
+    One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of path patterns.
+    The `test` area holds the @test|pl, the `inspection` area the @inspection|pl, and the `impl` area the implementation and its @impl-test|pl.
+    Files in no area (documentation, discussions, tooling) may be touched by every @change-kind.
+
+[:def {#change}] Change
+    One unit of a project's history, such as a commit.
+
+[:def {#change-kind}] Change Kind
+    One of `spec`, `inspect`, `deflate`, `fix`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+
+[:def {#witness}] Witness
+    A concrete input that demonstrates a problem in the @specification.
+    For an underspecified @requirement, an input on which two implementations that both satisfy it give different results.
+    For an inconsistency, an input on which two @requirement|pl demand different results.
+
+## Writing requirements
+{#writing}
+
+A @requirement that cannot be written as one testable statement is either @rationale or several @requirement|pl.
+That judgement is the author's; the @requirement|pl below are the parts a tool can check.
+
+[:req {#req-id}]
+    Every @requirement MUST carry an `:id` (@proposal/shape-grammar).
+
+[:req {#req-normative}]
+    The content of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@proposal/el-code).
+    @rationale SHOULD NOT contain one, and a tool SHOULD report each occurrence as a warning diagnostic (@lsp/diagnostics).
+
+## Traceability
+{#traceability}
+
+[:req {#trace-covered}]
+    Every @requirement MUST be @covered.
+
+[:req {#trace-acyclic}]
+    @refines relations MUST NOT form a cycle.
+
+[:req {#trace-endpoints}]
+    The `:from` endpoint (@query/endpoints) of every @satisfy relation MUST be a @test or an @inspection, and its `:to` endpoint a @requirement.
+    Both endpoints of every @refines relation MUST be @requirement|pl.
+
+[:req {#trace-orphan}]
+    Every @test and every @inspection MUST be the `:from` endpoint of at least one @satisfy relation.
+
+[:req {#trace-indexer}]
+    The @indexer MUST take each @test's @satisfy relations from the test's own data, so that adding, changing or removing a @test never requires editing the @specification.
+
+A @test that satisfies no @requirement checks either a @requirement nobody has written or something the @specification does not ask for.
+@trace-orphan makes that visible, and the resolution is a `spec` @change or the test's removal.
+
+Only @test|pl and @inspection|pl count towards @covered.
+A @test is preferred wherever one can check the @requirement: it is data that any implementation can run, so the @specification and its corpus outlive the implementation of the day.
+An @inspection is for what no @test can check, such as how people or agents carry out the workflow.
+@impl-test|pl are the implementation's own business: they need no @requirement, and a @change that may touch the `impl` @area may add, change or remove them.
+
+## Approval and tracking
+{#tracking}
+
+[:req {#spec-human}]
+    A `spec` or `inspect` @change MUST be made by a person.
+    A project MUST declare how its history identifies @change|pl made by agents.
+
+[:req {#inspection-withdraw}]
+    A @change that opens a @requirement (@open) MUST remove or rewrite every @inspection that satisfies it.
+
+[:req {#open-compare}]
+    Whether a @requirement or a `:def` changed MUST be decided by comparing its compiled blocks (@proposal/pipeline) for equality, so that a change to the source layout alone never makes a @requirement @open.
+
+[:req {#open-report}]
+    A tool MUST list the @open @requirement|pl, each marked as added, removed, changed, or opened by a changed `:def` it names.
+
+Committing a `spec` @change is the approval: the person who makes it takes responsibility for the text, whoever drafted it.
+Nothing about approval is stored in the @specification, so nothing in it can go stale, and the history answers who approved what.
+An @inspection works the same way: committing it is the person's verdict.
+Because a @change that opens a @requirement withdraws its @inspection|pl (@inspection-withdraw), an @inspection always refers to the text its inspector read.
+
+A changed `:def` opens only the @requirement|pl that reference it directly, not the @requirement|pl that reference those.
+Deeper effects are left to the @test|pl: every @deflate runs the whole suite (@deflate-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
+
+## Change kinds
+{#kinds}
+
+Each @change-kind touches a fixed set of @area|pl.
+A person makes `spec` and `inspect` @change|pl; `deflate`, `fix` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
+
+| kind       | touches              | may not touch                | complete when                                        |
+|------------|----------------------|------------------------------|------------------------------------------------------|
+| `spec`     | spec, inspection     | test, impl                   | a person has made it                                 |
+| `inspect`  | inspection           | spec, test, impl             | a person has made it                                 |
+| `deflate`  | test, impl           | spec, inspection             | no requirement is open, all tests pass               |
+| `fix`      | test, impl           | spec, inspection             | a new or stronger test passes, having failed before  |
+| `refactor` | impl                 | spec, test, inspection       | all tests pass, before and after                     |
+| `tool`     | no area              | spec, test, inspection, impl | the tooling works                                    |
+| `chore`    | no area, renames     | spec, test, inspection, impl | nothing in an area changed but names                 |
+{#kinds-table}
+
+[:req {#kind-declared}]
+    Every @change MUST declare exactly one @change-kind.
+
+[:req {#kind-spec}]
+    A `spec` @change adds, rewrites or removes @requirement|pl or @rationale, and withdraws the @inspection|pl that this makes stale.
+    It MUST NOT touch the `test` or `impl` @area.
+
+[:req {#kind-inspect}]
+    An `inspect` @change adds, rewrites or removes @inspection|pl.
+    It MUST touch only the `inspection` @area.
+
+[:req {#kind-deflate}]
+    A `deflate` @change brings @test|pl and implementation into line with the @specification.
+    It MUST NOT touch the `spec` or `inspection` @area.
+
+[:req {#kind-fix}]
+    A `fix` @change corrects an implementation that violates a @requirement.
+    It MUST NOT touch the `spec` or `inspection` @area and MUST name at least one @requirement it restores.
+    It MUST add or strengthen at least one @test that satisfies a named @requirement, fails against the implementation before the @change and passes after it.
+
+[:req {#kind-refactor}]
+    A `refactor` @change MUST touch only the `impl` @area, and every @test MUST pass both before and after it.
+
+[:req {#kind-tool}]
+    A `tool` @change changes the project's tooling: build, CI, hooks, editor setup.
+    It MUST NOT touch any @area.
+
+[:req {#kind-chore}]
+    A `chore` @change moves, renames or tidies files.
+    It MUST NOT touch any @area, except to rename a file in one without changing its content.
+
+Because @impl-test|pl belong to the `impl` @area, a `refactor` may rewrite them along with the code; only the @test|pl must hold still.
+
+A `fix` names a @requirement because a defect that no @requirement covers is not a defect of the implementation: it is a missing @requirement.
+It is corrected by a `spec` @change and the @deflate that follows it.
+
+## Deflate
+{#deflate}
+
+A deflate turns the @open @requirement|pl into @test|pl and implementation.
+It is the step after every `spec` @change.
+Every @requirement in the @specification has been committed by a person (@spec-human), so a deflate never waits for approval.
+
+[:req {#deflate-names}]
+    A deflate MUST name every @open @requirement, each as deflated or as escalated (@escalation).
+
+[:req {#deflate-complete}]
+    A deflate is complete when every @requirement it names as deflated is @covered, the @test|pl satisfying each of them have been checked against its current content, and every @test passes.
+
+[:req {#deflate-remove}]
+    A deflate MUST remove every @test whose @satisfy relations all point to @requirement|pl removed from the @specification.
+    It SHOULD remove implementation that only those @test|pl needed.
+
+## Escalation
+{#escalation}
+
+A @deflate stops and hands the problem back to people when the @specification, not the implementation, is at fault.
+It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
+
+[:req {#esc-underspecified}]
+    When a @deflate finds a @requirement underspecified, it MUST stop work on that @requirement and escalate with a @witness.
+
+[:req {#esc-inconsistent}]
+    When a @test satisfying a @requirement outside the @deflate fails, the @deflate MUST treat the failure as an implementation defect, unless it can produce a @witness that the two @requirement|pl conflict.
+    With a @witness, it MUST stop and escalate.
+
+[:req {#esc-budget}]
+    A @deflate MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
+
+[:req {#esc-record}]
+    An escalation MUST be recorded as an issue in the project's discussion log, naming the @requirement|pl involved and containing its @witness when it has one.
+
+[:req {#esc-resolve}]
+    An escalation MUST be resolved by a `spec` @change.
+    When the escalation has a @witness, the @deflate that follows MUST add a @test built on it.
+
+## Checks
+{#checks}
+
+[:req {#check-enforce}]
+    Every check in @traceability MUST be an assertion eval (@query/enforcement).
+
+[:req {#check-open}]
+    The comparison behind @open MUST use the query helpers (@query/queries) on two compiled versions of the @specification.
+
+[:req {#check-report}]
+    Every check MUST report each violation as a diagnostic (@lsp/diagnostics) on the offending block: an error for a violated `MUST`, a warning for a violated `SHOULD`.
+
+## Status
+{#status}
+
+This document follows its own workflow (@proposal/dogfooding).
+The list below is generated by a view (@query/views) on every render: the @requirement|pl no @satisfy relation reaches yet.
+
+[:eval {:id :uncovered}
+ (let [sat (set (map :to (filter (fn [e] (= :satisfy (:type e))) (q/edges doc))))]
+   (view/list (remove (fn [r] (sat (q/id r))) (q/blocks doc :req))))]
