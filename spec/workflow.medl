@@ -71,7 +71,7 @@ They are @rationale, not @requirement|pl.
     One unit of a project's history, such as a commit.
 
 [:def {#change-kind}] Change Kind
-    One of `spec`, `inspect`, `deflate`, `fix`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+    One of `spec`, `inspect`, `deflate`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
 
 [:def {#witness}] Witness
     A concrete input that demonstrates a problem in the @specification.
@@ -162,7 +162,7 @@ Deeper effects are left to the @test|pl: every @deflate runs the whole suite (@d
 {#kinds}
 
 Each @change-kind touches a fixed set of @area|pl.
-A person makes `spec` and `inspect` @change|pl; `deflate`, `fix` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
+A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
 
 | kind       | touches              | may not touch                | complete when                                        |
 |------------|----------------------|------------------------------|------------------------------------------------------|
@@ -170,6 +170,7 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix` and `refactor` 
 | `inspect`  | inspection           | spec, test, impl             | a person has made it                                 |
 | `deflate`  | test, impl           | spec, inspection             | no requirement is open, all tests pass               |
 | `fix`      | test, impl           | spec, inspection             | a new or stronger test passes, having failed before  |
+| `test`     | test                 | spec, inspection, impl       | all tests pass                                       |
 | `refactor` | impl                 | spec, test, inspection       | all tests pass, before and after                     |
 | `tool`     | no area              | spec, test, inspection, impl | the tooling works                                    |
 | `chore`    | no area, renames     | spec, test, inspection, impl | nothing in an area changed but names                 |
@@ -194,6 +195,10 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix` and `refactor` 
     A `fix` @change corrects an implementation that violates a @requirement.
     It MUST NOT touch the `spec` or `inspection` @area and MUST name at least one @requirement it restores.
     It MUST add or strengthen at least one @test that satisfies a named @requirement, fails against the implementation before the @change and passes after it.
+
+[:req {#kind-test}]
+    A `test` @change adds, changes or removes @test|pl.
+    It MUST touch only the `test` @area, and every @test MUST pass after it.
 
 [:req {#kind-refactor}]
     A `refactor` @change MUST touch only the `impl` @area, and every @test MUST pass both before and after it.
