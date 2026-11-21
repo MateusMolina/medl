@@ -4,10 +4,12 @@
 ;; test/golden holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
+;; .claude/skills holds the agent skills: they implement the requirements that
+;; constrain agents rather than an interface, so they are implementation too.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/golden/**"]
          :inspection ["test/inspections.medl"]
-         :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**"]}
+         :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**" ".claude/skills/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs
  ;; its own tests, in its own language and framework (nil: none yet). A change
  ;; runs the command of every part it touches; code no conformance case reaches
@@ -16,6 +18,7 @@
               "test/medl/**"        "bb test"
               "bin/**"              "bb test"
               "tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test" ; passes with no corpus yet
-              "editors/**"          nil}
+              "editors/**"          nil
+              ".claude/skills/**"   nil}
  ;; how history marks a change made by an agent (@workflow/spec-human)
  :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com)"}
