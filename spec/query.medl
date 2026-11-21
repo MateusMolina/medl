@@ -5,24 +5,35 @@ A medl document is plain EDN, so the traceability you *author* is also data you 
 ## Relations
 {#relations}
 
-A **relation** is any block whose attribute map carries both `:from` and `:to`, with reference values. The block's *tag* is the relation type; `:rel` is the untyped default:
+A relation is a link between @tree/block|pl that a @tree states with @tree/reference|pl; no block is reserved for it.
+A @tree states relations in two ways: a block that links two sets of targets, as `[:satisfy {:from @t :to @r}]`, and a block that points at others from its own attributes, as `[:inspection #i {:satisfy @r}]`.
+Any @tree/tag can type a relation; `:rel` is the conventional tag when no other names it.
 
-```edn
-[:rel {:from @req-lockout :to [@test-brute-force @test-reset]}]
-```
+[:def {#edge}] Edge
+    A directed link that a @tree states: its `:from` and `:to` endpoints, each a @tree/reference-target, and its type, a keyword.
+    The relation graph of a @tree is the set of its @edge|pl.
 
-So `[:satisfy {:from @test :to @req}]`, `[:depends {:from @a :to @b}]`, and `[:refines {…}]` are all edges — typed `:satisfy`, `:depends`, `:refines` — with no privileged core block. One rule governs them all: **from/to ⇒ edge, tag ⇒ relation type.**
+[:def {#value-targets}] Value Targets
+    The @tree/reference-target|pl of an attribute value: those of the @tree/reference it is, or of each @tree/reference among the items of the vector it is.
+    Any other value has none (@tree/ref-only).
 
-A multi-target endpoint **fans out**: `{:from @a :to [@x @y]}` is two edges, `a→x` and `a→y`.
+[:req {#edge-block}]
+    A @tree/block whose @tree/attribute-map has both `:from` and `:to` MUST yield one @edge, typed by its @tree/tag, from each of the @value-targets of `:from` to each of the @value-targets of `:to`.
+
+[:req {#edge-attribute}]
+    A @tree/block with an `:id` MUST yield, for each of its attributes, one @edge from that `:id` to each of the attribute's @value-targets, typed by the attribute's key.
+
+[:req {#edge-only}]
+    A @tree MUST yield no @edge but those of @edge-block and @edge-attribute.
+
+A @tree/reference among a block's @tree/children, as in running text, links nothing: only a @tree/attribute-map states relations.
+An attribute value can name several targets in two ways, with the same @value-targets: one @tree/reference with several, as medn reads `[@a @b]` (@parser/ref-group), or a vector of @tree/reference|pl, as EDN writes `[[:ref :a] [:ref :b]]`.
 
 ### Endpoints
 {#endpoints}
 
-The endpoint attributes default to `:from` and `:to`. A tag may name its own through a per-tag endpoint map (`{:from :from :to :to}` by default), so a block joins the graph under its natural attributes. An activity, for instance, maps `:act` → `{:from :in :to :out}`:
-
-```edn
-[:act {:in @raw :out @clean}]   ;; the edge raw→clean, typed :act
-```
+An @edge's endpoints are its @tree/reference-target|pl as written: `[:rel {:from @a :to @doc/b}]` links `:a` to `:doc/b`.
+Which @tree/block|pl they name is resolution's (@analysis/resolution), so a @tree has the same @edge|pl wherever it is read.
 
 ## Queries
 {#queries}
