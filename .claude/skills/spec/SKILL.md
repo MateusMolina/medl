@@ -46,8 +46,17 @@ Read before starting:
 
    ```
    git add <spec files> <inspection files, if any were withdrawn>
-   git commit -m "spec(<scope>): <what>" -m "<why it changed: what was dropped or replaced, and why>"
+   git commit -F - <<'EOF'
+   spec(<scope>): <what>
+
+   <why it changed: what was dropped or replaced, and why>
+
+   Cases:
+   - @doc/id: <input> -> <expected output>
+   EOF
    ```
+
+   The `Cases:` list holds the conformance cases named in step 4 that the person saw: one line each, input and expected output, for every requirement the change opens, and above all for every case whose expected output the person decided. It is a hint for the deflate, not a test.
 
    Tell them the commit is the approval, and that `/deflate` is the next step.
 
