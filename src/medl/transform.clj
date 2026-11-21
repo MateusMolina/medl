@@ -48,20 +48,22 @@
     :error :book :part :refs :render-modes})
 
 (defn doc-modes
-  "The configuration a document declares in its first `[:render-modes [tag
-  {config}] …]` block, as tag → config; nil when it declares none."
+  "The configuration a document declares in its `[:render-modes [tag {config}]
+  …]` blocks, as [tag config] pairs in document order, each to merge in turn
+  (@render/mode-config)."
   [tree]
-  (when-let [block (first (q/blocks tree #(= :render-modes (q/tag %))))]
-    (into {} (for [b (q/children block) :when (q/block? b)]
-               [(q/tag b) (q/attr b)]))))
+  (for [block (q/blocks tree #(= :render-modes (q/tag %)))
+        b     (q/children block)
+        :when (q/block? b)]
+    [(q/tag b) (q/attr b)]))
 
 (defn configure
-  "Merge each tag's config in `overrides` (tag → config, in order) over `base`'s
-  configuration for that tag, the `:*` fallback for a tag `base` lacks
-  (@render/mode-config)."
+  "Merge each tag's config in `overrides` (each a tag → config map or a seq of
+  [tag config] pairs, in order) over `base`'s configuration for that tag, the
+  `:*` fallback for a tag `base` lacks (@render/mode-config)."
   [base & overrides]
   (reduce (fn [m over]
-            (reduce-kv (fn [m tag cfg] (assoc m tag (merge (get m tag (get m :*)) cfg))) m over))
+            (reduce (fn [m [tag cfg]] (assoc m tag (merge (get m tag (get m :*)) cfg))) m over))
           base overrides))
 
 (defn- strip-render-modes

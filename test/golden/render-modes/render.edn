@@ -25,6 +25,9 @@
  {:name "configuration-merges-and-the-block-goes" :satisfy [:render/mode-config]
   :input "[:render-modes [:thm {:mode :counter}] [:thm {:label \"Satz\"}]]\n\n[:thm {#t} \"x\"]"
   :expect {:thm [{:num [1] :label "Satz"}] :render-modes []}}
+ {:name "every-block-merges" :satisfy [:render/mode-config]
+  :input "[:render-modes [:figure {:mode :counter :label \"F\"}]]\n\n[:render-modes [:table {:mode :none :label \"T\"}]]\n\n[:figure] a\n\n[:table] b"
+  :expect {:figure [{:num [1] :label "F"}] :table [{:num nil :label "T"}] :render-modes []}}
  {:name "mode-replaces-the-backend's" :satisfy [:render/mode-config]
   :input "[:render-modes [:sec {:mode :none :label \"Section\"}]]\n\n## A\n\ntext"
   :expect {:sec [{:num nil :label "Section"}] :render-modes []}}
