@@ -10,7 +10,7 @@
   user's own `defn` is exactly as good. A view never emits style — presentation
   stays the renderer's job (see medl.render / the extensible-render discussion).
 
-  Loaded into the eval context (see medl.eval/doc-context) so an in-document
+  Loaded into the default evaluation context (see medl.eval/default-context) so an in-document
   `:eval` cell can query the document and splice a generated table."
   (:refer-clojure :exclude [list])
   (:require [medl.query :as q]))

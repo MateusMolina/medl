@@ -17,6 +17,15 @@
  {:name "eval-kept-with-a-result-when-it-has-an-id" :satisfy [:render/splice]
   :input "[:eval {#x} (+ 1 2)]"
   :expect-kids [[:eval {:id :x} (+ 1 2)] [:result {:for :x} 3]]}
+ {:name "handler-result-refreshed" :satisfy [:render/splice]
+  :input "```medl-test {#c}\nsrc\n```\n\n[:result {:for :c} [:handled \"old\"]]"
+  :expect-kids [[:code-block {:id :c} "src"] [:result {:for :c} [:handled "src"]]]}
+ {:name "result-not-right-after-is-kept" :satisfy [:render/splice]
+  :input "[:eval {#x} (+ 1 2)]\n[:p \"y\"]\n[:result {:for :x} 0]"
+  :expect-kids [[:eval {:id :x} _] [:result {:for :x} 3] [:p "y"] [:result {:for :x} 0]]}
+ {:name "result-of-another-cell-is-kept" :satisfy [:render/splice]
+  :input "[:eval {#x} (+ 1 2)]\n[:result {:for :y} 0]"
+  :expect-kids [[:eval {:id :x} _] [:result {:for :x} 3] [:result {:for :y} 0]]}
  {:name "eval-result-refreshed" :satisfy [:render/splice]
   :input "[:eval {#x} (+ 1 2)]\n[:result {:for :x} 999]"
   :expect-kids [[:eval {:id :x} _] [:result {:for :x} 3]]}]

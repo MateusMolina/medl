@@ -516,12 +516,12 @@ h2:has(.secnum)::before,h3:has(.secnum)::before,h4:has(.secnum)::before{content:
   (t/configure t/default-modes (t/doc-modes tree) (:modes opts)))
 
 (defn prepare
-  "The tree a backend emits (@render/pass-order): the evaluation host runs the
-  `:eval` blocks against a doc-aware context, then the handlers (medl.handlers),
+  "The tree a backend emits (@render/pass-order): the evaluation pass runs the
+  `:eval` blocks with the default context (@render/render-context), then the handlers (medl.handlers),
   then the render-mode pass (medl.transform), with the `:prefix` option. `:eval?
   false` skips evaluation. Public so every backend emits the same tree."
   [tree {:keys [eval? prefix] :or {eval? true} :as opts}]
-  (let [tree (-> (if eval? (ev/eval-tree (ev/doc-context tree) tree) tree)
+  (let [tree (-> (if eval? (ev/eval-tree tree) tree)
                  h/apply-handlers)]
     (t/apply-modes tree (modes tree opts) {:prefix prefix})))
 

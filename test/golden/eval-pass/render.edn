@@ -1,0 +1,96 @@
+;; @eval — the evaluation pass, as the tree a backend emits (@render/pass-order)
+;; with the default context (@render/render-context). Inputs are trees, so the
+;; cases do not depend on how medl text reads; an :error's message is the
+;; implementation's own (`_`).
+[{:name "nested" :satisfy [:eval/eval-every]
+  :input [:doc {} [:box [:eval (+ 1 2)]]]
+  :expect-kids [[:box 3]]}
+ {:name "several" :satisfy [:eval/eval-every]
+  :input [:doc {} [:eval 1] [:p [:eval 2]]]
+  :expect-kids [1 [:p 2]]}
+ {:name "none" :satisfy [:eval/eval-every]
+  :input [:doc {} [:p "x"]]
+  :expect-kids [[:p "x"]]}
+ {:name "value-is-not-evaluated-again" :satisfy [:eval/eval-every]
+  :input [:doc {} [:eval (vector :eval (quote (+ 1 2)))]]
+  :expect-kids [[:eval (+ 1 2)]]}
+ {:name "attribute-value-is-data" :satisfy [:eval/eval-every]
+  :input [:doc {} [:x {:a [:eval (+ 1 2)]}]]
+  :expect-kids [[:x {:a [:eval (+ 1 2)]}]]}
+ {:name "eval-in-a-form-is-not-run" :satisfy [:eval/eval-every]
+  :input [:doc {} [:eval [:eval 1]]]
+  :expect-kids [[:eval 1]]}
+ {:name "eval-in-a-cells-form-is-not-run" :satisfy [:eval/eval-every :render/splice]
+  :input [:doc {} [:eval {:id :c} [:eval 1]]]
+  :expect-kids [[:eval {:id :c} [:eval 1]] [:result {:for :c} [:eval 1]]]}
+
+ {:name "block-value" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:b "x"]]]
+  :expect-kids [[:b "x"]]}
+ {:name "map-value" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:p [:eval (hash-map :k 1)]]]
+  :expect-kids [[:p [:error {:message _} "(hash-map :k 1)"]]]}
+ {:name "function-value" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval (fn [] 1)]]
+  :expect-kids [[:error {:message _} "(fn [] 1)"]]}
+ {:name "namespaced-id-in-the-value" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:x {:id :a/b}]]]
+  :expect-kids [[:error {:message _} "[:x {:id :a/b}]"]]}
+ {:name "id-taken-in-the-tree" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:y {:id :a}] [:eval [:x {:id :a}]]]
+  :expect-kids [[:y {:id :a}] [:error {:message _} "[:x {:id :a}]"]]}
+ {:name "id-taken-by-an-earlier-value" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:x {:id :a}]] [:eval [:y {:id :a}]]]
+  :expect-kids [[:x {:id :a}] [:error {:message _} "[:y {:id :a}]"]]}
+ {:name "second-head" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:sec [:h "A"] [:eval [:h "B"]]]]
+  :expect-kids [[:sec [:h "A"] [:error {:message _} "[:h \"B\"]"]]]}
+ {:name "reference-with-no-target" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:ref "x"]]]
+  :expect-kids [[:error {:message _} "[:ref \"x\"]"]]}
+ {:name "invalid-value-of-a-cell" :satisfy [:eval/eval-valid :render/splice]
+  :input [:doc {} [:eval {:id :c} (fn [] 1)]]
+  :expect-kids [[:eval {:id :c} _] [:result {:for :c} [:error {:message _} "(fn [] 1)"]]]}
+
+ {:name "doc-is-the-tree" :satisfy [:eval/eval-doc]
+  :input [:doc {} [:eval (first doc)]]
+  :expect-kids [:doc]}
+ {:name "doc-before-any-eval-runs" :satisfy [:eval/eval-doc]
+  :input [:doc {} [:eval {:id :a} 1] [:eval (count (filter vector? doc))]]
+  :expect-kids [[:eval {:id :a} 1] [:result {:for :a} 1] 2]}
+
+ {:name "definitions-do-not-leak-forward" :satisfy [:eval/eval-isolated]
+  :input [:doc {} [:eval (do (def x 1) 1)] [:eval x]]
+  :expect-kids [1 [:error {:message _} "x"]]}
+ {:name "definitions-do-not-leak-backward" :satisfy [:eval/eval-isolated]
+  :input [:doc {} [:eval x] [:eval (do (def x 1) 1)]]
+  :expect-kids [[:error {:message _} "x"] 1]}
+
+ {:name "pure-functions-run" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (+ 1 2)] [:eval (.toUpperCase "a")]]
+  :expect-kids [3 "A"]}
+ {:name "no-files" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (slurp "x")] [:eval (spit "x" "y")]]
+  :expect-kids [[:error {:message _} "(slurp \"x\")"] [:error {:message _} "(spit \"x\" \"y\")"]]}
+ {:name "no-environment" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (System/getenv "HOME")]]
+  :expect-kids [[:error {:message _} "(System/getenv \"HOME\")"]]}
+ {:name "no-output" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (println "x")] [:eval (prn 1)] [:eval (time 1)]]
+  :expect-kids [[:error {:message _} "(println \"x\")"] [:error {:message _} "(prn 1)"] [:error {:message _} "(time 1)"]]}
+ {:name "no-randomness" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (rand)] [:eval (shuffle [1 2])] [:eval (gensym)]]
+  :expect-kids [[:error {:message _} "(rand)"] [:error {:message _} "(shuffle [1 2])"] [:error {:message _} "(gensym)"]]}
+ {:name "no-object-identity" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (hash (Object.))]]
+  :expect-kids [[:error {:message _} "(hash (Object.))"]]}
+
+ {:name "failure" :satisfy [:eval/eval-error]
+  :input [:doc {} [:eval (/ 1 0)] [:eval (nope)]]
+  :expect-kids [[:error {:message _} "(/ 1 0)"] [:error {:message _} "(nope)"]]}
+ {:name "failure-of-a-cell" :satisfy [:eval/eval-error :render/splice]
+  :input [:doc {} [:eval {:id :x} (/ 1 0)]]
+  :expect-kids [[:eval {:id :x} (/ 1 0)] [:result {:for :x} [:error {:message _} "(/ 1 0)"]]]}
+ {:name "failure-in-running-text" :satisfy [:eval/eval-error]
+  :input "a !(/ 1 0) b"
+  :expect-kids [[:p "a " [:error {:message _} "(/ 1 0)"] " b"]]}]
