@@ -25,6 +25,10 @@
   :input "- a\n{#l}\n- b" :doc [:doc {} [:list {:id :l} [:item "a"] [:item "b"]]]}
  {:name "comment-between-rows" :satisfy [:parser/attached]
   :input "| a |\n;; n\n| b |" :doc [:doc {} [:table [:row [:cell "a"]] [:comment "n"] [:row [:cell "b"]]]]}
+ {:name "map-that-does-not-read" :satisfy [:parser/attached :parser/parse-total]
+  :input "para\n{:a}" :doc [:doc {} [:p "para"] [:error {:message _} "{:a}"]] :diagnostics [{}]}
+ {:name "map-with-a-comment-after-it" :satisfy [:parser/attached :parser/comment-place]
+  :input "para\n{:a 1} ;; why" :doc [:doc {} [:p {:a 1} "para" [:comment "why"]]]}
  {:name "comment-in-a-quote-joins-its-text" :satisfy [:parser/attached :parser/join-break]
   ;; the witness of the attached/join-break escalation in b0f21a7
   :input "> a\n;; n\n> b" :doc [:doc {} [:quote [:p "a" [:comment "n"] " b"]]]}

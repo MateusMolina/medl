@@ -43,6 +43,11 @@
                      {:uri "y.medl" :range [0 11 0 15]} {:uri "y.medl" :range [0 18 0 20]}}}
           {:request "textDocument/references" :doc "y.medl" :at "@b" :params {:context {:includeDeclaration false}}
            :expect #{{:uri "y.medl" :range [0 21 0 23]}}}]}
+ {:name "references-in-a-form-across-lines" :satisfy [:lsp/lsp-references]
+  :files {"x.medl" "[:def {#a}] A\n\n[:p\n  [:ref :a]]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/references" :doc "x.medl" :at "#a" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "x.medl" :range [3 8 3 10]}}}]}
  {:name "references-elsewhere" :satisfy [:lsp/lsp-references]
   :files {"x.medl" "[:def {#a}] A\n\nSee @a, @nope.\n"}
   :steps [{:open "x.medl"}

@@ -13,6 +13,18 @@
   :input "$x ;; y$" :expect [:p [:code {:lang :math} "x ;; y"]]}
  {:name "not-in-a-string" :satisfy [:parser/comment-open]
   :input "[:x \"s ;; t\"]" :expect [:x "s ;; t"]}
+ {:name "not-in-a-string-in-prose" :satisfy [:parser/comment-open]
+  :input "a [:x \"s ;; t\"] b" :expect [:p "a " [:x "s ;; t"] " b"]}
+ {:name "not-in-a-string-after-an-escaped-quote" :satisfy [:parser/comment-open]
+  :input "a [:x \"s\\\" ;; t\"] b" :expect [:p "a " [:x "s\" ;; t"] " b"]}
+ {:name "after-a-string-in-prose" :satisfy [:parser/comment-open]
+  :input "a [:x \"s\"] ;; c" :expect [:p "a " [:x "s"] [:comment "c"]]}
+ {:name "after-a-code-span" :satisfy [:parser/comment-open]
+  :input "`x` ;; c" :expect [:p [:code "x"] [:comment "c"]]}
+ {:name "after-a-math-span" :satisfy [:parser/comment-open]
+  :input "$a$ ;; c" :expect [:p [:code {:lang :math} "a"] [:comment "c"]]}
+ {:name "after-a-string-in-a-form" :satisfy [:parser/comment-open]
+  :input "[:x \"s\"] ;; c" :expect [:x "s" [:comment "c"]]}
  {:name "not-in-a-fence" :satisfy [:parser/comment-open]
   :input "```clj\n(f) ;; c\n```" :contains [:code-block _ "(f) ;; c"]}
  {:name "not-in-a-math-block" :satisfy [:parser/comment-open]
