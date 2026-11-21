@@ -47,17 +47,11 @@
   (is (q/edge? tree {:from :test-ttl :to :req-ttl :type :satisfy}))
   (is (not (q/edge? tree {:from :test-ttl :to :req-ttl :type :rel}))))
 
-(deftest multi-target-and-endpoints
+(deftest multi-target
   (testing "multi-target :to fans out"
     (let [t (p/parse "{:title \"d\"}\n\n[:rel {:from @a :to [@x @y]}]\n")]
       (is (= #{{:from :a :to :x} {:from :a :to :y}}
-             (set (map #(select-keys % [:from :to]) (q/edges t)))))))
-  (testing "per-tag endpoint remap (:act uses :in/:out)"
-    (let [t (p/parse "{:title \"d\"}\n\n[:act {:in @creds :out @token}]\n")]
-      (is (empty? (q/edges t)) ":act has no :from/:to by default")
-      (is (= [{:from :creds :to :token}]
-             (map #(select-keys % [:from :to])
-                  (q/edges t {:act {:from :in :to :out}})))))))
+             (set (map #(select-keys % [:from :to]) (q/edges t))))))))
 
 (deftest unverified-pipeline
   (testing "the motivating case: a mandatory :req that nothing points to"

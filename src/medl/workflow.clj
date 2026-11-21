@@ -197,15 +197,6 @@
                             :block (canonical b)
                             :refs  (set (map #(qualify doc %) (filter keyword? (ref-target-ids b))))}])))
 
-(defn- attr-targets
-  "The targets of a reference-valued attribute: a ref or a vector of refs; a bare
-  keyword names nothing (@tree/ref-only)."
-  [v]
-  (cond
-    (and (vector? v) (= :ref (first v))) (filter keyword? (q/children v))
-    (vector? v)  (mapcat attr-targets v)
-    :else        []))
-
 (defn inspection-blocks
   "{doc/id {:block b :satisfy #{doc/id …}}} for every `:inspection` in `docs`
   ({doc-name medl-source}) (@workflow/inspection)."
@@ -216,7 +207,7 @@
               :let [i (q/id b)]
               :when i]
           [(qualify doc i) {:block   (canonical b)
-                            :satisfy (set (map #(qualify doc %) (attr-targets (:satisfy (q/attr b)))))}])))
+                            :satisfy (set (map #(qualify doc %) (q/value-targets (:satisfy (q/attr b)))))}])))
 
 (defn- split-id
   "[document id] of a document-qualified id; a bare one (a directory case of the

@@ -1,11 +1,11 @@
 ;; @tree/refs — only a reference names a target; its keyword children are its
-;; targets. `:edges` are the relations a query reads (@query/relations).
+;; targets. `:edges` are the tree's relation graph (@query/edge), [from to type].
 [{:name "keyword-attribute-names-nothing" :satisfy [:tree/ref-only]
   :input "[:rel {:from :a :to :b}]" :edges #{}}
  {:name "keyword-child-names-nothing" :satisfy [:tree/ref-only]
   :input "[:rel {:from [:x :a] :to [:y :b]}]" :edges #{}}
  {:name "reference-names-its-target" :satisfy [:tree/ref-only]
-  :input "[:rel {:from @a :to @b}]" :edges #{[:a :b]}}
+  :input "[:rel {:from @a :to @b}]" :edges #{[:a :b :rel]}}
  {:name "group-targets-in-order" :satisfy [:tree/ref-shape]
   :input "[@c @a @b]" :expect [:ref :c :a :b] :holds [:tree/ref-shape]}
  {:name "attributes-keep-targets" :satisfy [:tree/ref-shape]

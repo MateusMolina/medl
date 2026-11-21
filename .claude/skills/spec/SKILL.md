@@ -36,7 +36,13 @@ Read before starting:
    - every reference resolves (the language server's diagnostics, or check each `@id` has a `{#id}`).
    - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed definition opens every requirement that references it; say so when that happens.
 
-8. **Hand over.** Summarize what changed and the open list, then give the person the commit to make themselves, with no agent trailer:
+8. **Independent review** (`@workflow/spec-review`). Before the person sees the draft, have an agent that did not draft it review it: a fresh subagent (the Agent tool with a general-purpose agent, never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
+
+   > Review this draft of a medl specification change; do not edit any file. Read `spec/workflow.medl` (Principles, Writing requirements) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ test/inspections.medl`) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. Report nothing else.
+
+   Wait for its report. Apply every clear fix you agree with, and run the checks of step 7 again. Keep each decision, and each finding you disagree with and why, for the hand-over.
+
+9. **Hand over.** Summarize what changed and the open list, with what the review found: the fixes applied, and the decisions the person must take, each with the options, then give the person the commit to make themselves, with no agent trailer:
 
    ```
    git add <spec files> <inspection files, if any were withdrawn>

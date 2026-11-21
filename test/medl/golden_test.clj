@@ -13,7 +13,7 @@
                                 :doc       the whole tree matches
                                 :contains  some block of the tree matches
                                 :holds     the tree satisfies those @tree requirements
-                                :edges     the relations a query reads, [from to]
+                                :edges     the tree's relation graph (@query/edge), [from to type]
                                 :diagnostics     a diagnostic at each {:line :col}
                                 :no-diagnostics  no diagnostic at all
     render.edn                  a *render* vector: per case, the tree a backend
@@ -142,7 +142,7 @@
         (doseq [req holds]
           (is ((or (tree-checks req) (constantly false)) tree) (str req " fails on " (pr-str tree))))
         (when (contains? c :edges)
-          (is (= edges (set (map (juxt :from :to) (q/edges tree)))) (str "edges of " (pr-str tree))))
+          (is (= edges (set (map (juxt :from :to :type) (q/edges tree)))) (str "edges of " (pr-str tree))))
         (doseq [want diagnostics]
           (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
         (when no-diagnostics

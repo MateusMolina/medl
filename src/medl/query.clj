@@ -131,35 +131,37 @@
           (refs tree))))
 
 ;; ---------------------------------------------------------------------------
-;; the graph — any block with :from/:to is an edge typed by its tag
+;; the graph (@query/relations)
 ;; ---------------------------------------------------------------------------
 
-(def default-endpoints
-  "The attribute keys that name an edge's endpoints, by default." {:from :from :to :to})
-
-(defn- endpoint-ids
-  "The ids an endpoint attribute value denotes: the targets of a reference, or
-  of a vector of references. A bare keyword names nothing (@tree/ref-only)."
+(defn value-targets
+  "The targets an attribute value names (@query/value-targets): those of the
+  reference it is, or of each reference among the items of the vector it is.
+  Any other value names nothing (@tree/ref-only)."
   [v]
   (cond
     (and (vector? v) (= :ref (first v))) (ref->targets v)
-    (vector? v) (into [] (mapcat endpoint-ids) v)
+    (vector? v) (into [] (mapcat #(when (and (vector? %) (= :ref (first %))) (ref->targets %))) v)
     :else       []))
 
 (defn edges
-  "Seq of `{:from k :to k :type tag :attrs m :block b}` for every block that
-  declares both endpoints. `endpoints` maps a tag to its endpoint keys, e.g.
-  `{:act {:from :in :to :out}}`; tags absent from it use `default-endpoints`.
-  Multi-target endpoints fan out to one edge per (from, to) pair."
-  ([tree] (edges tree {}))
-  ([tree endpoints]
-   (for [b (blocks tree)
-         :let [a (attr b)
-               {fk :from tk :to} (get endpoints (tag b) default-endpoints)]
-         :when (and (contains? a fk) (contains? a tk))
-         f  (endpoint-ids (get a fk))
-         to (endpoint-ids (get a tk))]
-     {:from f :to to :type (tag b) :attrs a :block b})))
+  "The relation graph of `tree` (@query/edge), as a seq of `{:from k :to k
+  :type kw :attrs m :block b}`, `m` the attribute map of the block `b` that
+  states the edge: a block with both `:from` and `:to` links each of their
+  targets, typed by its tag (@query/edge-block), and a block with an `:id`
+  links that id to the targets of each of its attributes, typed by the key
+  (@query/edge-attribute). Nothing else links anything (@query/edge-only)."
+  [tree]
+  (for [b (blocks tree)
+        :let [a (attr b)]
+        e (concat
+           (when (and (contains? a :from) (contains? a :to))
+             (for [f (value-targets (:from a)), t (value-targets (:to a))]
+               {:from f :to t :type (tag b)}))
+           (when-let [i (:id a)]
+             (for [[k v] a, t (value-targets v)]
+               {:from i :to t :type k})))]
+    (assoc e :attrs a :block b)))
 
 (defn to
   "Ids with an edge pointing AT `target`, optionally filtered by edge `type*`."
