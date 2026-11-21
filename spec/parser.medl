@@ -63,10 +63,10 @@ Requirements follow @workflow.
 {#reading}
 
 [:req {#parse-total}]
-    For any input, the parser MUST return a @tree/tree; a part it cannot read MUST become an `[:error {:message m} source]` block in its place, and the parser MUST read on after it.
+    For any input, the parser MUST return a @tree/tree; a part it cannot read MUST become an @tree/error block in its place, and the parser MUST read on after it.
 
 [:req {#parse-valid}]
-    The parser's output MUST satisfy every requirement of @tree, before every other requirement of this document: where a reading would break one, the parser MUST drop the attribute written last among those that break it; when no attribute breaks it, put an `:error` block in place of the child written last among those that break it, or else of the block itself; and MUST report a diagnostic.
+    The parser's output MUST satisfy every requirement of @tree, before every other requirement of this document: where a reading would break one, the parser MUST drop the attribute written last among those that break it; when no attribute breaks it, put an @tree/error block in place of the child written last among those that break it, or else of the block itself; and MUST report a diagnostic.
 
 Of two heads in one block (@tree/head-one), the second becomes the `:error`: `[:x [:h "a"] [:h "b"]]` gives `[:x [:h "a"] [:error …]]`; a reference with no target has no child to blame, so the reference itself does.
 

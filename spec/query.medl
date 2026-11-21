@@ -38,7 +38,7 @@ Which @tree/block|pl they name is resolution's (@analysis/resolution), so a @tre
 ## Queries
 {#queries}
 
-The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the eval context (@lsp/evaluation):
+The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the evaluation context (@eval/default-context):
 
 - `(q/edges doc)` → `{:from kw :to kw :type kw :attrs {…}}` for every edge in the document
 - `(q/from doc :id)` → the ids reachable *from* `:id`

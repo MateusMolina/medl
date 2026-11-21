@@ -62,6 +62,9 @@ Like every child, a @head plays its role by its @tag alone, wherever it stands a
     A simple keyword names the `:id` of a @block, or a @document-name; a namespaced keyword `:doc/id` names the block `id` of the document `doc`.
     How a target resolves to a @block is not part of the @tree.
 
+[:def {#error}] Error Block
+    A @block `[:error {:message m} source]` that stands where a component could not make what belongs there: `m` says why, and `source` is the text it could not read or the form it could not run.
+
 ## Block shape
 {#block-shape}
 

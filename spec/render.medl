@@ -1,7 +1,7 @@
 # medl — render
 
 Rendering turns a @tree/tree into an output document, HTML today and others later.
-It is a consumer of the tree, like the evaluation host (@lsp/evaluation): parsing and analysis never depend on a renderer.
+It is a consumer of the tree, like the evaluation host (@eval/host): parsing and analysis never depend on a renderer.
 This document specifies what every backend shares: how a backend is chosen, and the passes that run over the tree before it emits output.
 
 Requirements follow @workflow.
@@ -32,7 +32,10 @@ Requirements follow @workflow.
     `medl render --to <format>` MUST render with the @backend registered under that format, `html` when none is given; an unknown format MUST be an error that lists the known ones.
 
 [:req {#pass-order}]
-    Before a @backend emits output, the evaluation host (@lsp/evaluation), the @handler|pl and the @render-mode passes MUST have run over the tree, in that order.
+    Before a @backend emits output, the evaluation pass (@eval), the @handler|pl and the @render-mode passes MUST have run over the tree, in that order.
+
+[:req {#render-context}]
+    `medl render` MUST run the evaluation pass with the @eval/default-context.
 
 ## Reference display
 {#ref-display}
@@ -71,10 +74,10 @@ A footnote is an ordinary block with an `:id` and a reference to it, numbered by
 ## Splicing
 {#splicing}
 
-Two passes compute a block's result from the block itself: the evaluation host runs an `:eval` (@lsp/evaluation), and a @handler renders a `:code-block` in a handled language.
+Two passes compute a block's result from the block itself: the evaluation pass runs an `:eval` (@eval), and a @handler renders a `:code-block` in a handled language.
 
 [:req {#splice}]
-    A block whose result a pass computes MUST be replaced by its result when it has no `:id`, and MUST be kept, with a `[:result {:for id} …]` sibling after it holding the result, when it has one.
+    A block whose result a pass computes MUST be replaced by its result when it has no `:id`, and MUST be kept, with exactly one `[:result {:for id} …]` sibling after it holding the result, when it has one: a `[:result {:for id} …]` already right after it is replaced.
 
 No `:id` means the source is a means to its result; an `:id` makes the block a cell, like a notebook's, whose source stays referenceable and whose result is computed again on each run.
 
