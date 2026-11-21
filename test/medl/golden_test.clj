@@ -112,7 +112,7 @@
                                       (all-blocks t)))
    :tree/id-unique    (fn [t] (let [ids (keep (comp :id attrs) (all-blocks t))] (= (count ids) (count (set ids)))))
    :tree/doc-identity (fn [t] (not (contains? (attrs t) :id)))
-   :tree/ref-shape    (fn [t] (every? (fn [b] (some keyword? (kids b))) (q/blocks t :ref)))
+   :tree/ref-shape    (fn [t] (every? (fn [b] (some keyword? (kids b))) (q/blocks t #(= :ref (first %)))))
    :tree/head-one     (fn [t] (every? (fn [b] (>= 1 (count (filter #(and (block? %) (= :h (first %))) (kids b)))))
                                       (all-blocks t)))
    :tree/tree-plain   (fn [t] (let [t' (read-back t)]

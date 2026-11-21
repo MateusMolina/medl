@@ -51,7 +51,7 @@
   "The configuration a document declares in its first `[:render-modes [tag
   {config}] …]` block, as tag → config; nil when it declares none."
   [tree]
-  (when-let [block (first (q/blocks tree :render-modes))]
+  (when-let [block (first (q/blocks tree #(= :render-modes (q/tag %))))]
     (into {} (for [b (q/children block) :when (q/block? b)]
                [(q/tag b) (q/attr b)]))))
 

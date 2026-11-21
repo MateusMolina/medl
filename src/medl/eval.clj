@@ -28,13 +28,25 @@
   '[print println pr prn printf newline flush time
     rand rand-int rand-nth shuffle random-sample gensym])
 
+(def ^:private core-additions
+  "The functions of Clojure 1.12's clojure.core that compute a value from their
+  arguments and SCI's defaults leave out (@eval/eval-core)."
+  {'abs abs 'NaN? NaN? 'infinite? infinite?
+   'parse-long parse-long 'parse-double parse-double 'parse-boolean parse-boolean 'parse-uuid parse-uuid
+   'update-vals update-vals 'update-keys update-keys
+   'partitionv partitionv 'partitionv-all partitionv-all 'splitv-at splitv-at
+   'iteration iteration 'Throwable->map Throwable->map 'StackTraceElement->vec StackTraceElement->vec})
+
 (defn context
   "An evaluation context, as data: the SCI options each form starts from. With
   no opts, the sandbox of @eval/eval-sandbox: the pure subset of clojure.core.
   A host may pass SCI opts to widen or replace what a document may call; its
   `:deny` and `:classes` replace the sandbox's."
   ([] (context {}))
-  ([opts] (merge {:deny effects :classes {'java.lang.Object nil}} opts)))
+  ([opts] (merge-with (fn [a b] (if (and (map? a) (map? b)) (merge-with merge a b) b))
+                      {:deny effects :classes {'java.lang.Object nil}
+                       :namespaces {'clojure.core core-additions}}
+                      opts)))
 
 (defn default-context
   "The context the pass uses unless its host supplies another (@eval/default-context):

@@ -69,11 +69,16 @@
 ;; selection
 ;; ---------------------------------------------------------------------------
 
-(defn- matcher [t] (if (fn? t) t (fn [b] (= t (tag b)))))
+(defn- matcher
+  "A keyword selects the blocks of that class (@query/classes); a function, the
+  blocks it holds true for."
+  [t] (if (fn? t) t (has-class t)))
 
 (defn blocks
-  "Depth-first seq of every block in `tree` (the tree itself included when it is a
-  block). With `t` (a tag keyword or a predicate) keep only matching blocks; with
+  "`tree` and every block in its content at any depth, each before the blocks in
+  it, siblings in order (@query/query-blocks). With `t`, a keyword, only the
+  blocks of that class (@query/query-blocks-class), or with a predicate only those
+  it holds for; with
   `opts` `{:where k-or-pred}` also require attr key `k` to be truthy (or the pred
   to hold)."
   ([tree] (filter block? (tree-seq block? children tree)))
@@ -103,7 +108,7 @@
 (defn refs
   "Every `[:ref …]` node within `node` (deep)."
   [node]
-  (blocks node :ref))
+  (blocks node #(= :ref (tag %))))
 
 (defn ref-targets
   "Targets of the references that belong to `node` directly: refs in its attribute
@@ -145,14 +150,14 @@
     :else       []))
 
 (defn edges
-  "The relation graph of `tree` (@query/edge), as a seq of `{:from k :to k
-  :type kw :attrs m :block b}`, `m` the attribute map of the block `b` that
-  states the edge: a block with both `:from` and `:to` links each of their
+  "The relation graph of `tree` (@query/edge), as the set of `{:from k :to k
+  :type kw}` (@query/query-edges): a block with both `:from` and `:to` links each of their
   targets, typed by its tag (@query/edge-block), and a block with an `:id`
   links that id to the targets of each of its attributes, typed by the key
   (@query/edge-attribute). Nothing else links anything (@query/edge-only)."
   [tree]
-  (for [b (blocks tree)
+  (set
+   (for [b (blocks tree)
         :let [a (attr b)]
         e (concat
            (when (and (contains? a :from) (contains? a :to))
@@ -161,7 +166,7 @@
            (when-let [i (:id a)]
              (for [[k v] a, t (value-targets v)]
                {:from i :to t :type k})))]
-    (assoc e :attrs a :block b)))
+    e)))
 
 (defn to
   "Ids with an edge pointing AT `target`, optionally filtered by edge `type*`."
