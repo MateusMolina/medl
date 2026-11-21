@@ -1190,7 +1190,9 @@
   the one written last first; a block that breaks one with no attribute to
   blame becomes an `:error` block — a reference with no target, and every head
   after a block's first (@tree/head-one). An attribute that would not read
-  back as itself is dropped too (@tree/tree-plain). Blocks are visited in document order,
+  back as itself is dropped too, and a child that would not becomes an `:error`
+  block (@tree/tree-plain), so a reference whose only target does not read back
+  is left with none. Blocks are visited in document order,
   so of two equal ids the later is dropped."
   [tree]
   (let [seen (volatile! #{})]
@@ -1206,6 +1208,8 @@
                             (if ks
                               (let [k (first ks)]
                                (cond
+                                (and (not (block? k)) (not (plain? k)))
+                                (recur (next ks) (conj out (error-block [0 0] "this does not read back as EDN; not kept" (pr-str k))) head)
                                 (not (block? k)) (recur (next ks) (conj out k) head)
                                 (and (head? k) head)
                                 (recur (next ks) (conj out (error-block [0 0] "a block has one head; this one is not kept" (pr-str k))) head)

@@ -47,6 +47,10 @@
  {:name "unreadable-fence-language" :satisfy [:parser/parse-valid]
   ;; found by the generative parser test: `:[:x` does not read back as EDN
   :input "```[:x\nbody\n```" :doc [:doc {} [:code-block "body"]] :diagnostics [{}] :holds [:tree/tree-plain]}
+ {:name "unreadable-reference-target" :satisfy [:parser/parse-valid]
+  ;; found by the generative parser test: `:a/0` does not read back as EDN, and
+  ;; a reference left with no target is itself the :error
+  :input "@a/0" :doc [:doc {} [:p [:error {:message _} _]]] :diagnostics [{}] :holds [:tree/tree-plain :tree/ref-shape]}
  {:name "second-head" :satisfy [:parser/parse-valid :tree/head-one]
   ;; the witness of the parse-valid escalation in b0f21a7
   :input "[:x [:h \"a\"] [:h \"b\"]]" :doc [:doc {} [:x [:h "a"] [:error {:message _} _]]]
