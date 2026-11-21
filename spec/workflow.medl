@@ -3,7 +3,7 @@
 This document specifies how a project whose @specification is written in medl keeps it, its tests and its implementation in step.
 The @specification is a set of @requirement|pl.
 @test|pl point at the @requirement|pl they check, people approve @requirement|pl by committing them, and every @change declares one @change-kind whose footprint can be checked.
-The checks are assertion evals over the compiled tree (@query/enforcement), so the workflow adds no privileged block to the language (@tree/block-shape): `:req`, `:test`, `:satisfy` and `:refines` are ordinary blocks and relations (@query/relations).
+The checks read the compiled tree and its relations, so the workflow adds no privileged block to the language (@tree/block-shape): `:req`, `:test`, `:satisfy` and `:refines` are ordinary blocks and relations (@query/relations).
 
 The keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` are used as in RFC 2119.
 Only @requirement|pl are normative; everything else here is @rationale.
@@ -84,12 +84,15 @@ They are @rationale, not @requirement|pl.
 A @requirement that cannot be written as one testable statement is either @rationale or several @requirement|pl.
 That judgement is the author's; the @requirement|pl below are the parts a tool can check.
 
+The @specification states what holds now.
+Why it changed, and what it no longer says, belong to the @change that changed it, so no text in it is written against a version a reader may never have seen.
+
 [:req {#req-id}]
     Every @requirement MUST carry an `:id` (@tree/attribute-map).
 
 [:req {#req-normative}]
     The content of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
-    @rationale SHOULD NOT contain one, and a tool SHOULD report each occurrence as a warning diagnostic (@lsp/diagnostics).
+    @rationale SHOULD NOT contain one.
 
 ## Traceability
 {#traceability}
@@ -261,14 +264,10 @@ An issue in the project's discussion log is optional; it makes an escalation vis
 ## Checks
 {#checks}
 
-[:req {#check-enforce}]
-    Every check in @traceability MUST be an assertion eval (@query/enforcement).
-
-[:req {#check-open}]
-    The comparison behind @open MUST use the query helpers (@query/queries) on two compiled versions of the @specification.
+The @requirement|pl of this document that a tool can check are checked by tools a project runs in CI and in its commit hook.
 
 [:req {#check-report}]
-    Every check MUST report each violation as a diagnostic (@lsp/diagnostics) on the offending block: an error for a violated `MUST`, a warning for a violated `SHOULD`.
+    A tool that checks @requirement|pl of this document MUST report each violation naming the @requirement violated and the offending block or @change, as an error for a violated `MUST` and a warning for a violated `SHOULD`, and MUST exit with a non-zero status when it reports an error.
 
 ## Status
 {#status}
