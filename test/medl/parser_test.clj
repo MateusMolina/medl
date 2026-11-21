@@ -13,15 +13,6 @@
       (is (= [:doc {} [:p "an *open"]] tree))
       (is (= 1 (count diagnostics))))))
 
-(deftest read-map
-  (is (= {:id :a :x 1} (p/read-map "{#a :x 1}")))
-  (is (nil? (p/read-map "{:a}")))
-  (is (nil? (p/read-map "[:x]"))))
-
-(deftest frontmatter
-  (is (= {:title "T"} (p/frontmatter "{:title \"T\"}\n# Other")))
-  (is (= {} (p/frontmatter "# Title\ntext"))))
-
 (deftest quote-positions
   (testing "a diagnostic inside a quote points into the source line"
     (is (= [[1 4]] (map (juxt :line :col) (p/diagnostics "> a\n> b *c"))))))

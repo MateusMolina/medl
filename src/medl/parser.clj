@@ -1322,25 +1322,6 @@
   [src]
   (:diagnostics (parse* src)))
 
-(defn read-map
-  "The map a `{…}` string reads as in medn, or nil when it does not read as one."
-  [s]
-  (try (let [s (str/trim s)
-             [v role e] (read-medn s 0 (text-pos s [0 0]))]
-         (when (and (= role :prop) (= e (count s))) v))
-       (catch Exception _ nil)))
-
-(defn frontmatter
-  "The map on the document's first line, or {} (@parser/attached)."
-  [src]
-  (let [lines (str/split-lines src)
-        l     (first (remove #(or (str/blank? %) (str/starts-with? (str/triml %) ";;")) lines))]
-    (or (when (and l (str/starts-with? (str/triml l) "{"))
-          (let [i (.indexOf ^java.util.List (vec lines) l)
-                [text e] (extend-form (vec lines) i (second (indent-of l)) :medn)]
-            (when e (read-map (subs text 0 e)))))
-        {})))
-
 (defn normalize
   "Merge adjacent string children throughout the tree, for content comparison."
   [x]
@@ -1353,6 +1334,3 @@
                          [] parts)]
       (into [(first x)] merged))
     x))
-
-(defn -main [& [in]]
-  (println (pr-str (parse (slurp (or in "spec/parser.medl"))))))
