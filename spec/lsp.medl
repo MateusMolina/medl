@@ -1,139 +1,107 @@
-{:title "medl — language server"}
+# medl — language server
 
-This document specifies **medl-lsp**, a [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) implementation that understands medl documents. It builds on the syntax defined in @parser and the tree of @tree, and is itself written in medl, so it doubles as a navigation test fixture (see @dogfooding).
+The language server serves medl documents to an editor over the Language Server Protocol (LSP): navigation, completion, diagnostics and edits.
+This document specifies what it answers.
 
-## Model
+Requirements follow @workflow.
+
+## Principles
+{#principles}
+
+- **One reading.** The server reads a document as @parser does and resolves its references as @analysis does, so what an editor shows agrees with what a document compiles to.
+- **No evaluation.** The server never runs an `:eval` (@eval): opening a document runs no code.
+- **The workspace is the unit.** A reference can name a block of any document under the root folder, so every answer is computed over the whole @analysis/workspace, not over the document in view.
+
+## Concepts
+{#concepts}
+
+[:def {#position}] Position
+    A line and a character of a document's text, as the LSP counts them: both from 0.
+
+[:def {#source-range}] Source Range
+    The range of a document's text that a @tree/block, an `:id` or a @tree/reference-target was read from.
+    An `:id`'s is the token that names it, `#x` or the keyword after `:id`; a `:sec`'s runs from its heading's line to the line before the next heading at its level or above, or to the end of the document.
+
+[:def {#open-document}] Open Document
+    A document the editor has opened and not closed; its text is the editor's, which may differ from its file's.
+
+[:def {#symbol}] Symbol
+    An `:id` whose @source-range holds a @position, or the @tree/reference-target whose @source-range holds it: the block it resolves to (@analysis/resolution).
+
+## The model
 {#model}
 
-The server treats every open `.medl` (or `.md`) buffer as a medl document. On each change it compiles the buffer to its EDN block tree — the same compilation described in @parser — and derives two indexes:
+[:req {#lsp-reading}]
+    A @position MUST count as on a @tree/block, an `:id` or a @tree/reference exactly when it lies in the @source-range of one in the @tree/tree @parser reads from the document's text.
 
-- a **definition index**: `:id` → the block that carries it, keyed workspace-wide by `[doc-basename id]`
-- a **reference index**: every `[:ref ...]` → the target `:id`(s) it points at
+So an `@a` inside inline code or a fence is no reference for any request, and a `[@a @b]` group is one reference with two targets.
 
-Because medl ids are document-scoped simple keywords and cross-document references are `:doc/id` namespaced keywords (see @tree/reference-target), the document basename is the namespace in both indexes. The unit of navigation is the block.
+[:req {#lsp-workspace}]
+    The server MUST resolve against the @analysis/workspace of the root folder the editor names when it starts, its `rootUri` or else its first workspace folder, with the text of each @open-document in place of its file's and each @open-document outside that folder in it too.
 
-This uniformity is the [@tree/principles|consistent-blocks principle] at work:
+[:req {#lsp-refresh}]
+    After any change to a document of the @analysis/workspace, in the editor or on disk, created or deleted included, the diagnostics last published for each @open-document MUST be those @lsp-diagnostics gives for it.
 
-[:quote
- [:p "A definition is any block whose attributes contain " [:code ":id"] "; a reference is a " [:code ":ref"] " block — there are no per-tag special cases."]
- [:cite "the consistent-blocks principle"]]
+[:req {#lsp-close}]
+    An @open-document that closes MUST get an empty list of diagnostics.
 
-
-## Source mapping
-{#source-mapping}
-
-LSP speaks in text ranges — `{:line l :character c}` pairs — while medl navigation is over the EDN tree. The compiler therefore records, for every block and every inline `@id` / `[:ref ...]` span, the source range it was read from. This span table is the bridge: a request at a cursor resolves to the *innermost* node whose range contains it, and a target id resolves back to the range of the heading or attribute map that introduced it.
-
-A span-table entry:
-
-```edn
-{:node  [:ref :model]
- :doc   "lsp"
- :range {:start {:line 6 :character 71}
-         :end   {:line 6 :character 80}}}
-```
-
-[:figure {:id :pipeline :src "img/lsp-pipeline.svg" :alt "the medl language server pipeline"}
- "Figure 1. Each buffer is compiled to its EDN tree, indexed by " [:code ":id"] " with source spans, and served to the editor over LSP."]
-
-## Capabilities
-{#capabilities}
-
-The navigation requests — [@definition @references] — share the two indexes; the rest read the same compiled tree. Each request maps to medl's uniform block model with no per-tag logic:
-
-| request                          | trigger                                  | behaviour                                                   |
-|----------------------------------|------------------------------------------|-------------------------------------------------------------|
-| `textDocument/definition`        | cursor on a `@id` or `:ref`          | jump to the block declaring the target `:id`                |
-| `textDocument/references`        | cursor on an `:id`-bearing block         | every `:ref` that targets it, workspace-wide                |
-| `textDocument/hover`             | cursor on a `:ref` or block              | the resolved label, the target kind, and a snippet          |
-| `textDocument/documentSymbol`    | —                                        | the `:sec` outline plus every `:id`-bearing block           |
-| `workspace/symbol`               | query string                             | ids across all open documents                               |
-| `textDocument/completion`        | inside `@`, `:ref`, or a display selector | ids as their shortest resolving spelling, selectors, tags  |
-| `textDocument/publishDiagnostics`| any workspace change, every open doc     | unresolved/ambiguous refs, duplicate ids, malformed blocks  |
-| `textDocument/codeAction`        | on a diagnostic                          | quick fixes: qualify an ambiguous ref, `@a` → `[@a]`        |
-| `textDocument/rename`            | cursor on an `:id`                       | rewrite the id and every reference to it                    |
-| `textDocument/documentLink`      | —                                        | `:link` hrefs and cross-document references                 |
-{#capability-table}
-
-## Goto definition
-{#definition}
-
-`textDocument/definition`. With the cursor on a reference, jump to the block that declares the target. Resolution follows @analysis:
-
-1. a **simple keyword** (`:model`) resolves to the block in *this* document whose attrs carry that `:id`
-2. a **namespaced keyword** (`:tree/head`) opens the document whose basename is the namespace and jumps to the id within it
-3. a **bare doc keyword** (`:tree`) jumps to the top of that document
-4. a multi-target reference (`[:ref [:definition :references]]`) returns every matching location — LSP permits a `Location[]` result
-
-The workspace is built by scanning the `rootUri` from `initialize` recursively (open buffers override the scanned copy, and saves, closes and file events keep it current), so a cross-document reference resolves whether or not the target buffer is open. A bare `@id` follows the precedence of @analysis/resolution: this document, then the nearest-folder def, then a document named `id`. A namespaced `:doc/id` matches by basename, and a dotted `:dir.doc/id` by path suffix, which is how two same-named files are told apart. Only a tie is ambiguous: goto returns every candidate (the `Location[]` of rule 4) and diagnostics warn.
-
-## Find references
-{#references}
-
-`textDocument/references`. With the cursor on a block's `:id` — or on the heading that introduced it — list every `[:ref ...]` that targets it across the workspace, including references whose `:display` attribute supplied an alias. `includeDeclaration` adds the defining block itself.
-
-## Hover
-{#hover}
-
-`textDocument/hover`. The content depends on what is under the cursor:
-
-- on a `:ref` — the **resolved label** (the target's @tree/head), the target's tag, and a short snippet of its content
-- on any block — its tag and attribute map
-- when a `:ref` carries a keyword `:display` hint, the hint is shown so authors can see how a renderer will treat it
-- an `:eval` block is shown as its literal form — the server never runs it (@eval)
-
-## Document symbols
-{#symbols}
-
-`textDocument/documentSymbol` returns the `:sec` tree as a nested outline, each node titled by its section's @tree/head. Figures, tables, and any other `:id`-bearing block appear as leaf symbols under their enclosing section, so the outline mirrors the document structure exactly. Each section's range spans its whole body — from its heading to the line before the next heading of the same-or-shallower level — so editors can collapse sections like ordinary markdown; the `:selectionRange` stays on the heading line. `workspace/symbol` flattens the definition index into a cross-document id search.
-
-## Completion
-{#completion}
-
-`textDocument/completion` is context-sensitive:
-
-- inside an open `@` or after `[:ref `, complete known ids — same-document ids first, then ids from the workspace. A workspace id inserts the **shortest spelling that resolves to it**: bare `id` when the precedence of @analysis/resolution lands there, else `doc/id`, else a dotted `dir.doc/id`; its path is shown as the item's detail. The client setting `medl.completion.refStyle` (`"shortest"`, the default, or `"qualified"` for always `doc/id`) is passed as `initializationOptions.refStyle`
-- after `@id:`, complete display attributes (`:short`, `:plural`, …); after `@id|`, renderer command words (`pl`) — the selectors of @parser/ref-display
-- at a block boundary, complete block tags from the medl vocabulary
+A change in one document can resolve or break a reference in another, so every @open-document is checked again.
 
 ## Diagnostics
 {#diagnostics}
 
-`textDocument/publishDiagnostics` surfaces what @analysis/reporting reports. Diagnostics are recomputed for **every open document** on any workspace change — an edit, a save, a close, or a `.medl`/`.md` file created, changed or deleted on disk (`workspace/didChangeWatchedFiles`) — since a change in one document can resolve or break a reference in another:
+[:req {#lsp-diagnostics}]
+    The diagnostics of an @open-document MUST be exactly those @parser reports for its text, at the @position @parser gives, and those @analysis/reporting reports for it, a report on a target at the target's @source-range and a glued `@name` (@analysis/report-glued) over its characters.
 
-- an unresolved `:ref` is an **error** (severity 1) — never a silent fallback
-- an **ambiguous** ref (@analysis/resolve-ambiguous) is a **warning** (severity 2) naming each candidate — `ambiguous reference @block: @a/block, @b/block` — with a quick fix per candidate (@code-actions)
-- a duplicate `:id` within one file is an **error**
-- a malformed EDN form in prose is an **error**, located at the offending span. A `[:…]` block that does not read (a bad literal such as `\pi`, or a form that never balances) is an error on **that block only**: the parser emits `[:error {:message …} "<source>"]` in its place and compiles the rest of the document, so every other LSP feature keeps working
-- a cross-document `:doc/id` whose file is absent from the workspace is a **warning**
-- an `@name` glued to a word (`per-@a`) is prose, not a reference; when `name` is a real target this is a **hint** (severity 4) with a quick fix to `[@a]`. An email such as `user@example.com` names no target and stays quiet
+[:req {#lsp-severity}]
+    A parser diagnostic and an unresolved target MUST be errors, an ambiguous target a warning, and a glued `@name` a hint.
 
 ## Code actions
 {#code-actions}
 
-`textDocument/codeAction` returns quick fixes for the diagnostics in the request, each a one-edit `WorkspaceEdit`:
+[:req {#lsp-fix-ambiguous}]
+    For the diagnostic of an ambiguous @tree/reference-target, the server MUST offer one quick fix for each candidate that has an @analysis/shortest-spelling, which replaces the target with that candidate's @analysis/shortest-spelling from the document of the @tree/reference, and changes nothing else of the @tree/reference.
 
-- an ambiguous ref → "Qualify as `@a/block`", one action per candidate; the edit rewrites only the target, so a display (`[@block|the block]`) is kept
-- a mid-word `@a` → "Write `[@a]`"
+[:req {#lsp-fix-glued}]
+    For the diagnostic of a glued `@name` (@analysis/report-glued), the server MUST offer a quick fix that writes it `[@name]`.
+
+`per-@a` becomes `per-[@a]`, which @parser reads as a reference (@parser/ref-group).
 
 ## Rename
 {#rename}
 
-`textDocument/rename` on an `:id` rewrites the attribute map and every reference that targets it — both `[:ref ...]` forms and `@id` shorthands — across the workspace in a single `WorkspaceEdit`. `prepareRename` first validates that the cursor sits on an id or a reference, so renames cannot start from arbitrary prose.
+[:req {#lsp-rename}]
+    Renaming a @symbol MUST rewrite its `:id` to the new name and the @tree/reference-target|pl of the @analysis/workspace so that every target that resolved to its block resolves to it under the new name and no other target resolves differently: a target keeps its spelling where that holds, and takes the block's @analysis/shortest-spelling where it does not.
 
-## Document links
-{#links}
+[:req {#lsp-rename-refuse}]
+    Renaming MUST give no edit when the @position is on no block with an `:id`, a document included, or when the new name is already an `:id` of the block's document.
 
-`textDocument/documentLink` turns every `:link` `:href` into a clickable target and resolves each cross-document reference to its backing file, so a `:doc/id` reference opens the other document at the right block.
+A @tree/reference's display (@parser/ref-display) is not part of its target, so it survives a rename.
 
-## Dogfooding
-{#dogfooding}
+## Navigation
+{#navigation}
 
-This specification references @parser, @tree and @analysis throughout, so opening it in medl-lsp exercises cross-document goto, hover, and diagnostics at once. If any reference here fails to resolve, either the server or @analysis has regressed.
+[:req {#lsp-definition}]
+    Definition at a @tree/reference MUST give, for each of its targets, the location of what it resolves to (@analysis/resolution), the @source-range of a block's `:id` or the start of a document, and every candidate of an ambiguous target; at any other @position, none.
 
-## Open questions
-{#open-questions}
+[:req {#lsp-references}]
+    References at a @symbol MUST give the @source-range of every @tree/reference-target in the @analysis/workspace that resolves to its block, and the @source-range of its `:id` when the editor asks to include the declaration, and no other.
 
-- incremental reparse of the edited region, or full recompile on each keystroke?
-- should hover render the target's subtree, or only its resolved label?
-- do inline EDN spans deserve their own semantic-token type, distinct from prose?
+[:req {#lsp-hover}]
+    Hover at a @tree/reference MUST show, for each of its targets, the @tree/head of the block it resolves to, or else its `:id` or document name, with the block's @tree/tag; it MUST show nothing for a target that does not resolve, and nothing at any other @position.
+
+[:req {#lsp-symbols}]
+    Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other @tree/block with an `:id`, inside the innermost `:sec` that holds it or else at the top level; each named by its @tree/head, else its `:id`, else its @tree/tag, at its @source-range, with the @source-range of its @tree/head or `:id` as its selection.
+
+[:req {#lsp-folding}]
+    Folding ranges MUST give one range for each `:sec` block whose @source-range spans more than one line, over the lines of that range.
+
+Other folding ranges, of a fence or a list, are the server's choice.
+
+[:req {#lsp-completion}]
+    After an `@` that @parser/ref-at would read as a @tree/reference, completion MUST offer every `:id` of the @analysis/workspace whose block has an @analysis/shortest-spelling from the document at hand, inserted as that spelling.
+
+[:req {#lsp-completion-qualified}]
+    When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST insert each `:id` as `doc/id` instead, `doc` the @tree/document-name of its block's document.
+
+What completion offers after a display selector, and which tags it suggests, is left to the server: the words a display hint takes are a @render/backends choice (@render/ref-display).

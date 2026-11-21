@@ -389,6 +389,12 @@ Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, a
 [:req {#ref-at}]
     `@name` MUST produce `[:ref :name]`, and `@doc/name` `[:ref :doc/name]`.
 
+[:req {#ref-glued}]
+    An `@` right after a letter, a digit, `/`, `.`, `_` or `-` MUST stay text: `user@example.com` and `per-@a` hold no @tree/reference.
+
+[:req {#ref-glued-report}]
+    Beside its diagnostics, the parser MUST report each `@name` that @ref-glued keeps as text, outside inline code and a @fence, at the line and column of its `@`; `name` is the characters a keyword name takes, without a trailing run of the characters of @ref-punctuation.
+
 [:req {#ref-group}]
     A bracketed group `[@a @b …]` MUST be read in @medn as one @tree/reference whose keyword @tree/children are its @tree/reference-target|pl, separated by whitespace: `[:ref :a :b]`.
 

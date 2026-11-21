@@ -1,8 +1,8 @@
 # medl — analysis
 
-Analysis reads the @tree/tree|pl of many documents together: it resolves each @tree/reference to the @tree/block|pl it names, and reports the ones it cannot.
+Analysis reads the @tree/tree|pl of many documents together: it resolves each @tree/reference to the @tree/block|pl it names, and reports the ones it cannot, and the glued names that would resolve (@report-glued).
 The language server builds on it (@lsp).
-This document specifies how a @tree/reference-target resolves.
+This document specifies how a @tree/reference-target resolves, and what analysis reports.
 
 Requirements follow @workflow.
 
@@ -11,6 +11,9 @@ Requirements follow @workflow.
 
 [:def {#workspace}] Workspace
     The medl documents a @tree/reference-target resolves against: every document under one root folder.
+
+[:def {#shortest-spelling}] Shortest Spelling
+    The shortest @tree/reference-target that resolves to a given block alone from a given document (@resolution): its bare `:id`, else `doc/id`, else a `dir.doc/id` namespace; a block has none when no such target resolves to it alone.
 
 [:def {#folder-distance}] Folder Distance
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
@@ -51,4 +54,8 @@ A nearer @tree/block shadows a document of the same name; `@x/x` names the block
 [:req {#resolve-unresolved}]
     A @tree/reference-target that resolves to nothing MUST be reported as unresolved, never resolved to a fallback.
 
-How a report is shown, as a diagnostic with a fix for each candidate, is up to the component that shows it (@lsp/diagnostics).
+[:req {#report-glued}]
+    A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be reported as glued when `name` would resolve as a @tree/reference-target from its document, and MUST NOT be reported otherwise.
+
+`per-@a` is reported when `a` names a block; `user@example.com` is not, as no block is named `example.com`.
+How a report is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).
