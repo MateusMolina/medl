@@ -34,6 +34,11 @@
                                 inspections, a requirement's text, and the
                                 corpus indexer over :files written to a fresh
                                 directory
+    report.edn                  a workflow *tool* run in a fresh git repository
+                                holding :files: `trace`, or `check-commit` on
+                                :message with every file staged; compare :exit,
+                                and for each needle vector of :lines, some line
+                                it prints holds them all
 
   In a pattern, `_` matches any value. Positions in the corpus are 1-based, as
   an editor shows them; this parser reports them 0-based. The handled language
@@ -43,6 +48,7 @@
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [clojure.string :as str]
+            [clojure.java.shell :as sh]
             [medl.parser :as p]
             [medl.query :as q]
             [medl.analyze :as a]
@@ -259,6 +265,29 @@
         (let [got (set (map (juxt :id :satisfy) (wf/corpus-tests (.getPath dir) areas)))]
           (is (= expect got) (str "indexer case " name)))))))
 
+(defn- run-report [file]
+  (doseq [{:keys [name tool files message expect]} (:cases (read-edn file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-report" (make-array java.nio.file.attribute.FileAttribute 0)))
+            msg (io/file dir ".git-msg")]
+        (doseq [[path text] files]
+          (let [f (io/file dir path)] (io/make-parents f) (spit f text)))
+        (sh/with-sh-dir (.getPath dir)
+          (sh/sh "git" "init" "-q")
+          (sh/sh "git" "add" "--" ".")
+          (spit msg (str message))
+          (let [out  (java.io.StringWriter.)
+                code (binding [*out* out *err* out]
+                       (case tool
+                         "trace"        (wf/trace-cmd)
+                         "check-commit" (wf/check-commit (.getPath msg))))
+                lines (str/split-lines (str out))]
+            (when (contains? expect :exit)
+              (is (= (:exit expect) code) (str "exit code; printed " out)))
+            (doseq [needles (:lines expect)]
+              (is (some (fn [l] (every? #(str/includes? l %) needles)) lines)
+                  (str "a line holds " needles ", printed " out)))))))))
+
 (defn- run-withdraw [file]
   (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-edn file))]
     (testing (str (.. file getParentFile getName) "/" name)
@@ -283,6 +312,7 @@
           (contains? files "withdraw.edn")  (run-withdraw (io/file dir "withdraw.edn"))
           (contains? files "lint.edn")      (run-lint (io/file dir "lint.edn"))
           (contains? files "indexer.edn")   (run-indexer (io/file dir "indexer.edn"))
+          (contains? files "report.edn")    (run-report (io/file dir "report.edn"))
           (and (contains? files "input.medl")
                (contains? files "expected.edn")) (run-document dir)
           (contains? files "expected.edn")  (run-workspace dir)

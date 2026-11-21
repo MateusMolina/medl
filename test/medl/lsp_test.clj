@@ -76,12 +76,12 @@
 (deftest hover-over-real-ref
   (let [s (open {:docs {}} "file:///workflow.medl" "spec/workflow.medl")
         idx (get-in s [:docs "file:///workflow.medl" :index])
-        ;; first ref whose single target is the same-doc :traceability section
-        r (first (filter #(= [:traceability] (:targets %)) (:refs idx)))
+        ;; first ref whose single target is the same-doc :escalation section
+        r (first (filter #(= [:escalation] (:targets %)) (:refs idx)))
         [_ [resp]] (lsp/process s {:id 9 :method "textDocument/hover"
                                    :params {:textDocument {:uri "file:///workflow.medl"}
                                             :position (:start (:range r))}})]
-    (is (re-find #"Traceability" (get-in resp [:result :contents :value])))))
+    (is (re-find #"Escalation" (get-in resp [:result :contents :value])))))
 
 ;; @disc010/iss-lsp-stale — diagnostics follow the workspace, not just the edited buffer
 

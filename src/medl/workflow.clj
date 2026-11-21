@@ -17,7 +17,6 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
-            [clojure.walk :as walk]
             [medl.parser :as p]
             [medl.query :as q]))
 
@@ -65,6 +64,16 @@
 ;; --- the check -------------------------------------------------------------
 
 (defn- violation [req msg] {:req req :message msg})
+
+(defn- fmt-id [k] (str "@" (namespace k) "/" (name k)))
+
+(defn- report-line
+  "One violation as the workflow's tools report it (@workflow/check-report):
+  its severity, the requirement it violates, the offending block or change,
+  and what is wrong."
+  [{:keys [req severity where message]}]
+  (str (name (or severity :error)) "  @workflow/" (name req) "  "
+       (if (keyword? where) (fmt-id where) where) "  " message))
 
 (defn- message-refs
   "Every `@…` reference in a commit message, as a string without the `@`."
@@ -293,13 +302,29 @@
         (q/block? x) (str/join " " (map plain-text (q/children x)))
         :else ""))
 
+(defn- rationale-keywords
+  "Each RFC 2119 keyword in the rationale of `tree`, any text outside a `:req`,
+  inline code, a code block or a comment, as [owner keyword]: `owner` the id of
+  the nearest block around it that carries one, or nil."
+  [tree]
+  (letfn [(walk-block [owner b]
+            (let [owner (or (q/id b) owner)]
+              (mapcat (fn [x]
+                        (cond (string? x) (map (fn [k] [owner k]) (re-seq rfc2119-re x))
+                              (and (q/block? x) (#{:req :code :code-block :comment} (q/tag x))) nil
+                              (q/block? x) (walk-block owner x)
+                              :else nil))
+                      (q/children b))))]
+    (walk-block nil tree)))
+
 (defn spec-lint
   "Violations of the requirements on a requirement's text in `docs` ({doc-name
   medl-source}), each {:req :where :severity :message}: a `:req` with no `:id`
   (@workflow/req-id) and one whose text has no RFC 2119 keyword
   (@workflow/req-normative) are errors; each keyword in @workflow/rationale, any
-  content outside a `:req`, is a warning. `:where` is the requirement's
-  doc/id, or the document's name when there is no id."
+  content outside a `:req`, is a warning. `:where` names the offending block
+  (@workflow/check-report): its doc/id, or for a block with no id the doc/id of
+  the nearest block around it that has one, else the document's name."
   [docs]
   (vec
    (for [[doc src] (sort-by key docs)
@@ -316,10 +341,9 @@
                         :message "a requirement must state at least one RFC 2119 keyword"})]
                   :when v]
               v)
-            (let [outside (walk/prewalk (fn [x] (if (= :req (q/tag x)) "" x)) tree)]
-              (for [k (re-seq rfc2119-re (plain-text outside))]
-                {:req :req-normative :where doc :severity :warning
-                 :message (str "rationale uses the keyword " k)})))]
+            (for [[owner k] (rationale-keywords tree)]
+              {:req :req-normative :where (if owner (qualify doc owner) doc) :severity :warning
+               :message (str "rationale uses the keyword " k)}))]
      v)))
 
 (declare open-reqs)
@@ -389,7 +413,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn"})
+(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s
@@ -512,9 +536,9 @@
                             :stale-inspections (stale-inspections (docs-at head areas :spec) staged
                                                           (docs-at head areas :inspection) (docs-at ":" areas :inspection))}
                            config)]
-        (doseq [{:keys [req message]} vs]
-          (binding [*out* *err*]
-            (println (str "commit-msg: " message " (@workflow/" (name req) ")"))))
+        (binding [*out* *err*]
+          (doseq [v vs]
+            (println (str "commit-msg: " (report-line (assoc v :severity :error :where "this commit"))))))
         (if (seq vs) 1 0)))))
 
 ;; --- commands --------------------------------------------------------------
@@ -535,7 +559,6 @@
                    (throw (ex-info "no workflow.edn at the repository root" {})))]
     {:root root :areas (:areas config)}))
 
-(defn- fmt-id [k] (str "@" (namespace k) "/" (name k)))
 
 (defn index-cmd
   "Print the relation graph of the specification and the corpus as EDN."
@@ -545,25 +568,20 @@
     0))
 
 (defn trace-cmd
-  "Report @workflow/traceability violations, and the errors and warnings of
-  `spec-lint`; exit 1 when there is a violation or an error.
+  "Report @workflow/traceability violations, all errors, and the errors and
+  warnings of `spec-lint`, one line each (@workflow/check-report); exit 1 when
+  there is an error.
   `--edn` prints them as data."
   [& args]
   (let [{:keys [root areas]} (project)
         spec (docs-now root areas :spec)
         vs   (trace (graph spec (corpus-tests root areas) (docs-now root areas :inspection)))
-        lint (spec-lint spec)]
+        lint (spec-lint spec)
+        all  (into (mapv (fn [{:keys [id] :as v}] (assoc v :where id :severity :error)) vs) lint)]
     (if (some #{"--edn"} args)
-      (prn (into vs lint))
-      (do (doseq [[req group] (group-by :req vs)]
-            (println (str (name req) " (" (count group) "):"))
-            (doseq [{:keys [id message]} group]
-              (println (str "  " (fmt-id id) "  " message))))
-          (doseq [[[req sev] group] (group-by (juxt :req :severity) lint)]
-            (println (str (name req) " " (name sev) " (" (count group) "):"))
-            (doseq [{:keys [where message]} group]
-              (println (str "  " (if (keyword? where) (fmt-id where) where) "  " message))))))
-    (if (or (seq vs) (some #(= :error (:severity %)) lint)) 1 0)))
+      (prn all)
+      (doseq [v all] (println (report-line v))))
+    (if (some #(= :error (:severity %)) all) 1 0)))
 
 (defn impl-test-cmd
   "Run the implementation tests of every part of the `impl` area that the

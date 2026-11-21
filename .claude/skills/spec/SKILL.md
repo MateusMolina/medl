@@ -25,6 +25,8 @@ Read before starting:
 
 5. **Reuse concepts.** Write every defined concept as a reference (`@id`, `@doc/id`) to its definition. Add a `:def` only when none fits, in the document where the concept belongs. Keep RFC 2119 keywords (`MUST`, `SHOULD`, `MAY`) in requirements only; rationale explains in plain words.
 
+   **State what holds now** (`spec/workflow.medl`, Writing requirements). A sentence that only makes sense against an earlier version or a rejected alternative ("X is a feature of Y, not a requirement of Z", "no longer", "instead of the old …") is the change's rationale, not the specification's: put it in the body of the commit message you hand over, not in the text.
+
 6. **Draft in the working tree,** in the `spec` area, plus the withdrawals described below: no tests, no implementation (`@workflow/kind-spec`). A requirement that no conformance case can check is covered by a person's `:inspection` after the deflate; say so to the person.
 
    **Withdraw stale inspections.** If the draft opens a requirement that an `:inspection` satisfies (in the `inspection` area), remove that inspection in the same draft (`@workflow/inspection-withdraw`); the person inspects again after the next deflate. The hook rejects the spec commit otherwise. Give each requirement a short kebab-case `:id`, grouped by theme like its neighbours. Follow the house style of the file (sentence per line where the file does so).
@@ -38,7 +40,7 @@ Read before starting:
 
    ```
    git add <spec files> <inspection files, if any were withdrawn>
-   git commit -m "spec(<scope>): <what>"
+   git commit -m "spec(<scope>): <what>" -m "<why it changed: what was dropped or replaced, and why>"
    ```
 
    Tell them the commit is the approval, and that `/deflate` is the next step.
