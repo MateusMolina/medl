@@ -1,0 +1,15 @@
+# medl — command line
+
+The `medl` command runs the components of medl from a shell.
+This document specifies its command lines and what each writes and returns.
+
+Requirements follow @workflow.
+
+## Parse
+{#parse-cmd}
+
+[:req {#parse}]
+    `medl parse f` MUST write to standard output, as EDN, the @tree/tree the parser (@parser) gives for the content of the file `f`, and exit with status 0.
+
+[:req {#usage}]
+    Any other `medl` command line, and `medl parse f` when `f` cannot be read, MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.

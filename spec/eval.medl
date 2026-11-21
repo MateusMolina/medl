@@ -52,7 +52,7 @@ An `:eval` in an attribute value is data, and the form of an `:eval` is the form
     The @default-context MUST provide every function that computes a value from its arguments of the `clojure.core` its @host runs, which MUST be that of Clojure 1.12 or later.
 
 [:req {#eval-sandbox}]
-    The @default-context MUST provide only functions that compute a value from their arguments, and its bindings; a form that calls anything else MUST fail.
+    The @default-context MUST provide only the functions of @eval-core, the helpers of @query/queries and the binding of @eval-doc; a form that calls anything else MUST fail.
 
 A @host that trusts a document may supply a wider @context, as a project's own build may.
 
