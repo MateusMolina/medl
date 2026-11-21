@@ -11,15 +11,12 @@
   namespace only *walks* the result.
 
   Two views over the same tree:
-   - blocks/ids/refs — what exists and what points where;
-   - edges/to/from   — the graph, where **any block carrying `:from`/`:to` is an
-                       edge typed by its tag** (`:rel` is just the un-typed
-                       default; `:satisfy`, `:act`, … are edges too).
+   - blocks/refs — what exists and what points where;
+   - edges       — the relation graph (@query/relations).
 
   It shares its `blocks`/selector primitive with the numbering pass in
   medl.transform, and is the tree-oriented companion to the position-aware
   medl.analyze (which the language server uses)."
-  (:refer-clojure :exclude [to])
   (:require [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -78,27 +75,9 @@
   "`tree` and every block in its content at any depth, each before the blocks in
   it, siblings in order (@query/query-blocks). With `t`, a keyword, only the
   blocks of that class (@query/query-blocks-class), or with a predicate only those
-  it holds for; with
-  `opts` `{:where k-or-pred}` also require attr key `k` to be truthy (or the pred
-  to hold)."
+  it holds for."
   ([tree] (filter block? (tree-seq block? children tree)))
-  ([tree t] (filter (matcher t) (blocks tree)))
-  ([tree t {:keys [where]}]
-   (let [wf (cond (nil? where)     any?
-                  (fn? where)      where
-                  (keyword? where) #(get (attr %) where)
-                  :else            any?)
-         mf (matcher t)]
-     (filter #(and (mf %) (wf %)) (blocks tree)))))
-
-(defn by-id
-  "The first block in `tree` whose `:id` is `the-id`, or nil."
-  [tree the-id]
-  (first (filter #(= the-id (id %)) (blocks tree))))
-
-;; ---------------------------------------------------------------------------
-;; references
-;; ---------------------------------------------------------------------------
+  ([tree t] (filter (matcher t) (blocks tree))))
 
 (defn- ref->targets
   "The targets of a reference: its keyword children, in order (@tree/ref-shape)."
@@ -109,31 +88,6 @@
   "Every `[:ref …]` node within `node` (deep)."
   [node]
   (blocks node #(= :ref (tag %))))
-
-(defn ref-targets
-  "Targets of the references that belong to `node` directly: refs in its attribute
-  map and its immediate `[:ref …]` children — not refs buried in nested blocks."
-  [node]
-  (let [ref? (fn [x] (and (vector? x) (= :ref (first x))))
-        here (concat (filter ref? (vals (attr node)))
-                     (filter ref? (children node)))]
-    (into [] (mapcat ref->targets) here)))
-
-(defn refs-to
-  "Blocks in `tree` that directly reference `target`."
-  [tree target]
-  (filter #(some #{target} (ref-targets %)) (blocks tree)))
-
-(defn dangling
-  "Same-document ref targets in `tree` that resolve to no `:id`. Namespaced
-  (cross-document) targets are out of scope here — use medl.analyze / the LSP,
-  which see the whole workspace."
-  [tree]
-  (let [ids (into #{} (keep id) (blocks tree))]
-    (into [] (comp (mapcat ref->targets)
-                   (filter #(and (keyword? %) (nil? (namespace %)) (not (ids %))))
-                   (distinct))
-          (refs tree))))
 
 ;; ---------------------------------------------------------------------------
 ;; the graph (@query/relations)
@@ -167,26 +121,3 @@
              (for [[k v] a, t (value-targets v)]
                {:from i :to t :type k})))]
     e)))
-
-(defn to
-  "Ids with an edge pointing AT `target`, optionally filtered by edge `type*`."
-  ([tree target] (to tree target nil))
-  ([tree target type*]
-   (into [] (comp (filter #(and (= target (:to %)) (or (nil? type*) (= type* (:type %)))))
-                  (map :from) (distinct))
-         (edges tree))))
-
-(defn from
-  "Ids that `source` has an edge pointing to, optionally filtered by `type*`."
-  ([tree source] (from tree source nil))
-  ([tree source type*]
-   (into [] (comp (filter #(and (= source (:from %)) (or (nil? type*) (= type* (:type %)))))
-                  (map :to) (distinct))
-         (edges tree))))
-
-(defn edge?
-  "True when an edge links `:from` → `:to` (optionally of `:type`) in `tree`."
-  [tree {:keys [from to type]}]
-  (boolean (some #(and (= from (:from %)) (= to (:to %))
-                       (or (nil? type) (= type (:type %))))
-                 (edges tree))))

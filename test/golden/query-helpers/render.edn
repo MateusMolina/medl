@@ -1,4 +1,4 @@
-;; @query/queries and @eval/eval-core — the helpers and functions of the default
+;; @query/queries and @eval/eval-sandbox — the helpers and functions of the default
 ;; context, as the values of :eval blocks in the tree a backend emits. A value
 ;; that is a seq of blocks is printed (pr-str), so it stands as one string.
 [{:name "blocks-in-document-order" :satisfy [:query/query-blocks]
@@ -44,17 +44,6 @@
   :input [:doc {} [:p "see " [:ref :a]] [:eval (= (q/edges doc) #{})]]
   :expect-kids [[:p "see " [:ref :a]] true]}
 
- {:name "clojure-1-12-numbers-and-parsing" :satisfy [:eval/eval-core]
-  :input [:doc {} [:eval (abs -1)] [:eval (NaN? ##NaN)] [:eval (infinite? ##Inf)]
-          [:eval (parse-long "3")] [:eval (parse-double "1.5")] [:eval (parse-boolean "true")]
-          [:eval (str (parse-uuid "00000000-0000-0000-0000-000000000000"))]]
-  :expect-kids [1 true true 3 1.5 true "00000000-0000-0000-0000-000000000000"]}
- {:name "clojure-1-12-collections" :satisfy [:eval/eval-core]
-  :input [:doc {} [:eval (str (update-vals {:a 1} inc))] [:eval (str (update-keys {:a 1} name))]
-          [:eval (pr-str (partitionv 2 [1 2 3 4]))] [:eval (pr-str (partitionv-all 2 [1 2 3]))]
-          [:eval (pr-str (splitv-at 1 [1 2]))]
-          [:eval (str (vec (iteration (fn [k] (when (< k 3) k)) :initk 0 :kf inc)))]]
-  :expect-kids ["{:a 2}" "{\"a\" 1}" "([1 2] [3 4])" "([1 2] [3])" "[[1] (2)]" "[0 1 2]"]}
- {:name "core-of-long-standing" :satisfy [:eval/eval-core]
+ {:name "core-of-long-standing" :satisfy [:eval/eval-sandbox]
   :input [:doc {} [:eval (reduce + (map inc (filter odd? (range 6))))] [:eval (str (frequencies "aab"))]]
   :expect-kids [12 "{\\a 2, \\b 1}"]}]

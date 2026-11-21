@@ -405,12 +405,12 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "render.edn" "lsp.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
+(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "lsp.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s
   `:test` area, as [{:id kw :satisfy [doc/id …]} …]. A case file
-  (cases.edn, commits.edn, …) holds one test per case, each with its own
+  (cases.edn, cli.edn, commits.edn, …) holds one test per case, each with its own
   `:satisfy`; any other case directory is one test, its `:satisfy` read from an
   optional `satisfy.edn`; its subdirectories are part of it."
   [root areas]

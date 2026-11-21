@@ -6,10 +6,10 @@
   puts their values in their place (@render/splice).
 
   The parser never evaluates; this is a separate pass, and its host supplies
-  the context, so which functions a document may call is the host's decision.
+  the context, so what a document may use is the host's decision.
   `default-context` is the sandbox the passes before a backend use (@render/pass-order):
-  functions that compute a value from their arguments, `doc` bound to the tree,
-  and the medl.query library as `q`.
+  what SCI provides with no options less a list of effects, `doc` bound to the
+  tree, and the two query helpers as `q/blocks` and `q/edges` (@eval/eval-sandbox).
 
   SCI is a built-in in babashka and an ordinary dependency (org.babashka/sci)
   on the JVM, so this namespace loads unchanged in both a `bb` and a `clojure`
@@ -28,35 +28,27 @@
   '[print println pr prn printf newline flush time
     rand rand-int rand-nth shuffle random-sample gensym])
 
-(def ^:private core-additions
-  "The functions of Clojure 1.12's clojure.core that compute a value from their
-  arguments and SCI's defaults leave out (@eval/eval-core)."
-  {'abs abs 'NaN? NaN? 'infinite? infinite?
-   'parse-long parse-long 'parse-double parse-double 'parse-boolean parse-boolean 'parse-uuid parse-uuid
-   'update-vals update-vals 'update-keys update-keys
-   'partitionv partitionv 'partitionv-all partitionv-all 'splitv-at splitv-at
-   'iteration iteration 'Throwable->map Throwable->map 'StackTraceElement->vec StackTraceElement->vec})
-
 (defn context
   "An evaluation context, as data: the SCI options each form starts from. With
-  no opts, the sandbox of @eval/eval-sandbox: the pure subset of clojure.core.
+  no opts, the sandbox of @eval/eval-sandbox: what SCI provides with no options,
+  less the vars of `effects` and the `Object` class.
   A host may pass SCI opts to widen or replace what a document may call; its
   `:deny` and `:classes` replace the sandbox's."
   ([] (context {}))
   ([opts] (merge-with (fn [a b] (if (and (map? a) (map? b)) (merge-with merge a b) b))
-                      {:deny effects :classes {'java.lang.Object nil}
-                       :namespaces {'clojure.core core-additions}}
+                      {:deny effects :classes {'java.lang.Object nil}}
                       opts)))
 
 (defn default-context
   "The context the pass uses unless its host supplies another (@eval/default-context):
   the sandbox, with `doc` bound to `tree` as given, before any `:eval` in it
-  runs (@eval/eval-doc), and the pure library medl.query as `q`."
+  runs (@eval/eval-doc), and the two query helpers as `q/blocks` and `q/edges`
+  (@query/queries); nothing else of medl.query (@eval/eval-sandbox)."
   ([tree] (default-context tree {}))
   ([tree opts]
    (context
     (merge-with merge
-                {:namespaces {'q (update-vals (ns-publics 'medl.query) deref)}
+                {:namespaces {'q {'blocks q/blocks 'edges q/edges}}
                  :bindings   {'doc tree}}
                 opts))))
 

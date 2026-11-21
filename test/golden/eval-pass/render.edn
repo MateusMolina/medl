@@ -72,7 +72,7 @@
   :input [:doc {} [:eval x] [:eval (do (def x 1) 1)]]
   :expect-kids [[:error {:message _} "x"] 1]}
 
- {:name "pure-functions-run" :satisfy [:eval/eval-sandbox]
+ {:name "core-and-methods-of-values-run" :satisfy [:eval/eval-sandbox]
   :input [:doc {} [:eval (+ 1 2)] [:eval (.toUpperCase "a")]]
   :expect-kids [3 "A"]}
  {:name "no-files" :satisfy [:eval/eval-sandbox]
@@ -90,6 +90,29 @@
  {:name "no-object-identity" :satisfy [:eval/eval-sandbox]
   :input [:doc {} [:eval (hash (Object.))]]
   :expect-kids [[:error {:message _} "(hash (Object.))"]]}
+
+ {:name "every-listed-var-is-left-out" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (print 1)] [:eval (pr 1)] [:eval (printf "%s" 1)] [:eval (newline)] [:eval (flush)]
+          [:eval (rand-int 3)] [:eval (rand-nth [1 2])] [:eval (random-sample 0.5 [1 2])]]
+  :expect-kids [[:error {:message _} "(print 1)"] [:error {:message _} "(pr 1)"] [:error {:message _} "(printf \"%s\" 1)"]
+                [:error {:message _} "(newline)"] [:error {:message _} "(flush)"] [:error {:message _} "(rand-int 3)"]
+                [:error {:message _} "(rand-nth [1 2])"] [:error {:message _} "(random-sample 0.5 [1 2])"]]}
+ {:name "sci-namespaces-beyond-core-run" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (clojure.string/upper-case "a")] [:eval (str (clojure.set/union #{1} #{1}))]
+          [:eval (str (clojure.walk/keywordize-keys {"a" 1}))]]
+  :expect-kids ["A" "#{1}" "{:a 1}"]}
+ {:name "what-sci-leaves-out-fails" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (parse-long "3")] [:eval (abs -1)] [:eval (str (update-vals {:a 1} inc))] [:eval (Math/abs -1)]]
+  :expect-kids [[:error {:message _} "(parse-long \"3\")"] [:error {:message _} "(abs -1)"]
+                [:error {:message _} "(str (update-vals {:a 1} inc))"] [:error {:message _} "(Math/abs -1)"]]}
+ {:name "only-two-query-helpers" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:p {:id :a} "x"] [:eval (str (q/by-id doc :a))] [:eval (str (q/head-text doc))] [:eval (str (q/attr doc))]
+          [:eval (count (q/blocks doc :p))]]
+  :expect-kids [[:p {:id :a} "x"] [:error {:message _} "(str (q/by-id doc :a))"] [:error {:message _} "(str (q/head-text doc))"]
+                [:error {:message _} "(str (q/attr doc))"] 1]}
+ {:name "what-the-form-defines-runs" :satisfy [:eval/eval-sandbox]
+  :input [:doc {} [:eval (let [x 1] x)] [:eval (do (defn f [] 2) (f))] [:eval ((fn [y] y) 3)]]
+  :expect-kids [1 2 3]}
 
  {:name "failure" :satisfy [:eval/eval-error]
   :input [:doc {} [:eval (/ 1 0)] [:eval (nope)]]

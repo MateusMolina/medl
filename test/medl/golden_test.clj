@@ -28,6 +28,11 @@
                                 {:status :ok|:ambiguous|:unresolved :target
                                  :candidates [file …]}; a doc's `:glued` key,
                                 the set of glued names analysis reports for it
+    cli.edn                     a *cli* vector: per case, run `medl` on :args,
+                                each after the first a path in a fresh directory
+                                holding :files; compare :exit/:exit-not, the one
+                                EDN form stdout holds (:out), and which stream
+                                is empty (:out-empty, :err-empty) or not (:err-some)
     lsp.edn                     an *lsp* vector: per case, a server started on
                                 a fresh root folder holding :files, driven by
                                 :steps of LSP messages (see `run-lsp`)
@@ -58,7 +63,8 @@
             [medl.render :as r]
             [medl.handlers :as h]
             [medl.lsp :as lsp]
-            [medl.workflow :as wf]))
+            [medl.workflow :as wf]
+            [medl.cli :as cli]))
 
 (def ^:private root (io/file "test" "golden"))
 
@@ -169,6 +175,33 @@
         (when expect-kids
           (is (matches? (vec expect-kids) (vec (kids tree)) true)
               (str "children, got " (pr-str (vec (kids tree))))))))))
+
+;; --- cli case ----------------------------------------------------------------
+
+(defn- only-form
+  "The one EDN form `s` holds, or ::not-one when it holds none or more."
+  [s]
+  (let [r   (java.io.PushbackReader. (java.io.StringReader. s))
+        eof (Object.)
+        one (edn/read {:eof eof :default tagged-literal} r)]
+    (if (and (not= eof one) (= eof (edn/read {:eof eof :default tagged-literal} r))) one ::not-one)))
+
+(defn- run-cli [file]
+  (doseq [{:keys [name args files expect]} (read-edn file)]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [dir  (.toFile (java.nio.file.Files/createTempDirectory "medl-cli" (make-array java.nio.file.attribute.FileAttribute 0)))
+            args (concat (take 1 args) (map #(.getPath (io/file dir %)) (rest args)))
+            _    (doseq [[f s] files] (spit (io/file dir f) s))
+            err  (java.io.StringWriter.)
+            out  (java.io.StringWriter.)
+            code (binding [*err* err *out* out] (apply cli/run args))
+            ctx  (str "stdout " (pr-str (str out)) ", stderr " (pr-str (str err)))]
+        (when (contains? expect :exit) (is (= (:exit expect) code) (str "exit; " ctx)))
+        (when (contains? expect :exit-not) (is (not= (:exit-not expect) code) (str "exit; " ctx)))
+        (when (contains? expect :out) (is (= (:out expect) (only-form (str out))) (str "stdout; " ctx)))
+        (when (:out-empty expect) (is (str/blank? (str out)) (str "stdout empty; " ctx)))
+        (when (:err-empty expect) (is (str/blank? (str err)) (str "stderr empty; " ctx)))
+        (when (:err-some expect) (is (not (str/blank? (str err))) (str "stderr some; " ctx)))))))
 
 ;; --- workspace case --------------------------------------------------------
 
@@ -467,6 +500,7 @@
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
           (contains? files "render.edn")    (run-render (io/file dir "render.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
+          (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
           (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
           (contains? files "open.edn")      (run-open (io/file dir "open.edn"))

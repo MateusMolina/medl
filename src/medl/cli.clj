@@ -2,42 +2,47 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.cli
-  "The `medl` command-line front door.
+  "The `medl` command line (spec: @cli).
 
   Usage:
-    medl parse <in.medl>                           print the EDN tree
+    medl parse <file>    print the file's tree as EDN; diagnostics go to stderr
 
   The specification workflow's tools (@workflow) are not part of it: they are
   bb tasks (`bb check-commit`, `bb open`, `bb trace`, `bb index`,
   `bb impl-test`) over medl.workflow.
 
   Under babashka this is `bb medl <subcommand> …`."
-  (:require [clojure.edn :as edn]))
+  (:require [medl.parser :as p]))
 
-(defn- compile-input
-  "Read an input path into a compiled medl tree: a `.medl`/`.md` source is
-  parsed, a `.clj`/`.edn` file is read as an already-compiled tree."
+(def ^:private usage "usage: medl parse <file>")
+
+(defn- fail
+  "Write `msg` to stderr and give the usage-error status (@cli/usage)."
+  [msg]
+  (binding [*out* *err*] (println msg))
+  2)
+
+(defn parse-cmd
+  "Print the tree of the file at `in` as EDN to stdout (@cli/parse), and each
+  diagnostic the parser reports to stderr (@cli/diagnostics)."
   [in]
-  (let [src (slurp in)]
-    (if (re-find #"\.(medl|md)$" in)
-      ((requiring-resolve 'medl.parser/parse) src)
-      (edn/read-string src))))
-
-(defn parse-cmd [& args]
-  (if-let [in (first args)]
-    (do (prn (compile-input in)) 0)
-    (do (binding [*out* *err*] (println "usage: medl parse <in.medl>")) 2)))
+  (if-let [src (try (slurp in) (catch Exception _ nil))]
+    (let [{:keys [tree diagnostics]} (p/parse* src)]
+      (binding [*out* *err*]
+        (doseq [{:keys [line col message]} diagnostics]
+          (println (str in ":" (inc line) ":" (inc col) ": " message))))
+      (prn tree)
+      0)
+    (fail (str "medl: cannot read " in))))
 
 (defn run
-  "Run one `medl` command line; returns its exit code."
-  [& [sub & args]]
-  (case sub
-    "parse"  (apply parse-cmd args)
-    (do (binding [*out* *err*]
-          (println "usage: medl parse <in.medl>"))
-        2)))
+  "Run one `medl` command line; returns its exit status."
+  [& args]
+  (if (and (= "parse" (first args)) (= 2 (count args)))
+    (parse-cmd (second args))
+    (fail usage)))
 
 (defn -main [& args]
   (let [code (apply run args)]
-    (when (and (integer? code) (pos? code))
+    (when (pos? code)
       (System/exit code))))

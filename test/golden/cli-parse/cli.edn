@@ -1,0 +1,41 @@
+;; @cli — the medl command line. Each case runs `medl` on :args in a fresh
+;; directory holding :files. :out is the EDN stdout must hold and nothing more;
+;; :out-empty and :err-empty ask for nothing on that stream, :err-some for
+;; something; :exit and :exit-not compare the exit status.
+[{:name "parse-writes-the-tree" :satisfy [:cli/parse :cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "# T"}
+  :expect {:exit 0 :out [:doc {} [:h "T"]] :err-empty true}}
+ {:name "any-name-is-parsed-as-medl" :satisfy [:cli/parse]
+  :args ["parse" "notes.txt"]
+  :files {"notes.txt" "a *b*"}
+  :expect {:exit 0 :out [:doc {} [:p "a " [:i "b"]]]}}
+ {:name "a-doc-form-file" :satisfy [:cli/parse]
+  :args ["parse" "doc.edn"]
+  :files {"doc.edn" "[:doc {:title \"T\"} [:p \"x\" $m$]]"}
+  :expect {:exit 0 :out [:doc {:title "T"} [:p "x" [:code {:lang :math} "m"]]]}}
+ {:name "diagnostics-go-to-stderr" :satisfy [:cli/parse :cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "a *b"}
+  :expect {:exit 0 :out [:doc {} [:p "a *b"]] :err-some true}}
+ {:name "a-glued-name-is-no-diagnostic" :satisfy [:cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "per-@a"}
+  :expect {:exit 0 :out [:doc {} [:p "per-@a"]] :err-empty true}}
+ {:name "no-arguments" :satisfy [:cli/usage]
+  :args []
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "parse-without-a-file" :satisfy [:cli/usage]
+  :args ["parse"]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "parse-a-missing-file" :satisfy [:cli/usage]
+  :args ["parse" "missing.medl"]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "parse-two-files" :satisfy [:cli/usage]
+  :args ["parse" "a.medl" "b.medl"]
+  :files {"a.medl" "a" "b.medl" "b"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "unknown-command" :satisfy [:cli/usage]
+  :args ["foo" "doc.medl"]
+  :files {"doc.medl" "a"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}]
