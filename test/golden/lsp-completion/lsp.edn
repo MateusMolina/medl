@@ -1,0 +1,38 @@
+;; @lsp/lsp-completion — after an `@` read as a reference, every `:id` with a
+;; shortest spelling, inserted as that spelling.
+[{:name "another-document" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def {#a}] A\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
+ {:name "a-nearer-one-elsewhere" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def {#a}] A\n" "sub/y.medl" "See @\n" "sub/n.medl" "[:def {#a}] Near\n"}
+  :steps [{:open "sub/y.medl"}
+          {:request "textDocument/completion" :doc "sub/y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "a"} {:insertText "x/a"}]
+           :expect-none [{:insertText "n/a"}]}]}
+ {:name "own-document" :satisfy [:lsp/lsp-completion]
+  :files {"y.medl" "[:def {#b}] B\n\nSee @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "b"}]}]}
+ {:name "a-name-typed" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def {#alpha}] A\n" "y.medl" "See @al\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @al" 7] :expect-some [{:insertText "alpha"}]}]}
+ {:name "no-spelling-no-offer" :satisfy [:lsp/lsp-completion]
+  :files {"x/dir/doc.medl" "[:def {#block}] X\n" "y/dir/doc.medl" "[:def {#block}] Y\n" "notes.medl" "See @\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/completion" :doc "notes.medl" :at ["See @" 5] :expect none}]}
+ {:name "not-a-reference" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def {#a}] A\n" "y.medl" "See `@` and per-@\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["`@" 2] :expect-none [{:insertText "a"}]}
+          {:request "textDocument/completion" :doc "y.medl" :at ["per-@" 5] :expect-none [{:insertText "a"}]}]}
+
+ ;; @lsp/lsp-completion-qualified
+ {:name "qualified" :satisfy [:lsp/lsp-completion-qualified]
+  :init {:refStyle "qualified"}
+  :files {"x.medl" "[:def {#a}] A\n" "y.medl" "[:def {#b}] B\n\nSee @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "x/a"} {:insertText "y/b"}]
+           :expect-none [{:insertText "a"} {:insertText "b"}]}]}]

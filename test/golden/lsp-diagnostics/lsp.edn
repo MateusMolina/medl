@@ -1,0 +1,54 @@
+;; @lsp/diagnostics — exactly the parser's reports and analysis's, each at its
+;; place, with its severity.
+[{:name "unresolved" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "See @nope here.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 4 0 9] :severity 1}}}]}
+ {:name "unresolved-document" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "See @nobody/x.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 4 0 13] :severity 1}}}]}
+ {:name "unresolved-in-a-group" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def {#a}] A\n\nSee [@a @nope].\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 8 2 13] :severity 1}}}]}
+ {:name "unresolved-with-a-display" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "See @nope|pl.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 4 0 9] :severity 1}}}]}
+ {:name "ambiguous" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n" "y.medl" "See @block.\n"}
+  :steps [{:open "y.medl"}
+          {:diagnostics "y.medl" :expect #{{:range [0 4 0 10] :severity 2}}}]}
+ {:name "glued" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "[:def {#a}] A\n\nper-@a.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4}}}]}
+ {:name "glued-naming-nothing" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "write to user@example.com\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect []}]}
+ {:name "parser-unclosed-block" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "[:b\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 0 _ _] :severity 1}}}]}
+ {:name "parser-unclosed-code" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "fine\n\ntext with `unclosed\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 10 _ _] :severity 1}}}]}
+ {:name "parser-warning-is-an-error" :satisfy [:lsp/lsp-severity]
+  :files {"x.medl" "[:x {:a 1} {:a 2}]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
+ {:name "parser-duplicate-id-only" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def {#a}] A\n[:def {#a}] B\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
+ {:name "no-lints-of-its-own" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "{:title \"T\"}\n\n# T\n{#t}\n\n[:def {#a}] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
+ {:name "all-together" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def {#a}] A\n\nper-@a, @nope and `@nope`.\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4} {:range [2 8 2 13] :severity 1}}}]}]

@@ -1,0 +1,6 @@
+;; @analysis/report-glued — a glued `@name` is reported when `name` would
+;; resolve from its document: a block (`a`, nearest or own), a document (`b`), a
+;; qualified block (`b/q`); not `example.com` or `nope`, which name nothing.
+{"a.medl" {:glued #{:a :b :b/q}}
+ "b.medl" {:glued #{}}
+ "c.medl" {:glued #{:a :q}}}

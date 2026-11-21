@@ -16,6 +16,8 @@
                                 :edges     the tree's relation graph (@query/edge), [from to type]
                                 :diagnostics     a diagnostic at each {:line :col}
                                 :no-diagnostics  no diagnostic at all
+                                :glued     exactly these glued names reported,
+                                           [{:line :col :name} …]
     render.edn                  a *render* vector: per case, the tree a backend
                                 emits (@render/pass-order) for :input and :opts;
                                 :expect is {tag [attrs …]} — the listed attribute
@@ -27,7 +29,11 @@
     *.medl + expected.edn       a *workspace* case: build the index over every
                                 doc, assert each \"doc/ref\" resolution (subset):
                                 {:status :ok|:ambiguous|:unresolved :target
-                                 :candidates [file …]}
+                                 :candidates [file …]}; a doc's `:glued` key,
+                                the set of glued names analysis reports for it
+    lsp.edn                     an *lsp* vector: per case, a server started on
+                                a fresh root folder holding :files, driven by
+                                :steps of LSP messages (see `run-lsp`)
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks,
     open.edn, withdraw.edn,     traceability, open requirements (with the message
     lint.edn, indexer.edn       of the last deflate, :last-deflate), stale
@@ -55,6 +61,7 @@
             [medl.render :as r]
             [medl.handlers :as h]
             [medl.cli :as cli]
+            [medl.lsp :as lsp]
             [medl.workflow :as wf]))
 
 (def ^:private root (io/file "test" "golden"))
@@ -129,7 +136,7 @@
 (defn- run-cases [file]
   (doseq [{:keys [name input expect doc contains holds edges diagnostics no-diagnostics] :as c} (read-edn file)]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [{:keys [tree] ds :diagnostics} (p/parse* input)
+      (let [{:keys [tree glued] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
         (when expect
           (is (matches? (p/normalize expect) (first (q/blocks tree (first expect))))
@@ -146,7 +153,10 @@
         (doseq [want diagnostics]
           (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
         (when no-diagnostics
-          (is (empty? ds) (str "no diagnostic, got " (pr-str ds))))))))
+          (is (empty? ds) (str "no diagnostic, got " (pr-str ds))))
+        (when (contains? c :glued)
+          (is (= (set (:glued c)) (set (map (fn [g] (-> g (update :line inc) (update :col inc))) glued)))
+              (str "glued, got " (pr-str glued))))))))
 
 ;; --- render case -----------------------------------------------------------
 
@@ -214,15 +224,194 @@
 
 (defn- run-workspace [dir]
   (let [ws  (build-workspace dir)
-        exp (read-edn (io/file dir "expected.edn"))]
+        exp (read-edn (io/file dir "expected.edn"))
+        idx (fn [doc] (:index (first (filter #(= doc (:uri %)) (mapcat val ws)))))]
     (doseq [[doc refs] exp
-            [ref-str want] refs]
+            :when (contains? refs :glued)]
+      (testing (str (.getName dir) " " doc " glued")
+        (is (= (:glued refs) (set (:glued (a/reports (idx doc) ws)))))))
+    (doseq [[doc refs] exp
+            [ref-str want] refs
+            :when (string? ref-str)]
       (testing (str (.getName dir) " " doc " " ref-str)
         (let [idx    (:index (first (filter #(= doc (:uri %)) (mapcat val ws))))
               target (-> (p/parse ref-str) (q/blocks :ref) first q/children first)
               got    (resolution (a/resolve-target idx ws target))]
           (is (= want (select-keys got (keys want)))
               (str ref-str " → " got)))))))
+
+;; --- lsp case --------------------------------------------------------------
+;;
+;; {:name :satisfy
+;;  :files {"x.medl" "…"}       written under a fresh root folder
+;;  :outside {"o.medl" "…"}     written in a folder beside the root
+;;  :init {…}                   initializationOptions
+;;  :root :uri|:folders|:none   how `initialize` names the root (default :uri)
+;;  :steps [step …]}
+;;
+;; A step is one of
+;;   {:open f}  {:open f :text s}  {:change f :text s}  {:close f}
+;;   {:disk f :text s}  {:disk f :delete true}   the file changes on disk, and
+;;                                               the editor says so (watched files)
+;;   {:diagnostics f :expect pat}                what was last published for f
+;;   {:request method :doc f :at loc :params {…} :expect pat}
+;; `:at` is a position: [line character], or a needle string (its first
+;; occurrence in f's text), or [needle k] (k characters into it), or
+;; [needle k n] (its n-th occurrence, from 0).
+;;
+;; Results are seen in the corpus's terms: every uri as its file's path relative
+;; to the root (`outside/f` beside it), every range as [line char line char],
+;; counted from 0 as the LSP counts them; a workspace edit
+;; {:changes {uri [edit …]}} as [[path text-after-the-edits] …], nil when it
+;; changes nothing; a completion item's :insertText is its textEdit's or label's when it
+;; gives none. A codeAction request sends, as an editor does, the diagnostics last
+;; published for f whose range holds the position.
+;; Checks: `:expect`, a pattern for the whole result (a set: the same elements,
+;; any order; maps: the keys listed; `none`: nil or empty); `:expect-some` patterns each some element
+;; matches; `:expect-none` patterns no element matches; `:includes` strings the
+;; printed result holds.
+
+(defn- tmp-dir [prefix]
+  (.toFile (java.nio.file.Files/createTempDirectory prefix (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- uri-of [^java.io.File f] (str (.toUri (.toPath (.getAbsoluteFile f)))))
+
+(defn- loc-pos
+  "The position `at` names in `text`."
+  [text at]
+  (if (and (vector? at) (number? (first at)))
+    {:line (first at) :character (second at)}
+    (let [[needle k n] (if (string? at) [at 0 0] [(first at) (or (second at) 0) (or (nth at 2 nil) 0)])
+          idx (loop [from 0, n n]
+                (let [i (str/index-of text needle from)]
+                  (assert i (str "needle " needle " not in " text))
+                  (if (zero? n) i (recur (inc i) (dec n)))))
+          i   (+ idx k)
+          pre (subs text 0 i)]
+      {:line (count (filter #{\newline} pre))
+       :character (- i (inc (or (str/last-index-of pre "\n") -1)))})))
+
+(defn- apply-edits
+  "`text` after the LSP text edits, applied from the last."
+  [text edits]
+  (let [lines  (str/split text #"\n" -1)
+        offset (fn [{:keys [line character]}]
+                 (+ (reduce + (map #(inc (count %)) (take line lines))) character))]
+    (reduce (fn [t {:keys [range newText]}]
+              (str (subs t 0 (offset (:start range))) newText (subs t (offset (:end range)))))
+            text
+            (sort-by (comp (juxt :line :character) :start :range) #(compare %2 %1) edits))))
+
+(defn- lsp-range? [x] (and (map? x) (= #{:start :end} (set (keys x))) (map? (:start x))))
+
+(defn- seen
+  "A server result in the corpus's terms (see above)."
+  [x rel text-of]
+  (cond
+    (lsp-range? x) [(-> x :start :line) (-> x :start :character) (-> x :end :line) (-> x :end :character)]
+    (and (map? x) (map? (:changes x)) (= 1 (count x)))
+    (not-empty (vec (for [[u es] (:changes x) :when (seq es)]
+                      [(rel (name u)) (apply-edits (text-of (rel (name u))) es)])))
+    (map? x) (let [m (into {} (for [[k v] x] [k (if (= :uri k) (rel v) (seen v rel text-of))]))]
+               (if (and (contains? m :label) (not (contains? m :insertText)))
+                 (assoc m :insertText (or (get-in x [:textEdit :newText]) (:label x)))
+                 m))
+    (sequential? x) (mapv #(seen % rel text-of) x)
+    :else x))
+
+(defn- lsp-matches?
+  "`matches?`, with maps matched on the keys the pattern lists and a set
+  pattern matching a sequence of the same elements in any order."
+  [pat v]
+  (cond
+    (= '_ pat) true
+    (= 'none pat) (or (nil? v) (and (coll? v) (empty? v)))
+    (set? pat) (and (sequential? v) (= (count pat) (count v))
+                    (loop [ps (seq pat), vs v]
+                      (if-let [p (first ps)]
+                        (when-let [i (first (keep-indexed (fn [i x] (when (lsp-matches? p x) i)) vs))]
+                          (recur (rest ps) (into (subvec (vec vs) 0 i) (subvec (vec vs) (inc i)))))
+                        true)))
+    (and (map? pat) (map? v)) (every? (fn [[k pv]] (and (contains? v k) (lsp-matches? pv (get v k)))) pat)
+    (and (vector? pat) (sequential? v)) (and (= (count pat) (count v)) (every? true? (map lsp-matches? pat v)))
+    :else (= pat v)))
+
+(defn- check-result [{:keys [expect expect-some expect-none includes] :as step} got]
+  (when (contains? step :expect)
+    (is (lsp-matches? expect got) (str "expect " (pr-str expect) ", got " (pr-str got))))
+  (doseq [p expect-some]
+    (is (some #(lsp-matches? p %) got) (str "some element matches " (pr-str p) ", got " (pr-str got))))
+  (doseq [p expect-none]
+    (is (not-any? #(lsp-matches? p %) got) (str "no element matches " (pr-str p) ", got " (pr-str got))))
+  (doseq [s includes]
+    (is (str/includes? (pr-str got) s) (str "result includes " s ", got " (pr-str got)))))
+
+(defn- run-lsp [file]
+  (doseq [{:keys [name files outside init root steps]} (read-edn file)]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [base  (tmp-dir "medl-lsp")
+            dir   (doto (io/file base "root") .mkdirs)
+            odir  (doto (io/file base "outside") .mkdirs)
+            fileof (fn [f] (if (str/starts-with? f "outside/") (io/file odir (subs f 8)) (io/file dir f)))
+            uri   (fn [f] (uri-of (fileof f)))
+            rel   (fn [u] (let [p (str (.toPath (java.io.File. (java.net.URI. u))))]
+                            (cond (str/starts-with? p (str (.toPath dir) "/")) (subs p (inc (count (str (.toPath dir)))))
+                                  (str/starts-with? p (str (.toPath odir) "/")) (str "outside/" (subs p (inc (count (str (.toPath odir))))))
+                                  :else u)))
+            _     (doseq [[f t] files] (let [x (io/file dir f)] (io/make-parents x) (spit x t)))
+            _     (doseq [[f t] outside] (let [x (io/file odir f)] (io/make-parents x) (spit x t)))
+            state (atom {:docs {}})
+            open  (atom {})                    ; path -> editor text
+            diags (atom {})                    ; path -> last published
+            text-of (fn [f] (or (get @open f) (let [x (fileof f)] (when (.exists x) (slurp x)))))
+            send! (fn [msg]
+                    (let [[st outs] (lsp/process @state msg)]
+                      (reset! state st)
+                      (doseq [o outs :when (= "textDocument/publishDiagnostics" (:method o))]
+                        (swap! diags assoc (rel (get-in o [:params :uri])) (get-in o [:params :diagnostics])))
+                      (some #(when (and (contains? % :id) (= (:id msg) (:id %))) (:result %)) outs)))
+            ids   (atom 0)]
+        (send! {:id (swap! ids inc) :method "initialize"
+                :params (cond-> {:initializationOptions (or init {})}
+                          (contains? #{nil :uri} root) (assoc :rootUri (uri-of dir))
+                          (= :folders root)  (assoc :workspaceFolders [{:uri (uri-of dir) :name "root"}]))})
+        (send! {:method "initialized" :params {}})
+        (doseq [{:keys [request doc at params diagnostics disk] :as step} steps]
+          (cond
+            (:open step)
+            (let [f (:open step), t (or (:text step) (text-of f))]
+              (swap! open assoc f t)
+              (send! {:method "textDocument/didOpen"
+                      :params {:textDocument {:uri (uri f) :languageId "medl" :version 1 :text t}}}))
+            (:change step)
+            (let [f (:change step)]
+              (swap! open assoc f (:text step))
+              (send! {:method "textDocument/didChange"
+                      :params {:textDocument {:uri (uri f) :version 2} :contentChanges [{:text (:text step)}]}}))
+            (:close step)
+            (let [f (:close step)]
+              (swap! open dissoc f)
+              (send! {:method "textDocument/didClose" :params {:textDocument {:uri (uri f)}}}))
+            disk
+            (let [x (fileof disk), existed (.exists x)]
+              (if (:delete step) (.delete x) (do (io/make-parents x) (spit x (:text step))))
+              (send! {:method "workspace/didChangeWatchedFiles"
+                      :params {:changes [{:uri (uri disk) :type (cond (:delete step) 3 existed 2 :else 1)}]}}))
+            diagnostics
+            (check-result step (seen (get @diags diagnostics) rel text-of))
+            request
+            (let [pos (when at (loc-pos (text-of doc) at))
+                  ps  (cond-> (merge {:textDocument {:uri (uri doc)}} params)
+                        pos (assoc :position pos)
+                        (= "textDocument/codeAction" request)
+                        (assoc :range {:start pos :end pos}
+                               :context {:diagnostics (vec (filter (fn [{:keys [range]}]
+                                                                     (and (<= (compare [(-> range :start :line) (-> range :start :character)]
+                                                                                       [(:line pos) (:character pos)]) 0)
+                                                                          (<= (compare [(:line pos) (:character pos)]
+                                                                                       [(-> range :end :line) (-> range :end :character)]) 0)))
+                                                                   (get @diags doc)))}))]
+              (check-result step (seen (send! {:id (swap! ids inc) :method request :params ps}) rel text-of)))))))))
 
 ;; --- workflow cases --------------------------------------------------------
 
@@ -306,6 +495,7 @@
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
           (contains? files "render.edn")    (run-render (io/file dir "render.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
+          (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
           (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
           (contains? files "open.edn")      (run-open (io/file dir "open.edn"))

@@ -21,7 +21,7 @@
   "Build `basename -> [{:uri :index} ...]` from open buffers (`:docs`) and the
   files scanned at `initialize` (`:scanned`). An open buffer overrides a scanned
   file with the same path; same-named files in different directories coexist in
-  one basename bucket (resolved, not failed — see disc001 issue 6)."
+  one basename bucket (@lsp/lsp-workspace)."
   [{:keys [docs scanned]}]
   (let [entry  (fn [open?] (fn [[uri {:keys [index]}]] (cond-> {:uri uri :index index} open? (assoc :open true))))
         deduped (->> (concat (map (entry false) scanned) (map (entry true) docs))
@@ -32,20 +32,21 @@
                      vals)]
     (reduce (fn [m e] (update m (:basename (:index e)) (fnil conj []) e)) {} deduped)))
 
+(defn- file-uri [^java.io.File f] (str (.toUri (.toPath (.getAbsoluteFile f)))))
+
+(defn- doc-file? [^java.io.File f]
+  (and (.isFile f) (re-find #"(?i)\.(medl|md)$" (.getName f))))
+
 (defn- scan-root
-  "Index every .medl/.md file under the workspace root uri, as `uri -> {:index}`,
-  so cross-document refs resolve even before the target buffer is opened."
-  [root-uri]
-  (when root-uri
-    (let [dir (java.io.File. (java.net.URI. root-uri))]
-      (when (.isDirectory dir)
-        (reduce (fn [m ^java.io.File f]
-                  (let [uri (.toString (.toURI f))]
-                    (assoc m uri {:index (a/index uri (slurp f))})))
-                {}
-                (->> (file-seq dir)
-                     (filter #(.isFile ^java.io.File %))
-                     (filter #(re-find #"(?i)\.(medl|md)$" (.getName ^java.io.File %)))))))))
+  "Index every document under the root folder, as `uri -> {:index}`, so a
+  reference resolves against documents never opened (@lsp/lsp-workspace)."
+  [^java.io.File dir]
+  (when (and dir (.isDirectory dir))
+    (into {} (for [f (file-seq dir) :when (doc-file? f)]
+               [(file-uri f) {:index (a/index (file-uri f) (slurp f))}]))))
+
+(defn- under? [^java.io.File dir ^java.io.File f]
+  (and dir f (.startsWith (.toPath (.getCanonicalFile f)) (.toPath (.getCanonicalFile dir)))))
 
 (defn- resp [id result] {:jsonrpc "2.0" :id id :result result})
 (defn- notify [method params] {:jsonrpc "2.0" :method method :params params})
@@ -53,7 +54,7 @@
 (defn- all-diagnostics
   "Diagnostics for every open buffer. Any index change can resolve or break a ref
   in another open doc, so all of them are republished, not just the changed one
-  (@disc010/iss-lsp-stale)."
+  (@lsp/lsp-refresh)."
   [state]
   (let [ws (workspace state)]
     (mapv (fn [[uri {:keys [index]}]]
@@ -62,12 +63,12 @@
           (:docs state))))
 
 (defn- rescan
-  "Re-read one file into `:scanned` (or drop it when gone), so a closed, saved or
-  externally created/deleted file is seen as it is on disk now, not as it was at
-  `initialize`."
+  "Re-read one file of the root folder into `:scanned`, or drop it when gone, so
+  a closed, saved, created or deleted file is seen as it is on disk now
+  (@lsp/lsp-refresh)."
   [state uri]
   (let [f (try (java.io.File. (java.net.URI. uri)) (catch Exception _ nil))]
-    (if (and f (.isFile f) (re-find #"(?i)\.(medl|md)$" (.getName f)))
+    (if (and f (doc-file? f) (under? (:root state) f))
       (assoc-in state [:scanned uri] {:index (a/index uri (slurp f))})
       (update state :scanned dissoc uri))))
 
@@ -79,7 +80,6 @@
    :documentSymbolProvider true
    :foldingRangeProvider true
    :renameProvider true
-   :documentLinkProvider {:resolveProvider false}
    :completionProvider {:triggerCharacters ["@" "/"]}
    :codeActionProvider {:codeActionKinds ["quickfix"]}})
 
@@ -94,9 +94,10 @@
         pos  (:position params)]
     (case method
       "initialize"
-      (let [root (or (:rootUri params) (some-> params :workspaceFolders first :uri))
+      (let [root (some-> (or (:rootUri params) (some-> params :workspaceFolders first :uri))
+                         (#(try (java.io.File. (java.net.URI. %)) (catch Exception _ nil))))
             scanned (try (scan-root root) (catch Exception _ nil))]
-        [(assoc state :scanned (or scanned {})
+        [(assoc state :scanned (or scanned {}) :root root
                       :settings {:ref-style (get-in params [:initializationOptions :refStyle])})
          [(resp id {:capabilities server-capabilities
                     :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
@@ -124,13 +125,13 @@
         [state (all-diagnostics state)])
 
       "textDocument/definition"     [state [(resp id (or (a/definition idx ws pos) []))]]
-      "textDocument/references"     [state [(resp id (or (a/references idx ws pos) []))]]
+      "textDocument/references"     [state [(resp id (or (a/references idx ws pos (get-in params [:context :includeDeclaration])) []))]]
       "textDocument/hover"          [state [(resp id (a/hover idx ws pos))]]
       "textDocument/documentSymbol" [state [(resp id (a/document-symbols idx))]]
       "textDocument/foldingRange"   [state [(resp id (a/folding-ranges idx))]]
       "textDocument/completion"     [state [(resp id (a/completion idx ws pos (:settings state)))]]
-      "textDocument/codeAction"     [state [(resp id (a/code-actions idx uri (get-in params [:context :diagnostics])))]]
-      "textDocument/rename"         [state [(resp id {:changes (a/rename idx ws pos (:newName params))})]]
+      "textDocument/codeAction"     [state [(resp id (a/code-actions idx ws (get-in params [:context :diagnostics])))]]
+      "textDocument/rename"         [state [(resp id (some->> (a/rename idx ws pos (:newName params)) (hash-map :changes)))]]
 
       [state (when id [(resp id nil)])])))
 

@@ -1,0 +1,50 @@
+;; @lsp/code-actions — the quick fixes offered for a diagnostic, seen as the
+;; text they leave.
+[{:name "ambiguous-each-candidate" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n"
+          "y.medl" "See @block|\"the block\" here.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "@block"
+           :expect #{{:edit #{["y.medl" "See @a/block|\"the block\" here.\n"]}}
+                     {:edit #{["y.medl" "See @b/block|\"the block\" here.\n"]}}}}]}
+ {:name "ambiguous-in-a-group" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n"
+          "y.medl" "[:def {#c}] C\n\nSee [@block @c].\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "@block"
+           :expect #{{:edit #{["y.medl" "[:def {#c}] C\n\nSee [@a/block @c].\n"]}}
+                     {:edit #{["y.medl" "[:def {#c}] C\n\nSee [@b/block @c].\n"]}}}}]}
+ {:name "ambiguous-a-folder-apart" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"p/doc.medl" "[:def {#block}] P\n" "q/doc.medl" "[:def {#block}] Q\n"
+          "notes.medl" "See @block.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
+           :expect #{{:edit #{["notes.medl" "See @p.doc/block.\n"]}}
+                     {:edit #{["notes.medl" "See @q.doc/block.\n"]}}}}]}
+ {:name "ambiguous-no-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"x/dir/doc.medl" "[:def {#block}] X\n" "y/dir/doc.medl" "[:def {#block}] Y\n"
+          "notes.medl" "See @block.\n"}
+  :steps [{:open "notes.medl"}
+          {:diagnostics "notes.medl" :expect #{{:range [0 4 0 10] :severity 2}}}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@block" :expect none}]}
+ {:name "ambiguous-only-those-with-a-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"x/dir/doc.medl" "[:def {#block}] X\n" "y/dir/doc.medl" "[:def {#block}] Y\n"
+          "z/w/e.medl" "[:def {#block}] E\n" "notes.medl" "See @block.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
+           :expect #{{:edit #{["notes.medl" "See @e/block.\n"]}}}}]}
+ {:name "ambiguous-documents" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "notes.medl" "See @g.\n"}
+  :steps [{:open "notes.medl"}
+          {:diagnostics "notes.medl" :expect #{{:severity 2}}}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@g" :expect none}]}
+ {:name "glued" :satisfy [:lsp/lsp-fix-glued]
+  :files {"x.medl" "[:def {#a}] A\n\nper-@a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/codeAction" :doc "x.medl" :at "@a."
+           :expect #{{:edit #{["x.medl" "[:def {#a}] A\n\nper-[@a].\n"]}}}}]}
+ {:name "glued-qualified" :satisfy [:lsp/lsp-fix-glued]
+  :files {"x.medl" "[:def {#a}] A\n" "y.medl" "see-@x/a\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "@x"
+           :expect #{{:edit #{["y.medl" "see-[@x/a]\n"]}}}}]}]

@@ -1,0 +1,111 @@
+;; @lsp/navigation — definition, references, hover, symbols and folding.
+[;; @lsp/lsp-definition
+ {:name "definition-another-document" :satisfy [:lsp/lsp-definition]
+  :files {"x.medl" "[:def {#a}] A\n" "y.medl" "See @a.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/definition" :doc "y.medl" :at "@a" :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}
+ {:name "definition-ambiguous" :satisfy [:lsp/lsp-definition]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n" "y.medl" "See @block.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/definition" :doc "y.medl" :at "@block"
+           :expect #{{:uri "a.medl" :range [0 7 0 13]} {:uri "b.medl" :range [0 7 0 13]}}}]}
+ {:name "definition-document" :satisfy [:lsp/lsp-definition]
+  :files {"x.medl" "text\n\nmore\n" "y.medl" "See @x.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/definition" :doc "y.medl" :at "@x" :expect [{:uri "x.medl" :range [0 0 0 0]}]}]}
+ {:name "definition-elsewhere" :satisfy [:lsp/lsp-definition]
+  :files {"x.medl" "[:def {#a}] A\n\nSee @a and @nope.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at "See" :expect none}
+          {:request "textDocument/definition" :doc "x.medl" :at "#a" :expect none}
+          {:request "textDocument/definition" :doc "x.medl" :at "@nope" :expect none}]}
+
+ ;; @lsp/lsp-references
+ {:name "references" :satisfy [:lsp/lsp-references]
+  :files {"x.medl" "[:def {#a}] A\n\nSelf @a.\n"
+          "y.medl" "See @a and @x/a, [@a @b].\n[:def {#b}] B\n"
+          "sub/w.medl" "[:def {#a}] W\n\nOwn @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/references" :doc "x.medl" :at "#a" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "x.medl" :range [2 5 2 7]} {:uri "y.medl" :range [0 4 0 6]}
+                     {:uri "y.medl" :range [0 11 0 15]} {:uri "y.medl" :range [0 18 0 20]}}}
+          {:request "textDocument/references" :doc "x.medl" :at "#a" :params {:context {:includeDeclaration true}}
+           :expect #{{:uri "x.medl" :range [0 7 0 9]}
+                     {:uri "x.medl" :range [2 5 2 7]} {:uri "y.medl" :range [0 4 0 6]}
+                     {:uri "y.medl" :range [0 11 0 15]} {:uri "y.medl" :range [0 18 0 20]}}}]}
+ {:name "references-from-a-target" :satisfy [:lsp/lsp-references]
+  :files {"x.medl" "[:def {#a}] A\n\nSelf @a.\n"
+          "y.medl" "See @a and @x/a, [@a @b].\n[:def {#b}] B\n"
+          "sub/w.medl" "[:def {#a}] W\n\nOwn @a.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/references" :doc "y.medl" :at "@a" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "x.medl" :range [2 5 2 7]} {:uri "y.medl" :range [0 4 0 6]}
+                     {:uri "y.medl" :range [0 11 0 15]} {:uri "y.medl" :range [0 18 0 20]}}}
+          {:request "textDocument/references" :doc "y.medl" :at "@b" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "y.medl" :range [0 21 0 23]}}}]}
+ {:name "references-elsewhere" :satisfy [:lsp/lsp-references]
+  :files {"x.medl" "[:def {#a}] A\n\nSee @a, @nope.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/references" :doc "x.medl" :at "See" :params {:context {:includeDeclaration true}} :expect none}
+          {:request "textDocument/references" :doc "x.medl" :at "@nope" :params {:context {:includeDeclaration true}} :expect none}]}
+
+ ;; @lsp/lsp-hover
+ {:name "hover-head-and-tag" :satisfy [:lsp/lsp-hover]
+  :files {"x.medl" "[:def {#a}] Alpha\n" "y.medl" "See @a and @nope.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@a" :includes ["Alpha" "def"]}
+          {:request "textDocument/hover" :doc "y.medl" :at "@nope" :expect nil}
+          {:request "textDocument/hover" :doc "y.medl" :at "See" :expect nil}]}
+ {:name "hover-no-head" :satisfy [:lsp/lsp-hover]
+  :files {"x.medl" "[:gizmo {#widget}]\n" "y.medl" "See @widget.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@widget" :includes ["widget" "gizmo"]}]}
+ {:name "hover-document" :satisfy [:lsp/lsp-hover]
+  :files {"x.medl" "# Title Ex\n\ntext\n" "y.medl" "See @x.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@x" :includes ["Title Ex" "doc"]}]}
+ {:name "hover-ambiguous" :satisfy [:lsp/lsp-hover]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n" "y.medl" "See @block.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@block" :expect nil}]}
+ {:name "hover-group" :satisfy [:lsp/lsp-hover]
+  :files {"x.medl" "[:def {#a}] Alpha\n[:def {#b}] Beta\n\nSee [@a @b].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "[@a" :includes ["Alpha" "Beta"]}]}
+
+ ;; @lsp/lsp-symbols
+ {:name "symbols-outline" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "# Title\n\n## A\n\n[:figure {#f}] Fig\n\n### A1\ntext\n## B\n[:note {#n}]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "A" :range [2 0 7 4] :selectionRange [2 3 2 4]
+                     :children [{:name "Fig" :range [4 0 4 18] :selectionRange [4 15 4 18] :children []}
+                                {:name "A1" :range [6 0 7 4] :selectionRange [6 4 6 6] :children []}]}
+                    {:name "B" :range [8 0 9 12] :selectionRange [8 3 8 4]
+                     :children [{:name "n" :selectionRange [9 8 9 10]}]}]}]}
+ {:name "symbols-named-by-tag" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "[:sec]\n\n[:sec {#s}]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "sec" :children []} {:name "s" :selectionRange [2 7 2 9] :children []}]}]}
+ {:name "symbols-top-level" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "[:def {#a}] Alpha\n\n## S\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "Alpha" :selectionRange [0 12 0 17]} {:name "S" :children []}]}]}
+ {:name "symbols-as-read" :satisfy [:lsp/lsp-symbols :lsp/lsp-reading]
+  :files {"x.medl" "```medl\n[:def {#a}] A\n```\n\nSee `{#b}`.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl" :expect none}]}
+
+ ;; @lsp/lsp-folding
+ {:name "folding-sections" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "## A\none\ntwo\n## B\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect-some [{:startLine 0 :endLine 2}] :expect-none [{:startLine 3}]}]}
+ {:name "folding-nested" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "## A\n### A1\nx\n\n## B\ny\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect-some [{:startLine 0 :endLine 3} {:startLine 1 :endLine 3} {:startLine 4 :endLine 5}]}]}]

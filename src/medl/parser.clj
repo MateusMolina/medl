@@ -25,6 +25,17 @@
 
 (def ^:private ^:dynamic *diags* nil)
 
+(def ^:private ^:dynamic *glued*
+  "An atom of the glued `@name`s read as text (@parser/ref-glued-report)."
+  nil)
+
+(def ^:private ^:dynamic *src-lines* [])
+
+;; Where a block was read from rides on the tree as metadata, which leaves the
+;; tree's value unchanged (@tree/tree-plain): `::range` [[line col] [line col]],
+;; a reference's `::targets`, one range per target, the `::id-range` of the
+;; token that names an `:id`, and a section heading's `::heading`.
+
 (defn- diag!
   ([pos message] (diag! pos 2 message))
   ([[line col] severity message]
@@ -56,21 +67,30 @@
 (defn- kids-of [b] (if (map? (second b)) (drop 2 b) (rest b)))
 
 (defn- make-block [tag attrs kids]
-  (into (if (seq attrs) [tag attrs] [tag]) kids))
+  (let [b (into (if (seq attrs) [tag attrs] [tag]) kids)]
+    (if-let [r (and (contains? attrs :id) (::id-range (meta attrs)))]
+      (with-meta b {::id-range r})
+      b)))
 
 (defn- merge-into
   "Merge `m` into the attribute map `attrs`: the first written wins, and each
   repeated key is reported (@parser/attrs-conflict)."
   [attrs m pos]
-  (reduce-kv (fn [a k v]
-               (if (contains? a k)
-                 (do (when pos (diag! pos (str "attribute " k " given twice; the first is kept")))
-                     a)
-                 (assoc a k v)))
-             attrs m))
+  (let [res (reduce-kv (fn [a k v]
+                         (if (contains? a k)
+                           (do (when pos (diag! pos (str "attribute " k " given twice; the first is kept")))
+                               a)
+                           (assoc a k v)))
+                       attrs m)]
+    (if-let [r (and (contains? m :id) (not (contains? attrs :id)) (::id-range (meta m)))]
+      (vary-meta res assoc ::id-range r)
+      res)))
 
 (defn- merge-block [b m pos]
-  (if (empty? m) b (make-block (first b) (merge-into (attrs-of b) m pos) (kids-of b))))
+  (if (empty? m)
+    b
+    (let [b' (make-block (first b) (merge-into (attrs-of b) m pos) (kids-of b))]
+      (with-meta b' (merge (meta b) (meta b'))))))
 
 ;; ---------------------------------------------------------------------------
 ;; lexical scanning
@@ -246,10 +266,21 @@
 
 (defn- read-bare-ref
   "`@name` and its display at `i` → [ref end], or nil (@parser/ref-at)."
-  [^String s i]
+  [^String s i pos]
   (when-let [nm (re-find ref-name-re (subs s (inc i)))]
-    (let [[display e] (read-display s (+ i 1 (count nm)))]
-      [(make-block :ref (when display {:display display}) [(name->kw nm)]) e])))
+    (let [te (+ i 1 (count nm))
+          [display e] (read-display s te)]
+      [(with-meta (make-block :ref (when display {:display display}) [(name->kw nm)])
+         {::range [(pos i) (pos e)] ::targets [[(pos i) (pos te)]]})
+       e])))
+
+(def ^:private glued-name-re #"^[A-Za-z][A-Za-z0-9.*+!_?$%&=<>:#/'-]*")
+
+(defn- glued-name
+  "The name after a glued `@` at `i` (@parser/ref-glued-report): the characters
+  a keyword name takes, without a trailing run of @parser/ref-punctuation."
+  [^String s i]
+  (some-> (re-find glued-name-re (subs s (inc i))) (str/replace trailing-punct "") not-empty))
 
 (declare read-item)
 
@@ -258,25 +289,27 @@
   the group is the reference's attribute map; `|alias text` sets its display."
   [^String s i pos]
   (let [n (count s)]
-    (loop [j (skip-ws s (inc i)), targets [], attrs {}, display nil]
+    (loop [j (skip-ws s (inc i)), targets [], ranges [], attrs {}, display nil]
       (when (>= j n) (throw (ex-info "unclosed reference group" {::at j})))
       (let [c (.charAt s j)]
         (cond
-          (= c \]) [(make-block :ref (cond-> attrs display (assoc :display display)) targets) (inc j)]
+          (= c \]) [(with-meta (make-block :ref (cond-> attrs display (assoc :display display)) targets)
+                      {::range [(pos i) (pos (inc j))] ::targets ranges})
+                    (inc j)]
           (= c \@)
           (let [nm (or (re-find ref-name-re (subs s (inc j)))
                        (throw (ex-info "a reference needs a name after @" {::at j})))
                 e  (+ j 1 (count nm))]
-            (recur (skip-ws s e) (conj targets (name->kw nm)) attrs display))
+            (recur (skip-ws s e) (conj targets (name->kw nm)) (conj ranges [(pos j) (pos e)]) attrs display))
           (= c \|)
           (if (and (< (inc j) n) (= \" (.charAt s (inc j))))
             (let [e (or (string-end s (inc j)) (throw (ex-info "unclosed string" {::at j})))]
-              (recur (skip-ws s e) targets attrs (read-edn (subs s (inc j) e))))
+              (recur (skip-ws s e) targets ranges attrs (read-edn (subs s (inc j) e))))
             (let [stop (or (some #(when (#{\] \{} (.charAt s %)) %) (range (inc j) n)) n)]
-              (recur stop targets attrs (str/trim (subs s (inc j) stop)))))
+              (recur stop targets ranges attrs (str/trim (subs s (inc j) stop)))))
           (= c \{)
           (let [[{:keys [role v]} e] (read-item s j pos)]
-            (recur (skip-ws s e) targets (merge-into attrs (if (= role :prop) v {}) (pos j)) display))
+            (recur (skip-ws s e) targets ranges (merge-into attrs (if (= role :prop) v {}) (pos j)) display))
           :else (throw (ex-info (str "unexpected " c " in a reference group") {::at j})))))))
 
 ;; ---------------------------------------------------------------------------
@@ -328,7 +361,12 @@
         (= role :discard) (recur (rest items) m pending)
         (and (= role :prop) shorthand) (recur (rest items) (merge-into m v (pos at)) pending)
         (= pending ::none) (recur (rest items) m v)
-        :else (recur (rest items) (merge-into m {pending v} (pos at)) ::none))
+        :else (recur (rest items)
+                     (merge-into m (cond-> {pending v}
+                                     (and (= :id pending) (keyword? v))
+                                     (with-meta {::id-range [(pos at) (pos (+ at (count (:src it))))]}))
+                                 (pos at))
+                     ::none))
       (if (= pending ::none)
         m
         (throw (ex-info "a map needs a value for every key" {::at (:at (first items) 0)}))))))
@@ -360,7 +398,7 @@
               nm (subs s (inc i) t)]
           (cond
             (and (seq nm) (not (str/includes? nm "/")) (id-name? nm))
-            [{:role :prop :v {:id (keyword nm)} :shorthand true} t]
+            [{:role :prop :v (with-meta {:id (keyword nm)} {::id-range [(pos i) (pos t)]}) :shorthand true} t]
             (seq nm)
             (let [e (or (form-end s i :medn) (throw (ex-info (str "#" nm " needs a form") {::at i})))]
               [{:role :data :v (read-edn (subs s i e))} e])
@@ -375,7 +413,7 @@
       (= c \`) (let [e (or (code-span-end s i) (throw (ex-info "unclosed code span" {::at i})))
                      m (run-length s i \`)]
                  [{:role :content :v [:code (code-body (subs s (+ i m) (- e m)))]} e])
-      (= c \@) (if-let [[r e] (read-bare-ref s i)]
+      (= c \@) (if-let [[r e] (read-bare-ref s i pos)]
                  [{:role :content :v r} e]
                  (throw (ex-info "a reference needs a name after @" {::at i})))
       (and (= c \.) d (Character/isLetter (char d)))
@@ -432,7 +470,7 @@
       (let [[items e] (read-items s (inc i) \] pos)
             [head & more] items]
         (if (and head (= :data (:role head)) (keyword? (:v head)))
-          [{:role :content :v (block-from-items (:v head) more pos)} e]
+          [{:role :content :v (vary-meta (block-from-items (:v head) more pos) assoc ::range [(pos i) (pos e)])} e]
           [{:role :data :v (data-elements items pos)} e])))))
 
 (defn- read-medn
@@ -677,10 +715,17 @@
                      (recur e out (conj attrs [(:map res) (pos i)]) glue))))
                (do (.append sb c) (recur (inc i) out attrs glue)))
 
-             (and (= c \@) (ref-start? s i) (read-bare-ref s i))
-             (let [[node e] (read-bare-ref s i)
+             (and (= c \@) (ref-start? s i) (read-bare-ref s i pos))
+             (let [[node e] (read-bare-ref s i pos)
                    [out e] (emit node e)]
                (recur e out attrs e))
+
+             ;; a glued `@name` stays text, and is reported (@parser/ref-glued-report)
+             (and (= c \@) (not (ref-start? s i)) (glued-name s i))
+             (let [nm (glued-name s i), [line col] (pos i)]
+               (when *glued* (swap! *glued* conj {:line line :col col :name nm}))
+               (.append sb c)
+               (recur (inc i) out attrs glue))
 
              (and (= c \!) (= \( (char-at s (inc i))))
              (if-let [e (balanced-end s (inc i) :clj)]
@@ -914,12 +959,14 @@
   head, holding the line's comment at its position (@parser/comment-place), or
   the comment alone when the line has no text."
   [attrs rec]
-  (let [{:keys [kids] :as res} (if (seq (:text rec))
-                                 (inline (:text rec) (line-pos rec (:text-col rec)))
+  (let [pos   (line-pos rec (:text-col rec))
+        {:keys [kids] :as res} (if (seq (:text rec))
+                                 (inline (:text rec) pos)
                                  {:kids [] :attrs []})
         attrs (reduce (fn [a [m p]] (merge-into a m p)) attrs (:attrs res))
         note  (when (:comment rec) [:comment (:comment rec)])]
-    [attrs (cond (seq kids) [(into [:h] (cond-> kids note (conj note)))]
+    [attrs (cond (seq kids) [(with-meta (into [:h] (cond-> kids note (conj note)))
+                               {::range [(pos 0) (pos (count (:text rec)))]})]
                  note       [note]
                  :else      [])]))
 
@@ -1031,22 +1078,36 @@
     rows))
 
 
+(defn- last-line
+  "The last line a node and the nodes nested in it were read from."
+  [nd]
+  (reduce max (or (:last nd) (:line nd)) (map last-line (:kids nd))))
+
+(defn- node-range
+  "The source range a block line and its nested lines were read from."
+  [nd]
+  (let [[l] (at (last-line nd) 0)]
+    [(at (:line nd) (:col nd)) [l (count (nth *src-lines* l ""))]]))
+
 (defn- block-of
   "The block a block line makes, with its kids: [block] or more."
   [nd]
   (case (:kind nd)
     :heading (let [[attrs lead] (head-block {} nd)]
-               [(finish :sec attrs lead (build-kids (:kids nd) {:tag :sec}))])
+               [(vary-meta (finish :sec attrs lead (build-kids (:kids nd) {:tag :sec}))
+                           assoc ::heading {:line (first (at (:line nd) 0)) :level (:level nd)})])
     :opener  (let [form  (:form nd)
                    nm    (name (first form))
                    hide? (and (str/ends-with? nm "-") (> (count nm) 1) (nil? (namespace (first form))))
                    tag   (if hide? (keyword (subs nm 0 (dec (count nm)))) (first form))
                    attrs (cond-> (attrs-of form) hide? (merge-into {:hidden true} nil))
                    [attrs lead] (head-block attrs nd)]
-               [(finish tag attrs lead (build-kids (:kids nd) {:tag tag :block-line true}))])
+               [(vary-meta (finish tag attrs lead (build-kids (:kids nd) {:tag tag :block-line true}))
+                           assoc ::range (node-range nd))])
     :form    (let [form (cond-> (:form nd) (:comment nd) (conj [:comment (:comment nd)]))]
-               [(finish (first form) (attrs-of form) (kids-of form)
-                        (build-kids (:kids nd) {:tag (first form) :block-line true}))])
+               [(vary-meta (finish (first form) (attrs-of form) (kids-of form)
+                                   (build-kids (:kids nd) {:tag (first form) :block-line true}))
+                           assoc ::range (node-range nd))])
     :fence   (let [attrs (cond-> {} (:lang nd) (assoc :lang (:lang nd)))
                    attrs (if-let [info (:info nd)]
                            (try (let [[v role] (read-medn info 0 (fn [i] (at (:line nd) (+ (:info-col nd) i))))]
@@ -1133,7 +1194,8 @@
                 (let [[attrs lead] (head-block {} nd)
                       [heads lead] (if (= :h (ffirst lead)) [lead []] [[] lead])]
                   (swap! *doc* #(-> % (update :attrs conj [attrs (at (:line nd) (:col nd))])
-                                    (update :heads into heads)))
+                                    (update :heads into heads)
+                                    (update :h1 conj (first (at (:line nd) 0)))))
                   (recur (next nodes) (into (into out lead) (:kids (build-kids (:kids nd) {:tag :doc})))
                          nil :doc attrs-in))
                 (recur (next nodes) (into out (block-of nd)) nil :block attrs-in)))))
@@ -1217,21 +1279,30 @@
                               out))]
                 (if (and (= :ref tag) (not-any? keyword? kids))
                   (error-block [0 0] "a reference needs a target keyword" (pr-str b))
-                  (make-block tag attrs kids))))]
+                  (let [b' (make-block tag attrs kids)]
+                    (with-meta b' (cond-> (merge (meta b) (meta b'))
+                                    (not (contains? attrs :id)) (dissoc ::id-range)))))))]
       (let [t (walk tree)]
         (if (map? (second t)) t (into [:doc {}] (rest t)))))))
 
 (defn parse*
-  "Compile `src` to {:tree t :diagnostics [{:line :col :severity :message} …]}."
+  "Compile `src` to {:tree t :diagnostics [{:line :col :severity :message} …]
+  :glued [{:line :col :name} …] :titles [line …]}: beside the diagnostics, the
+  glued `@name`s (@parser/ref-glued-report) and the lines of the `#` headings.
+  The tree's blocks carry where they were read from as metadata (`::range`,
+  `::targets`, `::id-range`, `::heading`); positions count from 0."
   [src]
   (binding [*diags* (atom [])
-            *doc*   (atom {:attrs [] :heads []})]
+            *glued* (atom [])
+            *src-lines* (vec (str/split-lines src))
+            *doc*   (atom {:attrs [] :heads [] :h1 []})]
     (let [tree (or (edn-file src)
                    (let [{:keys [kids attrs-in]} (parse-lines (str/split-lines src) :doc)
                          attrs (reduce (fn [a [m p]] (merge-into a m p)) {}
                                        (concat attrs-in (:attrs @*doc*)))]
                      (make-block :doc attrs (concat (:heads @*doc*) kids))))]
-      {:tree (validate tree) :diagnostics @*diags*})))
+      {:tree (validate tree) :diagnostics @*diags*
+       :glued (vec (distinct @*glued*)) :titles (:h1 @*doc*)})))
 
 (defn parse
   "Compile a medl string into its tree."

@@ -31,4 +31,43 @@
  {:name "parenthesis-and-comma" :satisfy [:parser/ref-punctuation]
   :input "(see @ox|pl), then" :expect [:p "(see " [:ref {:display :pl} :ox] "), then"]}
  {:name "question-mark" :satisfy [:parser/ref-punctuation]
-  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}]
+  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}
+
+ ;; @parser/ref-glued — an `@` after a letter, a digit, `/`, `.`, `_` or `-` is text
+ {:name "glued-email" :satisfy [:parser/ref-glued]
+  :input "write to user@example.com" :doc [:doc [:p "write to user@example.com"]]}
+ {:name "glued-hyphen" :satisfy [:parser/ref-glued]
+  :input "per-@a" :doc [:doc [:p "per-@a"]]}
+ {:name "glued-digit" :satisfy [:parser/ref-glued]
+  :input "x2@a" :doc [:doc [:p "x2@a"]]}
+ {:name "glued-slash" :satisfy [:parser/ref-glued]
+  :input "and/@a" :doc [:doc [:p "and/@a"]]}
+ {:name "glued-dot" :satisfy [:parser/ref-glued]
+  :input "end.@a" :doc [:doc [:p "end.@a"]]}
+ {:name "glued-underscore" :satisfy [:parser/ref-glued]
+  :input "x_@a" :doc [:doc [:p "x_@a"]]}
+ ;; …and after anything else it is a reference
+ {:name "after-a-parenthesis" :satisfy [:parser/ref-glued :parser/ref-at]
+  :input "(@a)" :doc [:doc [:p "(" [:ref :a] ")"]]}
+ {:name "after-a-quote" :satisfy [:parser/ref-glued :parser/ref-at]
+  :input "\"@a\"" :doc [:doc [:p "\"" [:ref :a] "\""]]}
+
+ ;; @parser/ref-glued-report — each glued `@name`, beside the diagnostics, at its `@`
+ {:name "glued-report-punctuation" :satisfy [:parser/ref-glued-report]
+  :input "per-@a." :glued [{:line 1 :col 5 :name "a"}] :no-diagnostics true}
+ {:name "glued-report-email" :satisfy [:parser/ref-glued-report]
+  :input "user@example.com" :glued [{:line 1 :col 5 :name "example.com"}]}
+ {:name "glued-report-namespaced" :satisfy [:parser/ref-glued-report]
+  :input "x-@doc/a!" :glued [{:line 1 :col 3 :name "doc/a"}]}
+ {:name "glued-report-two-lines" :satisfy [:parser/ref-glued-report]
+  :input "per-@a\n\nand-@b, too" :glued [{:line 1 :col 5 :name "a"} {:line 3 :col 5 :name "b"}]}
+ {:name "glued-report-in-a-heading" :satisfy [:parser/ref-glued-report]
+  :input "## see per-@a" :glued [{:line 1 :col 12 :name "a"}]}
+ {:name "glued-report-inline-code" :satisfy [:parser/ref-glued-report]
+  :input "`per-@a`" :glued []}
+ {:name "glued-report-fence" :satisfy [:parser/ref-glued-report]
+  :input "```text\nper-@a\n```" :glued []}
+ {:name "glued-report-no-name" :satisfy [:parser/ref-glued-report]
+  :input "a@ b@1" :glued []}
+ {:name "glued-report-a-reference" :satisfy [:parser/ref-glued-report]
+  :input "see @a and [@b]" :glued []}]

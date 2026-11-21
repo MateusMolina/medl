@@ -22,19 +22,20 @@
     (is (every? #(and (contains? % :startLine) (< (:startLine %) (:endLine %)))
                 (:result r)))))
 
-(deftest completion-and-goto-in-attribute-map
-  (testing "an `@` ref inside an EDN attribute map gets completion and goto via the server"
-    (let [uri  "file:///am.medl"
-          text (str "{:title \"D\"}\n\n# A\n{#a}\n\n[:rel {:from @a}]\n\n# B\n{#b}\n")
-          s    (first (lsp/process {:docs {}} {:method "textDocument/didOpen"
-                                               :params {:textDocument {:uri uri :text text}}}))
-          pos  {:line 5 :character 14}              ; on @a inside {:from @a}
-          [_ [c]] (lsp/process s {:id 1 :method "textDocument/completion"
-                                  :params {:textDocument {:uri uri} :position pos}})
-          [_ [d]] (lsp/process s {:id 2 :method "textDocument/definition"
-                                  :params {:textDocument {:uri uri} :position pos}})]
-      (is (some #(= "a" (:label %)) (:result c)) "completion fires inside the attribute map")
-      (is (= 3 (-> d :result first :range :start :line)) "goto resolves from inside the attribute map"))))
+(deftest requests-on-a-document-never-opened
+  (testing "a request for a document the server does not hold answers none, without failing"
+    (let [uri "file:///never.medl"
+          pos {:line 0 :character 0}
+          ask (fn [method & [params]]
+                (let [[_ [r]] (lsp/process {:docs {}} {:id 1 :method method
+                                                       :params (merge {:textDocument {:uri uri} :position pos} params)})]
+                  (:result r)))]
+      (is (empty? (ask "textDocument/definition")))
+      (is (empty? (ask "textDocument/references" {:context {:includeDeclaration true}})))
+      (is (nil? (ask "textDocument/hover")))
+      (is (empty? (ask "textDocument/completion")))
+      (is (nil? (ask "textDocument/rename" {:newName "z"})))
+      (is (empty? (ask "textDocument/documentSymbol"))))))
 
 (deftest didopen-publishes-diagnostics
   (let [[_ outs] (lsp/process {:docs {}}
