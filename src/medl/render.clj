@@ -11,10 +11,10 @@
 
 (defn modes
   "The render-mode configuration for `tree` (@render/mode-config): each tag's
-  `[:render-modes …]` config, then the `:modes` option, merged over the
-  defaults (medl.transform/default-modes)."
+  `[:render-modes …]` config, then the `:modes` option. A tag nothing
+  configures is not numbered."
   [tree opts]
-  (t/configure t/default-modes (t/doc-modes tree) (:modes opts)))
+  (t/configure {} (t/doc-modes tree) (:modes opts)))
 
 (defn prepare
   "The tree a backend emits (@render/pass-order): the evaluation pass runs the

@@ -20,33 +20,6 @@
 ;; configuration
 ;; ---------------------------------------------------------------------------
 
-(def default-modes
-  "tag → configuration, the defaults a backend starts from. `:*` configures a custom
-  tag with no entry of its own; `:eq` selects display equations with an `:id`.
-  Keys: `:mode`, `:label`, `:counter` (whose counter to share) and `:prefixed`."
-  {:sec      {:mode :hierarchical}
-   :figure   {:mode :counter :label "Figure"}
-   :table    {:mode :counter :label "Table"}
-   :def      {:mode :counter :label "Definition"}
-   :eq       {:mode :counter :label "Eq."}
-   :thm      {:mode :counter :label "Theorem"}
-   :prop     {:mode :counter :label "Proposition"}
-   :lem      {:mode :counter :label "Lemma"}
-   :cor      {:mode :counter :label "Corollary"}
-   :exm      {:mode :counter :label "Example"}
-   :exr      {:mode :counter :label "Exercise"}
-   :rem      {:mode :counter :label "Remark"}
-   :proof    {:mode :none :label "Proof"}
-   :footnote {:mode :counter :prefixed false}
-   :*        {:mode :counter}})
-
-(def structural-tags
-  "Tags of document structure, prose and metadata: never numbered by the `:*`
-  fallback."
-  #{:doc :sec :p :b :i :s :list :item :row :cell :quote :cite :link :ref :def
-    :code :code-block :figure :table :caption :diagram :result :eval :comment
-    :error :book :part :refs :render-modes})
-
 (defn doc-modes
   "The configuration a document declares in its `[:render-modes [tag {config}]
   …]` blocks, as [tag config] pairs in document order, each to merge in turn
@@ -59,11 +32,11 @@
 
 (defn configure
   "Merge each tag's config in `overrides` (each a tag → config map or a seq of
-  [tag config] pairs, in order) over `base`'s configuration for that tag, the
-  `:*` fallback for a tag `base` lacks (@render/mode-config)."
+  [tag config] pairs, in order) over `base`'s configuration for that tag
+  (@render/mode-config)."
   [base & overrides]
   (reduce (fn [m over]
-            (reduce (fn [m [tag cfg]] (assoc m tag (merge (get m tag (get m :*)) cfg))) m over))
+            (reduce (fn [m [tag cfg]] (assoc m tag (merge (get m tag) cfg))) m over))
           base overrides))
 
 (defn- strip-render-modes
@@ -77,25 +50,6 @@
         (into [(first node)] kids)))
     node))
 
-(defn- resolve-modes
-  "The configuration for every tag present in `tree`: its own entry, or for a
-  custom tag the `:*` fallback."
-  [tree modes]
-  (let [fallback (get modes :* {:mode :counter})]
-    (into (dissoc modes :*)
-          (for [tag (into #{} (map q/tag) (q/blocks tree))
-                :when (not (or (structural-tags tag) (contains? modes tag)))]
-            [tag fallback]))))
-
-(defn- eq-block? [b]
-  (and (= :code-block (q/tag b)) (= :math (:lang (q/attr b))) (some? (q/id b))))
-
-(defn- config-key
-  "The tag a block is configured under: `:eq` for a numbered display equation."
-  [modes b]
-  (let [t (q/tag b)]
-    (if (and (= :code-block t) (eq-block? b) (contains? modes :eq)) :eq t)))
-
 ;; ---------------------------------------------------------------------------
 ;; the pass
 ;; ---------------------------------------------------------------------------
@@ -108,7 +62,6 @@
   ([tree modes] (apply-modes tree modes {}))
   ([tree modes {:keys [prefix]}]
    (let [tree     (strip-render-modes tree)
-         modes    (resolve-modes tree modes)
          counters (atom {})
          stamp    (fn [attrs cfg num]
                     (cond-> attrs
@@ -123,7 +76,7 @@
                  (letfn [(one [b]
                            (if-not (q/block? b)
                              b
-                             (let [k    (config-key modes b)
+                             (let [k    (q/tag b)
                                    cfg  (get modes k)
                                    mode (:mode cfg)
                                    num  (case mode

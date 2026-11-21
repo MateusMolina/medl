@@ -227,7 +227,6 @@
 ;; ---------------------------------------------------------------------------
 
 (def ^:private ref-name-re #"^[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*")
-(def ^:private attr-sel-re #"^:([A-Za-z][A-Za-z0-9*+!?_-]*)")
 (def ^:private trailing-punct #"[.,;:!?)\]}\"']+$")
 
 (defn- name->kw
@@ -258,9 +257,6 @@
       (let [w  (second (re-find #"^\|([^\s\]}{\[(\"]+)" after))
             w' (some-> w (str/replace trailing-punct ""))]
         (if (seq w') [(keyword w') (+ i 1 (count w'))] [nil i]))
-
-      (re-find attr-sel-re after)
-      (let [[m a] (re-find attr-sel-re after)] [(keyword a) (+ i (count m))])
 
       :else [nil i])))
 
