@@ -1,8 +1,8 @@
 # medl — render
 
-Rendering turns a @tree/tree into an output document, HTML today and others later.
-It is a consumer of the tree, like the evaluation host (@eval/host): parsing and analysis never depend on a renderer.
-This document specifies what every backend shares: how a backend is chosen, and the passes that run over the tree before it emits output.
+Rendering turns a @tree/tree into an output document.
+It is a consumer of the tree, like the evaluation host (@eval/host): parsing and analysis never depend on a @backend.
+This document specifies what every @backend shares: the passes that run over the tree before a @backend emits output.
 
 Requirements follow @workflow.
 
@@ -17,7 +17,7 @@ Requirements follow @workflow.
 {#concepts}
 
 [:def {#backend}] Backend
-    A function from a @tree/tree and options to an output string, registered under a format name.
+    A function from a @tree/tree and options to an output string.
 
 [:def {#render-mode}] Render Mode
     How a family of blocks of one @tree/tag is numbered: `:hierarchical`, `:counter` or `:none`.
@@ -28,14 +28,8 @@ Requirements follow @workflow.
 ## Backends
 {#backends}
 
-[:req {#cli-format}]
-    `medl render --to <format>` MUST render with the @backend registered under that format, `html` when none is given; an unknown format MUST be an error that lists the known ones.
-
 [:req {#pass-order}]
-    Before a @backend emits output, the evaluation pass (@eval), the @handler|pl and the @render-mode passes MUST have run over the tree, in that order.
-
-[:req {#render-context}]
-    `medl render` MUST run the evaluation pass with the @eval/default-context.
+    Before a @backend emits output, the evaluation pass (@eval) with the @eval/default-context, the @handler|pl and the @render-mode passes MUST have run over the tree, in that order.
 
 ## Reference display
 {#ref-display}
@@ -83,8 +77,3 @@ No `:id` means the source is a means to its result; an `:id` makes the block a c
 
 Handlers are pure, so they run in every host; a language is added with a `defmethod` on `medl.handlers/handle`.
 A language a @backend can show from the `:code-block` itself, as a diagram language, needs no handler.
-
-## HTML
-{#html}
-
-`medl.render` is the reference @backend: one self-contained HTML file, with numbered sections, tables, figures, tasks and typeset math.
