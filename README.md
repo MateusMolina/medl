@@ -15,16 +15,10 @@ There are two ways in, depending on whether you write Clojure.
 
 ## If you don't write Clojure — install and go
 
-You get a better Markdown: working cross-references, an outline, folding, live diagnostics, and an HTML render — edited in VS Code, never writing a paren.
+You get a better Markdown: working cross-references, an outline, folding, and live diagnostics — edited in VS Code, never writing a paren.
 
 1. Install [babashka](https://babashka.org) (`bb`) — the only prerequisite.
 2. Install the VS Code extension (`editors/vscode`). It starts the language server: goto-definition, find-references, hover, outline, rename, and diagnostics across your documents.
-3. Render to HTML when you want output:
-
-   ```sh
-   bb medl render doc.medl --to html      # writes doc.html
-   ```
-
 Local `!(…)` evaluation in the editor is on the [roadmap](spec/roadmap.medl).
 
 ## If you write Clojure — slurp the EDN
@@ -38,16 +32,16 @@ A compiled medl document is plain EDN, so you can query it, assert on it, diff t
 (a/index "file:///doc.medl" src)      ; => definitions, references, diagnostics, symbols
 ```
 
-`medl.analyze` already does definitions, references, rename, and diagnostics; `medl.render` folds a tree to HTML; `medl.eval` runs `!(…)` cells in a sandboxed SCI context. See [`spec/`](spec/) for the specifications, which are themselves written in medl.
+`medl.analyze` already does definitions, references, rename, and diagnostics; `medl.render` runs the passes a render backend shares (no backend ships yet); `medl.eval` runs `!(…)` cells in a sandboxed SCI context. See [`spec/`](spec/) for the specifications, which are themselves written in medl.
 
 ## Status
 
-See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability list. In short: the parser, analyzer, language server, `@…` references, tree-sitter grammar, and the `medl` CLI are shipped; the HTML render backend and the SCI eval pass are experimental; additional render backends and an LSP-integrated eval provider are planned.
+See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability list. In short: the parser, analyzer, language server, `@…` references, tree-sitter grammar, and the `medl` CLI are shipped; the SCI eval pass is experimental; render backends, a reference renderer among them, and an LSP-integrated eval provider may come later.
 
 ## Repository layout
 
-- `src/medl/` — `parser`, `analyze`, `lsp`, `eval`, `render`, `cli` (core is `parser` + `analyze` + `lsp` + the CLI dispatch; renderers are downstream backends)
-- `spec/` — the specifications (`proposal.medl`, `lsp.medl`, `render.medl`, `roadmap.medl`, `landing.medl`), all written in medl
+- `src/medl/` — `parser`, `analyze`, `lsp`, `eval`, `render`, `cli` (core is `parser` + `analyze` + `lsp` + the CLI; render backends are downstream)
+- `spec/` — the specifications (`parser`, `tree`, `analysis`, `lsp`, `query`, `eval`, `render`, `workflow`), all written in medl
 - `editors/vscode/` — the VS Code extension
 - `tree-sitter-medl/` — grammar and queries for Neovim/Helix/Zed/Emacs
 - `site/` — the landing page
@@ -56,6 +50,5 @@ See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability li
 
 ```sh
 bb test                                 # run the test suite
-bb medl parse spec/proposal.medl        # print the compiled EDN tree
-bb medl render spec/proposal.medl       # render to spec/proposal.html
+bb medl parse spec/parser.medl          # print the compiled EDN tree
 ```

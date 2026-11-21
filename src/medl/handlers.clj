@@ -5,7 +5,7 @@
   "Pluggable, render-time content handlers.
 
   A handler turns a fenced code block written in a *handled language* — e.g.
-  ```mermaid — into rendered output, reusing the same source-and-`:result` cell
+  ```plantuml — into rendered output, reusing the same source-and-`:result` cell
   pattern medl.eval uses for `:eval`:
 
     replace  a handled block with **no** `:id`  → the block becomes its result
@@ -13,16 +13,14 @@
              refreshed `[:result {:for id} …]` sibling is spliced after it
 
   Unlike medl.eval this is a pure tree→tree transform (no sandbox, no host
-  context), so it runs everywhere — including `bb medl render`.
+  context), so it runs everywhere.
 
   It is open for extension: register a language with a `defmethod`, e.g.
 
       (defmethod medl.handlers/handle :plantuml [block] …)
 
-  A few defaults ship; **mermaid** is one. A handler returns a neutral
-  `[:diagram {:kind …} source]` block that each render backend knows how to emit
-  (the HTML backend renders mermaid client-side, the same CDN approach it already
-  uses for MathJax)."
+  No language ships: a language a backend can show from the code block itself,
+  as a diagram language, needs no handler (@render/splicing)."
   (:require [medl.query :as q]))
 
 (defmulti handle
@@ -32,13 +30,6 @@
   (fn [block] (when (= :code-block (q/tag block)) (:lang (q/attr block)))))
 
 (defmethod handle :default [_] nil)
-
-(defn- source [block] (apply str (q/children block)))
-
-;; ── shipped defaults ───────────────────────────────────────────────────────
-
-(defmethod handle :mermaid [block]
-  [:diagram {:kind :mermaid} (source block)])
 
 ;; ── the pass ───────────────────────────────────────────────────────────────
 

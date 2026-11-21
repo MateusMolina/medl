@@ -1,5 +1,5 @@
 ;; @eval — the evaluation pass, as the tree a backend emits (@render/pass-order)
-;; with the default context (@render/render-context). Inputs are trees, so the
+;; with the default context. Inputs are trees, so the
 ;; cases do not depend on how medl text reads; an :error's message is the
 ;; implementation's own (`_`).
 [{:name "nested" :satisfy [:eval/eval-every]

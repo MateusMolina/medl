@@ -4,29 +4,15 @@
 (ns medl.cli
   "The `medl` command-line front door.
 
-  Subcommands dispatch to *downstream consumers* of the compiled tree. `render`
-  selects a renderer **backend** by output format (`--to`); the core knows
-  nothing about any specific backend beyond the `renderers` registry, so new
-  formats (pdf, …) register here without the parser/analyzer ever depending on
-  them — the pluggable-renderer split from the disc003 discussion (issue 1).
-
   Usage:
-    medl render <in.medl…> [--to html] [-o out] [--show-comments]
-                                                   compile + render each input
-    medl parse  <in.medl>                          print the EDN tree
+    medl parse <in.medl>                           print the EDN tree
 
   The specification workflow's tools (@workflow) are not part of it: they are
   bb tasks (`bb check-commit`, `bb open`, `bb trace`, `bb index`,
   `bb impl-test`) over medl.workflow.
 
   Under babashka this is `bb medl <subcommand> …`."
-  (:require [clojure.string :as str]
-            [clojure.edn :as edn]))
-
-;; output format -> a (fn [tree opts] -> string) renderer backend. A backend is
-;; resolved lazily so `medl parse` needs neither the renderer nor its deps.
-(def ^:private renderers
-  {"html" (fn [tree opts] ((requiring-resolve 'medl.render/render) tree opts))})
+  (:require [clojure.edn :as edn]))
 
 (defn- compile-input
   "Read an input path into a compiled medl tree: a `.medl`/`.md` source is
@@ -37,51 +23,6 @@
       ((requiring-resolve 'medl.parser/parse) src)
       (edn/read-string src))))
 
-(defn- default-out [in fmt]
-  (str/replace in #"\.[^.]+$" (str "." fmt)))
-
-(defn- parse-render-args
-  "Split `render` args into {:inputs [..] :to fmt :out o :show-comments b}.
-  Flags: --to/-t <format> (default html), -o/--out <file> (only with a single
-  input), --show-comments (render `;;` notes, which are dropped by default)."
-  [args]
-  (loop [args args, acc {:inputs [] :to "html" :out nil}]
-    (if (empty? args)
-      acc
-      (let [[a & more] args]
-        (case a
-          ("--to" "-t")  (recur (rest more) (assoc acc :to (first more)))
-          ("-o" "--out") (recur (rest more) (assoc acc :out (first more)))
-          "--show-comments" (recur more (assoc acc :show-comments true))
-          (recur more (update acc :inputs conj a)))))))
-
-(defn render-cmd [& args]
-  (let [{:keys [inputs to out show-comments]} (parse-render-args args)
-        backend (get renderers to)]
-    (cond
-      (empty? inputs)
-      (do (binding [*out* *err*]
-            (println "usage: medl render <in.medl…> [--to html] [-o out] [--show-comments]"))
-          2)
-
-      (nil? backend)
-      (do (binding [*out* *err*]
-            (println (str "unknown output format: " to
-                          " (known: " (str/join ", " (sort (keys renderers))) ")")))
-          2)
-
-      (and out (> (count inputs) 1))
-      (do (binding [*out* *err*]
-            (println "-o/--out takes a single input; drop it to render many"))
-          2)
-
-      :else
-      (do (doseq [in inputs]
-            (let [dest (or out (default-out in to))]
-              (spit dest (backend (compile-input in) (cond-> {} show-comments (assoc :show-comments true))))
-              (println "wrote" dest)))
-          0))))
-
 (defn parse-cmd [& args]
   (if-let [in (first args)]
     (do (prn (compile-input in)) 0)
@@ -91,10 +32,9 @@
   "Run one `medl` command line; returns its exit code."
   [& [sub & args]]
   (case sub
-    "render" (apply render-cmd args)
     "parse"  (apply parse-cmd args)
     (do (binding [*out* *err*]
-          (println "usage: medl <render|parse> …"))
+          (println "usage: medl parse <in.medl>"))
         2)))
 
 (defn -main [& args]

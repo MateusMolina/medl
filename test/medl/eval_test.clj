@@ -44,15 +44,3 @@
       (is (= :error tag))
       (is (string? (:message attrs)))
       (is (= "(nope)" src)))))
-
-(deftest renders-through-the-cli-task
-  (testing "bb medl render evaluates with doc bound, inside a bb task as at a REPL"
-    (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-eval" (make-array java.nio.file.attribute.FileAttribute 0)))
-          in  (java.io.File. dir "d.medl")
-          out (java.io.File. dir "d.html")]
-      (spit in "x !(str \"first-\" (name (first doc)))\n\n!(do (def y 1) 1) and !(identity y)\n")
-      (let [{:keys [exit]} (clojure.java.shell/sh "bb" "medl" "render" (.getPath in) "-o" (.getPath out))
-            html (slurp out)]
-        (is (zero? exit))
-        (is (clojure.string/includes? html "first-doc"))
-        (is (clojure.string/includes? html "Unable to resolve symbol: y") "forms are isolated")))))

@@ -7,4 +7,13 @@
   :expect {:handled [{:num [1] :label "H"}] :eval [] :code-block []}}
  {:name "a-cell-eval-result-is-handled-and-numbered" :satisfy [:render/pass-order]
   :input "[:render-modes [:handled {:mode :counter}]]\n\n[:eval {#e} (vector :code-block {:lang :medl-test} \"x\")]"
-  :expect {:handled [{:num [1]}] :code-block []}}]
+  :expect {:handled [{:num [1]}] :code-block []}}
+
+ ;; the evaluation pass runs with the default context: `doc` is the tree, and
+ ;; the sandbox refuses a call outside it
+ {:name "evaluates-with-doc-bound" :satisfy [:render/pass-order]
+  :input "x !(str \"first-\" (name (first doc)))"
+  :expect-kids [[:p "x " "first-doc"]]}
+ {:name "evaluates-in-the-sandbox" :satisfy [:render/pass-order]
+  :input "x !(slurp \"doc.medl\")"
+  :expect-kids [[:p "x " [:error {:message _} "(slurp \"doc.medl\")"]]]}]

@@ -7,9 +7,9 @@
 
   The parser never evaluates; this is a separate pass, and its host supplies
   the context, so which functions a document may call is the host's decision.
-  `default-context` is the sandbox `medl render` uses (@render/render-context):
+  `default-context` is the sandbox the passes before a backend use (@render/pass-order):
   functions that compute a value from their arguments, `doc` bound to the tree,
-  and the medl.query / medl.view libraries as `q` and `view`.
+  and the medl.query library as `q`.
 
   SCI is a built-in in babashka and an ordinary dependency (org.babashka/sci)
   on the JVM, so this namespace loads unchanged in both a `bb` and a `clojure`
@@ -51,15 +51,12 @@
 (defn default-context
   "The context the pass uses unless its host supplies another (@eval/default-context):
   the sandbox, with `doc` bound to `tree` as given, before any `:eval` in it
-  runs (@eval/eval-doc), and the pure libraries medl.query and medl.view as `q`
-  and `view`."
+  runs (@eval/eval-doc), and the pure library medl.query as `q`."
   ([tree] (default-context tree {}))
   ([tree opts]
-   (require 'medl.view)
    (context
     (merge-with merge
-                {:namespaces {'q    (update-vals (ns-publics 'medl.query) deref)
-                              'view (update-vals (ns-publics (find-ns 'medl.view)) deref)}
+                {:namespaces {'q (update-vals (ns-publics 'medl.query) deref)}
                  :bindings   {'doc tree}}
                 opts))))
 

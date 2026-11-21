@@ -23,9 +23,6 @@
                                 :expect is {tag [attrs …]} — the listed attribute
                                 keys of every block of that tag, in order — or
                                 :expect-kids, patterns for the tree's children
-    cli.edn                     a *cli* vector: per case, run `medl` on :args
-                                with :files in a fresh directory; compare :exit,
-                                what :err includes, and a file :written-any holds
     *.medl + expected.edn       a *workspace* case: build the index over every
                                 doc, assert each \"doc/ref\" resolution (subset):
                                 {:status :ok|:ambiguous|:unresolved :target
@@ -60,7 +57,6 @@
             [medl.analyze :as a]
             [medl.render :as r]
             [medl.handlers :as h]
-            [medl.cli :as cli]
             [medl.lsp :as lsp]
             [medl.workflow :as wf]))
 
@@ -124,8 +120,7 @@
                                       (all-blocks t)))
    :tree/tree-plain   (fn [t] (let [t' (read-back t)]
                                 (and (= t t')
-                                     (= (r/prepare t {:eval? false}) (r/prepare t' {:eval? false}))
-                                     (= (r/render t {:eval? false}) (r/render t' {:eval? false})))))})
+                                     (= (r/prepare t {:eval? false}) (r/prepare t' {:eval? false})))))})
 
 ;; --- parse case ----------------------------------------------------------------
 
@@ -174,29 +169,6 @@
         (when expect-kids
           (is (matches? (vec expect-kids) (vec (kids tree)) true)
               (str "children, got " (pr-str (vec (kids tree))))))))))
-
-;; --- cli case --------------------------------------------------------------
-
-(defn- run-cli [file]
-  (doseq [{:keys [name args files expect]} (read-edn file)]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-cli" (make-array java.nio.file.attribute.FileAttribute 0)))
-            in  (fn [f] (.getPath (io/file dir f)))]
-        (doseq [[f s] files] (spit (in f) s))
-        (let [err  (java.io.StringWriter.)
-              out  (java.io.StringWriter.)
-              code (binding [*err* err *out* out]
-                     (apply cli/run (map #(if (contains? files %) (in %) %) args)))]
-          (when (contains? expect :exit)
-            (is (= (:exit expect) code) (str "exit code; stderr " err)))
-          (when-let [nz (:exit-not expect)]
-            (is (not= nz code) (str "exit code; stderr " err)))
-          (doseq [s (:err expect)]
-            (is (str/includes? (str err) s) (str "stderr includes " s ", got " err)))
-          (doseq [needles (:written-any expect)]
-            (let [written (for [f (.listFiles dir) :when (not (contains? files (.getName f)))] (slurp f))]
-              (is (some (fn [s] (every? #(str/includes? s %) needles)) written)
-                  (str "a written file includes " needles)))))))))
 
 ;; --- workspace case --------------------------------------------------------
 
@@ -494,7 +466,6 @@
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
           (contains? files "render.edn")    (run-render (io/file dir "render.edn"))
-          (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
           (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))

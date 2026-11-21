@@ -21,7 +21,7 @@
 ;; ---------------------------------------------------------------------------
 
 (def default-modes
-  "tag → configuration, the HTML backend's defaults. `:*` configures a custom
+  "tag → configuration, the defaults a backend starts from. `:*` configures a custom
   tag with no entry of its own; `:eq` selects display equations with an `:id`.
   Keys: `:mode`, `:label`, `:counter` (whose counter to share) and `:prefixed`."
   {:sec      {:mode :hierarchical}
@@ -140,11 +140,3 @@
          (if (map? (second tree))
            (into [(first tree) (second tree)] kids)
            (into [(first tree)] kids)))))))
-
-(defn env-labels
-  "tag → label from a tag → config map, for a backend that names a block the
-  pass did not number."
-  [modes]
-  (into {} (for [[tag cfg] modes
-                 :when (and (not (#{:* :eq} tag)) (:label cfg))]
-             [tag (:label cfg)])))

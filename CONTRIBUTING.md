@@ -21,8 +21,7 @@ The only prerequisite is [babashka](https://babashka.org) (`bb`) on your PATH.
 
 ```sh
 bb test                                 # run the full test suite
-bb medl parse spec/proposal.medl        # print the compiled EDN tree
-bb medl render spec/proposal.medl       # render to spec/proposal.html
+bb medl parse spec/parser.medl          # print the compiled EDN tree
 ```
 
 The specs are themselves medl documents and are **dogfooded**: the conformance
