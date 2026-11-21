@@ -1,6 +1,9 @@
-{:title "medl — relations, queries, and views"}
+# medl — relations and queries
 
-A medl document is plain EDN, so the traceability you *author* is also data you can *query*. This document specifies **relations** (typed edges between blocks), the **query** helpers that read them, and the **views** that render them back into the document. It builds on the reference model of @tree/reference and @analysis: every endpoint is an ordinary `@`-reference, so relations are navigable, renamable, and lint-checked like any other link.
+A @tree/tree is plain EDN, so what a document states about its blocks is data that a form can read.
+This document specifies the relations a tree states (@relations) and the helpers an `:eval` reads a tree with (@queries).
+
+Requirements follow @workflow.
 
 ## Relations
 {#relations}
@@ -38,47 +41,23 @@ Which @tree/block|pl they name is resolution's (@analysis/resolution), so a @tre
 ## Queries
 {#queries}
 
-The `q/` helpers read the edge graph. They are pure functions of the compiled tree, available in the evaluation context (@eval/default-context):
-
-- `(q/edges doc)` → `{:from kw :to kw :type kw :attrs {…}}` for every edge in the document
-- `(q/from doc :id)` → the ids reachable *from* `:id`
-- `(q/to doc :id)` → the ids that reach `:id`
-- `(q/edge? doc {:from a :to b})` → whether such an edge exists
-- `(q/id block)` → a block's `:id`
-- `(q/classes block)` → a block's @classes
-- `(q/blocks doc (q/has-class :k))` → every block of class `:k`: tag `:k`, or the attribute `:k true`. `[:ref …]` and `[:sec {.ref}]` both match `(q/has-class :ref)`
+The @eval/default-context gives a form two helpers over a tree: one selects its blocks, the other gives its relation graph.
+Everything else a query needs is a function of `clojure.core` (@eval/eval-core) over plain EDN: `(:id (second b))` is a block's `:id`, and `(filter #(= :a (:from %)) (q/edges doc))` the @edge|pl from `:a`.
 
 [:def {#classes}] Classes
-    A block's @tree/tag followed by the keys of its attributes whose value is `true`.
+    A @tree/block's @tree/tag followed by the keys in its @tree/attribute-map whose value is `true`: `[:ref …]` and `[:sec {.ref}]` both have the class `:ref`.
+
+[:req {#query-blocks}]
+    In the @eval/default-context, `(q/blocks t)`, `t` a @tree/block, MUST give `t` and every @tree/block in its @tree/content at any depth, each before the blocks in its own @tree/content, siblings in order.
+
+[:req {#query-blocks-class}]
+    In the @eval/default-context, `(q/blocks t k)`, `k` a keyword, MUST give the blocks of `(q/blocks t)` whose @classes hold `k`, in the same order.
+
+[:req {#query-edges}]
+    In the @eval/default-context, `(q/edges t)`, `t` a @tree/tree, MUST give the set of maps with exactly the keys `:from`, `:to` and `:type`, holding the endpoints (@endpoints) and the type of each @edge of `t`, one for each @edge.
 
 ```clojure
-;; requirements verified by no test — the traceability gap, as data
-(remove #(seq (q/from doc (q/id %))) (reqs doc))
-```
-
-## Views
-{#views}
-
-A **view** is a function `data → block`: it queries the tree and emits a plain `:table` / `:ul` block, spliced into the document by an `:eval` cell (@render/splice). The library is unprivileged and structure-only (no styling); it ships three, and a user `defn` is a fourth — no renderer change, since every view emits the one block shape:
-
-- `view/table` — rows of block attributes
-- `view/matrix` — a traceability grid (rows × cols + a cell fn)
-- `view/list` — a filtered list of blocks
-
-```clojure
-;; a traceability matrix: requirements down the side, tests across,
-;; × in a cell where a relation links them
-[:eval {:id :trace}
- (view/matrix doc (reqs doc) (tests doc)
-   (fn [r t] (when (q/edge? doc {:from (q/id t) :to (q/id r)}) "×")))]
-```
-
-## Enforcement
-{#enforcement}
-
-Because a relation is data and `q/` is pure, a traceability rule can be enforced *inside* the document as an **assertion eval** — an `:eval` whose result is a diagnostic rather than a splice. The check then fails at edit-time in the LSP and in CI alike, so a mandatory requirement verified by no test breaks the build:
-
-```clojure
-[:eval (assert-empty (unverified doc)
-                     "every :req must be verified by a :test")]
+;; the requirements no :satisfy relation reaches
+(let [sat (set (map :to (filter #(= :satisfy (:type %)) (q/edges doc))))]
+  (remove #(sat (:id (second %))) (q/blocks doc :req)))
 ```

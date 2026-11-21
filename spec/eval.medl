@@ -48,6 +48,9 @@ An `:eval` in an attribute value is data, and the form of an `:eval` is the form
 [:req {#eval-isolated}]
     Each form MUST run against the @context as its @host supplied it, unchanged by any other form.
 
+[:req {#eval-core}]
+    The @default-context MUST provide every function that computes a value from its arguments of the `clojure.core` its @host runs, which MUST be that of Clojure 1.12 or later.
+
 [:req {#eval-sandbox}]
     The @default-context MUST provide only functions that compute a value from their arguments, and its bindings; a form that calls anything else MUST fail.
 
