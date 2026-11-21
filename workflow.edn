@@ -4,12 +4,14 @@
 ;; test/golden holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
-;; .claude/skills holds the agent skills: they implement the requirements that
-;; constrain agents rather than an interface, so they are implementation too.
+;; .claude/skills holds the agent skills. Those that carry out the requirements
+;; constraining agents (/deflate, /fix, /spec) are implementation too; the
+;; helpers no requirement asks for (/triage, /audit) are tooling, in no area,
+;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/golden/**"]
          :inspection ["test/inspections.medl"]
-         :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**" ".claude/skills/**"]}
+         :impl ["src/**" "test/medl/**" "bin/**" "editors/**" "tree-sitter-medl/**" ".claude/skills/deflate/**" ".claude/skills/fix/**" ".claude/skills/spec/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs
  ;; its own tests, in its own language and framework (nil: none yet). A change
  ;; runs the command of every part it touches; code no conformance case reaches
@@ -19,6 +21,8 @@
               "bin/**"              "bb test"
               "tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test" ; passes with no corpus yet
               "editors/**"          nil
-              ".claude/skills/**"   nil}
+              ".claude/skills/deflate/**" nil
+              ".claude/skills/fix/**"     nil
+              ".claude/skills/spec/**"    nil}
  ;; how history marks a change made by an agent (@workflow/spec-human)
  :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com)"}
