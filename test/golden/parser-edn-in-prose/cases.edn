@@ -45,6 +45,8 @@
   :input "a \\[:b\\] c" :expect [:p "a [:b] c"]}
  {:name "braces" :satisfy [:parser/edn-escape]
   :input "set \\{#x\\} here" :expect [:p "set {#x} here"] :no-diagnostics true}
+ {:name "in-link-text" :satisfy [:parser/edn-escape]
+  :input "[x\\]y](u)" :expect [:link {:href "u"} "x]y"]}
  {:name "no-attribute-map" :satisfy [:parser/edn-escape]
   :input "x \\{:k 1\\}" :doc [:doc {} [:p "x {:k 1}"]]}
  {:name "any-punctuation" :satisfy [:parser/edn-escape]

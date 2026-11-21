@@ -50,6 +50,8 @@
   :input "[:x {:a {:b 1}}]" :expect [:x {:a {:b 1}}]}
  {:name "maps-in-a-vector-value" :satisfy [:parser/medn-edn]
   :input "[:x {:pts [{:x 1} {:x 2}]}]" :expect [:x {:pts [{:x 1} {:x 2}]}]}
+ {:name "edn-comment" :satisfy [:parser/medn-edn]
+  :input "[:x ;one\n  y]" :expect [:x y]}
  {:name "map-as-a-key" :satisfy [:parser/medn-edn]
   :input "[:x {{:a 1} 2}]" :expect [:x {{:a 1} 2}]}
  {:name "plain-edn-values" :satisfy [:parser/medn-edn]

@@ -36,6 +36,12 @@
  {:name "namespaced-id-in-the-value" :satisfy [:eval/eval-valid]
   :input [:doc {} [:eval [:x {:id :a/b}]]]
   :expect-kids [[:error {:message _} "[:x {:id :a/b}]"]]}
+ {:name "map-after-the-second-item" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:x "a" {:k 1}]]]
+  :expect-kids [[:error {:message _} "[:x \"a\" {:k 1}]"]]}
+ {:name "two-heads" :satisfy [:eval/eval-valid]
+  :input [:doc {} [:eval [:x [:h "a"] [:h "b"]]]]
+  :expect-kids [[:error {:message _} "[:x [:h \"a\"] [:h \"b\"]]"]]}
  {:name "id-taken-in-the-tree" :satisfy [:eval/eval-valid]
   :input [:doc {} [:y {:id :a}] [:eval [:x {:id :a}]]]
   :expect-kids [[:y {:id :a}] [:error {:message _} "[:x {:id :a}]"]]}
