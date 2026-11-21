@@ -20,13 +20,14 @@ Requirements follow @workflow.
 
 [:def {#source-range}] Source Range
     The range of a document's text that a @tree/block, an `:id` or a @tree/reference-target was read from.
-    An `:id`'s is the token that names it, `#x` or the keyword after `:id`; a `:sec`'s runs from its heading's line to the line before the next heading at its level or above, or to the end of the document.
+    An `:id`'s is the token that names it, `#x` or the keyword after `:id`; a @tree/reference-target's is the characters that write it, the `@` and the name or the keyword in @parser/medn, without a display (@parser/ref-display); a `:sec`'s runs from its heading's line to the line before the next heading at its level or above, or to the end of the document.
+    A @position lies in a source range from its first character up to the @position right after its last, both included.
 
 [:def {#open-document}] Open Document
     A document the editor has opened and not closed; its text is the editor's, which may differ from its file's.
 
 [:def {#symbol}] Symbol
-    An `:id` whose @source-range holds a @position, or the @tree/reference-target whose @source-range holds it: the block it resolves to (@analysis/resolution).
+    An `:id` whose @source-range a @position lies in, or the @tree/reference-target whose @source-range it lies in: the block it resolves to (@analysis/resolution).
 
 ## The model
 {#model}
@@ -71,11 +72,12 @@ A change in one document can resolve or break a reference in another, so every @
 {#rename}
 
 [:req {#lsp-rename}]
-    Renaming a @symbol MUST rewrite its `:id` to the new name and the @tree/reference-target|pl of the @analysis/workspace so that every target that resolved to its block resolves to it under the new name and no other target resolves differently: a target keeps its spelling where that holds, and takes the block's @analysis/shortest-spelling where it does not.
+    Renaming a @symbol MUST rewrite its `:id` to the new name and the @tree/reference-target|pl of the @analysis/workspace so that every target that resolved to its block resolves to it under the new name and no other target resolves differently: a target keeps its spelling, the new name in place of the old, where that holds, and takes the @analysis/shortest-spelling, from its document under the new name, of the block it is to resolve to where it does not.
 
 [:req {#lsp-rename-refuse}]
-    Renaming MUST give no edit when the @position is on no block with an `:id`, a document included, or when the new name is already an `:id` of the block's document.
+    Renaming MUST give no edit when the @position is on no block with an `:id`, a document included, or when no rewrite that keeps every `:id` unique in its document (@tree/id-unique) meets @lsp-rename.
 
+A new name that is already an `:id` of the block's document is such a case, as the document cannot hold two blocks with one `:id` (@tree/id-unique); so is a target that names a document and would resolve to the block under the new name, as a document has no @analysis/shortest-spelling.
 A @tree/reference's display (@parser/ref-display) is not part of its target, so it survives a rename.
 
 ## Navigation
