@@ -411,13 +411,15 @@
   `:test` area, as [{:id kw :satisfy [doc/id …]} …]. A case file
   (cases.edn, commits.edn, …) holds one test per case, each with its own
   `:satisfy`; any other case directory is one test, its `:satisfy` read from an
-  optional `satisfy.edn`."
+  optional `satisfy.edn`; its subdirectories are part of it."
   [root areas]
   (let [rootp (.toPath (io/file root))
         rel   #(str/replace (str (.relativize rootp (.toPath %))) "\\" "/")
         dirs  (->> (file-seq (io/file root))
                    (filter #(and (.isFile %) (= :test (area-of areas (rel %)))))
-                   (group-by #(.getParentFile %)))]
+                   (group-by #(.getParentFile %)))
+        ;; a directory inside a case directory is part of that case, not a test
+        dirs  (into {} (remove (fn [[d _]] (some dirs (take-while some? (iterate #(.getParentFile %) (.getParentFile d)))))) dirs)]
     (vec
      (for [[dir files] (sort-by (comp str key) dirs)
            :let [names (set (map #(.getName %) files))
