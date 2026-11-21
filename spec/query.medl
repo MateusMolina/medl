@@ -42,7 +42,7 @@ Which @tree/block|pl they name is resolution's (@analysis/resolution), so a @tre
 {#queries}
 
 The @eval/default-context gives a form two helpers over a tree: one selects its blocks, the other gives its relation graph.
-Everything else a query needs is a function of `clojure.core` (@eval/eval-core) over plain EDN: `(:id (second b))` is a block's `:id`, and `(filter #(= :a (:from %)) (q/edges doc))` the @edge|pl from `:a`.
+Everything else a query needs is what the @eval/default-context provides (@eval/eval-sandbox), over plain EDN: `(:id (second b))` is a block's `:id`, and `(filter #(= :a (:from %)) (q/edges doc))` the @edge|pl from `:a`.
 
 [:def {#classes}] Classes
     A @tree/block's @tree/tag followed by the keys in its @tree/attribute-map whose value is `true`: `[:ref …]` and `[:sec {.ref}]` both have the class `:ref`.
