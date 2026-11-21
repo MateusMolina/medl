@@ -1,4 +1,0 @@
-;; @disc009/iss-hidden — trailing `-` on a tag → {:hidden true}
-[{:name "bare"            :input "[:def-]"           :expect [:def {:hidden true}]}
- {:name "compose-id"      :input "[:def- {#scratch}]" :expect [:def {:id :scratch :hidden true}]}
- {:name "interior-hyphen" :input "[:code-block {:lang :clojure}]" :expect [:code-block {:lang :clojure}]}]

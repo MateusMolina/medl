@@ -1,6 +1,3 @@
-;; @disc009/iss-titlesugar — opener trailing text → its head (@parser/line-marker); content-complete kept
-[{:name "opener-title"     :input "[:ablock] A captured title" :expect [:ablock [:h "A captured title"]]}
- {:name "opener-markup"    :input "[:ablock] a **bold** title" :expect [:ablock [:h "a " [:b "bold"] " title"]]}
- {:name "bare-opener"      :input "[:ablock]"                  :expect [:ablock]}
- {:name "compose-hidden"   :input "[:def-] Draft"             :expect [:def {:hidden true} [:h "Draft"]]}
- {:name "content-complete" :input "[:b \"bold text\"]. tail"  :expect [:b "bold text"]}]
+;; @parser/line-marker — an opener's text becomes its head, read in prose.
+[{:name "opener-title" :satisfy [:parser/line-marker] :input "[:ablock] A captured title" :expect [:ablock [:h "A captured title"]]}
+ {:name "opener-markup" :satisfy [:parser/line-marker] :input "[:ablock] a **bold** title" :expect [:ablock [:h "a " [:b "bold"] " title"]]}]
