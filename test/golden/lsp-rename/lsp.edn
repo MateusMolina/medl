@@ -35,9 +35,9 @@
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
            :expect #{["x.medl" "[:def {#z}] A\n"] ["y.medl" "See @q/z.\n"]}}]}
- ;; escalated reading: a document-name target that the new name would capture
- ;; has no spelling to keep it, so the rename gives no edit
- {:name "rename-would-capture-a-document" :satisfy [:lsp/lsp-rename]
+ ;; a target naming a document that would resolve to the block under the new
+ ;; name has no spelling to keep it, so no rewrite meets @lsp/lsp-rename
+ {:name "refuse-would-capture-a-document" :satisfy [:lsp/lsp-rename-refuse]
   :files {"x.medl" "[:def {#a}] A\n" "z.medl" "zed\n" "w.medl" "See @z.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}
@@ -64,4 +64,23 @@
  {:name "refuse-unresolved" :satisfy [:lsp/lsp-rename-refuse]
   :files {"x.medl" "See @nope.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "@nope" :params {:newName "z"} :expect none}]}]
+          {:request "textDocument/rename" :doc "x.medl" :at "@nope" :params {:newName "z"} :expect none}]}
+
+ {:name "rename-at-the-end-of-the-id" :satisfy [:lsp/lsp-rename :lsp/lsp-reading]
+  :files {"x.medl" "[:def {#a}] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at ["#a" 2] :params {:newName "z"}
+           :expect #{["x.medl" "[:def {#z}] A\n\nSee @z.\n"]}}]}
+ {:name "rename-medn-targets" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[:def {#a}] A\n\n[:ref :a]\n" "y.medl" "[:rel {:to [:ref :x/a]}]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def {#z}] A\n\n[:ref :z]\n"] ["y.medl" "[:rel {:to [:ref :x/z]}]\n"]}}]}
+ {:name "refuse-name-taken-no-reference" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def {#a}] A\n[:def {#z}] Z\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}
+ {:name "refuse-an-ambiguous-target-would-resolve" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def {#a}] X\n" "w.medl" "[:def {#a}] W\n" "y.medl" "See @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}]

@@ -382,6 +382,16 @@
 
 ;; --- diagnostics and fixes (@lsp/diagnostics, @lsp/code-actions) ---------------
 
+(defn- text-at [idx {:keys [start end]}]
+  (let [line (nth (:lines idx) (:line start) "")]
+    (subs line (min (count line) (:character start)) (min (count line) (:character end)))))
+
+(defn- write-target
+  "The text that writes a target spelled `s` where the target at `r` of `idx`
+  is written: `@s`, or the keyword `:s` in medn (@lsp/source-range)."
+  [idx r s]
+  (str (if (str/starts-with? (text-at idx r) ":") ":" "@") s))
+
 (defn- target-problems
   "Every target of `idx` that does not resolve: [target range resolution]."
   [idx workspace]
@@ -448,17 +458,13 @@
                          blk (:blocks res)
                          :let [s (shortest-spelling idx workspace blk)]
                          :when s]
-                     (fix d (str "Write @" s) tr (str "@" s)))
+                     (fix d (str "Write @" s) tr (write-target idx tr s)))
                    (for [{:keys [target range]} (glued-reports idx workspace)
                          :when (same-range? range (:range d))]
                      (fix d (str "Write [@" (spelling target) "]") range (str "[@" (spelling target) "]"))))]
        action))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------
-
-(defn- text-at [idx {:keys [start end]}]
-  (let [line (nth (:lines idx) (:line start) "")]
-    (subs line (min (count line) (:character start)) (min (count line) (:character end)))))
 
 (defn- renamed-workspace
   "`workspace` with the `:id` `id` of the document `uri` renamed to `new-id`."
@@ -498,14 +504,14 @@
                                after  (resolve-target (idx' index) ws' keep)]]
                      (cond
                        (and want (= :ok (:status after)) (same-block? want (:block after)))
-                       (when mine? [(:uri index) {:range tr :newText (str "@" (spelling keep))}])
+                       (when mine? [(:uri index) {:range tr :newText (write-target index tr (spelling keep))}])
                        (and (not want) (= (:status before) (:status after))
                             (= (set (map (juxt :uri :id) (:blocks before)))
                                (set (map (juxt :uri :id) (:blocks after)))))
                        nil
                        :else
                        (if-let [s (and want (shortest-spelling (idx' index) ws' want))]
-                         [(:uri index) {:range tr :newText (str "@" s)}]
+                         [(:uri index) {:range tr :newText (write-target index tr s)}]
                          ::refuse)))
             decl   (for [r (get (:def-ranges home) (:id blk))]
                      [(:uri blk) {:range r :newText (str (first (text-at home r)) new-name)}])]

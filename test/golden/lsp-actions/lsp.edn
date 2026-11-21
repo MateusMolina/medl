@@ -47,4 +47,10 @@
   :files {"x.medl" "[:def {#a}] A\n" "y.medl" "see-@x/a\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/codeAction" :doc "y.medl" :at "@x"
-           :expect #{{:edit #{["y.medl" "see-[@x/a]\n"]}}}}]}]
+           :expect #{{:edit #{["y.medl" "see-[@x/a]\n"]}}}}]}
+
+ {:name "ambiguous-in-medn" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n" "y.medl" "See [:ref :block].\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at ":block"
+           :expect #{{:edit #{["y.medl" "See [:ref :a/block].\n"]}} {:edit #{["y.medl" "See [:ref :b/block].\n"]}}}}]}]

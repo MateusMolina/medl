@@ -51,4 +51,13 @@
  {:name "all-together" :satisfy [:lsp/lsp-diagnostics]
   :files {"x.medl" "[:def {#a}] A\n\nper-@a, @nope and `@nope`.\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4} {:range [2 8 2 13] :severity 1}}}]}]
+          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4} {:range [2 8 2 13] :severity 1}}}]}
+
+ {:name "unresolved-in-medn" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:ref :nope]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 6 0 11] :severity 1}}}]}
+ {:name "unresolved-in-a-medn-group" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def {#a}] A\n\nSee [:ref :a :nope].\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 13 2 18] :severity 1}}}]}]

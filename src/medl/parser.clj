@@ -470,7 +470,15 @@
       (let [[items e] (read-items s (inc i) \] pos)
             [head & more] items]
         (if (and head (= :data (:role head)) (keyword? (:v head)))
-          [{:role :content :v (vary-meta (block-from-items (:v head) more pos) assoc ::range [(pos i) (pos e)])} e]
+          [{:role :content
+            :v (vary-meta (block-from-items (:v head) more pos) assoc
+                          ::range [(pos i) (pos e)]
+                          ;; a reference written in medn: each target is its keyword
+                          ::targets (when (= :ref (:v head))
+                                      (vec (for [{:keys [role v at src]} more
+                                                 :when (and (= :data role) (keyword? v))]
+                                             [(pos at) (pos (+ at (count src)))]))))}
+           e]
           [{:role :data :v (data-elements items pos)} e])))))
 
 (defn- read-medn
@@ -1107,7 +1115,7 @@
     :form    (let [form (cond-> (:form nd) (:comment nd) (conj [:comment (:comment nd)]))]
                [(vary-meta (finish (first form) (attrs-of form) (kids-of form)
                                    (build-kids (:kids nd) {:tag (first form) :block-line true}))
-                           assoc ::range (node-range nd))])
+                           #(merge (meta form) % {::range (node-range nd)}))])
     :fence   (let [attrs (cond-> {} (:lang nd) (assoc :lang (:lang nd)))
                    attrs (if-let [info (:info nd)]
                            (try (let [[v role] (read-medn info 0 (fn [i] (at (:line nd) (+ (:info-col nd) i))))]

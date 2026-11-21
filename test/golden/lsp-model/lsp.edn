@@ -112,4 +112,17 @@
   :files {"a.medl" "fine\n"}
   :steps [{:open "a.medl" :text "See @nope.\n"}
           {:close "a.medl"}
-          {:diagnostics "a.medl" :expect []}]}]
+          {:diagnostics "a.medl" :expect []}]}
+
+ ;; @lsp/source-range — a position lies in a range up to the position right after it, both included
+ {:name "reading-end-of-a-name" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def {#a}] A\n\nSee @a and\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["See @a" 6] :expect [{:uri "x.medl" :range [0 7 0 9]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["See @a " 7] :expect none}]}
+ ;; a reference written in medn is a reference too, its targets its keywords
+ {:name "reading-medn-reference" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def {#a}] A\n\n[:ref :a]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ":a]" :expect [{:uri "x.medl" :range [0 7 0 9]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at "[:ref" :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}]

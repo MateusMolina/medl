@@ -108,4 +108,17 @@
   :files {"x.medl" "## A\n### A1\nx\n\n## B\ny\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/foldingRange" :doc "x.medl"
-           :expect-some [{:startLine 0 :endLine 3} {:startLine 1 :endLine 3} {:startLine 4 :endLine 5}]}]}]
+           :expect-some [{:startLine 0 :endLine 3} {:startLine 1 :endLine 3} {:startLine 4 :endLine 5}]}]}
+
+ {:name "references-each-target-alone" :satisfy [:lsp/lsp-references]
+  :files {"x.medl" "[:def {#a}] A\n[:def {#b}] B\n\n[:ref :a] and [@a @b] and [@a]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/references" :doc "x.medl" :at "#a" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "x.medl" :range [3 6 3 8]} {:uri "x.medl" :range [3 15 3 17]} {:uri "x.medl" :range [3 27 3 29]}}}]}
+ {:name "references-at-the-end-of-a-name" :satisfy [:lsp/lsp-references :lsp/lsp-reading]
+  :files {"x.medl" "[:def {#a}] A\n\nSelf @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/references" :doc "x.medl" :at ["#a" 2] :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "x.medl" :range [2 5 2 7]}}}
+          {:request "textDocument/references" :doc "x.medl" :at ["Self @a" 7] :params {:context {:includeDeclaration true}}
+           :expect #{{:uri "x.medl" :range [0 7 0 9]} {:uri "x.medl" :range [2 5 2 7]}}}]}]

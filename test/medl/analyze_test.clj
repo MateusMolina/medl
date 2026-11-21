@@ -17,7 +17,7 @@
   (for [f (.listFiles (io/file "spec")) :when (str/ends-with? (.getName f) ".medl")] f))
 
 (deftest ranges-spell-what-they-name
-  (testing "over every spec: a target's range spells `@target`, an :id's `#id` or `:id`"
+  (testing "over every spec: a target's range spells `@target` or `:target`, an :id's `#id` or `:id`"
     (doseq [f specs
             :let [idx (a/index (str (.toURI f)) (slurp f))]]
       (doseq [{:keys [targets target-ranges]} (:refs idx)
@@ -25,6 +25,7 @@
               :let [s (text-at (:lines idx) r)]
               :when s]                                ; a target split over lines is not checked
         (is (or (= (str "@" (spell t)) s)
+                (= (str t) s)                           ; a target written in medn
                 (str/ends-with? s (str "/" (name t))))  ; @path/to/doc/id keeps doc/id
             (str (.getName f) ": target " t " at " r " spells " (pr-str s))))
       (doseq [{:keys [id range]} (:defs idx)]
