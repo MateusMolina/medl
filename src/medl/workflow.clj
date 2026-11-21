@@ -28,6 +28,7 @@
    "inspect"  #{:inspection}
    "deflate"  #{:test :impl}
    "fix"      #{:test :impl}
+   "test"     #{:test}
    "refactor" #{:impl}
    "tool"     #{}
    "chore"    #{}})

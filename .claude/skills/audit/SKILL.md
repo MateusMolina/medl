@@ -21,7 +21,7 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
 2. **Sort each surviving mutant.** Read the mutated form in the source, and the requirements the report lists for the cases that reach it. For an `:unreached` mutant, find the requirements of the code's callers (`bb index`, grep `[:req` in the `spec` area). Then decide, in this order:
    - **equivalent:** the mutant computes the same result as the original on every input the code can receive, such as `<` against `<=` on a bound no index reaches, or `str/trim` against `str/triml` on text that never has trailing space. Say briefly why it is equivalent, and drop it.
-   - **corpus gap:** a requirement demands a result the mutant changes. Write the smallest input on which the two differ, the requirement, and the output it demands. When the original is right this is a test-only case for a `deflate`; when the original is wrong too, it is a `/fix`.
+   - **corpus gap:** a requirement demands a result the mutant changes. Write the smallest input on which the two differ, the requirement, and the output it demands. When the original is right this is a case for a `test` change (`@workflow/kind-test`); when the original is wrong too, it is a `/fix`.
    - **witness:** the mutant changes a result people would care about, and no requirement decides between the two results. The input is a witness of an underspecified requirement (`@workflow/esc-underspecified`), or of a missing one; it goes to `/spec`.
    - **unrequired code:** the mutant changes a result no requirement and no person cares about, such as diagnostic severity the specification never mentions. Removing the code, or simplifying it, is a `refactor` (Principles: remove before adding). Propose it; do not do it.
 
@@ -40,7 +40,7 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
    For a full audit, offer the report as a page the person can share.
 
-5. **Act only on agreement.** Writing the cases (a test-only `deflate` when nothing fails, `/fix` when one does), starting `/spec` on a witness, or removing code are each separate changes; start them only for the findings the person approves. After writing cases, rerun `bb mutate` on the touched files and confirm the mutants they target are killed and no killed mutant survives.
+5. **Act only on agreement.** Writing the cases (a `test` change when nothing fails, `/fix` when one does), starting `/spec` on a witness, or removing code are each separate changes; start them only for the findings the person approves. After writing cases, rerun `bb mutate` on the touched files and confirm the mutants they target are killed and no killed mutant survives.
 
 ## Do not
 

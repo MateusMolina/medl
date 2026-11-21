@@ -35,6 +35,22 @@
   {:name "deflate-touches-spec" :satisfy [:workflow/kind-deflate]
    :message "deflate: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-deflate}}
 
+  {:name "test-kind-declared" :satisfy [:workflow/kind-declared]
+   :message "test(parser): x" :files [{:status "A" :path "test/golden/c/cases.edn"}] :expect #{}}
+  {:name "test-in-test" :satisfy [:workflow/kind-test]
+   :message "test: x"
+   :files [{:status "A" :path "test/golden/c/cases.edn"} {:status "D" :path "test/golden/d/cases.edn"} {:status "M" :path "README.md"}]
+   :expect #{}}
+  {:name "test-touches-impl" :satisfy [:workflow/kind-test]
+   :message "test: x" :files [{:status "M" :path "test/golden/c/cases.edn"} {:status "M" :path "src/a.clj"}]
+   :expect #{:kind-test}}
+  {:name "test-touches-impl-tests" :satisfy [:workflow/kind-test]
+   :message "test: x" :files [{:status "M" :path "test/medl/a_test.clj"}] :expect #{:kind-test}}
+  {:name "test-touches-spec" :satisfy [:workflow/kind-test]
+   :message "test: x" :files [{:status "M" :path "spec/x.medl"}] :expect #{:kind-test}}
+  {:name "test-touches-inspections" :satisfy [:workflow/kind-test]
+   :message "test: x" :files [{:status "M" :path "test/inspections.medl"}] :expect #{:kind-test}}
+
   {:name "refactor-impl-test" :satisfy [:workflow/kind-refactor]
    :message "refactor: x" :files [{:status "M" :path "src/a.clj"} {:status "M" :path "test/medl/a_test.clj"}]
    :expect #{}}
