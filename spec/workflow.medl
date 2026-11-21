@@ -137,6 +137,9 @@ The project declares the command that runs each part's @impl-test|pl, as it decl
     A `spec` or `inspect` @change MUST be made by a person.
     A project MUST declare how its history identifies @change|pl made by agents.
 
+[:req {#spec-review}]
+    Before an agent hands a drafted `spec` @change to a person, an agent that did not draft it MUST review it against the @principles and the principles of every document it touches, and the drafting agent MUST resolve each finding or bring it to the person.
+
 [:req {#inspection-withdraw}]
     A @change that opens a @requirement (@open) MUST remove or rewrite every @inspection that satisfies it.
 
