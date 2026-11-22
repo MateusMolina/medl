@@ -72,9 +72,9 @@
 (defn blocks
   "The @block/blocks-of `t`, each before the blocks in its own content,
   siblings in order (@query/query-blocks). With `k`, a keyword, only those of
-  that tag (@query/query-blocks-tag); with a predicate, only those it holds for."
+  that tag (@query/query-blocks-tag)."
   ([t] (filter block? (tree-seq block? child-blocks t)))
-  ([t k] (filter (if (keyword? k) #(= k (tag %)) k) (blocks t))))
+  ([t k] (filter #(= k (tag %)) (blocks t))))
 
 (defn refs
   "Every `[:ref …]` among the blocks of `node`."

@@ -192,7 +192,8 @@
   [docs]
   (into {}
         (for [[doc src] docs
-              b (q/blocks (p/parse src) (fn [b] (#{:req :def} (q/tag b))))
+              b (q/blocks (p/parse src))
+              :when (#{:req :def} (q/tag b))
               :let [i (q/id b)]
               :when i]
           [(qualify doc i) {:tag   (q/tag b)
@@ -337,7 +338,7 @@
    (for [[doc src] (sort-by key docs)
          :let [tree (p/parse src)]
          v (concat
-            (for [b (q/blocks tree #(= :req (q/tag %)))
+            (for [b (q/blocks tree :req)
                   :let [id (q/id b)
                         where (if id (qualify doc id) doc)]
                   v [(when-not id
