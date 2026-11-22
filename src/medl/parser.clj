@@ -272,9 +272,13 @@
     (let [te (+ i 1 (count nm))
           [display e] (read-display s te)
           t  (name->kw nm)]
-      (if (edn-value? t)
-        [(ref-block t display [(pos i) (pos e)] [(pos i) (pos te)]) e]
-        [(error-block (pos i) "the target does not read back as EDN" (subs s i e)) e]))))
+      (cond
+        (not (edn-value? t))
+        [(error-block (pos i) "the target does not read back as EDN" (subs s i e)) e]
+        (and (some? display) (not (edn-value? display)))
+        [(error-block (pos i) "the display does not read back as EDN" (subs s i e)) e]
+        :else
+        [(ref-block t display [(pos i) (pos e)] [(pos i) (pos te)]) e]))))
 
 (def ^:private glued-name-re #"^[A-Za-z][A-Za-z0-9.*+!_?$%&=<>:#/'-]*")
 
@@ -312,7 +316,9 @@
                 te (+ j 1 (count nm))
                 [display e] (if (and (= \| (get s te)) (not (group-alias s te)))
                               (read-display s te)
-                              [nil te])]
+                              [nil te])
+                _ (when (and (some? display) (not (edn-value? display)))
+                    (throw (ex-info "the display does not read back as EDN" {::at j})))]
             (recur (skip-ws s e) (conj refs (ref-block (name->kw nm) display [(pos j) (pos e)] [(pos j) (pos te)]))))
 
           (= c \|)
