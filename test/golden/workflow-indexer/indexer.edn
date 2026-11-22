@@ -30,6 +30,7 @@
            "test/golden/f/lint.edn"     "[{:name \"x\" :satisfy [:d/f]}]"
            "test/golden/g/indexer.edn"  "[{:name \"x\" :satisfy [:d/g]}]"
            "test/golden/h/report.edn"   "[{:name \"x\" :satisfy [:d/h]}]"
-           "test/golden/i/cli.edn"      "[{:name \"x\" :satisfy [:d/i]} {:name \"y\" :satisfy [:d/i]}]"}
+           "test/golden/i/cli.edn"      "[{:name \"x\" :satisfy [:d/i]} {:name \"y\" :satisfy [:d/i]}]"
+           "test/golden/j/highlight.edn" "[{:name \"x\" :satisfy [:d/j]}]"}
    :expect #{[:a/x [:d/a]] [:a/y [:d/a]] [:b/x [:d/b]] [:c/x [:d/c]] [:d/x [:d/d]]
-             [:e/x [:d/e]] [:f/x [:d/f]] [:g/x [:d/g]] [:h/x [:d/h]] [:i/x [:d/i]] [:i/y [:d/i]]}}]}
+             [:e/x [:d/e]] [:f/x [:d/f]] [:g/x [:d/g]] [:h/x [:d/h]] [:i/x [:d/i]] [:i/y [:d/i]] [:j/x [:d/j]]}}]}

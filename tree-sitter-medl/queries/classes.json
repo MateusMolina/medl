@@ -1,0 +1,19 @@
+{
+  "markup.heading": "heading",
+  "markup.strong": "strong",
+  "markup.italic": "emphasis",
+  "markup.strikethrough": "strikethrough",
+  "markup.raw": "code",
+  "markup.math": "math",
+  "markup.link": "reference",
+  "markup.link.url": "link",
+  "function.macro": "eval",
+  "comment": "comment",
+  "punctuation.special": "marker",
+  "tag": "tag",
+  "label": "id",
+  "property": "property",
+  "string": "string",
+  "string.escape": "escape",
+  "constant": "data"
+}

@@ -9,42 +9,40 @@ Tree-sitter (Neovim, Helix, Zed, Emacs).
 
 ## Status
 
-`tree-sitter generate` succeeds (conflict-free) and parses nested sections
-correctly. Regenerate after editing the grammar:
+A highlighter as `spec/highlight.medl` specifies: every part the parser reads
+that `@highlight/classes` gives a class is a node, nested as the parts nest;
+`queries/highlights.scm` captures each and `queries/classes.json` maps the
+captures to the classes. The conformance corpus checks it against the same
+cases as the VS Code grammar (`test/golden/highlight-*`, run by `bb test`).
 
 ```sh
 cd tree-sitter-medl
-npm install            # tree-sitter-cli
-npm run generate       # tree-sitter generate
-npm test               # tree-sitter test (add corpus/ cases first)
+tree-sitter generate              # after editing grammar.js
+tree-sitter build --wasm .        # tree-sitter-medl.wasm, for web-based editors
 ```
-
-If `generate` reports conflicts, they'll be in the inline tokens — adjust the
-`prec(...)` values, or move ambiguous constructs into an external scanner.
 
 ## Design
 
-- **Sections nest by heading depth.** An `h1` section contains its `h2`…`h6`
-  subsections and blocks, an `h2` section contains `h3`…`h6`, and so on. The
-  heading levels are distinct `h1`…`h6` tokens (mutually exclusive by the run
-  of `#`), so the nesting needs no external scanner. This is what makes a whole
-  section foldable as a unit.
-- Inline constructs (`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``,
-  `$math$`, `[[:ref]]`, `[text](url)`, `!(eval)`, `:keyword`, `;;` comments)
-  are whole `token(...)`s, so the lexer disambiguates them and the grammar
-  stays conflict-free.
-- Finer block structure — EDN-island indentation children, precise
-  list/table/blockquote parsing — would need an external scanner, as
-  `tree-sitter-markdown` does.
+- **Lines, not paragraphs.** A line's marker (`#`, `-`, `1.`, `>`, `|`, a
+  fence, a bracketed block) is a token valid only at the start of a line;
+  lines are not joined into paragraphs, lists or tables, since highlighting
+  needs only the marker. A span or a bracketed block may still run over
+  several lines.
+- **No external scanner.** Whitespace and line breaks are tokens, so an
+  emphasis span can neither start nor end with whitespace. A word swallows its
+  intraword underscores and a glued `@`, and a word followed by `_` is its own
+  token, so an underscore after a letter can close a span but never open one.
+- **The span wins.** Where a delimiter could open a span or stay text, both
+  readings are kept (`conflicts`) and dynamic precedence picks the span, as the
+  parser opens a span whenever it can close it; an attachment glued to an
+  inline block stays with it.
 
 ## Queries
 
-- `queries/highlights.scm` — maps nodes to standard capture names
-  (`@markup.heading.N`, `@markup.bold`, `@markup.link`, `@function.macro` for
-  `!(...)`, `@comment` for `;;`, …).
-- `queries/folds.scm` — folds each `section1`…`section6` (heading + body +
-  subsections) and `fenced_code` as a unit. This is what fixes section
-  folding.
-- `queries/indents.scm` — keeps headings at column zero and leaves fenced code
-  un-reindented. (Source-level indentation of block children is a reader
-  feature the shallow grammar does not model.)
+- `queries/highlights.scm` — standard capture names (`@markup.heading`,
+  `@markup.strong`, `@markup.link`, `@tag`, `@label`, …); `classes.json` maps
+  them to the classes. Of two captures of one range the later pattern wins, so
+  outer parts come first.
+- `queries/folds.scm` — fences and bracketed blocks fold. Sections no longer
+  nest in the tree; the language server folds them.
+- `queries/indents.scm` — leaves a fence's contents unindented.

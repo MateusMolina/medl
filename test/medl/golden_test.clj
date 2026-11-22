@@ -40,6 +40,11 @@
     lsp.edn                     an *lsp* vector: per case, a server started on
                                 a fresh root folder holding :files, driven by
                                 :steps of LSP messages (see `run-lsp`)
+    highlight.edn               a *highlight* vector: per case, every editor
+                                grammar (@highlight/highlighter) classes :input,
+                                which must be error-free; compare :spans, the
+                                runs of one class (see `spans`), the characters
+                                of :ignore left out
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks,
     open.edn, withdraw.edn,     traceability, open requirements (with the message
     lint.edn, indexer.edn       of the last deflate, :last-deflate), stale
@@ -61,6 +66,7 @@
             [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.java.shell :as sh]
+            [cheshire.core :as json]
             [clojure.walk :as walk]
             [medl.parser :as p]
             [medl.query :as q]
@@ -479,6 +485,126 @@
       (is (= expect (set (wf/stale-inspections spec-before spec-after inspections-before inspections-after)))
           (str "withdraw case " name)))))
 
+;; --- highlighting (@highlight) ----------------------------------------------
+;;
+;; Every grammar the project ships for an editor is a @highlight/highlighter,
+;; checked by the same cases. Each maps its own scopes to the classes in a
+;; classes.json beside it: a scope, or a prefix of it at a dot, to a class name,
+;; or to null for "no class". A character takes the class of its innermost
+;; mapped scope (TextMate) or of the smallest capture holding it (tree-sitter).
+
+(def ^:private highlighters
+  [{:name "tree-sitter" :dir "tree-sitter-medl"
+    :classes "tree-sitter-medl/queries/classes.json"}
+   {:name "textmate" :grammar "editors/vscode/syntaxes/medl.tmLanguage.json"
+    :classes "editors/vscode/syntaxes/classes.json"}])
+
+(defn- json-str [x] (json/generate-string x))
+(defn- read-json [s] (json/parse-string s))
+
+(defn- scope-class
+  "The class `classes` gives `scope`: [found? class], by its longest prefix at a
+  dot that `classes` names."
+  [classes scope]
+  (let [parts (str/split scope #"\.")]
+    (some (fn [k] (let [p (str/join "." (take k parts))]
+                    (when (contains? classes p) [true (get classes p)])))
+          (range (count parts) 0 -1))))
+
+(defn- line-starts [^String text]
+  (vec (cons 0 (keep-indexed (fn [i c] (when (= c \newline) (inc i))) text))))
+
+(defn- ts-captures
+  "tree-sitter's captures of each text, [[start end name] …], start and end
+  offsets into the text."
+  [texts]
+  (let [dir   (tmp-dir "medl-ts")
+        files (vec (map-indexed (fn [i t] (doto (io/file dir (str "h" i ".medl")) (spit t))) texts))
+        {:keys [exit out err]} (apply sh/sh "tree-sitter" "query" "-p" "tree-sitter-medl"
+                                      "tree-sitter-medl/queries/highlights.scm" "--captures"
+                                      (map #(.getPath %) files))
+        _     (when-not (zero? exit) (throw (ex-info (str "tree-sitter query failed: " err out) {})))
+        index (into {} (map-indexed (fn [i f] [(.getPath f) i]) files))
+        caps  (loop [ls (str/split-lines out), cur nil, acc {}]
+                (if-let [l (first ls)]
+                  (if-let [i (index (str/trim l))]
+                    (recur (rest ls) i acc)
+                    (if-let [[_ nm r1 c1 r2 c2] (re-find #"capture: \d+ - ([^,]+), start: \((\d+), (\d+)\), end: \((\d+), (\d+)\)" l)]
+                      (recur (rest ls) cur (update acc cur (fnil conj []) [nm (mapv parse-long [r1 c1 r2 c2])]))
+                      (recur (rest ls) cur acc)))
+                  acc))]
+    (vec (for [i (range (count texts))
+               :let [text (nth texts i), starts (line-starts text)
+                     lines (str/split text #"\n" -1)
+                     ;; tree-sitter counts columns in bytes
+                     at (fn [r c] (let [l (nth lines r "")
+                                        bs (.getBytes ^String l "UTF-8")]
+                                    (+ (nth starts r (count text))
+                                       (count (String. bs 0 (int (min c (alength bs))) "UTF-8")))))]]
+           (vec (for [[nm [r1 c1 r2 c2]] (get caps i)] [(at r1 c1) (at r2 c2) nm]))))))
+
+(defn- tm-tokens
+  "The TextMate grammar's tokens of each text, [[start end [scope …]] …]."
+  [grammar texts]
+  (let [{:keys [exit out err]} (sh/sh "node" "test/medl/highlight/textmate.mjs"
+                                      :in (json-str {"grammar" grammar "texts" texts}))]
+    (when-not (zero? exit) (throw (ex-info (str "textmate tokenizer failed: " err) {})))
+    (read-json out)))
+
+(defn- char-classes
+  "The class of each character of `text` by highlighter `h`: a vector, nil
+  where it has none."
+  [h text tokens]
+  (let [classes (read-json (slurp (:classes h)))
+        n       (count text)]
+    (if (:grammar h)
+      (let [v (object-array n)]
+        (doseq [[s e scopes] tokens, i (range s e)]
+          (aset v i (some-> (some #(scope-class classes %) (reverse scopes)) second)))
+        (vec v))
+      (vec (for [i (range n)]
+             (let [holding (->> tokens
+                                (map-indexed vector)
+                                (filter (fn [[_ [s e nm]]] (and (<= s i) (< i e) (scope-class classes nm)))))
+                   [_ [_ _ nm]] (when (seq holding)
+                                  (reduce (fn [[ja [sa ea] :as a] [jb [sb eb] :as b]]
+                                            (if (or (< (- eb sb) (- ea sa)) (and (= (- eb sb) (- ea sa)) (> jb ja))) b a))
+                                          holding))]
+               (when nm (second (scope-class classes nm)))))))))
+
+(defn- spans
+  "The runs of `text` that take one class, as [[class text] …]: spaces, tabs
+  and line breaks take no part, nor do the characters of `ignore`, so they
+  neither end a run nor start one; any other character with no class ends it."
+  [text cls ignore]
+  (let [skip (set (for [needle ignore
+                        :let [k (str/index-of text needle)] :when k
+                        i (range k (+ k (count needle)))] i))]
+    (loop [i 0, cur nil, out []]
+      (let [close #(if cur (conj % [(keyword (:c cur)) (subs text (:s cur) (inc (:e cur)))]) %)]
+        (if (>= i (count text))
+          (close out)
+          (let [ch (.charAt ^String text i), c (nth cls i)]
+            (cond
+              (or (#{\space \tab \newline \return} ch) (skip i)) (recur (inc i) cur out)
+              (nil? c)                    (recur (inc i) nil (close out))
+              (and cur (= c (:c cur)))    (recur (inc i) (assoc cur :e i) out)
+              :else                       (recur (inc i) {:c c :s i :e i} (close out)))))))))
+
+(defn- run-highlight [file]
+  (let [cases (read-edn file)
+        texts (mapv :input cases)]
+    (doseq [{:keys [name input]} cases]
+      (testing (str (.. file getParentFile getName) "/" name)
+        (is (not-any? #(= :error (:severity %)) (p/diagnostics input))
+            "a highlight case is error-free text (@highlight/error-free)")))
+    (doseq [h highlighters
+            :let [toks (if (:grammar h) (tm-tokens (:grammar h) texts) (ts-captures texts))]]
+      (doseq [[{:keys [name input ignore] :as c} tokens] (map vector cases toks)]
+        (testing (str (.. file getParentFile getName) "/" name " (" (:name h) ")")
+          (let [got (spans input (char-classes h input tokens) ignore)]
+            (is (= (:spans c) got) (str (:name h) ": expect " (pr-str (:spans c)) ", got " (pr-str got)))))))))
+
 ;; --- discovery -------------------------------------------------------------
 
 (defn- case-dirs [] (filter #(.isDirectory %) (.listFiles root)))
@@ -492,6 +618,7 @@
           (contains? files "eval.edn")      (run-eval (io/file dir "eval.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
+          (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))
           (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
           (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
           (contains? files "open.edn")      (run-open (io/file dir "open.edn"))

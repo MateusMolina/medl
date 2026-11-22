@@ -13,5 +13,13 @@ jobs:
         uses: DeLaGuardo/setup-clojure@13.0
         with:
           bb: latest
+      # the highlighting corpus runs both editor grammars (spec/highlight.medl)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the highlighters' tools
+        run: |
+          npm ci --prefix test/medl/highlight
+          npm install -g tree-sitter-cli@0.27.0
       - name: Run tests
         run: bb test

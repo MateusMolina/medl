@@ -108,6 +108,19 @@
   :steps [{:open "x.medl"}
           {:request "textDocument/documentSymbol" :doc "x.medl"
            :expect [{:name "Alpha" :selectionRange [0 10 0 15]} {:name "S" :children []}]}]}
+ {:name "symbols-at-the-whole-block" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "- abc {#p}\n  more\n\nSee _here_{#h}.\n\n| a |\n{#t}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "p" :range [0 0 1 6] :selectionRange [0 7 0 9]}
+                    {:name "h" :range [3 4 3 14] :selectionRange [3 11 3 13]}
+                    {:name "t" :range [5 0 5 5] :selectionRange [6 1 6 3]}]}]}
+ {:name "symbols-head-before-its-attachments" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "## Methods {#methods}\n\n[:def #a] A {#b} ;; why\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "Methods" :selectionRange [0 3 0 10]
+                     :children [{:name "A" :selectionRange [2 10 2 23]}]}]}]}
  {:name "symbols-as-read" :satisfy [:lsp/lsp-symbols :lsp/lsp-reading]
   :files {"x.medl" "```medl\n[:def #a] A\n```\n\nSee `{#b}`.\n"}
   :steps [{:open "x.medl"}

@@ -1,5 +1,355 @@
 [
   {
+    "type": "attachment",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "flag",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "key",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "clj_list",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "flag",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "key",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tag",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "clj_list",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "code",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "data_list",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "data_map",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "data_set",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "data_vector",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tagged",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "document",
     "named": true,
     "root": true,
@@ -9,11 +359,7 @@
       "required": false,
       "types": [
         {
-          "type": "blockquote",
-          "named": true
-        },
-        {
-          "type": "bold",
+          "type": "attachment",
           "named": true
         },
         {
@@ -25,23 +371,126 @@
           "named": true
         },
         {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
           "type": "eval",
           "named": true
         },
         {
-          "type": "fenced_code",
+          "type": "fence",
           "named": true
         },
         {
-          "type": "id_shorthand",
+          "type": "group",
           "named": true
         },
         {
-          "type": "italic",
+          "type": "heading_line",
           "named": true
         },
         {
-          "type": "keyword",
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "list_item_line",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "math_fence",
+          "named": true
+        },
+        {
+          "type": "opener_line",
+          "named": true
+        },
+        {
+          "type": "quote_line",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "separator_row",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "table_row",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "emphasis",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "eval",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "inline_block",
           "named": true
         },
         {
@@ -53,43 +502,7 @@
           "named": true
         },
         {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
-          "named": true
-        },
-        {
           "type": "reference",
-          "named": true
-        },
-        {
-          "type": "section1",
-          "named": true
-        },
-        {
-          "type": "section2",
-          "named": true
-        },
-        {
-          "type": "section3",
-          "named": true
-        },
-        {
-          "type": "section4",
-          "named": true
-        },
-        {
-          "type": "section5",
-          "named": true
-        },
-        {
-          "type": "section6",
           "named": true
         },
         {
@@ -97,14 +510,41 @@
           "named": true
         },
         {
+          "type": "strong",
+          "named": true
+        },
+        {
           "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section1",
+    "type": "eval",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "fence",
     "named": true,
     "fields": {},
     "children": {
@@ -112,102 +552,22 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
+          "type": "attachment",
           "named": true
         },
         {
-          "type": "bold",
+          "type": "fence_open",
           "named": true
         },
         {
-          "type": "code",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "eval",
-          "named": true
-        },
-        {
-          "type": "fenced_code",
-          "named": true
-        },
-        {
-          "type": "h1",
-          "named": true
-        },
-        {
-          "type": "id_shorthand",
-          "named": true
-        },
-        {
-          "type": "italic",
-          "named": true
-        },
-        {
-          "type": "keyword",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "section2",
-          "named": true
-        },
-        {
-          "type": "section3",
-          "named": true
-        },
-        {
-          "type": "section4",
-          "named": true
-        },
-        {
-          "type": "section5",
-          "named": true
-        },
-        {
-          "type": "section6",
-          "named": true
-        },
-        {
-          "type": "strikethrough",
-          "named": true
-        },
-        {
-          "type": "word",
+          "type": "fence_rest",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section2",
+    "type": "group",
     "named": true,
     "fields": {},
     "children": {
@@ -215,11 +575,42 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
+          "type": "attachment",
           "named": true
         },
         {
-          "type": "bold",
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "display",
+          "named": true
+        },
+        {
+          "type": "group_display",
+          "named": true
+        },
+        {
+          "type": "ref_name",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "head",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
           "named": true
         },
         {
@@ -231,27 +622,23 @@
           "named": true
         },
         {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
           "type": "eval",
           "named": true
         },
         {
-          "type": "fenced_code",
+          "type": "group",
           "named": true
         },
         {
-          "type": "h2",
-          "named": true
-        },
-        {
-          "type": "id_shorthand",
-          "named": true
-        },
-        {
-          "type": "italic",
-          "named": true
-        },
-        {
-          "type": "keyword",
+          "type": "inline_block",
           "named": true
         },
         {
@@ -263,35 +650,7 @@
           "named": true
         },
         {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
-          "named": true
-        },
-        {
           "type": "reference",
-          "named": true
-        },
-        {
-          "type": "section3",
-          "named": true
-        },
-        {
-          "type": "section4",
-          "named": true
-        },
-        {
-          "type": "section5",
-          "named": true
-        },
-        {
-          "type": "section6",
           "named": true
         },
         {
@@ -299,14 +658,26 @@
           "named": true
         },
         {
+          "type": "strong",
+          "named": true
+        },
+        {
           "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section3",
+    "type": "heading_line",
     "named": true,
     "fields": {},
     "children": {
@@ -314,15 +685,7 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
-          "named": true
-        },
-        {
-          "type": "bold",
-          "named": true
-        },
-        {
-          "type": "code",
+          "type": "attachment",
           "named": true
         },
         {
@@ -330,78 +693,18 @@
           "named": true
         },
         {
-          "type": "eval",
+          "type": "head",
           "named": true
         },
         {
-          "type": "fenced_code",
-          "named": true
-        },
-        {
-          "type": "h3",
-          "named": true
-        },
-        {
-          "type": "id_shorthand",
-          "named": true
-        },
-        {
-          "type": "italic",
-          "named": true
-        },
-        {
-          "type": "keyword",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "section4",
-          "named": true
-        },
-        {
-          "type": "section5",
-          "named": true
-        },
-        {
-          "type": "section6",
-          "named": true
-        },
-        {
-          "type": "strikethrough",
-          "named": true
-        },
-        {
-          "type": "word",
+          "type": "heading_marker",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section4",
+    "type": "inline_block",
     "named": true,
     "fields": {},
     "children": {
@@ -409,11 +712,26 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
+          "type": "attachment",
           "named": true
         },
         {
-          "type": "bold",
+          "type": "block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "link",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
           "named": true
         },
         {
@@ -421,7 +739,11 @@
           "named": true
         },
         {
-          "type": "comment",
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
           "named": true
         },
         {
@@ -429,23 +751,11 @@
           "named": true
         },
         {
-          "type": "fenced_code",
+          "type": "group",
           "named": true
         },
         {
-          "type": "h4",
-          "named": true
-        },
-        {
-          "type": "id_shorthand",
-          "named": true
-        },
-        {
-          "type": "italic",
-          "named": true
-        },
-        {
-          "type": "keyword",
+          "type": "inline_block",
           "named": true
         },
         {
@@ -457,27 +767,7 @@
           "named": true
         },
         {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
-          "named": true
-        },
-        {
           "type": "reference",
-          "named": true
-        },
-        {
-          "type": "section5",
-          "named": true
-        },
-        {
-          "type": "section6",
           "named": true
         },
         {
@@ -485,14 +775,30 @@
           "named": true
         },
         {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "url",
+          "named": true
+        },
+        {
           "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section5",
+    "type": "list_item_line",
     "named": true,
     "fields": {},
     "children": {
@@ -500,11 +806,7 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
-          "named": true
-        },
-        {
-          "type": "bold",
+          "type": "attachment",
           "named": true
         },
         {
@@ -516,27 +818,23 @@
           "named": true
         },
         {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
           "type": "eval",
           "named": true
         },
         {
-          "type": "fenced_code",
+          "type": "group",
           "named": true
         },
         {
-          "type": "h5",
-          "named": true
-        },
-        {
-          "type": "id_shorthand",
-          "named": true
-        },
-        {
-          "type": "italic",
-          "named": true
-        },
-        {
-          "type": "keyword",
+          "type": "inline_block",
           "named": true
         },
         {
@@ -544,19 +842,11 @@
           "named": true
         },
         {
+          "type": "list_marker",
+          "named": true
+        },
+        {
           "type": "math",
-          "named": true
-        },
-        {
-          "type": "math_block",
-          "named": true
-        },
-        {
-          "type": "opener_title",
-          "named": true
-        },
-        {
-          "type": "ref_group",
           "named": true
         },
         {
@@ -564,22 +854,49 @@
           "named": true
         },
         {
-          "type": "section6",
-          "named": true
-        },
-        {
           "type": "strikethrough",
           "named": true
         },
         {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "task_box",
+          "named": true
+        },
+        {
           "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "section6",
+    "type": "math",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "opener_line",
     "named": true,
     "fields": {},
     "children": {
@@ -587,11 +904,34 @@
       "required": true,
       "types": [
         {
-          "type": "blockquote",
+          "type": "attachment",
           "named": true
         },
         {
-          "type": "bold",
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "head",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "quote_line",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "attachment",
           "named": true
         },
         {
@@ -603,27 +943,153 @@
           "named": true
         },
         {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
           "type": "eval",
           "named": true
         },
         {
-          "type": "fenced_code",
+          "type": "fence",
           "named": true
         },
         {
-          "type": "h6",
+          "type": "group",
           "named": true
         },
         {
-          "type": "id_shorthand",
+          "type": "heading_line",
           "named": true
         },
         {
-          "type": "italic",
+          "type": "inline_block",
           "named": true
         },
         {
-          "type": "keyword",
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "list_item_line",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "math_fence",
+          "named": true
+        },
+        {
+          "type": "opener_line",
+          "named": true
+        },
+        {
+          "type": "quote_line",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "separator_row",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "table_row",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reference",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "display",
+          "named": true
+        },
+        {
+          "type": "ref_name",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "strikethrough",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "eval",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "inline_block",
           "named": true
         },
         {
@@ -635,15 +1101,74 @@
           "named": true
         },
         {
-          "type": "math_block",
+          "type": "reference",
           "named": true
         },
         {
-          "type": "opener_title",
+          "type": "strikethrough",
           "named": true
         },
         {
-          "type": "ref_group",
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "strong",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "eval",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "math",
           "named": true
         },
         {
@@ -655,102 +1180,273 @@
           "named": true
         },
         {
+          "type": "strong",
+          "named": true
+        },
+        {
           "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "blockquote",
-    "named": true
+    "type": "table_row",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "eval",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        },
+        {
+          "type": "word_us",
+          "named": true
+        },
+        {
+          "type": "word_us2",
+          "named": true
+        }
+      ]
+    }
   },
   {
-    "type": "bold",
-    "named": true
+    "type": "!",
+    "named": false
   },
   {
-    "type": "code",
-    "named": true
+    "type": "!(",
+    "named": false
+  },
+  {
+    "type": "#",
+    "named": false
+  },
+  {
+    "type": "#{",
+    "named": false
+  },
+  {
+    "type": "(",
+    "named": false
+  },
+  {
+    "type": ")",
+    "named": false
+  },
+  {
+    "type": "*",
+    "named": false
+  },
+  {
+    "type": "**",
+    "named": false
+  },
+  {
+    "type": ",",
+    "named": false
+  },
+  {
+    "type": "-",
+    "named": false
+  },
+  {
+    "type": ">",
+    "named": false
+  },
+  {
+    "type": "@",
+    "named": false
+  },
+  {
+    "type": "[",
+    "named": false
+  },
+  {
+    "type": "]",
+    "named": false
+  },
+  {
+    "type": "](",
+    "named": false
+  },
+  {
+    "type": "_",
+    "named": false
+  },
+  {
+    "type": "__",
+    "named": false
   },
   {
     "type": "comment",
     "named": true
   },
   {
-    "type": "eval",
+    "type": "datum",
     "named": true
   },
   {
-    "type": "fenced_code",
+    "type": "display",
     "named": true
   },
   {
-    "type": "h1",
+    "type": "escape",
     "named": true
   },
   {
-    "type": "h2",
+    "type": "fence_open",
     "named": true
   },
   {
-    "type": "h3",
+    "type": "fence_rest",
     "named": true
   },
   {
-    "type": "h4",
+    "type": "flag",
     "named": true
   },
   {
-    "type": "h5",
+    "type": "group_display",
     "named": true
   },
   {
-    "type": "h6",
+    "type": "heading_marker",
     "named": true
   },
   {
-    "type": "id_shorthand",
+    "type": "id",
     "named": true
   },
   {
-    "type": "italic",
+    "type": "key",
     "named": true
   },
   {
-    "type": "keyword",
+    "type": "list_marker",
     "named": true
   },
   {
-    "type": "link",
+    "type": "math_fence",
     "named": true
   },
   {
-    "type": "math",
+    "type": "quote_marker",
     "named": true
   },
   {
-    "type": "math_block",
+    "type": "ref_name",
     "named": true
   },
   {
-    "type": "opener_title",
+    "type": "separator_row",
     "named": true
   },
   {
-    "type": "ref_group",
+    "type": "string",
     "named": true
   },
   {
-    "type": "reference",
+    "type": "tag",
     "named": true
   },
   {
-    "type": "strikethrough",
+    "type": "tagged",
+    "named": true
+  },
+  {
+    "type": "task_box",
+    "named": true
+  },
+  {
+    "type": "url",
     "named": true
   },
   {
     "type": "word",
     "named": true
+  },
+  {
+    "type": "word_us",
+    "named": true
+  },
+  {
+    "type": "word_us2",
+    "named": true
+  },
+  {
+    "type": "{",
+    "named": false
+  },
+  {
+    "type": "|",
+    "named": false
+  },
+  {
+    "type": "}",
+    "named": false
+  },
+  {
+    "type": "~~",
+    "named": false
   }
 ]

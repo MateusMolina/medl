@@ -210,11 +210,11 @@
 
 (defn- by-start [rs] (sort-by (juxt #(get-in % [:range :start :line]) #(get-in % [:range :start :character])) rs))
 
-;; --- sections and symbols (@lsp/source-range, @lsp/lsp-symbols) -------------
+;; --- sections and symbols (@parser/source-range, @lsp/lsp-symbols) -------------
 
 (defn- sec-range
   "A heading's `:sec` runs from its line to the line before the next heading at
-  its level or above, or to the end of the document (@lsp/source-range)."
+  its level or above, or to the end of the document (@parser/source-range)."
   [{:keys [line level]} headings lines]
   (let [nxt (some (fn [h] (when (and (> (:line h) line) (<= (:level h) level)) (:line h)))
                   (sort-by :line headings))
@@ -502,7 +502,7 @@
 
 (defn- write-target
   "The text that writes a target spelled `s` where the target at `r` of `idx`
-  is written: `@s`, or the keyword `:s` in medn (@lsp/source-range)."
+  is written: `@s`, or the keyword `:s` in medn (@parser/source-range)."
   [idx r s]
   (str (if (str/starts-with? (text-at idx r) ":") ":" "@") s))
 

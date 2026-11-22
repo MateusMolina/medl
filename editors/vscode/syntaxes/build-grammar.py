@@ -1,0 +1,200 @@
+"""Build medl.tmLanguage.json, the TextMate grammar VS Code highlights medl
+with: a highlighter (spec/highlight.medl) whose scopes classes.json maps to
+the classes of @highlight/classes. Edit the rules here, then run
+`python3 build-grammar.py` from this directory; the conformance corpus checks
+the result (test/golden/highlight-*, bb test)."""
+import json, os, sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "medl.tmLanguage.json")
+
+TOK = r'[^\s,;()\[\]{}"]'          # a character of an EDN token
+END = r'(?=[\s,;()\[\]{}"]|$)'      # the end of a token
+ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\.[A-Za-z]|:[A-Za-z]' + TOK + r'*:(?=[\s,]|$)))'
+ATT_INNER = r'((?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*)'
+GLUED = r'(?:(\{)' + ATT_START + ATT_INNER + r'(\}))?'
+REF = r'@[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*'
+DISPLAY = r'(?:\|"(?:[^"\\]|\\.)*"|\|[^\s\]}{\[("|]*[^\s\]}{\[("|.,;:!?)\'])?'
+TRAILING_ATTS = r'(?:[ \t]*\{' + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\})*'
+
+def glued_caps(base):
+    """Captures for a glued attachment whose three groups start at `base`."""
+    return {str(base + 2): {"patterns": [{"include": "#medn"}]}}
+
+MARK = "punctuation.definition.marker.medl"
+
+repo = {}
+
+# --- medn ---------------------------------------------------------------------
+repo["string"] = {"name": "string.quoted.double.medl", "begin": '"', "end": '"',
+                  "patterns": [{"match": r"\\."}]}
+repo["comment"] = {"name": "comment.line.double-semicolon.medl",
+                   "match": r"(?:^|(?<=[ \t,]));;.*$"}
+repo["clj-list"] = {"begin": r"\(", "end": r"\)",
+                    "patterns": [{"include": "#clj-list"}, {"match": r'"(?:[^"\\]|\\.)*"'}, {"match": r"\\."}]}
+
+def data(name, begin, end):
+    return {"name": name, "begin": begin, "end": end, "patterns": [{"include": "#medn-data"}]}
+
+repo["medn-data"] = {"patterns": [
+    {"include": "#comment"}, {"include": "#string"},
+    data("meta.data.vector.medl", r"\[", r"\]"),
+    data("meta.data.map.medl", r"#?\{", r"\}"),
+    data("meta.data.list.medl", r"\(", r"\)"),
+    {"name": "constant.other.medl", "match": TOK + "+"}]}
+
+def block(tag, name, glued, extra=None, lookahead=""):
+    begin = r"\[([ \t]*)(:" + tag + r")" + END + lookahead
+    end = r"\]" + (GLUED if glued else "")
+    r = {"begin": begin, "beginCaptures": {"2": {"name": "entity.name.tag.medl"}},
+         "end": end, "patterns": (extra or []) + [{"include": "#medn"}]}
+    if name: r["name"] = name
+    if glued: r["endCaptures"] = glued_caps(0)
+    return r
+
+def blocks(glued):
+    raw_math = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
+    return [
+        block("code(?:-block)?", "markup.math.block.medl", glued, lookahead=raw_math),
+        block("code(?:-block)?", "markup.raw.block.medl", glued),
+        block("b", "markup.bold.medl", glued),
+        block("i", "markup.italic.medl", glued),
+        block("s", "markup.strikethrough.medl", glued),
+        block("link", "meta.link.inline.medl", glued),
+        block("eval", "meta.embedded.eval.medl", glued, extra=[{"include": "#clj-list"}]),
+        block("comment", "comment.block.medl", glued),
+        block("h", "markup.heading.medl", glued),
+        block("refs?", "entity.name.reference.medl", glued),
+        block("id", None, glued, extra=[{"name": "entity.other.attribute-name.id.medl", "match": ":[A-Za-z]" + TOK + "*"}]),
+        block("[A-Za-z]" + TOK + "*", "meta.block.medl", glued),
+    ]
+
+repo["blocks-medn"] = {"patterns": blocks(False)}
+repo["blocks-prose"] = {"patterns": blocks(True)}
+
+def group(glued):
+    r = {"name": "entity.name.reference.group.medl", "begin": r"\[(?=[ \t]*@)", "end": r"\]" + (GLUED if glued else ""),
+         "patterns": [{"include": "#string"}]}
+    if glued: r["endCaptures"] = glued_caps(0)
+    return r
+
+def code_span(glued, lead=""):
+    r = {"name": "markup.inline.raw.medl", "begin": lead + r"(`+)", "end": r"(?<!`)\1(?!`)" + (GLUED if glued else "")}
+    if glued: r["endCaptures"] = glued_caps(0)
+    return r
+
+def math(glued, lead=""):
+    r = {"name": "markup.math.inline.medl", "begin": lead + r"\$", "end": r"(?<!\\)\$" + (GLUED if glued else "")}
+    if glued: r["endCaptures"] = glued_caps(0)
+    return r
+
+def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF):
+    r = {"name": "entity.name.reference.medl", "match": lead + name + DISPLAY + (GLUED if glued else "")}
+    if glued: r["captures"] = glued_caps(0)
+    return r
+
+TOKSTART = r"(?<=[\s,\[\]{}()]|^)"
+repo["medn"] = {"patterns": [
+    {"include": "#comment"}, {"include": "#string"},
+    {"include": "#blocks-medn"}, group(False),
+    data("meta.data.vector.medl", r"\[", r"\]"),
+    data("meta.data.map.medl", r"#?\{", r"\}"),
+    data("meta.data.list.medl", r"\(", r"\)"),
+    {"name": "entity.other.attribute-name.id.medl",
+     "match": TOKSTART + r"#(?!(?:inst|uuid)" + END + r")[A-Za-z][^\s,;()\[\]{}\"/]*" + END},
+    {"name": "entity.other.attribute-name.flag.medl", "match": TOKSTART + r"\.[A-Za-z]" + TOK + "*"},
+    {"name": "entity.other.attribute-name.key.medl", "match": TOKSTART + r":[A-Za-z]" + TOK + r"*:(?=[\s,]|$)"},
+    ref(False, lead=TOKSTART),
+    code_span(False, lead=TOKSTART), math(False, lead=TOKSTART),
+    {"name": "constant.other.medl", "match": TOK + "+"}]}
+
+# --- prose --------------------------------------------------------------------
+def emphasis(name, begin, end, us=None):
+    """`us`: in an underscore span, the `_` a reference's name may hold, so
+    that the name never runs over the span's closing delimiter, as @parser
+    finds the closer before it reads what the span holds."""
+    refs = [ref(True, lead=r"\G")]
+    if us:
+        nm = r"@[A-Za-z](?:[A-Za-z0-9/-]|" + us + r")*(?:\.(?:[A-Za-z0-9/-]|" + us + r")+)*"
+        refs = [ref(True, lead=r"\G", name=nm), ref(True, name=nm)]
+    return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
+            "patterns": refs + [{"include": "#inline"}]}
+
+repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\{" + ATT_START, "end": r"\}",
+                      "patterns": [{"include": "#medn"}]}
+repo["attachment-trailing"] = {"name": "meta.attachment.trailing.medl", "begin": r"\{" + ATT_START, "end": r"\}",
+                               "patterns": [{"include": "#medn"}]}
+
+repo["inline"] = {"patterns": [
+    {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
+    {"include": "#comment"},
+    code_span(True), math(True),
+    {"name": "meta.embedded.eval.medl", "begin": r"!\(", "end": r"\)" + GLUED, "endCaptures": glued_caps(0),
+     "patterns": [{"include": "#clj-list"}, {"match": r'"(?:[^"\\]|\\.)*"'}, {"match": r"\\."}]},
+    {"include": "#blocks-prose"}, group(True),
+    {"name": "meta.link.inline.medl", "begin": r"\[(?=(?:[^\[\]\\\n]|\\.|\[[^\]\n]*\])*\]\()",
+     "end": r"\]\([^)]*\)" + GLUED, "endCaptures": glued_caps(0), "patterns": [{"include": "#inline"}]},
+    {"include": "#attachment"},
+    ref(True),
+    emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*"),
+    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", us=r"_(?!_(?!\w))(?=\w)"),
+    emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~"),
+    emphasis("markup.italic.medl", r"\*(?![\s*])", r"(?<=\S)(?<!\*)\*(?!\*)"),
+    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", us=r"_(?=\w)"),
+]}
+
+HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
+
+def head(begin):
+    return {"name": "markup.heading.medl", "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
+
+def line_rules(a):
+    """The rules a line's marker decides, anchored at `a`: the start of a line,
+    or the text of a quote line (\\G)."""
+    return [
+        {"name": "markup.raw.block.medl",
+         "begin": a + r"[ \t]*```[^\s{`]*[ \t]*(\{.*\})?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
+         "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
+        {"name": "markup.math.block.medl", "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
+        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": MARK}}, "end": "$",
+         "patterns": [head(r"\G[ \t]+(?=\S)"), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
+        {"begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": MARK}}, "end": "$",
+         "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
+        {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
+        {"begin": a + r"[ \t]*(?=\|.*\|[ \t]*$)", "end": "$",
+         "patterns": [{"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
+                      code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]},
+        {"match": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
+         "captures": {"1": {"name": MARK}, "2": {"name": MARK}}},
+    ] + [opener(a, tag, name) for tag, name in OPENERS]
+
+MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
+OPENERS = [("code(?:-block)?" + END + MATH_LANG, "markup.math.block.medl"),
+           ("code(?:-block)?" + END, "markup.raw.block.medl"), ("b" + END, "markup.bold.medl"),
+           ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
+           ("link" + END, "meta.link.inline.medl"), ("eval" + END, "meta.embedded.eval.medl"),
+           ("comment" + END, "comment.block.medl"), ("h" + END, "markup.heading.medl"),
+           ("refs?" + END, "entity.name.reference.medl"), ("[A-Za-z]", None)]
+
+def opener(a, tag, name):
+    """A line that starts with a bracketed block: the block, then its head and
+    the attachments after it, all within that block (@parser/opener), so they
+    take its class where its tag has one."""
+    r = {"begin": a + r"[ \t]*(?=\[[ \t]*:" + tag + ")", "end": "$",
+         "patterns": [{"include": "#blocks-prose"}, head(r"(?<=\])[ \t]+(?=\S)"),
+                      {"include": "#comment"}, {"include": "#attachment-trailing"}]}
+    if name: r["name"] = name
+    return r
+
+repo["quote-lines"] = {"patterns": [r for r in line_rules(r"\G")]}
+
+grammar = {
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "medl",
+    "scopeName": "source.medl",
+    "comment": "The medl highlighter for VS Code (spec/highlight.medl), built by build-grammar.py: edit the rules there. classes.json maps its scopes to the classes of @highlight/classes.",
+    "patterns": line_rules("^") + [{"include": "#inline"}],
+    "repository": repo,
+}
+with open(OUT, "w") as f:
+    json.dump(grammar, f, indent=2)
+    f.write("\n")

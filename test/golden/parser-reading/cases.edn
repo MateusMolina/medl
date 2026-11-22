@@ -52,6 +52,27 @@
   :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5 :kind :unclosed :data "*"}]}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
   :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
+ {:name "block-bracket-in-prose" :satisfy [:parser/delim-unclosed]
+  :input "a [:b \"x" :doc [:doc [:p "a [:b \"x"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
+ {:name "block-bracket-before-spaces" :satisfy [:parser/delim-unclosed]
+  :input "a [ :b x" :doc [:doc [:p "a [ :b x"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
+ {:name "group-bracket" :satisfy [:parser/delim-unclosed]
+  :input "see [@a @b" :doc [:doc [:p "see [" [:ref :a] " " [:ref :b]]]
+  :diagnostics [{:line 1 :col 5 :severity :error :kind :unclosed :data "["}]}
+ {:name "attachment-brace" :satisfy [:parser/delim-unclosed]
+  :input "a {#x .y" :doc [:doc [:p "a {#x .y"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "{"}]}
+ {:name "bracket-in-an-item" :satisfy [:parser/delim-unclosed]
+  :input "- x [:b" :expect [:item "x [:b"]
+  :diagnostics [{:line 1 :col 5 :kind :unclosed :data "["}]}
+ {:name "bracket-closing-on-a-later-line" :satisfy [:parser/delim-unclosed]
+  :input "a [:b\n\"x\"] c" :doc [:doc [:p "a " [:b "x"] " c"]] :no-diagnostics true}
+ {:name "brackets-that-would-open-nothing" :satisfy [:parser/delim-unclosed :parser/edn-text]
+  :input "a [b c and {x, y and {} and [1" :doc [:doc [:p "a [b c and {x, y and {} and [1"]] :no-diagnostics true}
+ {:name "group-bracket-starting-a-line" :satisfy [:parser/delim-unclosed]
+  :input "a\n[@a @b" :doc [:doc [:p "a [" [:ref :a] " " [:ref :b]]] :no-diagnostics true}
 
  ;; a document is a block of tag :doc (@block/document), whatever the text
  {:name "empty-text" :satisfy [:parser/parse-total]

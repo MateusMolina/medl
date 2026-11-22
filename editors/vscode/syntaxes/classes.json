@@ -1,0 +1,21 @@
+{
+  "punctuation.definition.marker": "marker",
+  "markup.heading": "heading",
+  "markup.bold": "strong",
+  "markup.italic": "emphasis",
+  "markup.strikethrough": "strikethrough",
+  "markup.math": "math",
+  "markup.raw": "code",
+  "markup.inline.raw": "code",
+  "meta.link.inline": "link",
+  "meta.embedded.eval": "eval",
+  "comment": "comment",
+  "entity.name.reference": "reference",
+  "entity.other.attribute-name.id": "id",
+  "entity.name.tag": "tag",
+  "entity.other.attribute-name": "property",
+  "string.quoted": "string",
+  "meta.data": "data",
+  "constant.other": "data",
+  "constant.character.escape": "escape"
+}

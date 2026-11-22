@@ -1,153 +1,200 @@
 /**
- * Tree-sitter grammar for medl.
+ * Tree-sitter grammar for medl: a highlighter (spec/highlight.medl) for the
+ * editors that highlight through tree-sitter (Neovim, Helix, Zed, Emacs).
  *
- * Portable grammar for editors that highlight, fold, and indent via Tree-sitter
- * (Neovim, Helix, Zed, Emacs). VS Code uses the TextMate grammar in
- * editors/vscode/syntaxes/ instead — this grammar is not used there.
+ * It reads a text as the parser does (spec/parser.medl) only as far as
+ * highlighting needs: each part of @highlight/classes is a node, nested as the
+ * parts nest, and queries/highlights.scm captures it; queries/classes.json maps
+ * each capture to its class. Lines are not joined into paragraphs, lists or
+ * tables: a line's marker is enough.
  *
- * Sections nest by heading depth (an h1 section contains h2…h6 subsections and
- * blocks, an h2 section contains h3…h6, and so on), so an editor can fold a
- * whole section as one unit — see queries/folds.scm. Heading levels are
- * distinct `h1`…`h6` tokens, mutually exclusive by the run of `#` before the
- * space, so no external scanner is needed for section nesting.
+ * No external scanner: whitespace and line breaks are tokens, so a marker is
+ * only valid at the start of a line and an emphasis span can neither start nor
+ * end with whitespace; a word swallows its intraword underscores and a glued
+ * `@`, and a word followed by `_` is its own token, so an underscore that
+ * follows a letter can close a span and never open one. Where a delimiter could
+ * open a span or stay text, both are tried (conflicts) and the span wins
+ * (dynamic precedence), as the parser opens a span whenever it can close it.
  *
- * Inline constructs are whole `token(...)`s so the lexer (not the parser)
- * disambiguates them, which keeps the grammar conflict-free. Finer block
- * structure — EDN-island indentation children, precise list/table parsing —
- * would need an external scanner (as tree-sitter-markdown uses).
- *
- * Validate with `tree-sitter generate && tree-sitter test`.
+ * Validate with `tree-sitter generate`; the conformance corpus runs it
+ * (test/golden/highlight-*, bb test).
  */
-module.exports = grammar({
-  name: "medl",
 
-  extras: ($) => [/[ \t]/],
+const NAME = /[A-Za-z]([A-Za-z0-9\/_-]*[A-Za-z0-9\/-])?(\.([A-Za-z0-9\/_-]*[A-Za-z0-9\/-]))*/;
+const TOK = '[^\\s,;()\\[\\]{}"]';
+const WORD = '[\\p{L}\\p{N}]+([_\\/.\\-]+[\\p{L}\\p{N}]+|[_\\/.\\-]*@[\\p{L}\\p{N}_\\/.\\-]*)*';
+const LINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?)?\\r?\\n';
+const DLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)?\\r?\\n';
+
+const sep1 = (rule, by) => seq(rule, repeat(seq(by, rule)));
+
+// an inline block, and the attachment glued to it, which is the block's
+// (@parser/attach-glued): the parse that keeps them together wins
+const glued = ($, ...items) => choice(seq(...items), prec.dynamic(3, seq(...items, $.attachment)));
+
+module.exports = grammar({
+  name: 'medl',
+
+  extras: () => [],
+
+  conflicts: $ => [
+    [$._data],
+    [$.block, $._data],
+    [$.attachment, $._medn_item],
+    [$.group],
+    [$.block, $._medn_item],
+    [$._medn_item],
+    [$.link],
+    [$.strikethrough],
+    [$.strong],
+    [$.emphasis],
+    [$._soft_nl],
+    [$._trailing, $.inline_block],
+    [$._trailing, $.opener_line],
+    [$.eval],
+    [$.reference, $._group_ref],
+    [$._atom, $.group, $.block],
+    [$.link, $.group, $.block],
+    [$._soft_nl, $.group, $.block],
+    [$.inline_block],
+    [$.opener_line, $.inline_block],
+    [$.math],
+    [$.code],
+    [$._atom, $.link, $.group],
+    [$._atom, $.link, $.group, $.block],
+    [$._atom, $.strong], [$._atom, $.emphasis], [$._atom, $.strikethrough],
+    [$._atom, $.link], [$._atom, $.attachment], [$._atom, $.table_row],
+    [$._items], [$.head], [$._inner], [$.reference], [$._prose],
+    [$.heading_line], [$.opener_line], [$.list_item_line],
+  ],
 
   rules: {
-    document: ($) => repeat($._node),
+    document: $ => seq(optional($._line), repeat(seq($._nl, optional($._line)))),
 
-    _node: ($) =>
-      choice(
-        $._block,
-        $.section1,
-        $.section2,
-        $.section3,
-        $.section4,
-        $.section5,
-        $.section6
-      ),
+    _nl: () => /\r?\n/,
+    _ws: () => /[ \t]+/,
 
-    // Sections nest by heading depth so each folds as a unit. prec.right makes
-    // a section greedily absorb following blocks/subsections until a heading of
-    // the same-or-shallower level (which its choice does not include) ends it.
-    section1: ($) =>
-      prec.right(
-        seq($.h1, repeat(choice($._block, $.section2, $.section3, $.section4, $.section5, $.section6)))
-      ),
-    section2: ($) =>
-      prec.right(seq($.h2, repeat(choice($._block, $.section3, $.section4, $.section5, $.section6)))),
-    section3: ($) =>
-      prec.right(seq($.h3, repeat(choice($._block, $.section4, $.section5, $.section6)))),
-    section4: ($) => prec.right(seq($.h4, repeat(choice($._block, $.section5, $.section6)))),
-    section5: ($) => prec.right(seq($.h5, repeat(choice($._block, $.section6)))),
-    section6: ($) => prec.right(seq($.h6, repeat($._block))),
+    // --- lines: a line's marker decides what it is ----------------------------
+    _line: $ => seq(optional($._ws), $._line_body),
+    _line_body: $ => choice(
+      $.heading_line, $.list_item_line, $.quote_line, $.table_row, $.separator_row,
+      $.fence, $.math_fence, $.opener_line, $._prose),
 
-    // Heading tokens, mutually exclusive by the run of `#` before the space.
-    h1: ($) => token(prec(6, /#[ \t]+[^\n]*/)),
-    h2: ($) => token(prec(6, /##[ \t]+[^\n]*/)),
-    h3: ($) => token(prec(6, /###[ \t]+[^\n]*/)),
-    h4: ($) => token(prec(6, /####[ \t]+[^\n]*/)),
-    h5: ($) => token(prec(6, /#####[ \t]+[^\n]*/)),
-    h6: ($) => token(prec(6, /######[ \t]+[^\n]*/)),
+    heading_line: $ => seq($.heading_marker, optional($.head), optional($._trailing)),
+    heading_marker: () => token(prec(5, /#+[ \t]+/)),
 
-    _block: ($) => choice($.comment, $.fenced_code, $.math_block, $.blockquote, $.opener_title, $._inline, $._newline),
+    // what follows a head on its line: attachments and a comment, outside it
+    _trailing: $ => choice(
+      seq(repeat1(choice($._ws, $.attachment)), optional($.comment)),
+      $.comment),
 
-    _newline: ($) => token(/\r?\n/),
+    // a comment after a space may follow wherever text may, so that both are
+    // valid in one state and the longer token wins
+    head: $ => seq($._atom, repeat(seq(repeat(choice($._ws, $.attachment)), $._atom)), optional(seq($._ws, $.comment))),
 
-    // `;;` note to end of line — at line start or trailing (@disc010/iss-trailing-comment).
-    // It opens only where a token starts: `a;;b` lexes as one longer `word`,
-    // matching the parser's "line start or after whitespace" rule. A single `;`
-    // is literal text in prose; inside an EDN island normal EDN applies (this
-    // shallow grammar does not model islands separately).
-    comment: ($) => token(prec(2, /;;[^\n]*/)),
+    list_item_line: $ => seq($.list_marker, optional(seq($.task_box, optional($._ws))), optional($._prose)),
+    list_marker: () => token(prec(5, /([-*]|[0-9]+\.)[ \t]+/)),
+    task_box: () => token(prec(5, /\[[ xX]\]/)),
 
-    // ```lang ... ``` — greedy; an external scanner would make this robust
-    fenced_code: ($) =>
-      token(prec(1, seq("```", /[^\n]*\n/, repeat(/[^\n]*\n/), "```"))),
+    quote_line: $ => seq($.quote_marker, optional($._line_body)),
+    quote_marker: () => token(prec(5, '> ')),
 
-    // $$ ... $$ display math; the body spans lines (LaTeX rarely nests a bare
-    // `$`), mirroring the fenced_code block. Inline `$…$` is the `math` token.
-    math_block: ($) => token(prec(2, seq("$$", /[^$]*/, "$$"))),
+    table_row: $ => prec.dynamic(1, seq('|', repeat1(seq(repeat(choice($._atom, $._ws, $.attachment)), '|')), optional($._ws))),
+    separator_row: () => token(prec(6, /\|([ \t]*:?-+:?[ \t]*\|)+[ \t]*/)),
 
-    // Trailing-title sugar: an opener `[:tag]` / `[:tag {…}]` followed by text,
-    // which is the block's :title (@disc009/iss-titlesugar), accented like a
-    // heading (@disc010/iss-title-accent). Shallow like `blockquote`: the opener
-    // and title are one token, so refs inside a title are not highlighted
-    // separately here (the TextMate grammar does that). A content-complete form
-    // (`[:b "x"] more`) does not match: `]` must follow the tag or the map. The
-    // title stops before a `;;` note, which lexes as a `comment`.
-    opener_title: ($) =>
-      token(prec(4, seq("[:", /[A-Za-z][^\s\]{]*/,
-                        optional(seq(/[ \t]*\{/, /[^}\n]*/, "}")),
-                        "]", /[ \t]+/, /([^\n;]|;[^;\n])+/))),
+    fence: $ => seq($.fence_open, optional(seq(optional($._ws), $.attachment)), $.fence_rest),
+    fence_open: () => token(prec(6, /```[^\s`{]*/)),
+    fence_rest: () => token(seq(/[ \t]*\r?\n/, repeat(new RegExp(LINE)), /[ \t]*(```[ \t]*)?/)),
+    math_fence: () => token(prec(6, seq(/\$\$[ \t]*\r?\n/, repeat(new RegExp(DLINE)), /[ \t]*(\$\$[ \t]*)?/))),
 
-    // `>`-prefixed blockquote line. Shallow, like the other block tokens: the
-    // whole line is one token (the TextMate grammar splits marker vs. inline
-    // content). Requires `> ` (marker + space) to avoid matching `>` used as
-    // prose text without a space.
-    blockquote: ($) => token(prec(2, seq(">", /[ \t]/, /[^\n]*/))),
+    // a line that starts with a bracketed block: the block, its head, and what follows
+    opener_line: $ => seq($.block, optional(seq($._ws, $.head)), optional($._trailing)),
 
-    _inline: ($) =>
-      choice(
-        $.bold,
-        $.strikethrough,
-        $.italic,
-        $.code,
-        $.math,
-        $.ref_group,
-        $.reference,
-        $.id_shorthand,
-        $.link,
-        $.eval,
-        $.keyword,
-        $.word
-      ),
+    _prose: $ => choice($._items, $.comment),
+    _items: $ => seq($._pitem, repeat(seq(optional($._ws), $._pitem)), optional(seq($._ws, optional($.comment)))),
+    _pitem: $ => choice($._atom, $.attachment),
 
-    bold: ($) => token(choice(seq("**", /[^*\n]+/, "**"), seq("__", /[^_\n]+/, "__"))),
-    italic: ($) =>
-      token(prec(-1, choice(seq("*", /[^*\n]+/, "*"), seq("_", /[^_\n]+/, "_")))),
-    strikethrough: ($) => token(seq("~~", /[^~\n]+/, "~~")),
-    code: ($) => token(choice(seq("``", /[^\n]*?/, "``"), seq("`", /[^`\n]+/, "`"))),
-    math: ($) => token(seq("$", /[^$\n]+/, "$")),
+    // --- prose ------------------------------------------------------------------
+    _atom: $ => choice(
+      $.word, $.word_us, $.word_us2, $._punct, $.escape,
+      $.code, $.math, $.eval, $.inline_block, $.group, $.link, $.reference,
+      $.strong, $.emphasis, $.strikethrough,
+      // a delimiter that opens nothing stays text
+      '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ','),
 
-    // bare `@name` reference shorthand (the `@` replaces the leading `:`; a
-    // mid-word `@`, e.g. an email, is not matched thanks to the preceding token
-    // boundary the lexer already enforces). An optional display selector follows
-    // (@disc009/iss-refdisplay): `:attr` an attribute, `|"alias"` a string alias,
-    // `|command` a renderer command.
-    reference: ($) =>
-      token(prec(1, seq("@", /[A-Za-z][A-Za-z0-9/_-]*(\.[A-Za-z0-9/_-]+)*/,
-                        optional(choice(/:[A-Za-z][A-Za-z0-9*+!?_-]*/,
-                                        seq("|", /"[^"\n]*"/),
-                                        seq("|", /[^\s\]|]+/)))))),
 
-    // `[@a @b]` / `[@id|spaced display]` bracketed reference group
-    ref_group: ($) => token(prec(2, seq("[@", /[^\]\n]*/, "]"))),
+    word: () => token(new RegExp(WORD)),
+    word_us: () => token(new RegExp(WORD + '_')),
+    word_us2: () => token(new RegExp(WORD + '__')),
+    _punct: () => token(prec(-1, /[^\s\p{L}\p{N}]/)),
+    escape: () => token(prec(3, /\\[!-\/:-@\[-`{-~]/)),
+    comment: () => token(prec(3, /;;[^\n]*/)),
 
-    // `{#id}` attribute shorthand for `{:id :id}` (id-only common case; a
-    // multi-key `{#id …}` falls back to plain tokens in this shallow grammar)
-    id_shorthand: ($) => token(prec(3, seq("{#", /[A-Za-z][A-Za-z0-9._*+!?-]*/, "}"))),
+    code: $ => glued($, choice(
+      token(prec(2, /`[^`]+`/)),
+      token(prec(2, /``([^`]|`[^`])+``/)))),
+    math: $ => glued($, token(prec(2, /\$([^$\\]|\\.)*\$/))),
 
-    // [text](url) markdown link
-    link: ($) => token(seq("[", /[^\]\n]+/, "](", /[^)\n]+/, ")")),
+    eval: $ => glued($, '!(', repeat($._clj), ')'),
+    _clj: $ => choice(/[^()"\\]+/, /\\./, /"([^"\\]|\\.)*"/, seq('(', repeat($._clj), ')')),
 
-    // !(form) eval shorthand (one level of nesting)
-    eval: ($) => token(seq("!(", repeat(choice(/[^()\n]+/, seq("(", /[^()\n]*/, ")"))), ")")),
+    // content of a span: starts and ends with something that is not whitespace
+    _inner: $ => seq($._atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), $._atom))),
+    _soft_nl: $ => seq($._nl, optional($._ws)),
 
-    // EDN keyword
-    keyword: ($) => token(/:[A-Za-z][A-Za-z0-9.*+!?/_-]*/),
+    strong: $ => prec.dynamic(2, choice(
+      glued($, '**', $._inner, '**'),
+      glued($, '__', choice(seq($._inner, choice('__', $.word_us2)), $.word_us2)))),
+    emphasis: $ => prec.dynamic(2, choice(
+      glued($, '*', $._inner, '*'),
+      glued($, '_', choice(seq($._inner, choice('_', $.word_us)), $.word_us)))),
+    strikethrough: $ => prec.dynamic(2, glued($, '~~', $._inner, '~~')),
 
-    // any other non-space run
-    word: ($) => token(prec(-2, /[^\s]+/)),
+    link: $ => prec.dynamic(1, glued($, '[', repeat(choice($._atom, $._ws, $._soft_nl)), '](', optional($.url), ')')),
+    url: () => /[^)]+/,
+
+    // a name may end in underscores only where they close no span
+    reference: $ => choice(
+      glued($, $.ref_name, optional($.display)),
+      prec.dynamic(1, glued($, $.ref_name, token.immediate(/_+/), optional($.display)))),
+    ref_name: () => token(prec(2, seq('@', NAME))),
+    display: () => token.immediate(prec(2, choice(/\|"([^"\\]|\\.)*"/, /\|[^\s\]}{\[("|]*[^\s\]}{\[("|.,;:!?)']/))),
+
+    group: $ => prec.dynamic(2, glued($, '[', optional($._mws), sep1($._group_ref, $._mws), optional($._mws),
+                    optional($.group_display), ']')),
+    _group_ref: $ => seq($.ref_name, optional($.display), optional($.string)),
+    group_display: () => token(prec(3, /\|[^\]@"\s][^\]@]*\s[^\]@]*|\|[ \t]+[^\]@]*/)),
+
+    attachment: $ => prec.dynamic(1, seq('{', optional($._mws), choice($.id, $.flag, $.key), repeat($._medn), optional($._mws), '}')),
+
+    inline_block: $ => glued($, $.block),
+
+    // --- medn: inside a bracketed block and an attachment ------------------------
+    block: $ => choice(
+      seq('[', optional($._mws), alias($.eval_tag, $.tag), repeat(choice($._medn_item, $.clj_list)), optional($._mws), ']'),
+      seq('[', optional($._mws), $.tag, repeat(choice($._medn_item, $.data_list)), optional($._mws), ']')),
+    tag: () => token(prec(1, new RegExp(':[A-Za-z]' + TOK + '*'))),
+    eval_tag: () => token(prec(2, ':eval')),
+    clj_list: $ => seq('(', repeat($._clj), ')'),
+
+    _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl)),
+    _medn: $ => choice($._medn_item, $.data_list),
+    _medn_item: $ => choice(
+      $._mws, $.string, $.block, $.group, $.data_vector, $.data_map, $.data_set,
+      $.id, $.flag, $.key, $.reference, $.code, $.math, $.tagged, $.datum),
+
+    string: () => token(prec(2, /"([^"\\]|\\.)*"/)),
+    id: () => token(prec(3, new RegExp('#[A-Za-z][^\\s,;()\\[\\]{}"/]*'))),
+    tagged: () => token(prec(4, new RegExp('#(inst|uuid)|#[A-Za-z]' + TOK + '*/' + TOK + '+'))),
+    flag: () => token(prec(3, new RegExp('\\.[A-Za-z]' + TOK + '*'))),
+    key: () => token(prec(4, new RegExp(':[A-Za-z]' + TOK + '*:'))),
+    datum: () => token(prec(0, new RegExp('[^\\s,;()\\[\\]{}"#.@`$]' + TOK + '*|#_|##' + TOK + '+'))),
+
+    data_vector: $ => seq('[', repeat($._data), ']'),
+    data_map: $ => seq('{', repeat($._data), '}'),
+    data_list: $ => seq('(', repeat($._data), ')'),
+    data_set: $ => seq('#{', repeat($._data), '}'),
+    _data: $ => choice($._mws, $.string, $.data_vector, $.data_map, $.data_list, $.data_set,
+                       $.tagged, $.datum, alias($.tag, $.datum), alias($.key, $.datum), alias($.id, $.datum), alias($.flag, $.datum)),
   },
 });

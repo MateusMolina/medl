@@ -13,6 +13,13 @@
           {:request "textDocument/definition" :doc "x.medl" :at ["\n@a" 1] :expect none}
           {:request "textDocument/definition" :doc "x.medl" :at [";; @a" 3] :expect none}
           {:request "textDocument/hover" :doc "x.medl" :at ["\n@a" 1] :expect none}]}
+ {:name "reading-glued-attachment" :satisfy [:lsp/lsp-reading :lsp/lsp-definition :lsp/lsp-hover]
+  :files {"x.medl" "[:def #a] Alpha\n\nSee @a{:locator: \"S\"} now.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at "{:locator" :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["\"S\"" 1] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/hover" :doc "x.medl" :at "\"}" :includes ["Alpha"]}
+          {:request "textDocument/definition" :doc "x.medl" :at "now" :expect none}]}
  {:name "reading-glued" :satisfy [:lsp/lsp-reading]
   :files {"x.medl" "[:def #a] Alpha\n\nper-@a\n"}
   :steps [{:open "x.medl"}

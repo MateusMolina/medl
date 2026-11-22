@@ -4,3 +4,4 @@
 !.claude/skills/
 .cpcache
 .vscode
+node_modules/

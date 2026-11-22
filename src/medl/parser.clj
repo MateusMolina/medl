@@ -30,10 +30,10 @@
 (def ^:private ^:dynamic *src-lines* [])
 
 ;; Where a block was read from rides on the document as metadata, which leaves
-;; its value unchanged: `::range` [[line col] [line col]] on a block read from
-;; brackets, on a reference, and on an `[:id k]` child (the token that names
-;; it); a reference's `::targets`, the range of its target; a section
-;; heading's `::heading`.
+;; its value unchanged: `::range` [[line col] [line col]], its
+;; @parser/source-range, on every block but the document and a section, and on
+;; an `[:id k]` child (the token that names it); a reference's `::targets`, the
+;; range of its target; a section heading's `::heading`.
 
 (defn- diag!
   "Report a @parser/diagnostic at `[line col]`."
@@ -483,7 +483,7 @@
             :v (with-meta (into [(:v head)] (children-of more))
                  (cond-> {::range (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
                                                                  (keyword? (:v (first more))) (first more))]
-                                    ;; an id written out: the keyword that names it (@lsp/source-range)
+                                    ;; an id written out: the keyword that names it (@parser/source-range)
                                     [(pos at) (pos (+ at (count src)))]
                                     [(pos i) (pos e)])}
                    ;; a reference written in medn: its target is its keyword
@@ -614,8 +614,8 @@
 (defn- attached
   "A placeholder, among prose children, for the children an attachment gives
   the block it is written in (@parser/attach-enclosing)."
-  [kids]
-  {::attached kids})
+  ([kids] {::attached kids})
+  ([kids at] {::attached kids ::at at}))
 
 (defn- attached? [x] (and (map? x) (contains? x ::attached)))
 
@@ -652,9 +652,30 @@
     (vec (remove #(= "" %) merged))))
 
 (defn- unclosed!
-  "An inline delimiter with no closing partner (@parser/delim-unclosed)."
+  "A delimiter with no closing partner (@parser/delim-unclosed)."
   [pos d]
   (diag! pos :error :unclosed d))
+
+(declare indent-of)
+
+(defn- starts-line?
+  "Is `[line col]` the first character of its @parser/line that is not
+  whitespace?"
+  [[line col]]
+  (= col (second (indent-of (nth *src-lines* line "")))))
+
+(defn- ranged
+  "`x` with the @parser/source-range [start end], when it is a block that
+  carries none yet."
+  [x start end]
+  (if (and (block? x) (not (::range (meta x))))
+    (vary-meta x assoc ::range [start end])
+    x))
+
+(defn- widen
+  "Block `b` with its @parser/source-range running to `end`."
+  [b end]
+  (cond-> b (::range (meta b)) (vary-meta assoc-in [::range 1] end)))
 
 (defn- inline
   "Read prose `s` (@parser/prose): its children, with a placeholder for the
@@ -670,7 +691,7 @@
        (if (>= i n)
          (tidy (flush-text sb out))
          (let [c (.charAt s i)
-               emit (fn [node e] [(conj (flush-text sb out) node) e])]
+               emit (fn [node e] [(conj (flush-text sb out) (ranged node (pos i) (pos e))) e])]
            (cond
              ;; a comment marker left by the line pass (@parser/comment-place)
              (= c \u0001)
@@ -735,7 +756,8 @@
                                      (error-block (pos i) (error-message ex) (subs s i e))))
                          [out e] (emit node e)]
                      (recur e out e))
-                   (do (.append sb c) (recur (inc i) out glue)))
+                   (do (when-not (starts-line? (pos i)) (unclosed! (pos i) "["))
+                       (.append sb c) (recur (inc i) out glue)))
 
                  (link-end s i)
                  (let [[rb us ue] (link-end s i)
@@ -759,11 +781,12 @@
                      (recur e' out e'))
                    ;; glued to the inline block before it (@parser/attach-glued)
                    (and (= glue i) (block? (peek out)))
-                   (recur e (conj (pop out) (with-meta (into (peek out) (:kids res)) (meta (peek out)))) e)
+                   (recur e (conj (pop out) (widen (with-meta (into (peek out) (:kids res)) (meta (peek out))) (pos e))) e)
                    :else
                    (let [out (flush-text sb (drop-trailing-space sb out))]
-                     (recur e (conj out (attached (:kids res))) -1))))
-               (do (.append sb c) (recur (inc i) out glue)))
+                     (recur e (conj out (attached (:kids res) i)) -1))))
+               (do (when-not (starts-line? (pos i)) (unclosed! (pos i) "{"))
+                   (.append sb c) (recur (inc i) out glue)))
 
              (and (= c \@) (ref-start? s i) (read-bare-ref s i pos))
              (let [[node e] (read-bare-ref s i pos)
@@ -998,7 +1021,17 @@
 
 (def ^:private join-tag {:prose :p :item :list :quote :quote :row :table})
 
-(declare build-kids parse-lines)
+(declare build-kids parse-lines node-range)
+
+(defn- with-node
+  "The open join `g`, having taken the line node `nd`."
+  [g nd]
+  (update g :nodes (fnil conj []) nd))
+
+(defn- group-range
+  "The @parser/source-range of the lines `nodes` join into one block."
+  [nodes]
+  [(first (node-range (first nodes))) (second (node-range (last nodes)))])
 
 (defn- head-block
   "What a line's text gives the block it opens when the text is its head
@@ -1011,9 +1044,15 @@
         kids  (if (seq (:text rec)) (inline (:text rec) pos) [])
         after (vec (mapcat ::attached (filter attached? kids)))
         text  (tidy (remove attached? kids))
-        note  (when (:comment rec) [:comment (:comment rec)])]
+        note  (when (:comment rec) [:comment (:comment rec)])
+        ;; the head runs to its last character: a comment, which runs to the
+        ;; end of the line, or else the text before the attachments that end it
+        trail (::at (last (take-while attached? (reverse kids))))
+        end   (if note
+                (let [[l] (pos 0)] [l (count (nth *src-lines* l ""))])
+                (pos (count (str/trimr (subs (:text rec) 0 (or trail (count (:text rec))))))))]
     [(cond (seq text) [(with-meta (into [:h] (cond-> text note (conj note)))
-                         {::range [(pos 0) (pos (count (:text rec)))]})]
+                         {::range [(pos 0) end]})]
            note       [note]
            :else      [])
      after]))
@@ -1036,14 +1075,17 @@
   (let [kids   (splice (inline (:text rec) (line-pos rec (:text-col rec))))
         marker (if (:status rec) [[:status (:status rec)]] [])
         kids   (cond-> kids (:comment rec) (conj [:comment (:comment rec)]))]
-    (finish :item marker kids (build-kids (:kids rec) {:tag :item}))))
+    (ranged (finish :item marker kids (build-kids (:kids rec) {:tag :item}))
+            (first (node-range rec)) (second (node-range rec)))))
 
 (defn- row-block [rec header?]
-  (let [cells (for [[k text] (:cells rec)]
-                (into [:cell] (splice (inline (str/trim text)
-                                              (line-pos rec (+ (:col rec) k (- (count text) (count (str/triml text)))))))))]
-    (finish :row (if header? [[:header]] []) (cond-> (vec cells) (:comment rec) (conj [:comment (:comment rec)]))
-            (build-kids (:kids rec) {:tag :row}))))
+  (let [cells (for [[k text] (:cells rec)
+                    :let [t   (str/trim text)
+                          pos (line-pos rec (+ (:col rec) k (- (count text) (count (str/triml text)))))]]
+                (ranged (into [:cell] (splice (inline t pos))) (pos 0) (pos (count t))))]
+    (ranged (finish :row (if header? [[:header]] []) (cond-> (vec cells) (:comment rec) (conj [:comment (:comment rec)]))
+                    (build-kids (:kids rec) {:tag :row}))
+            (first (node-range rec)) (second (node-range rec)))))
 
 (defn- prose-joined
   "The text of a run of prose lines, joined with a space, comments and attached
@@ -1077,12 +1119,12 @@
                  kids (concat (splice (inline text pos comments atts)) (:after g))]
              (if (:into g)
                {:kids (vec kids)}
-               {:kids [(into [:p] kids)]}))
+               {:kids [(apply ranged (into [:p] kids) (group-range (:nodes g)))]}))
     :item  (let [given (cond-> [] (:ordered g) (conj [:ordered])
                          (and (:ordered g) (not= 1 (:start g 1))) (conj [:start (:start g)]))]
              (if (:into g)
                {:kids (:items g) :given given}
-               {:kids [(into [:list] (concat given (:items g)))]}))
+               {:kids [(apply ranged (into [:list] (concat given (:items g))) (group-range (:nodes g)))]}))
     :quote (let [qlines (:lines g)
                  body   (str/join "\n" (map :text qlines))
                  res    (binding [*map-pos* (let [outer *map-pos*]
@@ -1092,7 +1134,7 @@
                  kids   (concat (:kids res) (:after g))]
              (if (:into g)
                {:kids (vec kids) :given (:given res)}
-               {:kids [(into [:quote] (concat (:given res) kids))]}))
+               {:kids [(apply ranged (into [:quote] (concat (:given res) kids)) (group-range (:nodes g)))]}))
     :row   (let [rows (loop [rs (:rows g), out []]
                         ;; the row before a separator row is a header (@parser/table-rows)
                         (if-let [r (first rs)]
@@ -1104,7 +1146,7 @@
                           out))]
              (if (:into g)
                {:kids rows}
-               {:kids [(into [:table] rows)]}))))
+               {:kids [(apply ranged (into [:table] rows) (group-range (:nodes g)))]}))))
 
 (defn- attach-to-group
   "Add an attached line to the block the open join `g` makes, at its position
@@ -1158,12 +1200,14 @@
                                  (catch clojure.lang.ExceptionInfo ex
                                    [(error-block (pos (or (::at (ex-data ex)) 0)) (error-message ex) info)])
                                  (catch Exception ex [(error-block (pos 0) (error-message ex) info)]))))]
-               (into [(into [:code-block]
+               (into [(apply ranged
+                             (into [:code-block]
                             (concat (when-let [k (:lang nd)]
                                       [(if (edn-value? k)
                                          [:lang k]
                                          (error-block (at (:line nd) (+ (:col nd) 3)) "the language does not read back as EDN" (name k)))])
-                                    info [(:body nd)]))]
+                                    info [(:body nd)]))
+                             (node-range nd))]
                      (:kids (build-kids (:kids nd) {:tag :doc}))))
     :error   (into [(error-block (or (:at nd) (at (:line nd) (:col nd))) (:message nd) (:source nd))]
                    (:kids (build-kids (:kids nd) {:tag :doc})))))
@@ -1210,6 +1254,7 @@
                                  (= kind :item)  (assoc :items [] :ordered (:ordered nd) :start (:start nd))
                                  (= kind :quote) (assoc :lines [] :after [])
                                  (= kind :row)   (assoc :rows [])))
+                  g      (with-node g nd)
                   kids   (:kids nd)]
               (case kind
                 :prose (let [g (update g :segs conj {:text (:text nd) :rec nd})

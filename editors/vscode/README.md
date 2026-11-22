@@ -67,11 +67,14 @@ A packaged VSIX bundles the server `src/`, so an installed extension needs only
 ## Syntax highlighting
 
 A TextMate grammar (`syntaxes/medl.tmLanguage.json`) ships with the extension
-and is what VS Code uses to highlight `.medl` files — headings, `**bold**` /
-`*italic*` / `~~strike~~`, `` `code` `` and `$math$`, `[[references]]`,
-`[links](url)`, `!(eval)`, and EDN `:keywords`. (VS Code highlights via
-TextMate, not Tree-sitter; the portable Tree-sitter grammar lives in
-`tree-sitter-medl/` for other editors.)
+and is what VS Code uses to highlight `.medl` files. It is a highlighter as
+`spec/highlight.medl` specifies: each character takes the class of the part the
+parser reads it as (markers, heads, emphasis, code, math, links, evals,
+comments, references, ids, tags, properties, strings, EDN data, escapes), and
+`syntaxes/classes.json` maps its scopes to those classes. The grammar is built
+by `syntaxes/build-grammar.py`: edit the rules there and run it. The
+conformance corpus checks it, and the tree-sitter grammar in
+`tree-sitter-medl/`, against the same cases (`test/golden/highlight-*`).
 
 ## Notes
 
