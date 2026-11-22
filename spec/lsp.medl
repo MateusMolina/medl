@@ -24,23 +24,19 @@ Requirements follow @workflow.
 
 [:def #position] Position
     A line and a character of a document's text, as the LSP counts them: both from 0.
-
-[:def #source-range] Source Range
-    The range of a document's text that a @block/block, a @analysis/id or a @analysis/reference-target was read from.
-    A @analysis/id's is the characters that write it: `#x`, or the keyword `k` of its `[:id k]`; a @analysis/reference-target's is the characters that write it, the `@` and the name or the keyword in @parser/medn, without a display (@parser/ref-display); a `:sec`'s runs from its heading's line to the line before the next heading at its level or above, or to the end of the document.
-    A @position lies in a source range from its first character up to the @position right after its last, both included.
+    A @position lies in a @parser/source-range from its first character up to the @position right after its last, both included.
 
 [:def #open-document] Open Document
     A document the editor has opened and not closed; its text is the editor's, which may differ from its file's.
 
 [:def #symbol] Symbol
-    A @analysis/id whose @source-range a @position lies in, or the @analysis/reference-target whose @source-range it lies in: the block it resolves to (@analysis/resolution).
+    A @analysis/id whose @parser/source-range a @position lies in, or the @analysis/reference-target whose @parser/source-range it lies in: the block it resolves to (@analysis/resolution).
 
 ## The model
 {#model}
 
 [:req #lsp-reading]
-    A @position MUST count as on a @block/block, a @analysis/id or a @analysis/reference exactly when it lies in the @source-range of one in the @block/document @parser compiles from the document's text.
+    A @position MUST count as on a @block/block, a @analysis/id or a @analysis/reference exactly when it lies in the @parser/source-range of one in the @block/document @parser compiles from the document's text.
 
 So an `@a` inside inline code or a fence is no reference for any request, and a `[@a @b]` group is a @analysis/reference-group of two references.
 
@@ -59,7 +55,7 @@ A change in one document can resolve or break a reference in another, so every @
 {#diagnostics}
 
 [:req #lsp-diagnostics]
-    The diagnostics of an @open-document MUST be exactly the @parser/diagnostic|pl of severity `:warning` or `:error` that @parser reports for its text, at the @position @parser gives; each @analysis/report its document holds in the @analysis/resolved-workspace, at the @source-range of the @analysis/reference-target or @analysis/id it concerns; and each glued `@name` that @analysis/report-glued gives back for it, over its characters.
+    The diagnostics of an @open-document MUST be exactly the @parser/diagnostic|pl of severity `:warning` or `:error` that @parser reports for its text, at the @position @parser gives; each @analysis/report its document holds in the @analysis/resolved-workspace, at the @parser/source-range of the @analysis/reference-target or @analysis/id it concerns; and each glued `@name` that @analysis/report-glued gives back for it, over its characters.
 
 [:req #lsp-severity]
     Each diagnostic MUST be published with the severity of the @parser/diagnostic or @analysis/report it comes from.
@@ -91,19 +87,19 @@ A @analysis/reference's display (@parser/ref-display) is not part of its target,
 {#navigation}
 
 [:req #lsp-definition]
-    Definition at a @analysis/reference MUST give the location of what its target resolves to (@analysis/resolution), the @source-range of the @analysis/id the target names or the start of a document, and every candidate of an ambiguous target; at any other @position, none.
+    Definition at a @analysis/reference MUST give the location of what its target resolves to (@analysis/resolution), the @parser/source-range of the @analysis/id the target names or the start of a document, and every candidate of an ambiguous target; at any other @position, none.
 
 [:req #lsp-references]
-    References at a @symbol MUST give the @source-range of every @analysis/reference-target in the @analysis/workspace that resolves to its block, and the @source-range of each of its @analysis/id|pl when the editor asks to include the declaration, and no other.
+    References at a @symbol MUST give the @parser/source-range of every @analysis/reference-target in the @analysis/workspace that resolves to its block, and the @parser/source-range of each of its @analysis/id|pl when the editor asks to include the declaration, and no other.
 
 [:req #lsp-hover]
     Hover at a @analysis/reference MUST show the first @parser/head of the block its target resolves to, or else its first @analysis/id, or else its @analysis/document-name, with the block's @block/tag; it MUST show nothing for a target that does not resolve, and nothing at any other @position.
 
 [:req #lsp-symbols]
-    Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other of the @block/blocks-of its @block/document with a @analysis/id, inside the innermost `:sec` that holds it or else at the top level; each named by its first @parser/head, else its first @analysis/id, else its @block/tag, at its @source-range, with the @source-range of that @parser/head or @analysis/id as its selection.
+    Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other of the @block/blocks-of its @block/document with a @analysis/id, inside the innermost `:sec` that holds it or else at the top level; each named by its first @parser/head, else its first @analysis/id, else its @block/tag, at its @parser/source-range, with the @parser/source-range of that @parser/head or @analysis/id as its selection.
 
 [:req #lsp-folding]
-    Folding ranges MUST give one range for each `:sec` block whose @source-range spans more than one line, over the lines of that range.
+    Folding ranges MUST give one range for each `:sec` block whose @parser/source-range spans more than one line, over the lines of that range.
 
 Other folding ranges, of a fence or a list, are the server's choice.
 

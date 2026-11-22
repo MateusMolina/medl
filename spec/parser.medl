@@ -42,6 +42,12 @@ Requirements follow @workflow.
 [:def #opener] Opener
     A block of @edn-block at the start of a @line with text after it on that @line, as `[:figure #f .wide :src: "cat.png"]` in `[:figure #f .wide :src: "cat.png"] A cat`.
 
+[:def #source-range] Source Range
+    The characters of a document's text that a part of its @block/document was read from.
+    A @block/block's run from the first character that writes it to the last, its delimiters, its @marker and an @attachment glued to it (@attach-glued) included, except that a `:sec`'s run from its heading's @line to the @line before the next heading at its level or above, or to the end of the document.
+    A @marker's are the characters it is, and a value read in @medn's the characters that write it.
+    A @analysis/id's is the characters that write it: `#x`, or the keyword `k` of its `[:id k]`; a @analysis/reference-target's is the characters that write it, the `@` and the name or the keyword in @medn, without a display (@ref-display).
+
 [:def #table-row] Table Row
     A @line that starts and ends with `|`; its cells are the texts between consecutive `|` characters, and it is a separator row when every cell is dashes, with an optional `:` at either end.
 
@@ -86,7 +92,7 @@ Requirements follow @workflow.
     Every @error block the parser puts in place of what it could not read or make MUST come with an `:error` @diagnostic of kind `:unreadable` at the line and column where that part starts, its data the block's message.
 
 [:req #delim-unclosed]
-    An inline delimiter of @inline-notations with no closing partner MUST be read as literal text, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter.
+    The opening delimiter of a notation of @inline-notations, and a `[` or `{` that does not start a @line and would open a block of @edn-block, a group of @ref-group or an @attachment were it closed, with no closing partner MUST be read as literal text, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter.
 
 ## Document
 {#document}
