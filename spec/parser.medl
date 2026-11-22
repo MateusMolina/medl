@@ -385,10 +385,10 @@ Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, a
     A bracketed group `[@a @b …]`, in @prose as in @medn, MUST be read as a @analysis/reference-group holding its @analysis/reference|pl, separated by whitespace: `[:refs [:ref :a] [:ref :b]]`.
 
 [:req #ref-display]
-    A display selector MUST add `[:display d]` right after the target of the @analysis/reference it follows, inside a group too: `d` the keyword `:word` for `|word`, and the string for `|"alias"`.
+    A display selector that @ref-group-display does not read MUST add `[:display d]` right after the target of the @analysis/reference it follows, inside a group too: `d` the keyword `:word` for `|word`, `word` running to the next whitespace or `]`, and the string for `|"alias"`.
 
 [:req #ref-group-display]
-    `|alias text`, which holds whitespace, MUST close a group and add `[:display "alias text"]` to its @analysis/reference-group, right after its @analysis/reference|pl.
+    In a group of @ref-group, a `|` followed by text that runs to the `]` closing the group, holds whitespace, does not start with `"` and holds no `@`, MUST add `[:display t]` to the @analysis/reference-group, `t` that text trimmed, right after its @analysis/reference|pl.
 
 [:req #ref-punctuation]
     The run of the characters `.` `,` `;` `:` `!` `?` `)` `]` `}` `"` `'` that ends a `|word` selector MUST stay in the text after the @analysis/reference.
@@ -398,6 +398,7 @@ Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, a
 see [@a @b].                     → [:p "see " [:refs [:ref :a] [:ref :b]] "."]
 [@a @b|both sources]             → [:p [:refs [:ref :a] [:ref :b] [:display "both sources"]]]
 [@a @b|pl]                       → [:p [:refs [:ref :a] [:ref :b [:display :pl]]]]
+[@a|pl @b]                       → [:p [:refs [:ref :a [:display :pl]] [:ref :b]]]
 [:cite @a @b :pages: "3"]        → [:cite [:ref :a] [:ref :b] [:pages "3"]]
 see @ox|pl.                      → [:p "see " [:ref :ox [:display :pl]] "."]
 ```
