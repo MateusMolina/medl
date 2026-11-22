@@ -1,46 +1,91 @@
 # medl — analysis
 
-Analysis reads the @tree/tree|pl of many documents together: it resolves each @tree/reference to the @tree/block|pl it names, and reports the ones it cannot, and the glued names that would resolve (@report-glued).
-The language server builds on it (@lsp).
-This document specifies how a @tree/reference-target resolves, and what analysis reports.
+Analysis reads the @block/document|pl of a @workspace together, and the language server builds on it (@lsp).
+This document specifies how a @reference-target resolves, and what analysis reports.
+
+[:component #analysis] Analysis
+    [:input @workspace] its documents
+    [:input] the glued names @parser reports for them (@parser/ref-glued-report)
+    [:output @resolved-workspace] the @workspace, each @reference marked with what it resolves to (@resolution) and each fault with a @report (@reporting)
+    [:output] the glued names that would resolve, as `:warning` @parser/diagnostic|pl (@report-glued)
+    [:behavior]
+        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id|pl that blocks of one document share, and the glued names that would resolve.
 
 Requirements follow @workflow.
 
 ## Concepts
 {#concepts}
 
-[:def {#workspace}] Workspace
-    The medl documents a @tree/reference-target resolves against: every document under one root folder.
+[:def #id] Id
+    The keyword without a namespace that a @block/block's child `[:id k]` holds: a name by which a @reference-target names the @block/block.
 
-[:def {#shortest-spelling}] Shortest Spelling
-    The shortest @tree/reference-target that resolves to a given block alone from a given document (@resolution): its bare `:id`, else `doc/id`, else a `dir.doc/id` namespace; a block has none when no such target resolves to it alone.
+[:def #document-name] Document Name
+    The basename, without its extension, of the path `p` in the first child `[:path p]` of a @block/document of the @workspace: `"spec/block.medl"` is the document `block`.
 
-[:def {#folder-distance}] Folder Distance
+[:def #reference] Reference
+    One of the @block/blocks-of a @block/document, of @block/tag `:ref`, holding exactly one keyword child, its @reference-target.
+
+[:def #reference-group] Reference Group
+    A @block/block of @block/tag `:refs` holding @reference|pl, which point together.
+
+[:def #reference-target] Reference Target
+    What a @reference points at.
+    A simple keyword names a @block/block by one of its @id|pl, or a @document-name; a namespaced keyword `:doc/id` names the block `id` of the document `doc`.
+
+A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
+A @reference among the @block/blocks-of a @block/block may stand anywhere, so a block can point at other blocks; relations build on this (@query/relations).
+A `[:display …]` child of a @reference or a @reference-group (@parser/ref-display, @parser/ref-group-display) is a hint to a @block/backend that shows the document.
+
+[:def #workspace] Workspace
+    The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds (@lsp/lsp-workspace), the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
+    The blocks of a document are its @block/blocks-of.
+
+[:def #resolved-workspace] Resolved Workspace
+    The @workspace as analysis gives it back.
+
+[:def #report] Report
+    A child `[:report s k & data]` that analysis adds to a @block/block after its other children and its mark of @resolved-mark: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
+    Several follow the order of the requirements of @reporting that add them.
+
+[:def #endpoint] Endpoint
+    A vector naming a @block/block of the @workspace: `[p k]`, `p` the path its document carries and `k` its first @id, or `[p]` when the block is a document.
+
+[:def #shortest-spelling] Shortest Spelling
+    The shortest @reference-target that resolves to a given block alone, from a given document and by a given @id of it (@resolution): that @id bare, else `doc/id`, else a `dir.doc/id` namespace; it has none when no such target resolves to the block alone.
+
+[:def #folder-distance] Folder Distance
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
 
 ## Resolution
 {#resolution}
 
-A simple @tree/reference-target looks near before far: in its own document, then in the nearest other document that has the `:id`, and only then for a document of that name.
+A simple @reference-target looks near before far: in its own document, then in the nearest other document with a block of that @id, and only then for a document of that name.
 
-[:req {#resolve-local}]
-    A simple @tree/reference-target MUST resolve to the @tree/block of its own document whose `:id` it is, when there is one.
+[:req #resolve-local]
+    A simple @reference-target MUST resolve to the @block/block of its own document of which it is an @id.
 
-[:req {#resolve-nearest}]
-    Otherwise it MUST resolve to the @tree/block with that `:id` in the other document of the @workspace at the smallest @folder-distance from its own.
+[:req #resolve-nearest]
+    Otherwise, when its own document has no @block/block of that @id, it MUST resolve to the @block/block with that @id in the other document of the @workspace at the smallest @folder-distance from its own.
 
-[:req {#resolve-document}]
-    Otherwise it MUST resolve to the document whose @tree/document-name it is.
+[:req #resolve-document]
+    Otherwise, when no @block/block of the @workspace has that @id, it MUST resolve to the document whose @document-name it is.
 
-[:req {#resolve-qualified}]
-    A namespaced @tree/reference-target `:doc/id` MUST resolve to the @tree/block `id` of the document `doc`; a namespace `dir.doc` names only the documents `doc` whose folder is named `dir`.
+[:req #resolve-qualified]
+    A namespaced @reference-target `:doc/id` MUST resolve to the @block/block of which `id` is an @id in the document `doc`; a namespace `dir.doc` names only the documents `doc` whose folder is named `dir`.
 
-A nearer @tree/block shadows a document of the same name; `@x/x` names the block `x` of the document `x`, and a dotted namespace tells apart two documents that share a name.
+[:req #resolved-mark]
+    In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after its other children, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
+
+[:req #resolved-only]
+    The @resolved-workspace MUST differ from the @workspace only by the children @resolved-mark and @reporting add.
+
+A document is named by its @document-name, which is no @id: a nearer @block/block shadows a document of the same name, `@x/x` names the block `x` of the document `x`, and a dotted namespace tells apart two documents that share a name.
+So `[:component #analysis]` in `analysis.medl` is what `@analysis` names from any document with no nearer block `analysis`, and `@analysis/analysis` names it from anywhere.
 
 ```medl
-;; /glossary.medl  [:def {#term}] Term
+;; /glossary.medl  [:def #term] Term
 ;; /notes.medl     See @term.            → the block term of glossary
-;; /a.medl  [:def {#block}]   /b.medl  [:def {#block}]   /sub/c.medl
+;; /a.medl  [:def #block]   /b.medl  [:def #block]   /sub/c.medl
 @block                                   → ambiguous: @a/block, @b/block
 @a/block                                 → the block block of a
 ```
@@ -48,14 +93,17 @@ A nearer @tree/block shadows a document of the same name; `@x/x` names the block
 ## Reporting
 {#reporting}
 
-[:req {#resolve-ambiguous}]
-    When two candidates tie, two @tree/block|pl at the same smallest @folder-distance or two documents a namespace names equally, a @tree/reference-target MUST NOT resolve, and analysis MUST report it as ambiguous, naming every candidate.
+[:req #resolve-ambiguous]
+    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate, ordered by path and then by @id.
 
-[:req {#resolve-unresolved}]
-    A @tree/reference-target that resolves to nothing MUST be reported as unresolved, never resolved to a fallback.
+[:req #resolve-unresolved]
+    A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
 
-[:req {#report-glued}]
-    A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be reported as glued when `name` would resolve as a @tree/reference-target from its document, and MUST NOT be reported otherwise.
+[:req #report-duplicate]
+    Each of two or more of the @block/blocks-of one @block/document that share an @id MUST hold `[:report :error :duplicate]`.
+
+[:req #report-glued]
+    A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be given back as that @parser/diagnostic with the severity `:warning` when `name` would resolve as a @reference-target from its document, and MUST NOT be given back otherwise.
 
 `per-@a` is reported when `a` names a block; `user@example.com` is not, as no block is named `example.com`.
 How a report is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).

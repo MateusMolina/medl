@@ -3,16 +3,22 @@
 The `medl` command runs the parser (@parser) from a shell.
 This document specifies its command lines and what each writes and returns.
 
+[:component #cli] Command Line
+    [:input] a command line, and the file it names
+    [:output] standard output, standard error and an exit status
+    [:behavior]
+        Given `medl parse f`, `f` a file that can be read, runs the parser (@parser) on its content, writing the document to standard output and, when the parser reports a @parser/diagnostic of severity `:warning` or `:error`, a message to standard error (@parse, @diagnostics); any other command line is a usage error (@usage).
+
 Requirements follow @workflow.
 
 ## Parse
 {#parse-cmd}
 
-[:req {#parse}]
-    `medl parse f`, where `f` is a file that can be read, MUST write to standard output nothing but the @tree/tree the parser (@parser) gives for the content of `f`, as EDN, and exit with status 0.
+[:req #parse]
+    `medl parse f`, where `f` is a file that can be read, MUST write to standard output nothing but the @block/document the parser (@parser) gives for the content of `f`, as EDN, and exit with status 0.
 
-[:req {#diagnostics}]
-    `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the parser (@parser) reports a diagnostic for the content of `f`, and nothing when it reports none.
+[:req #diagnostics]
+    `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the parser (@parser) reports a @parser/diagnostic of severity `:warning` or `:error` for the content of `f`, and nothing otherwise.
 
-[:req {#usage}]
+[:req #usage]
     Every `medl` command line other than `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.

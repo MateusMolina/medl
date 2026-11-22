@@ -1,63 +1,65 @@
 # medl — relations and queries
 
-A @tree/tree is plain EDN, so what a document states about its blocks is data that a form can read.
-This document specifies the relations a tree states (@relations) and the helpers an `:eval` reads a tree with (@queries).
+A @block/document is plain EDN, so what it states about its blocks is data that a form can read.
+This document specifies the relations a document states (@relations) and the helpers an `:eval` reads a document with (@queries).
+
+[:component #query] Queries
+    [:input] a @block/document of an @analysis/resolved-workspace
+    [:output] its blocks, all or of one @block/tag (@query-blocks, @query-blocks-tag)
+    [:output] its relation graph, as a set of @edge|pl (@query-edges)
+    [:behavior]
+        Reads the relations a @block/document states (@relations), linking the blocks its @analysis/reference|pl resolve to, and gives them and its blocks to an `:eval` as plain EDN.
 
 Requirements follow @workflow.
 
 ## Relations
 {#relations}
 
-A relation is a link between @tree/block|pl that a @tree states with @tree/reference|pl; no block is reserved for it.
-A @tree states relations in two ways: a block that links two sets of targets, as `[:satisfy {:from @t :to @r}]`, and a block that points at others from its own attributes, as `[:inspection #i {:satisfy @r}]`.
-Any @tree/tag can type a relation; `:rel` is the conventional tag when no other names it.
+A relation is a link a @block/document states from a @block/block with a @analysis/id (@edge-child).
+No block is reserved for it, and any @block/tag can type one.
 
-[:def {#edge}] Edge
-    A directed link that a @tree states: its `:from` and `:to` endpoints, each a @tree/reference-target, and its type, a keyword.
-    The relation graph of a @tree is the set of its @edge|pl.
+[:def #edge] Edge
+    A directed link that a @block/document states: its `:from` and `:to` @analysis/endpoint|pl, and its type, a keyword.
+    The relation graph of a @block/document is the set of its @edge|pl.
 
-[:def {#value-targets}] Value Targets
-    The @tree/reference-target|pl of an attribute value: those of the @tree/reference it is, or of each @tree/reference among the items of the vector it is.
-    Any other value has none (@tree/ref-only).
+[:req #edge-child]
+    Each of the @block/blocks-of a @block/document that has a @analysis/id MUST yield, for each child block other than a @parser/head or an @analysis/reference-group that holds, in its @block/content or in that of a @analysis/reference-group in it, no string and at least one @analysis/reference, one @edge typed by the child's @block/tag from the @analysis/endpoint of the block to the @analysis/endpoint that each such @analysis/reference's `[:resolved …]` child names (@analysis/resolved-mark).
 
-[:req {#edge-block}]
-    A @tree/block whose @tree/attribute-map has both `:from` and `:to` MUST yield one @edge, typed by its @tree/tag, from each of the @value-targets of `:from` to each of the @value-targets of `:to`.
+[:req #edge-only]
+    A @block/document MUST yield no @edge but those of @edge-child.
 
-[:req {#edge-attribute}]
-    A @tree/block with an `:id` MUST yield, for each of its attributes, one @edge from that `:id` to each of the attribute's @value-targets, typed by the attribute's key.
+In these examples, written in `a.medl` where every target but `nowhere` resolves, `:i to :r1` stands for an @edge from `["a.medl" :i]` to `["a.medl" :r1]`.
 
-[:req {#edge-only}]
-    A @tree MUST yield no @edge but those of @edge-block and @edge-attribute.
+```medl
+[:inspection #i [:satisfy @r1 @r2]]          → :i to :r1 and :i to :r2, typed :satisfy
+[:inspection #i :satisfy: [@r1 @r2]]         → the same, through the @analysis/reference-group (@parser/medn-key)
+[:test #t [:satisfy @r [:author "m"]]]       → :t to :r: a block beside the reference is no text
+[:p #x "see " @a]                            → none: a reference that is a child of the block itself links nothing
+[:x #a [:p "see " @b]]                       → none: the reference is running text
+[:def #x] @y                                 → none: a @parser/head links nothing
+[:satisfy @r]                                → none: no @analysis/id to link from
+[:x #a [:rel @nowhere]]                      → none: the reference resolves to nothing
+```
 
-A @tree/reference among a block's @tree/children, as in running text, links nothing: only a @tree/attribute-map states relations.
-An attribute value can name several targets in two ways, with the same @value-targets: one @tree/reference with several, as medn reads `[@a @b]` (@parser/ref-group), or a vector of @tree/reference|pl, as EDN writes `[[:ref :a] [:ref :b]]`.
+A child that holds text beside its @analysis/reference|pl, as running text does, links nothing, while a paragraph that is a reference alone links as any other child does.
+Resolution names a block by any of its @analysis/id|pl (@analysis/resolution).
 
 ### Endpoints
 {#endpoints}
 
-An @edge's endpoints are its @tree/reference-target|pl as written: `[:rel {:from @a :to @doc/b}]` links `:a` to `:doc/b`.
-Which @tree/block|pl they name is resolution's (@analysis/resolution), so a @tree has the same @edge|pl wherever it is read.
+An @edge links the blocks analysis resolves its references to (@analysis/resolution): in `a.medl`, `[:x #a [:rel @doc/b]]` links `["a.medl" :a]` to `["doc.medl" :b]`.
+A reference that does not resolve, as an ambiguous one, links nothing.
 
 ## Queries
 {#queries}
 
-The @eval/default-context gives a form two helpers over a tree: one selects its blocks, the other gives its relation graph.
-Everything else a query needs is what the @eval/default-context provides (@eval/eval-sandbox), over plain EDN: `(:id (second b))` is a block's `:id`, and `(filter #(= :a (:from %)) (q/edges doc))` the @edge|pl from `:a`.
+The @eval/default-context gives a form two helpers over a document: one selects its blocks, the other gives its relation graph.
 
-[:def {#classes}] Classes
-    A @tree/block's @tree/tag followed by the keys in its @tree/attribute-map whose value is `true`: `[:ref …]` and `[:sec {.ref}]` both have the class `:ref`.
+[:req #query-blocks]
+    In the @eval/default-context, `(q/blocks t)`, `t` a @block/block, MUST give the @block/blocks-of `t`, each before the blocks in its own @block/content, siblings in order.
 
-[:req {#query-blocks}]
-    In the @eval/default-context, `(q/blocks t)`, `t` a @tree/block, MUST give `t` and every @tree/block in its @tree/content at any depth, each before the blocks in its own @tree/content, siblings in order.
+[:req #query-blocks-tag]
+    In the @eval/default-context, `(q/blocks t k)`, `k` a keyword, MUST give the blocks of `(q/blocks t)` whose @block/tag is `k`, in the same order.
 
-[:req {#query-blocks-class}]
-    In the @eval/default-context, `(q/blocks t k)`, `k` a keyword, MUST give the blocks of `(q/blocks t)` whose @classes hold `k`, in the same order.
-
-[:req {#query-edges}]
-    In the @eval/default-context, `(q/edges t)`, `t` a @tree/tree, MUST give the set of maps with exactly the keys `:from`, `:to` and `:type`, holding the endpoints (@endpoints) and the type of each @edge of `t`, one for each @edge.
-
-```clojure
-;; the requirements no :satisfy relation reaches
-(let [sat (set (map :to (filter #(= :satisfy (:type %)) (q/edges doc))))]
-  (remove #(sat (:id (second %))) (q/blocks doc :req)))
-```
+[:req #query-edges]
+    In the @eval/default-context, `(q/edges t)`, `t` a @block/document of an @analysis/resolved-workspace, MUST give the set of maps with exactly the keys `:from`, `:to` and `:type`, holding the @analysis/endpoint|pl and the type of each @edge of `t`, one for each @edge.

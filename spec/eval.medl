@@ -1,8 +1,14 @@
 # medl — evaluation
 
-Evaluation runs the `:eval` blocks of a @tree/tree and puts their values in their place.
-It is a pass over the compiled tree, like rendering (@render): the parser hands an `:eval`'s form on without running it (@parser/clj).
-This document specifies the pass: which blocks it runs, the context their forms run in, and what a failure gives.
+Evaluation is a pass over a @block/document: the parser hands an `:eval`'s form on without running it (@parser/clj).
+This document specifies the pass: which blocks it runs, where their values go, the context their forms run in, and what a failure gives.
+
+[:component #eval] Evaluation
+    [:input @block/document] the document to evaluate, as analysis resolves it (@analysis/resolved-workspace)
+    [:input @context] the one its @host supplies, else the @default-context
+    [:output @block/document] the document, each value placed as @eval-splice and @eval-cell say
+    [:behavior]
+        Runs the form of every `:eval` @eval-every names against the @context, places its value (@eval-splice, @eval-cell) and changes nothing else (@eval-only).
 
 Requirements follow @workflow.
 
@@ -10,45 +16,51 @@ Requirements follow @workflow.
 {#principles}
 
 - **The host decides what runs.** The @host supplies the @context, so what a document may use is the @host's decision, and the trust boundary lies entirely on its side.
-- **A value is data.** An `:eval`'s value enters the tree as it is: a number, a string, or a block such as a generated table; the pass gives it no meaning of its own.
-- **One pass.** Every `:eval` of the given tree runs once, against the tree as written, so the order in which they run never changes a result.
+- **A value is data.** An `:eval`'s value enters the document as it is: a number, a string, or a block such as a generated table; the pass gives it no meaning of its own.
+- **One pass.** Every `:eval` of the given document runs once, against the document as given, so the order in which they run never changes a result.
 
 ## Concepts
 {#concepts}
 
-[:def {#host}] Evaluation Host
-    The component that runs the evaluation pass over a @tree/tree, with a @context it supplies.
+[:def #host] Evaluation Host
+    Whatever runs the evaluation pass over a @block/document, with a @context it supplies.
 
-[:def {#context}] Context
+[:def #context] Context
     What an `:eval`'s form may use: the vars and classes it may call and the bindings it may read.
 
-[:def {#default-context}] Default Context
+[:def #default-context] Default Context
     The @context the pass uses unless its @host supplies another.
 
 ## The pass
 {#pass}
 
-[:req {#eval-every}]
-    The evaluation pass MUST evaluate the form of every `:eval` block in the @tree/content of the @tree/tree it is given, outside the form of another `:eval`, and of no other block; each value is the block's result (@render/splice).
+[:req #eval-every]
+    Given a @block/document of an @analysis/resolved-workspace, the evaluation pass MUST evaluate every `:eval` block among its @block/blocks-of, and no other block.
 
 A value that holds `:eval` blocks keeps them as they are: `!(vector :eval '(+ 1 2))` gives `[:eval (+ 1 2)]`.
-An `:eval` in an attribute value is data, and the form of an `:eval` is the form's own business.
+An `:eval`'s form is its one list child (@parser/eval-form) and its value the form's; what the form does is its own business.
 
-[:req {#eval-valid}]
-    The output of the pass MUST satisfy every requirement of @tree: a value that would break one MUST be replaced by an @tree/error block.
+[:req #eval-splice]
+    An `:eval` block the pass evaluates (@eval-every) MUST be replaced by its value when it has no @analysis/id.
 
-`!{:k 1}` would read as an attribute map (@tree/block-map), and a function is no EDN (@tree/tree-plain): each gives an @tree/error block instead.
+[:req #eval-cell]
+    An `:eval` block the pass evaluates that has a @analysis/id MUST be kept, with a `[:result [:for @id] …]` sibling right after it holding its value, in place of the `[:result [:for @id] …]` right after it, if there is one, `@id` a @analysis/reference to its first @analysis/id.
+
+No @analysis/id means the form is a means to its value; a @analysis/id makes the block a cell, like a notebook's, whose form stays referenceable and whose value is computed again on each run.
+
+[:req #eval-only]
+    The pass MUST change the @block/document it is given only where @eval-splice and @eval-cell place a value.
 
 ## Contexts
 {#contexts}
 
-[:req {#eval-doc}]
-    The @default-context MUST bind `doc` to the @tree/tree the pass is given, before any `:eval` in it has run.
+[:req #eval-doc]
+    The @default-context MUST bind `doc` to the @block/document the pass is given, before any `:eval` in it has run.
 
-[:req {#eval-isolated}]
+[:req #eval-isolated]
     Each form MUST run against the @context as its @host supplied it, unchanged by any other form.
 
-[:req {#eval-sandbox}]
+[:req #eval-sandbox]
     The @default-context MUST hold the vars and classes that `sci.core/init` provides with no options in SCI 0.9.44, less the `clojure.core` vars `print`, `println`, `pr`, `prn`, `printf`, `newline`, `flush`, `time`, `rand`, `rand-int`, `rand-nth`, `shuffle`, `random-sample` and `gensym` and the class `java.lang.Object`, together with the binding of @eval-doc and the helpers of @query/queries; a form that names a var or class outside it, other than one the form defines, MUST fail.
 
 SCI is the Clojure interpreter babashka runs.
@@ -59,8 +71,12 @@ A @host that trusts a document may supply a wider @context, as a project's own b
 ## Failure
 {#failure}
 
-[:req {#eval-error}]
-    A form whose evaluation fails MUST give, as its value, an @tree/error block whose source is the form printed as EDN.
+[:req #eval-error]
+    A form whose evaluation fails, or whose value is no @block/edn-value, MUST give, as its value, an @parser/error block whose source is the form printed as EDN.
 
-A failure is placed like any value (@render/splice): in place of an `:eval` with no `:id`, inside the `[:result {:for id} …]` of one that has an `:id`.
-The rest of the document still evaluates and renders, as it still parses after a part the parser cannot read (@parser/parse-total).
+[:req #eval-form-count]
+    An `:eval` with no list child or several MUST give, as its value, an @parser/error block whose source is the `:eval` printed as EDN.
+
+A function is no @block/edn-value, so `!(fn [] 1)` gives an @parser/error block.
+
+The rest of the document still evaluates, as it still parses after a part the parser cannot read (@parser/parse-total).
