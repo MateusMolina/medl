@@ -1,21 +1,36 @@
-;; @parser/medn-rules — EDN with medl's shorthands, inside blocks and maps.
+;; @parser/medn-rules — EDN with medl's shorthands, inside blocks and attachments.
 [{:name "id" :satisfy [:parser/medn-id]
-  :input "[:figure #f]" :expect [:figure {:id :f}]}
- {:name "id-in-a-map" :satisfy [:parser/medn-id]
-  :input "[:x {#a :k 1}]" :expect [:x {:id :a :k 1}]}
+  :input "[:figure #f]" :expect [:figure [:id :f]]}
  {:name "inst-is-a-literal" :satisfy [:parser/medn-id]
-  :input "[:x {:at #inst \"2020-01-01T00:00:00.000-00:00\"}]" :expect [:x {:at #inst "2020-01-01T00:00:00.000-00:00"}]}
+  :input "[:x #inst \"2020-01-01T00:00:00.000-00:00\"]" :expect [:x #inst "2020-01-01T00:00:00.000-00:00"]}
  {:name "uuid-is-a-literal" :satisfy [:parser/medn-id]
-  :input "[:x {:u #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"}]" :expect [:x {:u #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}]}
+  :input "[:x #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"]" :expect [:x #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"]}
  {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id]
-  :input "[:x {:p #geo/point [1 2]}]" :expect [:x {:p #geo/point [1 2]}]}
+  :input "[:x #geo/point [1 2]]" :expect [:x #geo/point [1 2]]}
+ {:name "several-ids" :satisfy [:parser/medn-id]
+  :input "[:def #token #tok]" :expect [:def [:id :token] [:id :tok]]}
 
  {:name "flag" :satisfy [:parser/medn-flag]
-  :input "[:figure .wide]" :expect [:figure {:wide true}]}
- {:name "flags-in-a-map" :satisfy [:parser/medn-flag]
-  :input "[:x {.a .b}]" :expect [:x {:a true :b true}]}
- {:name "with-the-other-items" :satisfy [:parser/medn-flag :parser/medn-id]
-  :input "[:figure #f .wide \"Caption\" {:src \"x.png\"}]" :expect [:figure {:id :f :wide true :src "x.png"} "Caption"]}
+  :input "[:figure .wide]" :expect [:figure [:wide]]}
+ {:name "with-the-other-items" :satisfy [:parser/medn-flag :parser/medn-id :parser/medn-key]
+  :input "[:figure #f .wide \"Caption\" :src: \"x.png\"]" :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
+
+ {:name "key" :satisfy [:parser/medn-key]
+  :input "[:x :src: \"a.png\"]" :expect [:x [:src "a.png"]]}
+ {:name "key-with-a-keyword" :satisfy [:parser/medn-key]
+  :input "[:x :style: :roman]" :expect [:x [:style :roman]]}
+ {:name "key-with-a-block" :satisfy [:parser/medn-key]
+  :input "[:x :cap: [:b \"c\"]]" :expect [:x [:cap [:b "c"]]]}
+ {:name "key-with-a-reference" :satisfy [:parser/medn-key :parser/medn-content]
+  :input "[:x :satisfy: @r]" :expect [:x [:satisfy [:ref :r]]]}
+ {:name "key-with-a-reference-group" :satisfy [:parser/medn-key :parser/ref-group]
+  :input "[:x :satisfy: [@a @b]]" :expect [:x [:satisfy [:refs [:ref :a] [:ref :b]]]]}
+ {:name "key-with-a-map" :satisfy [:parser/medn-key]
+  :input "[:x :m: {:a 1}]" :expect [:x [:m {:a 1}]]}
+ {:name "id-written-as-a-key" :satisfy [:parser/medn-key]
+  :input "[:x :id: :a]" :expect [:x [:id :a]]}
+ {:name "key-in-an-attachment" :satisfy [:parser/medn-key]
+  :input "text {:by: \"m\"}" :expect [:p "text" [:by "m"]]}
 
  {:name "symbols" :satisfy [:parser/medn-quote]
   :input "[:x '.sym '$y$]" :expect [:x .sym $y$]}
@@ -24,28 +39,41 @@
  {:name "quoted-set" :satisfy [:parser/medn-quote]
   :input "[:x '#{1}]" :expect [:x #{1}]}
 
+ {:name "id-in-a-map" :satisfy [:parser/medn-misplaced]
+  :input "[:x {#a :k 1}]" :expect [:x [:error [:message _] "#a"]] :diagnostics [{:line 1 :kind :unreadable}]}
+ {:name "flag-in-a-map" :satisfy [:parser/medn-misplaced]
+  :input "[:x {.a .b}]" :expect [:x [:error [:message _] ".a"]]}
+ {:name "in-a-vector" :satisfy [:parser/medn-misplaced]
+  :input "[:x [1 #a]]" :expect [:x [1 [:error [:message _] "#a"]]] :diagnostics [{:line 1 :col 8 :kind :unreadable}]}
+ {:name "in-a-list" :satisfy [:parser/medn-misplaced]
+  :input "[:x (a .b)]" :expect [:x (a [:error [:message _] ".b"])]}
+ {:name "key-in-a-vector" :satisfy [:parser/medn-misplaced]
+  :input "[:x [:k: 1]]" :expect [:x [[:error [:message _] ":k: 1"]]]}
+ {:name "as-the-form-of-a-key" :satisfy [:parser/medn-misplaced]
+  :input "[:x :k: #a]" :expect [:x [:k [:error [:message _] "#a"]]]}
+ {:name "directly-in-a-block-or-attachment-is-not" :satisfy [:parser/medn-misplaced]
+  :input "[:x #a] t {.b}" :expect [:x [:id :a] [:h "t"] [:b]] :no-diagnostics true}
+
  {:name "math-and-code" :satisfy [:parser/medn-content]
-  :input "[:x $m$ `c`]" :expect [:x [:code {:lang :math} "m"] [:code "c"]]}
+  :input "[:x $m$ `c`]" :expect [:x [:code [:lang :math] "m"] [:code "c"]]}
  {:name "spaced-math" :satisfy [:parser/medn-content]
-  :input "[:x $a + b$]" :expect [:x [:code {:lang :math} "a + b"]]}
+  :input "[:x $a + b$]" :expect [:x [:code [:lang :math] "a + b"]]}
  {:name "inside-a-string" :satisfy [:parser/medn-content]
-  :input "[:x \"$m$ and `c`\"]" :expect [:x "$m$ and `c`"]}
- {:name "attribute-value" :satisfy [:parser/medn-content]
-  :input "[:def {#a :symbol $\\pi$}] A" :expect [:def {:id :a :symbol [:code {:lang :math} "\\pi"]} [:h "A"]]}
+  :input "[:x \"$m$ and `c` and @a\"]" :expect [:x "$m$ and `c` and @a"]}
+ {:name "math-as-the-form-of-a-key" :satisfy [:parser/medn-content :parser/medn-key]
+  :input "[:def #a :symbol: $\\pi$] A" :expect [:def [:id :a] [:symbol [:code [:lang :math] "\\pi"]] [:h "A"]]}
  {:name "padded-code-span" :satisfy [:parser/medn-content]
   :input "[:x `` a`b ``]" :expect [:x [:code "a`b"]]}
- {:name "reference-in-an-attribute" :satisfy [:parser/medn-content]
+ {:name "reference-in-a-map" :satisfy [:parser/medn-content]
   :input "[:x {:see @a}]" :expect [:x {:see [:ref :a]}]}
- {:name "group-in-an-attribute" :satisfy [:parser/medn-content]
-  :input "[:rel {:to [@x @y]}]" :expect [:rel {:to [:ref :x :y]}]}
  {:name "reference-child-with-display" :satisfy [:parser/medn-content]
-  :input "[:x @a|pl]" :expect [:x [:ref {:display :pl} :a]]}
- {:name "reference-in-a-prose-map" :satisfy [:parser/medn-content]
-  :input "para {:author @b}" :expect [:p {:author [:ref :b]} "para"]}
+  :input "[:x @a|pl]" :expect [:x [:ref :a [:display :pl]]]}
+ {:name "reference-in-an-attachment" :satisfy [:parser/medn-content]
+  :input "para {:author: @b}" :expect [:p "para" [:author [:ref :b]]]}
  {:name "not-at-a-token-start" :satisfy [:parser/medn-content]
   :input "[:x a$b]" :expect [:x a$b]}
 
- {:name "map-as-a-value" :satisfy [:parser/medn-edn :parser/medn-props]
+ {:name "map-as-a-value" :satisfy [:parser/medn-edn]
   ;; the witness of #9
   :input "[:x {:a {:b 1}}]" :expect [:x {:a {:b 1}}]}
  {:name "maps-in-a-vector-value" :satisfy [:parser/medn-edn]
@@ -57,16 +85,9 @@
  {:name "plain-edn-values" :satisfy [:parser/medn-edn]
   :input "[:x {:n 1.5 :s #{1 2} :l (a b) :c \\z :k ns/v} [1 \"two\" :three] nil]"
   :expect [:x {:n 1.5 :s #{1 2} :l (a b) :c \z :k ns/v} [1 "two" :three] nil]}
- {:name "maps-in-a-block-merge" :satisfy [:parser/medn-edn :parser/medn-props]
-  :input "[:x {:a 1} \"t\" {:b 2}]" :expect [:x {:a 1 :b 2} "t"]}
-
- {:name "shorthands-anywhere-in-a-block" :satisfy [:parser/medn-props]
-  :input "[:figure \"c\" #f [:y] .wide]" :expect [:figure {:id :f :wide true} "c" [:y]]}
- {:name "shorthands-in-a-nested-map" :satisfy [:parser/medn-props]
-  :input "[:x {:style {.bold #s}}]" :expect [:x {:style {:bold true :id :s}}]}
- {:name "quoted-map-in-a-block-is-a-property" :satisfy [:parser/medn-props]
-  :input "[:x '{:a 1}]" :expect [:x {:a 1}]}
- {:name "quoted-map-in-a-vector-is-data" :satisfy [:parser/medn-props]
-  :input "[:x ['{:a 1}]]" :expect [:x [{:a 1}]]}
- {:name "shorthand-in-a-vector-is-an-error" :satisfy [:parser/medn-props]
-  :input "[:x [1 #a]]" :expect [:x [1 [:error {:message _} "#a"]]] :diagnostics [{:line 1}]}]
+ {:name "maps-are-children-in-place" :satisfy [:parser/medn-edn]
+  :input "[:x {:a 1} \"t\" {:a 2}]" :expect [:x {:a 1} "t" {:a 2}]}
+ {:name "a-keyword-is-data" :satisfy [:parser/medn-edn]
+  :input "[:x :p \"v\"]" :expect [:x :p "v"]}
+ {:name "discard" :satisfy [:parser/medn-edn]
+  :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}]

@@ -1,9 +1,9 @@
 ;; @analysis/resolution — a simple target looks in its own document, then in the
 ;; nearest other document, then for a document of that name.
-{"notes.medl"    {"@term"             {:status :ok :target :glossary/term}   ;; nearest other document
-                  "@glossary"         {:status :ok :target :glossary}        ;; a document by name
-                  "@glossary/term"    {:status :ok :target :glossary/term}   ;; qualified
-                  "@nothing"          {:status :unresolved}
-                  "@missing/term"     {:status :unresolved}
-                  "@glossary/nothing" {:status :unresolved}}
- "glossary.medl" {"@term"             {:status :ok :target :term}}}          ;; own document first
+{"notes.medl"    {:marks {:term             [[:resolved "glossary.medl" :term]]   ;; nearest other document
+                          :glossary         [[:resolved "glossary.medl"]]         ;; a document by name
+                          :glossary/term    [[:resolved "glossary.medl" :term]]   ;; qualified
+                          :nothing          [[:report :error :unresolved]]
+                          :missing/term     [[:report :error :unresolved]]
+                          :glossary/nothing [[:report :error :unresolved]]}}
+ "glossary.medl" {:marks {:term [[:resolved "glossary.medl" :term]]}}}          ;; own document first

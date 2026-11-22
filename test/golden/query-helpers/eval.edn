@@ -1,0 +1,50 @@
+;; @query/queries — the two helpers of the default context, as the values of
+;; :eval blocks. A value that is a seq of blocks is printed (pr-str), so it
+;; stands as one string.
+[{:name "blocks-in-document-order" :satisfy [:query/query-blocks]
+  :input [:doc [:a [:b]] [:c] [:eval (pr-str (mapv first (q/blocks doc)))]]
+  :expect-kids [[:a [:b]] [:c] "[:doc :a :b :c :eval]"]}
+ {:name "blocks-of-a-block" :satisfy [:query/query-blocks]
+  :input [:doc [:a [:b [:c]] [:d]] [:eval (pr-str (mapv first (q/blocks (nth doc 1))))]]
+  :expect-kids [[:a [:b [:c]] [:d]] "[:a :b :c :d]"]}
+ {:name "blocks-of-a-leaf" :satisfy [:query/query-blocks]
+  :input [:doc [:eval (pr-str (mapv first (q/blocks [:x])))]]
+  :expect-kids ["[:x]"]}
+ {:name "strings-and-data-are-no-blocks" :satisfy [:query/query-blocks]
+  :input [:doc [:p "t" 1 :k [:b "x"]] [:eval (pr-str (mapv first (q/blocks doc)))]]
+  :expect-kids [[:p "t" 1 :k [:b "x"]] "[:doc :p :b :eval]"]}
+ {:name "blocks-in-data-are-not-walked" :satisfy [:query/query-blocks]
+  :input [:doc [:x {:r [:ref :y]} [1 [:z]]] [:eval (pr-str (mapv first (q/blocks doc)))]]
+  :expect-kids [[:x {:r [:ref :y]} [1 [:z]]] "[:doc :x :eval]"]}
+ {:name "children-that-are-blocks-are-walked" :satisfy [:query/query-blocks]
+  :input [:doc [:x [:id :a] [:wide]] [:eval (pr-str (mapv first (q/blocks doc)))]]
+  :expect-kids [[:x [:id :a] [:wide]] "[:doc :x :id :wide :eval]"]}
+
+ {:name "of-one-tag" :satisfy [:query/query-blocks-tag]
+  :input [:doc [:ref :x] [:sec [:ref :y]] [:eval (pr-str (mapv second (q/blocks doc :ref)))]]
+  :expect-kids [[:ref :x] [:sec [:ref :y]] "[:x :y]"]}
+ {:name "a-flag-is-a-block-of-its-tag" :satisfy [:query/query-blocks-tag]
+  :input [:doc [:sec [:wide]] [:p [:wide]] [:eval (count (q/blocks doc :wide))]]
+  :expect-kids [[:sec [:wide]] [:p [:wide]] 2]}
+ {:name "tag-matching-nothing" :satisfy [:query/query-blocks-tag]
+  :input [:doc [:p "x"] [:eval (pr-str (mapv first (q/blocks doc :nope)))]]
+  :expect-kids [[:p "x"] "[]"]}
+
+ {:name "edges-as-a-set-of-exact-maps" :satisfy [:query/query-edges]
+  :input [:doc [:path "a.medl"] [:t [:id :t] [:satisfy [:ref :r [:resolved "a.medl" :r]]]]
+          [:eval (= (q/edges doc) #{{:from ["a.medl" :t] :to ["a.medl" :r] :type :satisfy}})]]
+  :expect-kids [[:path "a.medl"] [:t _ _] true]}
+ {:name "identical-edges-collapse" :satisfy [:query/query-edges]
+  :input [:doc [:path "a.medl"] [:t [:id :t] [:satisfy [:ref :r [:resolved "a.medl" :r]]] [:satisfy [:ref :r [:resolved "a.medl" :r]]]]
+          [:eval (count (q/edges doc))]]
+  :expect-kids [[:path "a.medl"] [:t _ _ _] 1]}
+ {:name "to-another-document" :satisfy [:query/query-edges]
+  :input [:doc [:path "a.medl"] [:t [:id :t] [:satisfy [:ref :b/r [:resolved "b.medl" :r]]]]
+          [:eval (= (q/edges doc) #{{:from ["a.medl" :t] :to ["b.medl" :r] :type :satisfy}})]]
+  :expect-kids [[:path "a.medl"] [:t _ _] true]}
+ {:name "no-edges" :satisfy [:query/query-edges]
+  :input [:doc [:path "a.medl"] [:p "see " [:ref :a [:resolved "a.medl" :a]]] [:eval (= (q/edges doc) #{})]]
+  :expect-kids [[:path "a.medl"] [:p _ _] true]}
+ {:name "an-unmarked-reference-gives-no-edge" :satisfy [:query/query-edges]
+  :input [:doc [:path "a.medl"] [:t [:id :t] [:satisfy [:ref :r [:report :error :unresolved]]]] [:eval (= (q/edges doc) #{})]]
+  :expect-kids [[:path "a.medl"] [:t _ _] true]}]

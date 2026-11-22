@@ -5,10 +5,14 @@
   "Analysis of medl documents (@analysis) and what the language server answers
   from it (@lsp).
 
-  One reading (@lsp/principles): a document's references, ids, heads and
-  sections are the blocks @parser reads, found through the source ranges the
-  parser leaves on them as metadata; nothing here scans the text on its own.
-  Positions and ranges are the LSP's, counted from 0 (@lsp/position)."
+  `resolve-workspace` is analysis as the specification states it: a workspace
+  of documents, each with a first child `[:path p]`, given back with every
+  reference marked with what it resolves to and every fault reported in place
+  (@analysis/resolved-workspace). The language server reads the same
+  resolution through a per-document index of the blocks @parser reads, found
+  through the source ranges the parser leaves on them as metadata
+  (@lsp/principles). Positions and ranges are the LSP's, counted from 0
+  (@lsp/position)."
   (:require [clojure.string :as str]
             [medl.parser :as p]
             [medl.query :as q]))
@@ -21,8 +25,8 @@
   (-> (str uri) (str/replace #"\\" "/") (str/split #"/") last (str/replace #"\.[^.]*$" "")))
 
 (defn path-segs
-  "Path segments of a doc uri — scheme and drive stripped, extension dropped —
-  used to match a dotted namespace `dir.doc`. The last segment is the basename."
+  "Path segments of a document's path or uri — scheme and drive stripped,
+  extension dropped: its folders, then its @analysis/document-name."
   [uri]
   (->> (-> (str uri) (str/replace #"\\" "/") (str/split #"/"))
        (remove str/blank?)
@@ -32,13 +36,6 @@
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
-(defn- lsp-range
-  "A parser range [[line col] [line col]] as an LSP range."
-  [[[l1 c1] [l2 c2]]]
-  {:start {:line l1 :character c1} :end {:line l2 :character c2}})
-
-(def ^:private doc-top {:start {:line 0 :character 0} :end {:line 0 :character 0}})
-
 (defn- name->kw
   "A reference name → its target keyword, as @parser reads it: `path/to/doc/id`
   keeps `doc/id`."
@@ -47,14 +44,169 @@
     (let [segs (str/split s #"/")] (keyword (last (butlast segs)) (last segs)))
     (keyword s)))
 
-(defn- blocks-in
-  "Every block of `x` in document order, those in attribute values included."
-  [x]
-  (cond
-    (block? x) (cons x (mapcat blocks-in (rest x)))
-    (map? x)   (mapcat blocks-in (vals x))
-    (coll? x)  (mapcat blocks-in x)
-    :else      nil))
+(defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
+
+(defn- id-ranges
+  "{id [range …]} of the `[:id k]` children of `b`, from where @parser read them."
+  [b]
+  (reduce (fn [m c]
+            (if (and (block? c) (= :id (first c)) (keyword? (second c)))
+              (update m (second c) (fnil conj []) (::p/range (meta c)))
+              m))
+          {} (q/children b)))
+
+(defn doc-info
+  "What resolution needs of one document: its path, path segments, and each of
+  its blocks that carries an @analysis/id, with its ids, its first id, whether
+  it is the document itself, and where each id was written."
+  [path doc]
+  (let [segs (path-segs path)]
+    {:path path :segs segs :base (last segs)
+     :blocks (vec (for [b (q/blocks doc)
+                        :let [is (q/ids b)]
+                        :when (seq is)]
+                    {:ids (set is) :first (first is) :doc? (identical? b doc)
+                     :id-ranges (id-ranges b)}))}))
+
+;; ---------------------------------------------------------------------------
+;; resolution (@analysis/resolution)
+;; ---------------------------------------------------------------------------
+
+(defn- dir-distance
+  "@analysis/folder-distance between two folders, as segment vectors."
+  [a b]
+  (let [common (count (take-while (fn [[x y]] (= x y)) (map vector a b)))]
+    (+ (- (count a) common) (- (count b) common))))
+
+(defn- folder [info] (vec (butlast (:segs info))))
+
+(defn- blocks-named
+  "[info block] for each block of `info` of which `k` is an id."
+  [info k]
+  (for [b (:blocks info) :when (contains? (:ids b) k)] [info b]))
+
+(defn- named-docs
+  "The documents the namespace `ns*` names: `doc` by its name, `dir.doc` only
+  those whose folder is named `dir` (@analysis/resolve-qualified)."
+  [infos ns*]
+  (let [parts (str/split ns* #"\.")
+        base  (last parts)
+        dir   (when (> (count parts) 1) (str/join "." (butlast parts)))]
+    (filter #(and (= base (:base %))
+                  (or (nil? dir) (= dir (last (folder %)))))
+            infos)))
+
+(defn- answer [cands]
+  (case (count cands)
+    0 {:status :unresolved :candidates []}
+    1 {:status :ok :candidates (vec cands)}
+    {:status :ambiguous :candidates (vec cands)}))
+
+(defn resolve*
+  "Resolve `target` from the document `from` against `infos` (each a
+  `doc-info`): {:status :ok|:ambiguous|:unresolved, :candidates [[info block] …]},
+  `block` nil for a document named by its @analysis/document-name. When the rule
+  of @analysis/resolution that applies gives more than one candidate, the target
+  does not resolve (@analysis/resolve-ambiguous)."
+  [infos from target]
+  (if-let [ns* (namespace target)]
+    (answer (mapcat #(blocks-named % (keyword (name target))) (named-docs infos ns*)))
+    (let [own (blocks-named from target)]
+      (if (seq own)
+        (answer own)
+        (let [home   (folder from)
+              others (for [info infos
+                           :when (not= (:path info) (:path from))
+                           c (blocks-named info target)]
+                       [(dir-distance home (folder info)) c])]
+          (if (seq others)
+            (let [d (reduce min (map first others))]
+              (answer (for [[dist c] others :when (= d dist)] c)))
+            (answer (for [info infos :when (= (name target) (:base info))] [info nil]))))))))
+
+(defn endpoint
+  "The @analysis/endpoint of a candidate: `[p k]`, `k` the block's first id, or
+  `[p]` for a document."
+  [[info b]]
+  (if (or (nil? b) (:doc? b)) [(:path info)] [(:path info) (:first b)]))
+
+;; ---------------------------------------------------------------------------
+;; the resolved workspace (@analysis/resolved-workspace)
+;; ---------------------------------------------------------------------------
+
+(defn- reference?
+  "A @analysis/reference: a `:ref` block holding exactly one keyword child."
+  [b]
+  (and (= :ref (first b)) (= 1 (count (filter keyword? (rest b))))))
+
+(defn- duplicate-ids
+  "The ids that two or more of the blocks of `doc` share (@analysis/report-duplicate)."
+  [doc]
+  (->> (q/blocks doc)
+       (mapcat (fn [b] (distinct (q/ids b))))
+       frequencies
+       (keep (fn [[k n]] (when (> n 1) k)))
+       set))
+
+(defn- sort-endpoints [es] (sort-by (fn [[p k]] [(str p) (if k (name k) "")]) es))
+
+(defn- mark
+  "The children analysis adds to a block: a reference's mark or its report
+  (@analysis/resolved-mark, @analysis/resolve-ambiguous,
+  @analysis/resolve-unresolved), then a duplicate's report."
+  [infos from dups b]
+  (concat
+   (when (reference? b)
+     (let [{:keys [status candidates]} (resolve* infos from (first (filter keyword? (rest b))))]
+       (case status
+         :ok         [(into [:resolved] (endpoint (first candidates)))]
+         :ambiguous  [(into [:report :warning :ambiguous] (sort-endpoints (map endpoint candidates)))]
+         :unresolved [[:report :error :unresolved]])))
+   (when (some dups (q/ids b))
+     [[:report :error :duplicate]])))
+
+(defn- resolve-doc [infos info doc]
+  (let [dups (duplicate-ids doc)
+        walk (fn walk [b]
+               (with-meta
+                 (into (into [(first b)] (map #(if (block? %) (walk %) %) (rest b)))
+                       (mark infos info dups b))
+                 (meta b)))]
+    (walk doc)))
+
+(defn resolve-workspace
+  "The @analysis/resolved-workspace of `docs`, documents each carrying a first
+  child `[:path p]`: the same documents, in order, each reference holding
+  `[:resolved & endpoint]` or a report, and each block that shares an id with
+  another of its document an `[:report :error :duplicate]` (@analysis/resolved-only)."
+  [docs]
+  (let [infos (mapv #(doc-info (q/path %) %) docs)]
+    (mapv (fn [info doc] (resolve-doc infos info doc)) infos docs)))
+
+(defn glued-reports
+  "@analysis/report-glued: of the glued names @parser reports (`glued`, {path
+  [diagnostic …]}), those whose name would resolve from their document, given
+  back with the severity `:warning`."
+  [docs glued]
+  (let [infos (mapv #(doc-info (q/path %) %) docs)
+        by    (into {} (map (juxt :path identity) infos))]
+    (vec (for [[path ds] glued
+               :let [from (by path)]
+               :when from
+               d ds
+               :when (= :ok (:status (resolve* infos from (name->kw (:data d)))))]
+           (assoc d :severity :warning :path path)))))
+
+;; ---------------------------------------------------------------------------
+;; the language server's index
+;; ---------------------------------------------------------------------------
+
+(defn- lsp-range
+  "A parser range [[line col] [line col]] as an LSP range."
+  [[[l1 c1] [l2 c2]]]
+  {:start {:line l1 :character c1} :end {:line l2 :character c2}})
+
+(def ^:private doc-top {:start {:line 0 :character 0} :end {:line 0 :character 0}})
 
 (defn- by-start [rs] (sort-by (juxt #(get-in % [:range :start :line]) #(get-in % [:range :start :character])) rs))
 
@@ -70,32 +222,36 @@
     {:start {:line line :character 0}
      :end   {:line end :character (count (nth lines end ""))}}))
 
+(defn- first-id-range [b]
+  (some (fn [c] (when (and (block? c) (= :id (first c))) (some-> (::p/range (meta c)) lsp-range)))
+        (q/children b)))
+
 (defn- block-range [b headings lines]
   (let [m (meta b)]
     (cond (::p/heading m) (sec-range (::p/heading m) headings lines)
           (::p/range m)   (lsp-range (::p/range m))
-          (::p/id-range m) (lsp-range (::p/id-range m)))))
+          :else           (first-id-range b))))
 
 (def ^:private symbol-kind
   {:sec 3 :figure 23 :table 23 :code-block 15 :quote 10 :def 13 :req 13})
 
 (defn- symbols-of
   "Document symbols for `b` and the blocks in it: a `:sec` holds the symbols
-  of its content; any other block with an `:id` is a symbol beside the
-  symbols in it."
+  of its content; any other block with an id is a symbol beside the symbols in
+  it (@lsp/lsp-symbols)."
   [b headings lines]
   (if-not (block? b)
     []
     (let [tag  (first b)
           id   (q/id b)
-          kids (mapcat #(symbols-of % headings lines) (q/children b))]
+          kids (mapcat #(symbols-of % headings lines) (q/child-blocks b))]
       (if (or (= :sec tag) id)
         (let [head  (q/head b)
               rng   (or (block-range b headings lines)
                         (some-> (meta head) ::p/range lsp-range)
                         doc-top)
               sel   (or (some-> (meta head) ::p/range lsp-range)
-                        (some-> (meta b) ::p/id-range lsp-range)
+                        (first-id-range b)
                         rng)
               sym   {:name (or (q/head-text b) (some-> id name) (name tag))
                      :kind (get symbol-kind tag 13)
@@ -109,45 +265,45 @@
 ;; --- the index -----------------------------------------------------------------
 
 (defn index
-  "What analysis needs of one document, read by @parser: its references, ids,
-  sections, glued names and the parser's diagnostics."
+  "What the language server needs of one document, read by @parser: its
+  references, ids, sections, glued names, the parser's diagnostics, and its
+  `doc-info` for resolution."
   [uri src]
-  (let [{:keys [tree diagnostics glued titles]}
+  (let [{:keys [tree diagnostics titles]}
         (try (p/parse* src) (catch Exception _ {:tree [:doc] :diagnostics []}))
         lines    (vec (str/split-lines src))
-        blocks   (blocks-in tree)
+        blocks   (q/blocks tree)
         headings (concat (keep #(::p/heading (meta %)) blocks)
                          (map (fn [l] {:line l :level 1}) titles))
         refs     (vec (by-start
                        (for [b blocks
-                             :when (and (= :ref (first b)) (::p/range (meta b)))
-                             :let [m (meta b), ts (filterv keyword? (q/children b))]]
-                         {:targets ts
-                          :display (:display (q/attr b))
+                             :when (and (reference? b) (::p/range (meta b)))
+                             :let [m (meta b), t (first (filter keyword? (rest b)))]]
+                         {:targets [t]
                           :range (lsp-range (::p/range m))
-                          :target-ranges (if (= (count ts) (count (::p/targets m)))
-                                           (mapv lsp-range (::p/targets m))
-                                           (vec (repeat (count ts) (lsp-range (::p/range m)))))})))
+                          :target-ranges [(lsp-range (or (first (::p/targets m)) (::p/range m)))]})))
         defs     (vec (by-start
                        (for [b blocks
-                             :let [id (q/id b)]
-                             :when (and id (not= :doc (first b)))
-                             :let [r (or (some-> (meta b) ::p/id-range lsp-range) doc-top)]]
-                         {:id id :tag (first b) :head (q/head-text b) :range r})))]
+                             [id rs] (id-ranges b)
+                             r rs]
+                         {:id id :tag (first b) :head (q/head-text b) :doc? (identical? b tree)
+                          :range (if r (lsp-range r) doc-top)})))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :defs defs
+     :info (doc-info uri tree)
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
-     :symbols (vec (mapcat #(symbols-of % headings lines) (q/children tree)))
+     :symbols (vec (mapcat #(symbols-of % headings lines) (q/child-blocks tree)))
      :secs (vec (for [b blocks :when (= :sec (first b)) :let [r (block-range b headings lines)] :when r] r))
-     :glued (vec (for [{:keys [line col name]} glued]
-                   {:target (name->kw name)
+     :glued (vec (for [{:keys [line col kind data]} diagnostics
+                       :when (= :glued kind)]
+                   {:target (name->kw data)
                     :range {:start {:line line :character col}
-                            :end {:line line :character (+ col 1 (count name))}}}))
-     :parser-diagnostics diagnostics
+                            :end {:line line :character (+ col 1 (count data))}}}))
+     :parser-diagnostics (filterv #(#{:error :warning} (:severity %)) diagnostics)
      :doc-title (q/head-text tree)}))
 
 ;; ---------------------------------------------------------------------------
-;; resolution (@analysis/resolution)
+;; resolution for the language server
 ;; ---------------------------------------------------------------------------
 
 ;; The workspace is `basename -> [{:uri :index} ...]`; a basename may hold more
@@ -155,90 +311,40 @@
 
 (defn- all-docs [workspace] (mapcat val workspace))
 
-(defn- ns-matches?
-  "Does `segs` (a doc's path segments) satisfy the target namespace `ns*`?
-  A plain `doc` matches by basename; a dotted `dir.doc` matches a path suffix."
-  [segs ns*]
-  (let [want (str/split ns* #"\.")]
-    (= want (vec (take-last (count want) segs)))))
-
-(defn- candidate-docs [workspace ns*]
-  (->> (get workspace (last (str/split ns* #"\.")))
-       (filter #(ns-matches? (:segs (:index %)) ns*))))
-
-(defn- doc-dir [segs] (vec (butlast segs)))
-
-(defn- dir-distance [a b]
-  (let [common (count (take-while (fn [[x y]] (= x y)) (map vector a b)))]
-    (+ (- (count a) common) (- (count b) common))))
-
-(defn- cross-doc-defs
-  "Other workspace docs that define `id`, with their @analysis/folder-distance
-  from `idx`, nearest first."
-  [idx workspace id]
-  (let [home (doc-dir (:segs idx))]
-    (->> (all-docs workspace)
-         (filter (fn [{:keys [index]}]
-                   (and (not= (:uri index) (:uri idx)) (seq (get (:def-ranges index) id)))))
-         (map (fn [d] (assoc d :dist (dir-distance home (doc-dir (:segs (:index d)))))))
-         (sort-by :dist))))
-
-(defn- block-at [uri index id]
-  {:uri uri :id id :locations (mapv (fn [r] {:uri uri :range r}) (get (:def-ranges index) id))})
-
-(defn- doc-at [uri] {:uri uri :id nil :locations [{:uri uri :range doc-top}]})
-
-(defn- answer
-  "A resolution: `:ok` with its `:block`, or `:ambiguous` with its `:blocks`;
-  `:locations` are where they are written."
-  [status target blocks]
-  (case status
-    :ok        {:status :ok :target target :block (first blocks) :locations (:locations (first blocks))}
-    :ambiguous {:status :ambiguous :blocks (vec blocks) :candidates (count blocks)
-                :locations (vec (mapcat :locations blocks))}
-    {:status status}))
-
-(defn resolve-target
-  "Resolve a target keyword from the document `idx` against `workspace`:
-  {:status :ok|:ambiguous|:error|:missing-doc, :target, :block {:uri :id},
-  :blocks, :locations}. `:id` is nil for a document."
-  [idx workspace target]
-  (if-let [ns* (namespace target)]
-    (let [cands (candidate-docs workspace ns*)
-          id    (keyword (name target))
-          hits  (filter #(seq (get (:def-ranges (:index %)) id)) cands)]
-      (cond
-        (empty? cands)      (answer :missing-doc target nil)
-        (empty? hits)       (answer :error target nil)
-        (> (count cands) 1) (answer :ambiguous target (map #(block-at (:uri %) (:index %) id) hits))
-        :else               (answer :ok target [(block-at (:uri (first hits)) (:index (first hits)) id)])))
-    (if (seq (get (:def-ranges idx) target))
-      (answer :ok target [(block-at (:uri idx) idx target)])
-      (let [xdefs   (cross-doc-defs idx workspace target)
-            nearest (filter #(= (:dist (first xdefs)) (:dist %)) xdefs)]
-        (cond
-          (= 1 (count nearest))
-          (let [{:keys [uri index]} (first nearest)]
-            (answer :ok (keyword (:basename index) (name target)) [(block-at uri index target)]))
-          (seq nearest)
-          (answer :ambiguous target (map #(block-at (:uri %) (:index %) target) nearest))
-          :else
-          (let [cands (candidate-docs workspace (name target))]
-            (cond
-              (empty? cands)      (answer :error target nil)
-              (> (count cands) 1) (answer :ambiguous target (map #(doc-at (:uri %)) cands))
-              :else               (answer :ok target [(doc-at (:uri (first cands)))]))))))))
-
-(defn- same-block? [a b] (and a b (= (:uri a) (:uri b)) (= (:id a) (:id b))))
+(defn- infos-of [workspace] (map (comp :info :index) (all-docs workspace)))
 
 (defn- index-of [workspace uri] (some #(when (= uri (:uri %)) (:index %)) (all-docs workspace)))
 
-(defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
+(defn- located
+  "A candidate as the language server names it: {:uri :id :locations}, `:id`
+  the id the target names it by, nil for a document."
+  [[info b] k]
+  (if (nil? b)
+    {:uri (:path info) :id nil :locations [{:uri (:path info) :range doc-top}]}
+    {:uri (:path info) :id k
+     :locations (vec (for [r (get (:id-ranges b) k)]
+                       {:uri (:path info) :range (if r (lsp-range r) doc-top)}))}))
+
+(defn resolve-target
+  "Resolve a target keyword from the document `idx` against `workspace`:
+  {:status :ok|:ambiguous|:error, :target, :block {:uri :id}, :blocks,
+  :locations}. `:id` is nil for a document."
+  [idx workspace target]
+  (let [{:keys [status candidates]} (resolve* (infos-of workspace) (:info idx) target)
+        k      (keyword (name target))
+        blocks (mapv #(located % k) candidates)]
+    (case status
+      :ok        {:status :ok :target target :block (first blocks) :locations (:locations (first blocks))}
+      :ambiguous {:status :ambiguous :blocks blocks :candidates (count blocks)
+                  :locations (vec (mapcat :locations blocks))}
+      {:status :error})))
+
+(defn- same-block? [a b] (and a b (= (:uri a) (:uri b)) (= (:id a) (:id b))))
 
 (defn shortest-spelling
   "The @analysis/shortest-spelling of `blk` ({:uri :id}) from the document
-  `idx`: its bare `:id`, else `doc/id`, else `dir.doc/id`; nil when none
-  resolves to it alone, as for a document."
+  `idx`: its bare id, else `doc/id`, else `dir.doc/id`; nil when none resolves
+  to it alone, as for a document."
   [idx workspace {:keys [uri id] :as blk}]
   (when id
     (let [segs (:segs (index-of workspace uri))
@@ -268,7 +374,7 @@
 (defn- ref-at [idx pos] (first (filter #(in-range? (:range %) pos) (:refs idx))))
 
 (defn- target-at
-  "[target range] of the @tree/reference-target whose range holds `pos`."
+  "[target range] of the @analysis/reference-target whose range holds `pos`."
   [idx pos]
   (some (fn [r] (some (fn [[t tr]] (when (in-range? tr pos) [t tr]))
                       (map vector (:targets r) (:target-ranges r))))
@@ -277,8 +383,8 @@
 (defn- def-at [idx pos] (first (filter #(in-range? (:range %) pos) (:defs idx))))
 
 (defn- symbol-at
-  "The block a @lsp/symbol names: the `:id` at `pos`, or what the target at
-  `pos` resolves to."
+  "The block a @lsp/symbol names: the id at `pos`, or what the target at `pos`
+  resolves to."
   [idx workspace pos]
   (if-let [d (def-at idx pos)]
     {:uri (:uri idx) :id (:id d)}
@@ -291,7 +397,7 @@
 ;; ---------------------------------------------------------------------------
 
 (defn definition
-  "@lsp/lsp-definition: where each target of the reference at `pos` resolves,
+  "@lsp/lsp-definition: where the target of the reference at `pos` resolves,
   every candidate of an ambiguous one."
   [idx workspace pos]
   (when-let [r (ref-at idx pos)]
@@ -307,26 +413,34 @@
 
 (defn references
   "@lsp/lsp-references: every target that resolves to the symbol's block, and
-  its `:id` when `include-decl?`."
+  its ids when `include-decl?`."
   [idx workspace pos include-decl?]
   (when-let [blk (symbol-at idx workspace pos)]
     (vec (concat
           (when (and include-decl? (:id blk))
-            (:locations (block-at (:uri blk) (index-of workspace (:uri blk)) (:id blk))))
+            (for [r (get (:def-ranges (index-of workspace (:uri blk))) (:id blk))]
+              {:uri (:uri blk) :range r}))
           (for [[index t tr] (every-target workspace)
                 :when (same-block? blk (:block (resolve-target index workspace t)))]
             {:uri (:uri index) :range tr})))))
 
-(defn- describe [workspace {:keys [uri id]}]
+(defn- describe
+  "A resolved block as hover shows it (@lsp/lsp-hover): its first head, else
+  its first id, else its document's name, with its tag."
+  [workspace {:keys [uri id]}]
   (let [index (index-of workspace uri)]
     (if id
-      (let [d (first (filter #(= id (:id %)) (:defs index)))]
-        (str "**" (or (:head d) (name id)) "** `" (:tag d) "`"))
-      (str "**" (or (:doc-title index) (:basename index)) "** `:doc`"))))
+      (let [d (first (filter #(= id (:id %)) (:defs index)))
+            first-id (some #(when (contains? (:ids %) id) (:first %)) (:blocks (:info index)))]
+        (str "**" (or (:head d) (some-> first-id name) (name id)) "** `" (:tag d) "`"))
+      (str "**" (or (:doc-title index)
+                    (some #(when (:doc? %) (some-> (:first %) name)) (:blocks (:info index)))
+                    (:basename index))
+           "** `:doc`"))))
 
 (defn hover
-  "@lsp/lsp-hover: for each target of the reference at `pos` that resolves, the
-  head of its block, else its `:id` or document name, with its tag."
+  "@lsp/lsp-hover: for the target of the reference at `pos`, when it resolves,
+  the first head of its block, else its first id or document name, with its tag."
   [idx workspace pos]
   (when-let [r (ref-at idx pos)]
     (let [shown (for [t (:targets r)
@@ -360,11 +474,11 @@
             tree  (:tree (p/parse* src))]
         (when (some #(and (= :ref (first %))
                           (= [(:line pos) at] (first (::p/range (meta %)))))
-                    (blocks-in tree))
+                    (q/blocks tree))
           (inc at))))))
 
 (defn completion
-  "@lsp/lsp-completion: after an `@` read as a reference, every `:id` of the
+  "@lsp/lsp-completion: after an `@` read as a reference, every id of the
   workspace with a shortest spelling from this document, inserted as it, or as
   `doc/id` when `{:ref-style \"qualified\"}` (@lsp/lsp-completion-qualified)."
   ([idx workspace pos] (completion idx workspace pos {}))
@@ -401,29 +515,34 @@
         :when (not= :ok (:status res))]
     [t tr res]))
 
-(defn- glued-reports
+(defn- duplicates
+  "[id range] for each id that two or more blocks of `idx` share, at each of
+  its ranges (@analysis/report-duplicate)."
+  [idx]
+  (let [blocks (:blocks (:info idx))
+        dup?   (fn [k] (< 1 (count (filter #(contains? (:ids %) k) blocks))))]
+    (for [{:keys [id range]} (:defs idx) :when (dup? id)] [id range])))
+
+(defn- glued-warnings
   "@analysis/report-glued: the glued names of `idx` that would resolve."
   [idx workspace]
   (filter #(= :ok (:status (resolve-target idx workspace (:target %)))) (:glued idx)))
 
-(defn reports
-  "What analysis reports for a document (@analysis/reporting):
-  {:unresolved [target …] :ambiguous [target …] :glued [target …]}."
-  [idx workspace]
-  (let [ps (target-problems idx workspace)]
-    {:unresolved (vec (for [[t _ res] ps :when (not= :ambiguous (:status res))] t))
-     :ambiguous  (vec (for [[t _ res] ps :when (= :ambiguous (:status res))] t))
-     :glued      (mapv :target (glued-reports idx workspace))}))
+(def ^:private lsp-severity {:error 1 :warning 2 :info 3})
 
 (defn diagnostics
-  "@lsp/lsp-diagnostics, with @lsp/lsp-severity."
+  "@lsp/lsp-diagnostics, with @lsp/lsp-severity: the parser's from `:warning`
+  up, and each report of analysis at the target or id it concerns."
   [idx workspace]
   (let [lines (:lines idx)]
     (vec (concat
-          (for [{:keys [line col message]} (:parser-diagnostics idx)]
+          (for [{:keys [line col severity kind data]} (:parser-diagnostics idx)]
             {:range {:start {:line line :character col}
                      :end   {:line line :character (max (inc col) (count (nth lines line "")))}}
-             :severity 1 :source "medl" :message message})
+             :severity (lsp-severity severity) :source "medl"
+             :message (case kind
+                        :unclosed (str "unclosed " data "; read as text")
+                        (str data))})
           (for [[t tr res] (target-problems idx workspace)]
             {:range tr :source "medl"
              :severity (if (= :ambiguous (:status res)) 2 1)
@@ -435,8 +554,11 @@
                                                 (str (str/join "/" (take-last 3 (:segs (index-of workspace (:uri blk)))))
                                                      (when (:id blk) (str "#" (name (:id blk)))))))))
                         (str "unresolved reference @" (spelling t)))})
-          (for [{:keys [target range]} (glued-reports idx workspace)]
-            {:range range :severity 4 :source "medl"
+          (for [[id r] (duplicates idx)]
+            {:range r :source "medl" :severity 1
+             :message (str "another block of this document carries the id :" (name id))})
+          (for [{:keys [target range]} (glued-warnings idx workspace)]
+            {:range range :severity 2 :source "medl"
              :message (str "not a reference: an @ after a word is text; write [@" (spelling target) "]")})))))
 
 (defn- same-range? [a b] (= (select-keys a [:start :end]) (select-keys b [:start :end])))
@@ -459,7 +581,7 @@
                          :let [s (shortest-spelling idx workspace blk)]
                          :when s]
                      (fix d (str "Write @" s) tr (write-target idx tr s)))
-                   (for [{:keys [target range]} (glued-reports idx workspace)
+                   (for [{:keys [target range]} (glued-warnings idx workspace)
                          :when (same-range? range (:range d))]
                      (fix d (str "Write [@" (spelling target) "]") range (str "[@" (spelling target) "]"))))]
        action))))
@@ -467,14 +589,23 @@
 ;; --- rename (@lsp/rename) --------------------------------------------------------
 
 (defn- renamed-workspace
-  "`workspace` with the `:id` `id` of the document `uri` renamed to `new-id`."
+  "`workspace` with the id `id` of the document `uri` renamed to `new-id`."
   [workspace uri id new-id]
   (update-vals workspace
                (fn [entries]
                  (mapv (fn [e]
                          (if (= uri (:uri e))
-                           (update-in e [:index :def-ranges]
-                                      #(-> % (dissoc id) (assoc new-id (get % id))))
+                           (-> e
+                               (update-in [:index :def-ranges] #(-> % (dissoc id) (assoc new-id (get % id))))
+                               (update-in [:index :info :blocks]
+                                          (fn [bs] (mapv (fn [b]
+                                                           (if (contains? (:ids b) id)
+                                                             (-> b
+                                                                 (update :ids #(-> % (disj id) (conj new-id)))
+                                                                 (update :first #(if (= % id) new-id %))
+                                                                 (update :id-ranges #(-> % (dissoc id) (assoc new-id (get % id)))))
+                                                             b))
+                                                         bs))))
                            e))
                        entries))))
 

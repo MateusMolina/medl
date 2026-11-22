@@ -7,10 +7,10 @@
    :files {"test/golden/p/cases.edn" "[{:name \"one\" :satisfy [:d/r1]} {:name \"two\" :satisfy [:d/r1 :d/r2]}]"
            "test/golden/w/open.edn"  "{:cases [{:name \"o\" :satisfy [:d/r3]}]}"
            "test/golden/doc/input.medl" "x"
-           "test/golden/doc/expected.edn" "[:doc {} [:p \"x\"]]"
+           "test/golden/doc/expected.edn" "[:doc [:p \"x\"]]"
            "test/golden/doc/satisfy.edn" "[:d/r4]"
            "test/golden/bare/input.medl" "y"
-           "spec/d.medl" "[:req {#r1}]\n    It MUST hold.\n"}
+           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"}
    :expect #{[:p/one [:d/r1]] [:p/two [:d/r1 :d/r2]] [:w/o [:d/r3]] [:doc [:d/r4]] [:bare []]}}
   {:name "a-case-directory-holds-its-subdirectories" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}
@@ -22,7 +22,7 @@
    :expect #{[:ws [:d/r5]]}}
   {:name "every-case-file-holds-one-test-per-case" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}
-   :files {"test/golden/a/render.edn"   "[{:name \"x\" :satisfy [:d/a]} {:name \"y\" :satisfy [:d/a]}]"
+   :files {"test/golden/a/eval.edn"     "[{:name \"x\" :satisfy [:d/a]} {:name \"y\" :satisfy [:d/a]}]"
            "test/golden/b/lsp.edn"      "[{:name \"x\" :satisfy [:d/b]}]"
            "test/golden/c/commits.edn"  "[{:name \"x\" :satisfy [:d/c]}]"
            "test/golden/d/trace.edn"    "[{:name \"x\" :satisfy [:d/d]}]"

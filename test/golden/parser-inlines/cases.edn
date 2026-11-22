@@ -2,15 +2,15 @@
 [{:name "each-notation" :satisfy [:parser/inline-pairs]
   :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$ [t](u) !(f 1)"
   :expect [:p [:b "b"] " " [:b "b"] " " [:i "i"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
-           [:code {:lang :math} "m"] " " [:link {:href "u"} "t"] " " [:eval (f 1)]]}
+           [:code [:lang :math] "m"] " " [:link [:href "u"] "t"] " " [:eval (f 1)]]}
  {:name "nested" :satisfy [:parser/inline-pairs]
   :input "**a *b* c**" :expect [:p [:b "a " [:i "b"] " c"]]}
  {:name "code-is-verbatim" :satisfy [:parser/inline-pairs]
   :input "`**not bold** $x$`" :expect [:p [:code "**not bold** $x$"]]}
  {:name "math-is-verbatim" :satisfy [:parser/inline-pairs]
-  :input "$a_1 *b*$" :expect [:p [:code {:lang :math} "a_1 *b*"]]}
+  :input "$a_1 *b*$" :expect [:p [:code [:lang :math] "a_1 *b*"]]}
  {:name "link-text-is-prose" :satisfy [:parser/inline-pairs]
-  :input "[a **b**](http://x.y/z?q=1)" :expect [:p [:link {:href "http://x.y/z?q=1"} "a " [:b "b"]]]}
+  :input "[a **b**](http://x.y/z?q=1)" :expect [:p [:link [:href "http://x.y/z?q=1"] "a " [:b "b"]]]}
 
  {:name "snake-case" :satisfy [:parser/underscore-intraword]
   :input "snake_case and a_b_c" :expect [:p "snake_case and a_b_c"] :no-diagnostics true}
@@ -24,6 +24,29 @@
  {:name "shorthand" :satisfy [:parser/eval-form]
   :input "!(f .x $y$ 'z @w)" :expect [:eval (f .x $y$ (quote z) (clojure.core/deref w))]}
  {:name "bracketed" :satisfy [:parser/eval-form]
-  :input "[:eval {#c} (f #{1} @w)]" :expect [:eval {:id :c} (f #{1} (clojure.core/deref w))]}
+  :input "[:eval #c (f #{1} @w)]" :expect [:eval [:id :c] (f #{1} (clojure.core/deref w))]}
+ {:name "every-list-child" :satisfy [:parser/eval-form]
+  :input "[:eval (a .b) :k (c $d$)]" :expect [:eval (a .b) :k (c $d$)]}
  {:name "dollar-in-a-symbol" :satisfy [:parser/eval-form]
-  :input "[:eval (str a$b)]" :expect [:eval (str a$b)]}]
+  :input "[:eval (str a$b)]" :expect [:eval (str a$b)]}
+
+ {:name "syntax-quote-in-user" :satisfy [:parser/clj-edn]
+  :input "!(f `a)" :expect [:eval (f (quote user/a))]}
+ {:name "generated-names-count-as-the-same" :satisfy [:parser/clj-edn]
+  :input "!(map #(* 2 %) [1 2])" :expect [:eval (map (fn* [p1__1#] (* 2 p1__1#)) [1 2])]}
+ {:name "default-data-reader" :satisfy [:parser/clj-edn]
+  :input "!(f #inst \"2020-01-01\")" :expect [:eval (f #inst "2020-01-01T00:00:00.000-00:00")]}
+ {:name "regular-expression-is-no-edn-value" :satisfy [:parser/clj-edn]
+  :input "!(re-find #\"a\" \"a\")" :expect [:p [:error [:message _] "!(re-find #\"a\" \"a\")"]]
+  :diagnostics [{:line 1 :col 1 :kind :unreadable}]}
+ {:name "no-read-time-evaluation" :satisfy [:parser/clj-edn]
+  :input "!(f #=(+ 1 2))" :expect [:p [:error [:message _] "!(f #=(+ 1 2))"]]}
+ {:name "no-reader-conditionals" :satisfy [:parser/clj-edn]
+  :input "!(f #?(:clj 1 :cljs 2))" :expect [:p [:error [:message _] "!(f #?(:clj 1 :cljs 2))"]]}
+ {:name "no-other-data-readers" :satisfy [:parser/clj-edn]
+  :input "!(f #geo/point [1 2])" :expect [:p [:error [:message _] "!(f #geo/point [1 2])"]]}
+ {:name "a-string-holding-the-marks-is-read" :satisfy [:parser/clj-edn]
+  :input "!(str \"#?(x)\")" :expect [:eval (str "#?(x)")]}
+ {:name "in-a-bracketed-eval" :satisfy [:parser/clj-edn]
+  :input "[:eval #c (re-pattern \"a\") (f #\"a\")]"
+  :expect [:eval [:id :c] (re-pattern "a") [:error [:message _] "(f #\"a\")"]]}]

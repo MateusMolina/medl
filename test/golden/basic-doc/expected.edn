@@ -1,3 +1,3 @@
-[:doc {:title "T"}
+[:doc [:title "T"]
  [:sec [:h "Sec"]
   [:p "para"]]]

@@ -3,58 +3,63 @@
 {:cases
  [{:name "added" :satisfy [:workflow/open-report]
    :before {}
-   :after {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :expect #{[:a/r1 :added]}}
   {:name "removed" :satisfy [:workflow/open-report]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "Nothing left.\n"}
    :expect #{[:a/r1 :removed]}}
   {:name "changed" :satisfy [:workflow/open-report :workflow/open-compare]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
-   :after {"a" "[:req {#r1}]\n    It MUST always hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST always hold.\n"}
    :expect #{[:a/r1 :changed]}}
   {:name "unchanged" :satisfy [:workflow/open-compare]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
-   :after {"a" "Some new rationale.\n\n[:req {#r1}]\n    It MUST hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "Some new rationale.\n\n[:req #r1]\n    It MUST hold.\n"}
    :expect #{}}
   {:name "layout-only" :satisfy [:workflow/open-compare]
-   :before {"a" "[:req {#r1}]\n    It MUST hold\n    in every case.\n"}
-   :after {"a" "[:req {#r1}]\n    It MUST   hold in every case.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold\n    in every case.\n"}
+   :after {"a" "[:req #r1]\n    It MUST   hold in every case.\n"}
    :expect #{}}
+  {:name "where-an-id-is-written-is-a-change" :satisfy [:workflow/open-compare]
+   ;; ids are children in written order, so moving one changes the compiled block
+   :before {"a" "[:req #r1] R\n    It MUST hold.\n"}
+   :after {"a" "[:req] R {#r1}\n    It MUST hold.\n"}
+   :expect #{[:a/r1 :changed]}}
   {:name "via-changed-def" :satisfy [:workflow/open-report]
-   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    It MUST hold.\n"}
-   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    It MUST hold.\n"}
+   :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    It MUST hold.\n"}
+   :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    It MUST hold.\n"}
    :expect #{[:a/r1 :def :a/d]}}
   {:name "changed-wins-over-def" :satisfy [:workflow/open-report]
-   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n"}
-   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold, always.\n"}
+   :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold, always.\n"}
    :expect #{[:a/r1 :changed]}}
   {:name "one-reference-deep" :satisfy [:workflow/open-report]
-   :before {"a" "[:def {#d}] Thing\n    A thing.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    @r1 MUST be checked.\n"}
-   :after {"a" "[:def {#d}] Thing\n    A thing that holds.\n\n[:req {#r1}]\n    Every @d MUST hold.\n\n[:req {#r2}]\n    @r1 MUST be checked.\n"}
+   :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
+   :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
    :expect #{[:a/r1 :def :a/d]}}
   {:name "escalated-stays-open" :satisfy [:workflow/open-report :workflow/deflate-names]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    It MUST also hold.\n"}
-   :after {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    It MUST also hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
    :last-deflate "deflate(a): r2\n\ndeflated: @a/r2\nescalated: @a/r1 (underspecified; followed reading 1)\n"
    :expect #{[:a/r1 :escalated]}}
   {:name "escalated-across-lines" :satisfy [:workflow/open-report]
-   :before {"a" "[:req {#r1}]\n    One.\n\n[:req {#r2}]\n    Two.\n\n[:req {#r3}]\n    Three.\n"}
-   :after {"a" "[:req {#r1}]\n    One.\n\n[:req {#r2}]\n    Two.\n\n[:req {#r3}]\n    Three.\n"}
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
    :last-deflate "deflate(a): x\n\nescalated: @a/r1\n  @a/r2 (#3)\nto inspect: @a/r3 (check it)\n"
    :expect #{[:a/r1 :escalated] [:a/r2 :escalated]}}
   {:name "changed-wins-over-escalated" :satisfy [:workflow/open-report]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
-   :after {"a" "[:req {#r1}]\n    It MUST hold, settled.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold, settled.\n"}
    :last-deflate "deflate(a): x\n\nescalated: @a/r1\n"
    :expect #{[:a/r1 :changed]}}
   {:name "escalated-then-removed" :satisfy [:workflow/open-report]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "Gone.\n"}
    :last-deflate "deflate(a): x\n\nescalated: @a/r1\n"
    :expect #{[:a/r1 :removed]}}
   {:name "deflated-is-not-escalated" :satisfy [:workflow/open-report]
-   :before {"a" "[:req {#r1}]\n    It MUST hold.\n"}
-   :after {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :last-deflate "deflate(a): x\n\ndeflated: @a/r1\n"
    :expect #{}}]}

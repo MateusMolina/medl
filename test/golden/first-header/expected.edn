@@ -1,5 +1,5 @@
 ;; @parser/heading — a leading `#` heads the document
-[:doc {}
+[:doc
  [:h "This is a test file"]
  [:sec [:h "This is a sec in the doc"]
   [:p "body"]]]

@@ -5,26 +5,26 @@
 ;; else the document's name (@workflow/check-report).
 {:cases
  [{:name "conforming" :satisfy [:workflow/req-id :workflow/req-normative]
-   :spec {"a" "Rationale explains.\n\n[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "Rationale explains.\n\n[:req #r1]\n    It MUST hold.\n"}
    :expect #{}}
   {:name "no-id" :satisfy [:workflow/req-id]
    :spec {"a" "[:req]\n    It MUST hold.\n"}
    :expect #{[:req-id "a" :error]}}
   {:name "no-keyword" :satisfy [:workflow/req-normative]
-   :spec {"a" "[:req {#r1}]\n    It holds.\n"}
+   :spec {"a" "[:req #r1]\n    It holds.\n"}
    :expect #{[:req-normative :a/r1 :error]}}
   {:name "lower-case-is-no-keyword" :satisfy [:workflow/req-normative]
-   :spec {"a" "[:req {#r1}]\n    It must hold.\n"}
+   :spec {"a" "[:req #r1]\n    It must hold.\n"}
    :expect #{[:req-normative :a/r1 :error]}}
   {:name "keyword-in-inline-code-only" :satisfy [:workflow/req-normative]
-   :spec {"a" "[:req {#r1}]\n    The word `MUST` is reserved.\n"}
+   :spec {"a" "[:req #r1]\n    The word `MUST` is reserved.\n"}
    :expect #{[:req-normative :a/r1 :error]}}
   {:name "keyword-in-rationale" :satisfy [:workflow/req-normative]
-   :spec {"a" "Every reader MUST see this.\n\n[:req {#r1}]\n    It SHOULD hold.\n"}
+   :spec {"a" "Every reader MUST see this.\n\n[:req #r1]\n    It SHOULD hold.\n"}
    :expect #{[:req-normative "a" :warning]}}
   {:name "keyword-in-rationale-names-its-section" :satisfy [:workflow/req-normative :workflow/check-report]
-   :spec {"a" "## Intro\n{#intro}\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req {#r1}]\n    It SHOULD hold.\n"}
+   :spec {"a" "## Intro\n{#intro}\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req #r1]\n    It SHOULD hold.\n"}
    :expect #{[:req-normative :a/intro :warning]}}
   {:name "keyword-in-rationale-code" :satisfy [:workflow/req-normative]
-   :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req {#r1}]\n    It MAY hold.\n"}
+   :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req #r1]\n    It MAY hold.\n"}
    :expect #{}}]}

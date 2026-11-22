@@ -6,24 +6,24 @@
  [{:name "uncovered-requirement-is-an-error" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "[:req {#r1}]\n    It MUST hold.\n"}
+           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
    :expect {:exit 1 :lines [["error" "@workflow/trace-covered" "@a/r1"]]}}
   {:name "requirement-without-keyword-is-an-error" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "[:req {#r1}]\n    It holds.\n"
+           "spec/a.medl" "[:req #r1]\n    It holds.\n"
            "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
    :expect {:exit 1 :lines [["error" "@workflow/req-normative" "@a/r1"]]}}
   {:name "keyword-in-rationale-is-only-a-warning" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "## Intro\n{#intro}\n\nEvery reader MUST see this.\n\n[:req {#r1}]\n    It MUST hold.\n"
+           "spec/a.medl" "## Intro\n{#intro}\n\nEvery reader MUST see this.\n\n[:req #r1]\n    It MUST hold.\n"
            "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
    :expect {:exit 0 :lines [["warning" "@workflow/req-normative" "@a/intro"]]}}
   {:name "conforming-specification" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "[:req {#r1}]\n    It MUST hold.\n"
+           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"
            "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
    :expect {:exit 0}}
   {:name "commit-violation-is-an-error" :satisfy [:workflow/check-report]

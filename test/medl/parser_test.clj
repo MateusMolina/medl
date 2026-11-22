@@ -8,10 +8,15 @@
 (deftest diagnostics-are-zero-based
   (testing "a diagnostic carries the 0-based line and column of its cause"
     (is (= [[1 5]] (map (juxt :line :col) (p/diagnostics "line one\nline *two")))))
-  (testing "parse* returns the tree and its diagnostics together"
+  (testing "parse* returns the document and its diagnostics together"
     (let [{:keys [tree diagnostics]} (p/parse* "an *open")]
-      (is (= [:doc {} [:p "an *open"]] tree))
+      (is (= [:doc [:p "an *open"]] tree))
       (is (= 1 (count diagnostics))))))
+
+(deftest positions-ride-as-metadata
+  (testing "an id read from `#x` carries the range of its token"
+    (let [[_ [_ id]] (p/parse "[:x #ab]")]
+      (is (= [[0 4] [0 7]] (:medl.parser/range (meta id)))))))
 
 (deftest quote-positions
   (testing "a diagnostic inside a quote points into the source line"

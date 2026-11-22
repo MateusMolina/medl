@@ -1,0 +1,9 @@
+;; @analysis/resolve-qualified and @analysis/resolve-ambiguous — a namespaced
+;; target names a block of the documents its namespace names; two blocks of that
+;; document with the id tie. A document is named by its name (`@y`), and by an
+;; id it carries as a block (`@d`), whose endpoint is the document's.
+{"notes.medl" {:marks {:x/k    [[:report :warning :ambiguous ["x.medl" :k] ["x.medl" :k]]]
+                       :y/k    [[:resolved "y.medl" :k]]
+                       :y/nope [[:report :error :unresolved]]
+                       :y      [[:resolved "y.medl"]]
+                       :d      [[:resolved "y.medl"]]}}}

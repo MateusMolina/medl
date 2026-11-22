@@ -2,11 +2,11 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.parser-gen-test
-  "Generative tests of the parser: for any input it returns a tree
-  (@parser/parse-total) that satisfies every requirement of @tree
-  (@parser/parse-valid). An implementation test: the corpus checks these
-  requirements on chosen inputs; this one throws random medl-like text at the
-  parser, and shrinks a failure to a small input.
+  "Generative tests of the parser: for any input it returns a document
+  (@parser/parse-total), a block of tag `:doc` that prints as EDN and reads
+  back as an equal value (@block/document, @block/edn-value). An implementation
+  test: the corpus checks the parser on chosen inputs; this one throws random
+  medl-like text at it, and shrinks a failure to a small input.
 
   `MEDL_GEN_TRIALS` sets the number of inputs (default 300) and
   `MEDL_GEN_SEED` the seed, to replay a failure."
@@ -17,33 +17,17 @@
             [clojure.edn :as edn]
             [medl.parser :as p]))
 
-;; --- what a tree must satisfy (@tree) -----------------------------------------
+;; --- what a document must satisfy ---------------------------------------------
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
-(defn- attrs [b] (if (map? (second b)) (second b) {}))
-(defn- kids [b] (if (map? (second b)) (drop 2 b) (rest b)))
-
-(defn- blocks
-  "Every block of the tree, in document order: children, not attribute values."
-  [t]
-  (tree-seq block? #(filter block? (kids %)) t))
 
 (defn- violations
-  "The @tree requirements `t` breaks, as keywords."
+  "What `t` breaks, as keywords."
   [t]
-  (let [bs  (blocks t)
-        ids (keep (comp :id attrs) bs)]
-    (cond-> []
-      (not (and (block? t) (= :doc (first t))))                     (conj :tree/tree-root)
-      (some (fn [b] (some map? (kids b))) bs)                         (conj :tree/block-map)
-      (some #(not (and (keyword? %) (nil? (namespace %)))) ids)      (conj :tree/id-keyword)
-      (not= (count ids) (count (set ids)))                            (conj :tree/id-unique)
-      (contains? (attrs t) :id)                                       (conj :tree/doc-identity)
-      (some (fn [b] (and (= :ref (first b)) (not-any? keyword? (kids b)))) bs) (conj :tree/ref-shape)
-      (some (fn [b] (< 1 (count (filter #(and (block? %) (= :h (first %))) (kids b))))) bs)
-      (conj :tree/head-one)
-      (not= t (try (edn/read-string {:default tagged-literal} (pr-str t))
-                   (catch Exception _ ::unreadable)))                 (conj :tree/tree-plain))))
+  (cond-> []
+    (not (and (block? t) (= :doc (first t))))                     (conj :block/document)
+    (not= t (try (edn/read-string {:default tagged-literal} (pr-str t))
+                 (catch Exception _ ::unreadable)))                 (conj :block/edn-value)))
 
 ;; --- medl-like text -------------------------------------------------------------
 
@@ -52,7 +36,7 @@
   random sequences hit the parser's edge cases rather than plain prose."
   (gen/one-of
    [(gen/elements ["# " "## " "### " "- " "* " "1. " "3. " "> " ">" "| " " |" "|---|"
-                   "[:x" "[:x]" "[:p] " "[:sec {#s}] " "[:def- " "[:h \"a\"]" "[:ref]" "[:ref \"r\"]"
+                   "[:x" "[:x]" "[:p] " "[:sec #s] " "[:def " "[:h \"a\"]" "[:ref]" "[:ref \"r\"]" ":k: " ":id: " "[@a|pl @b]"
                    "[" "]" "{" "}" "(" ")" "{#a}" "{#a" "#a" "#b" ".f" "{:id :a/b}" "{:id \"s\"}"
                    "{:k 1}" "{:k}" "{x y}" "{}" "'{:a 1}" "@a" "@d/a" "[@a @b]" "|pl" "|\"x\""
                    "`" "``" "$" "$$" "```" "```clj" "*" "**" "_" "__" "~~" "\\" "\\*" "!(" "!(f)"
@@ -65,7 +49,7 @@
 
 ;; --- the property ----------------------------------------------------------------
 
-(def ^:private parses-to-a-valid-tree
+(def ^:private parses-to-a-document
   (prop/for-all [src medl-text]
     (let [t (try (p/parse src) (catch Throwable e e))]
       (and (not (instance? Throwable t)) (empty? (violations t))))))
@@ -73,9 +57,9 @@
 (defn- env-long [k default]
   (or (some-> (System/getenv k) parse-long) default))
 
-(deftest any-input-gives-a-valid-tree
+(deftest any-input-gives-a-document
   (let [seed (env-long "MEDL_GEN_SEED" (System/currentTimeMillis))
-        r    (tc/quick-check (env-long "MEDL_GEN_TRIALS" 300) parses-to-a-valid-tree :seed seed)]
+        r    (tc/quick-check (env-long "MEDL_GEN_TRIALS" 300) parses-to-a-document :seed seed)]
     (is (:pass? r)
         (let [src (-> r :shrunk :smallest first)
               t   (try (p/parse src) (catch Throwable e e))]

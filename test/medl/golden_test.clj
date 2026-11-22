@@ -10,24 +10,28 @@
     input.medl + expected.edn   a *document* case: (= (parse input) expected)
     cases.edn                   a *parse* vector: per case, parse :input, then
                                 :expect    the first block of its tag matches
-                                :doc       the whole tree matches
-                                :contains  some block of the tree matches
-                                :holds     the tree satisfies those @tree requirements
-                                :edges     the tree's relation graph (@query/edge), [from to type]
-                                :diagnostics     a diagnostic at each {:line :col}
+                                :doc       the whole document matches
+                                :contains  some block of the document matches
+                                :edges     the relation graph (@query/edge) of
+                                           the document at `a.medl`, resolved
+                                           alone: #{[from to type] …}
+                                :diagnostics     a diagnostic matching each
+                                                 {:line :col :severity :kind :data}
+                                                 on the keys it lists
                                 :no-diagnostics  no diagnostic at all
                                 :glued     exactly these glued names reported,
                                            [{:line :col :name} …]
-    render.edn                  a *render* vector: per case, the tree a backend
-                                emits (@render/pass-order) for :input and :opts;
-                                :expect is {tag [attrs …]} — the listed attribute
-                                keys of every block of that tag, in order — or
-                                :expect-kids, patterns for the tree's children
-    *.medl + expected.edn       a *workspace* case: build the index over every
-                                doc, assert each \"doc/ref\" resolution (subset):
-                                {:status :ok|:ambiguous|:unresolved :target
-                                 :candidates [file …]}; a doc's `:glued` key,
-                                the set of glued names analysis reports for it
+    eval.edn                    an *eval* vector: per case, the evaluation pass
+                                (@eval) over :input, a document or medl text;
+                                :expect-kids, patterns for its children
+    *.medl + expected.edn       a *workspace* case: every `.medl` under the case,
+                                at its path from there, resolved together
+                                (@analysis/resolved-workspace); expected.edn maps
+                                a path to {:marks {target [child …]}, the children
+                                analysis adds to the first reference of each
+                                target; :doc, a pattern for the resolved document;
+                                :glued, the names of the glued diagnostics
+                                analysis gives back}
     cli.edn                     a *cli* vector: per case, run `medl` on :args,
                                 each after the first a path in a fresh directory
                                 holding :files; compare :exit/:exit-not, the one
@@ -48,20 +52,20 @@
                                 and for each needle vector of :lines, some line
                                 it prints holds them all
 
-  In a pattern, `_` matches any value. Positions in the corpus are 1-based, as
-  an editor shows them; this parser reports them 0-based. The handled language
-  `:medl-test` (@render/handler) is the corpus's own: its handler gives
-  `[:handled source]`."
+  In a pattern, `_` matches any value, and the names Clojure's reader generates
+  (`p1__12#`, `%1`) match each other in order of appearance (@parser/clj-edn).
+  Positions in the corpus are 1-based, as an editor shows them; this parser
+  reports them 0-based."
   (:require [clojure.test :refer [deftest testing is]]
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.java.shell :as sh]
+            [clojure.walk :as walk]
             [medl.parser :as p]
             [medl.query :as q]
             [medl.analyze :as a]
-            [medl.render :as r]
-            [medl.handlers :as h]
+            [medl.eval :as e]
             [medl.lsp :as lsp]
             [medl.workflow :as wf]
             [medl.cli :as cli]))
@@ -80,101 +84,86 @@
 
 ;; --- patterns ----------------------------------------------------------------
 
-(defn- block? [x] (and (vector? x) (keyword? (first x))))
-(defn- attrs [b] (if (map? (second b)) (second b) {}))
-(defn- kids [b] (if (map? (second b)) (drop 2 b) (rest b)))
+(defn- generated-name?
+  "Does `s` look like a name Clojure's reader generates (@parser/clj-edn)?"
+  [s]
+  (and (symbol? s) (nil? (namespace s))
+       (boolean (re-matches #"(?:p\d+__\d+#|%\d*|%&|rest__\d+#|.+__\d+__auto__)" (name s)))))
+
+(defn- gen-names
+  "`x` with each generated name replaced by `G1`, `G2`, … in order of first
+  appearance, so two readings that differ only in those names are equal."
+  [x]
+  (let [seen (atom {})]
+    (walk/prewalk (fn [y] (if (generated-name? y)
+                            (or (@seen y) ((swap! seen assoc y (symbol (str "G" (inc (count @seen))))) y))
+                            y))
+                  x)))
 
 (defn- matches?
-  "Does `v` match pattern `pat`? `_` matches anything; a block matches when its
-  tag, attribute map and children match — the attribute map exactly, or with
-  `subset?` on the keys the pattern lists."
-  ([pat v] (matches? pat v false))
-  ([pat v subset?]
-   (cond
-     (= '_ pat) true
-     (and (block? pat) (block? v))
-     (and (= (first pat) (first v))
-          (or (= '_ (second pat)) (matches? (attrs pat) (attrs v) subset?))
-          (let [pk (if (= '_ (second pat)) (drop 2 pat) (kids pat)), vk (kids v)]
-            (and (= (count pk) (count vk)) (every? true? (map #(matches? %1 %2 subset?) pk vk)))))
-     (and (map? pat) (map? v))
-     (and (if subset? true (= (set (keys pat)) (set (keys v))))
-          (every? (fn [[k pv]] (and (contains? v k) (matches? pv (get v k) subset?))) pat))
-     (and (vector? pat) (vector? v))
-     (and (= (count pat) (count v)) (every? true? (map #(matches? %1 %2 subset?) pat v)))
-     :else (= pat v))))
+  "Does `v` match pattern `pat`? `_` matches anything; vectors (blocks
+  included) match element by element; maps on the same keys."
+  [pat v]
+  (cond
+    (= '_ pat) true
+    (and (map? pat) (map? v))
+    (and (= (set (keys pat)) (set (keys v)))
+         (every? (fn [[k pv]] (matches? pv (get v k))) pat))
+    (and (vector? pat) (vector? v))
+    (and (= (count pat) (count v)) (every? true? (map matches? pat v)))
+    (and (seq? pat) (seq? v))
+    (and (= (count pat) (count v)) (every? true? (map matches? pat v)))
+    :else (= pat v)))
 
-(defn- all-blocks [tree] (q/blocks tree (constantly true)))
+(defn- matches-gen? [pat v] (matches? (gen-names pat) (gen-names v)))
 
-;; --- the @tree requirements, as checks on a tree -----------------------------
-
-(defn- maps-second? [tree]
-  (every? (fn [b] (not-any? map? (rest (rest b)))) (all-blocks tree)))
-
-(defn- read-back [tree] (edn/read-string {:default tagged-literal} (pr-str tree)))
-
-(def ^:private tree-checks
-  {:tree/tree-root    (fn [t] (and (block? t) (= :doc (first t))))
-   :tree/block-map    maps-second?
-   :tree/id-keyword   (fn [t] (every? (fn [b] (let [id (:id (attrs b))]
-                                                (or (nil? id) (and (keyword? id) (nil? (namespace id))))))
-                                      (all-blocks t)))
-   :tree/id-unique    (fn [t] (let [ids (keep (comp :id attrs) (all-blocks t))] (= (count ids) (count (set ids)))))
-   :tree/doc-identity (fn [t] (not (contains? (attrs t) :id)))
-   :tree/ref-shape    (fn [t] (every? (fn [b] (some keyword? (kids b))) (q/blocks t #(= :ref (first %)))))
-   :tree/head-one     (fn [t] (every? (fn [b] (>= 1 (count (filter #(and (block? %) (= :h (first %))) (kids b)))))
-                                      (all-blocks t)))
-   :tree/tree-plain   (fn [t] (let [t' (read-back t)]
-                                (and (= t t')
-                                     (= (r/prepare t {:eval? false}) (r/prepare t' {:eval? false})))))})
+(defn- all-blocks [tree] (q/blocks tree))
 
 ;; --- parse case ----------------------------------------------------------------
 
-(defn- diag-matches? [want {:keys [line col]}]
+(defn- diag-matches? [want {:keys [line col] :as d}]
   (and (or (nil? (:line want)) (= (:line want) (inc line)))
-       (or (nil? (:col want)) (= (:col want) (inc col)))))
+       (or (nil? (:col want)) (= (:col want) (inc col)))
+       (every? (fn [k] (or (not (contains? want k)) (matches? (get want k) (get d k)))) [:severity :kind :data])))
+
+(defn- resolved-alone
+  "`doc` at `a.medl`, resolved as the one document of a workspace."
+  [doc]
+  (first (a/resolve-workspace [(into [:doc [:path "a.medl"]] (rest doc))])))
 
 (defn- run-cases [file]
-  (doseq [{:keys [name input expect doc contains holds edges diagnostics no-diagnostics] :as c} (read-edn file)]
+  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics] :as c} (read-edn file)]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [{:keys [tree glued] ds :diagnostics} (p/parse* input)
+      (let [{:keys [tree] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
         (when expect
-          (is (matches? (p/normalize expect) (first (q/blocks tree (first expect))))
+          (is (matches-gen? (p/normalize expect) (first (q/blocks tree (first expect))))
               (str "expect, got " (pr-str (first (q/blocks tree (first expect)))))))
         (when doc
-          (is (matches? (p/normalize doc) tree) (str "doc, got " (pr-str tree))))
+          (is (matches-gen? (p/normalize doc) tree) (str "doc, got " (pr-str tree))))
         (when contains
-          (is (some #(matches? (p/normalize contains) %) (all-blocks tree))
+          (is (some #(matches-gen? (p/normalize contains) %) (all-blocks tree))
               (str "contains, got " (pr-str tree))))
-        (doseq [req holds]
-          (is ((or (tree-checks req) (constantly false)) tree) (str req " fails on " (pr-str tree))))
         (when (contains? c :edges)
-          (is (= edges (set (map (juxt :from :to :type) (q/edges tree)))) (str "edges of " (pr-str tree))))
+          (let [got (set (map (juxt :from :to :type) (q/edges (resolved-alone tree))))]
+            (is (= edges got) (str "edges, got " (pr-str got)))))
         (doseq [want diagnostics]
           (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
         (when no-diagnostics
           (is (empty? ds) (str "no diagnostic, got " (pr-str ds))))
         (when (contains? c :glued)
-          (is (= (set (:glued c)) (set (map (fn [g] (-> g (update :line inc) (update :col inc))) glued)))
-              (str "glued, got " (pr-str glued))))))))
+          (let [got (set (for [{:keys [line col kind data]} ds :when (= :glued kind)]
+                           {:line (inc line) :col (inc col) :name data}))]
+            (is (= (set (:glued c)) got) (str "glued, got " (pr-str got)))))))))
 
-;; --- render case -----------------------------------------------------------
+;; --- eval case -------------------------------------------------------------
 
-(defmethod h/handle :medl-test [block] [:handled (apply str (q/children block))])
-
-(defn- run-render [file]
-  (doseq [{:keys [name input opts expect expect-kids]} (read-edn file)]
+(defn- run-eval [file]
+  (doseq [{:keys [name input expect-kids]} (read-edn file)]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [tree (r/prepare (if (string? input) (p/parse input) input) (merge {:eval? true} opts))]
-        (doseq [[tag want] expect]
-          (let [got (for [[b w] (map vector (q/blocks tree tag) want)]
-                      (into {} (for [k (keys w)] [k (get (attrs b) k)])))]
-            (is (and (= (count want) (count (q/blocks tree tag))) (= want (vec got)))
-                (str "blocks " tag ", got " (pr-str (q/blocks tree tag))))))
-        (when expect-kids
-          (is (matches? (vec expect-kids) (vec (kids tree)) true)
-              (str "children, got " (pr-str (vec (kids tree))))))))))
+      (let [doc (e/eval-doc (if (string? input) (p/parse input) input))]
+        (is (matches? (vec expect-kids) (vec (rest doc)))
+            (str "children, got " (pr-str (vec (rest doc)))))))))
 
 ;; --- cli case ----------------------------------------------------------------
 
@@ -210,40 +199,36 @@
         exp (p/normalize (read-edn (io/file dir "expected.edn")))]
     (is (= exp got) (str "document case " (.getName dir)))))
 
-(defn- build-workspace
-  "{basename -> [{:uri :index}]} over every `.medl` under `dir`."
-  [dir]
-  (reduce (fn [ws [rel f]]
-            (let [idx (a/index rel (slurp f))]
-              (update ws (:basename idx) (fnil conj []) {:uri rel :index idx})))
-          {} (medl-files dir)))
-
-(defn- resolution
-  "This analyzer's answer in the corpus's terms (@analysis): `:status` is :ok,
-  :ambiguous or :unresolved; `:target` the target it resolved to; `:candidates`
-  the files of an ambiguous target's candidates, sorted."
-  [{:keys [status target locations]}]
-  (cond-> {:status (if (#{:error :missing-doc} status) :unresolved status)}
-    (= :ok status)        (assoc :target target)
-    (= :ambiguous status) (assoc :candidates (vec (sort (distinct (map :uri locations)))))))
+(defn- added-marks
+  "{target [child …]}: for the first reference of each target in `before`, the
+  children analysis added to it in `after`."
+  [before after]
+  (reduce (fn [m [b r]]
+            (let [t (first (filter keyword? (rest b)))]
+              (if (contains? m t) m (assoc m t (vec (drop (count b) r))))))
+          {} (map vector (q/blocks before :ref) (q/blocks after :ref))))
 
 (defn- run-workspace [dir]
-  (let [ws  (build-workspace dir)
-        exp (read-edn (io/file dir "expected.edn"))
-        idx (fn [doc] (:index (first (filter #(= doc (:uri %)) (mapcat val ws)))))]
-    (doseq [[doc refs] exp
-            :when (contains? refs :glued)]
-      (testing (str (.getName dir) " " doc " glued")
-        (is (= (:glued refs) (set (:glued (a/reports (idx doc) ws)))))))
-    (doseq [[doc refs] exp
-            [ref-str want] refs
-            :when (string? ref-str)]
-      (testing (str (.getName dir) " " doc " " ref-str)
-        (let [idx    (:index (first (filter #(= doc (:uri %)) (mapcat val ws))))
-              target (-> (p/parse ref-str) (q/blocks :ref) first q/children first)
-              got    (resolution (a/resolve-target idx ws target))]
-          (is (= want (select-keys got (keys want)))
-              (str ref-str " → " got)))))))
+  (let [files (sort-by key (medl-files dir))
+        parsed (for [[rel f] files] (p/parse* (slurp f)))
+        docs  (mapv (fn [[rel _] {:keys [tree]}] (into [:doc [:path rel]] (rest tree))) files parsed)
+        res   (a/resolve-workspace docs)
+        glued (a/glued-reports docs (into {} (map (fn [[rel _] {ds :diagnostics}] [rel (filter #(= :glued (:kind %)) ds)])
+                                                  files parsed)))
+        by    (into {} (map (fn [d r] [(q/path d) [d r]]) docs res))
+        exp   (read-edn (io/file dir "expected.edn"))]
+    (doseq [[path {:keys [marks doc] :as want}] exp
+            :let [[before after] (get by path)]]
+      (testing (str (.getName dir) " " path)
+        (is before (str "no document at " path))
+        (doseq [[t m] marks]
+          (is (matches? m (get (added-marks before after) t))
+              (str t " → " (pr-str (get (added-marks before after) t)))))
+        (when doc
+          (is (matches? doc after) (str "doc, got " (pr-str after))))
+        (when (contains? want :glued)
+          (is (= (:glued want) (set (for [g glued :when (= path (:path g))] (:data g))))
+              (str "glued, got " (pr-str glued))))))))
 
 ;; --- lsp case --------------------------------------------------------------
 ;;
@@ -256,6 +241,7 @@
 ;;
 ;; A step is one of
 ;;   {:open f}  {:open f :text s}  {:change f :text s}  {:close f}
+;;   {:open-untitled n :text s}                  a buffer with no file, `untitled:n`
 ;;   {:disk f :text s}  {:disk f :delete true}   the file changes on disk, and
 ;;                                               the editor says so (watched files)
 ;;   {:diagnostics f :expect pat}                what was last published for f
@@ -358,11 +344,11 @@
             dir   (doto (io/file base "root") .mkdirs)
             odir  (doto (io/file base "outside") .mkdirs)
             fileof (fn [f] (if (str/starts-with? f "outside/") (io/file odir (subs f 8)) (io/file dir f)))
-            uri   (fn [f] (uri-of (fileof f)))
-            rel   (fn [u] (let [p (str (.toPath (java.io.File. (java.net.URI. u))))]
+            uri   (fn [f] (if (str/starts-with? f "untitled:") f (uri-of (fileof f))))
+            rel   (fn [u] (if (str/starts-with? u "untitled:") u (let [p (str (.toPath (java.io.File. (java.net.URI. u))))]
                             (cond (str/starts-with? p (str (.toPath dir) "/")) (subs p (inc (count (str (.toPath dir)))))
                                   (str/starts-with? p (str (.toPath odir) "/")) (str "outside/" (subs p (inc (count (str (.toPath odir))))))
-                                  :else u)))
+                                  :else u))))
             _     (doseq [[f t] files] (let [x (io/file dir f)] (io/make-parents x) (spit x t)))
             _     (doseq [[f t] outside] (let [x (io/file odir f)] (io/make-parents x) (spit x t)))
             state (atom {:docs {}})
@@ -383,6 +369,11 @@
         (send! {:method "initialized" :params {}})
         (doseq [{:keys [request doc at params diagnostics disk] :as step} steps]
           (cond
+            (:open-untitled step)
+            (let [f (str "untitled:" (:open-untitled step)), t (:text step)]
+              (swap! open assoc f t)
+              (send! {:method "textDocument/didOpen"
+                      :params {:textDocument {:uri f :languageId "medl" :version 1 :text t}}}))
             (:open step)
             (let [f (:open step), t (or (:text step) (text-of f))]
               (swap! open assoc f t)
@@ -433,9 +424,9 @@
     (testing (str (.. file getParentFile getName) "/" name)
       (let [g   (wf/graph spec tests (or inspections {}))
             got (set (map (juxt :req :id) (wf/trace g)))]
-        (is (= expect got) (str "trace case " name))
-        (doseq [req holds, [doc tree] g]
-          (is ((tree-checks req) tree) (str req " fails on graph document " doc ": " (pr-str tree))))))))
+        (is (= expect got) (str "trace case " name ", got " (pr-str got)))
+        (when holds
+          (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
 (defn- run-open [file]
   (doseq [{:keys [name before after last-deflate expect]} (:cases (read-edn file))]
@@ -498,7 +489,7 @@
       (let [files (into #{} (map #(.getName %)) (.listFiles dir))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
-          (contains? files "render.edn")    (run-render (io/file dir "render.edn"))
+          (contains? files "eval.edn")      (run-eval (io/file dir "eval.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))

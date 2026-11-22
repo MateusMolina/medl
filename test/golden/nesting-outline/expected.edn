@@ -1,7 +1,7 @@
 ;; @parser/nest-parent, @parser/join-break — an indented outline. A paragraph's own
 ;; children end its join, so `Command implement:` is a sibling of
 ;; `Command contribute:`, not its continuation.
-[:doc {}
+[:doc
  [:p "Agents:"
   [:p "Command " [:code "contribute"] ":" [:p "Feel free to comment."]]
-  [:p "Command " [:code "implement"] ":" [:list {:ordered true} [:item "assess"] [:item "implement"]]]]]
+  [:p "Command " [:code "implement"] ":" [:list [:ordered] [:item "assess"] [:item "implement"]]]]]

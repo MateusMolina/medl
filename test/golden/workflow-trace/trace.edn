@@ -1,62 +1,73 @@
-;; @workflow/traceability — a spec ({doc source}) and its tests -> the
-;; traceability violations, as [requirement-id offending-id] pairs.
+;; @workflow/traceability — a spec ({doc source}), its tests and inspections ->
+;; the traceability violations, as [requirement-id offending-id] pairs, over the
+;; relation graph of their documents resolved together (@workflow/relation-graph).
 {:cases
  [{:name "covered-directly" :satisfy [:workflow/trace-covered]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
    :expect #{}}
   {:name "uncovered" :satisfy [:workflow/trace-covered]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests []
    :expect #{[:trace-covered :a/r1]}}
   {:name "covered-through-refinement" :satisfy [:workflow/trace-covered]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    Precisely, it MUST hold here.\n\n[:refines {:from @r2 :to @r1}]\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2 :refines: @r1]\n    Precisely, it MUST hold here.\n"}
    :tests [{:id :c/t :satisfy [:a/r2]}]
    :expect #{}}
   {:name "partly-refined" :satisfy [:workflow/trace-covered]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    Here it MUST hold.\n\n[:req {#r3}]\n    There it MUST hold.\n\n[:refines {:from [@r2 @r3] :to @r1}]\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2 :refines: @r1]\n    Here it MUST hold.\n\n[:req #r3 :refines: @r1]\n    There it MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r2]}]
    :expect #{[:trace-covered :a/r1] [:trace-covered :a/r3]}}
   {:name "across-documents" :satisfy [:workflow/trace-covered :workflow/trace-endpoints]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"
-          "b" "[:req {#r2}]\n    Precisely, it MUST hold here.\n\n[:refines {:from @r2 :to @a/r1}]\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"
+          "b" "[:req #r2 :refines: @a/r1]\n    Precisely, it MUST hold here.\n"}
    :tests [{:id :c/t :satisfy [:b/r2]}]
    :expect #{}}
   {:name "cycle" :satisfy [:workflow/trace-acyclic]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    It MUST hold too.\n\n[:refines {:from @r1 :to @r2}]\n\n[:refines {:from @r2 :to @r1}]\n"}
+   :spec {"a" "[:req #r1 :refines: @r2]\n    It MUST hold.\n\n[:req #r2 :refines: @r1]\n    It MUST hold too.\n"}
+   :tests [{:id :c/t :satisfy [:a/r1 :a/r2]}]
+   :expect #{[:trace-acyclic :a/r1] [:trace-acyclic :a/r2]}}
+  {:name "a-cycle-through-an-alias-is-a-cycle" :satisfy [:workflow/trace-acyclic]
+   :spec {"a" "[:req #r1 #one :refines: @r2]\n    It MUST hold.\n\n[:req #r2 :refines: @one]\n    It MUST hold too.\n"}
    :tests [{:id :c/t :satisfy [:a/r1 :a/r2]}]
    :expect #{[:trace-acyclic :a/r1] [:trace-acyclic :a/r2]}}
   {:name "satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
-   :tests [{:id :c/t :satisfy [:a/r1 :a/nope]}]
+   :spec {"a" "## Part\n{#part}\n\n[:req #r1]\n    It MUST hold.\n"}
+   :tests [{:id :c/t :satisfy [:a/r1 :a/part]}]
    :expect #{[:trace-endpoints :c/t]}}
+  {:name "a-target-that-does-not-resolve-is-no-relation" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan]
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :tests [{:id :c/t :satisfy [:a/r1 :a/nope]} {:id :c/u :satisfy [:a/nope]}]
+   :expect #{[:trace-orphan :c/u]}}
   {:name "refines-a-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "## Part\n{#part}\n\n[:req {#r1}]\n    It MUST hold.\n\n[:refines {:from @r1 :to @part}]\n"}
+   :spec {"a" "## Part\n{#part}\n\n[:req #r1 :refines: @part]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
    :expect #{[:trace-endpoints :a/r1]}}
   {:name "covered-by-inspection" :satisfy [:workflow/trace-covered]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests []
-   :inspections {"inspections" "[:inspection {#rv :satisfy [@a/r1]}]\n    Checked by hand.\n"}
+   :inspections {"inspections" "[:inspection #rv :satisfy: [@a/r1]]\n    Checked by hand.\n"}
    :expect #{}}
   {:name "inspection-satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n\n[:def #d] D\n    A thing.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
-   :inspections {"inspections" "[:inspection {#rv :satisfy [@a/r1 @a/nope]}]\n    Checked by hand.\n"}
+   :inspections {"inspections" "[:inspection #rv :satisfy: [@a/r1 @a/d]]\n    Checked by hand.\n"}
    :expect #{[:trace-endpoints :inspections/rv]}}
   {:name "orphan-inspection" :satisfy [:workflow/trace-orphan]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
-   :inspections {"inspections" "[:inspection {#rv}]\n    Checked something.\n"}
+   :inspections {"inspections" "[:inspection #rv]\n    Checked something.\n"}
    :expect #{[:trace-orphan :inspections/rv]}}
   {:name "orphan" :satisfy [:workflow/trace-orphan]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n"}
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]} {:id :c/t2 :satisfy []}]
    :expect #{[:trace-orphan :c/t2]}}
-  ;; the graph is medl documents (@workflow/indexer), so each is a @tree
-  {:name "graph-documents-are-trees" :satisfy [:tree/id-keyword]
-   :spec {"a" "[:req {#r1}]\n    It MUST hold.\n\n[:req {#r2}]\n    Precisely, it MUST hold here.\n\n[:refines {:from @r2 :to @r1}]\n"}
-   :tests [{:id :c/t :satisfy [:a/r2]} {:id :dircase :satisfy [:a/r1]}]
-   :inspections {"inspections" "[:inspection {#rv :satisfy [@a/r1]}]\n    Checked by hand.\n"}
-   :holds [:tree/id-keyword :tree/id-unique]
+  ;; the indexer's document is a medl document of :test blocks (@workflow/indexer)
+  {:name "the-indexers-document" :satisfy [:workflow/trace-covered]
+   :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :tests [{:id :c/t :satisfy [:a/r1]} {:id :dircase :satisfy [:a/r1]}]
+   :holds [[:doc [:path "spec/a.medl"] [:req [:id :r1] _]]
+           [:doc [:path "test/index.medl"]
+            [:test [:id :c.t] [:satisfy [:ref :a/r1 [:resolved "spec/a.medl" :r1]]]]
+            [:test [:id :dircase] [:satisfy [:ref :a/r1 [:resolved "spec/a.medl" :r1]]]]]]
    :expect #{}}]}

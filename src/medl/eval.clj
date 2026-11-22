@@ -2,14 +2,14 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.eval
-  "The evaluation pass (spec: @eval): runs the `:eval` blocks of a tree and
-  puts their values in their place (@render/splice).
+  "The evaluation pass (spec: @eval): runs the `:eval` blocks of a document and
+  puts their values in their place (@eval/eval-splice, @eval/eval-cell).
 
   The parser never evaluates; this is a separate pass, and its host supplies
   the context, so what a document may use is the host's decision.
-  `default-context` is the sandbox the passes before a backend use (@render/pass-order):
-  what SCI provides with no options less a list of effects, `doc` bound to the
-  tree, and the two query helpers as `q/blocks` and `q/edges` (@eval/eval-sandbox).
+  `default-context` is what SCI provides with no options less a list of
+  effects, `doc` bound to the document, and the two query helpers as
+  `q/blocks` and `q/edges` (@eval/eval-sandbox).
 
   SCI is a built-in in babashka and an ordinary dependency (org.babashka/sci)
   on the JVM, so this namespace loads unchanged in both a `bb` and a `clojure`
@@ -41,15 +41,15 @@
 
 (defn default-context
   "The context the pass uses unless its host supplies another (@eval/default-context):
-  the sandbox, with `doc` bound to `tree` as given, before any `:eval` in it
-  runs (@eval/eval-doc), and the two query helpers as `q/blocks` and `q/edges`
-  (@query/queries); nothing else of medl.query (@eval/eval-sandbox)."
-  ([tree] (default-context tree {}))
-  ([tree opts]
+  the sandbox, with `doc` bound to the document as given, before any `:eval` in
+  it runs (@eval/eval-doc), and the two query helpers as `q/blocks` and
+  `q/edges` (@query/queries); nothing else of medl.query (@eval/eval-sandbox)."
+  ([doc] (default-context doc {}))
+  ([doc opts]
    (context
     (merge-with merge
                 {:namespaces {'q {'blocks q/blocks 'edges q/edges}}
-                 :bindings   {'doc tree}}
+                 :bindings   {'doc doc}}
                 opts))))
 
 (defn eval-form
@@ -72,87 +72,66 @@
     (catch Exception e
       {:error (or (ex-message e) (str e))})))
 
-;; --- values (@eval/eval-valid, @eval/eval-error) ----------------------------
+;; --- values (@eval/eval-error, @eval/eval-form-count) -----------------------
 
 (defn- error-block
-  "An @tree/error block for `form`, whose source is the form printed as EDN."
-  [form message]
-  [:error {:message message} (pr-str form)])
+  "An @parser/error block whose source is `x` printed as EDN."
+  [x message]
+  [:error [:message message] (pr-str x)])
 
-(defn- plain? [v]
+(defn- edn-value? [v]
   (= v (try (edn/read-string {:default tagged-literal} (pr-str v)) (catch Exception _ ::unreadable))))
 
-(defn- head? [x] (and (q/block? x) (= :h (q/tag x))))
-
-(defn- why-invalid
-  "Why value `v`, put among the children of a block that already has a head when
-  `parent-head?`, would break a @tree requirement, in a tree whose ids are `ids`;
-  nil when it would not."
-  [v parent-head? ids]
-  (let [bs     (when (q/block? v) (q/blocks v (constantly true)))
-        v-ids  (keep q/id bs)]
-    (cond
-      (not (plain? v)) "the value does not read back as EDN"
-      (map? v) "a map among a block's children would read as its attributes"
-      (some #(some map? (rest (rest %))) bs) "a map in a block must be its second item"
-      (some #(let [i (q/id %)] (and (some? i) (not (and (keyword? i) (nil? (namespace i)))))) bs)
-      "an :id is a keyword without a namespace"
-      (or (not= (count v-ids) (count (set v-ids))) (some ids v-ids)) "another block already has this :id"
-      (some #(and (= :ref (q/tag %)) (not-any? keyword? (q/children %))) bs) "a reference needs a target keyword"
-      (some #(< 1 (count (filter head? (q/children %)))) bs) "a block has one head"
-      (and parent-head? (head? v)) "a block has one head"
-      :else nil)))
+(defn- value
+  "The value an `:eval` gives: its one list child's value, or an error block when
+  it has none or several (@eval/eval-form-count), when the form fails, or when
+  its value is no @block/edn-value (@eval/eval-error)."
+  [ctx e]
+  (let [forms (filter list? (rest e))]
+    (if (not= 1 (count forms))
+      (error-block e "an :eval holds exactly one list, its form")
+      (let [form (first forms)
+            {:keys [ok error]} (eval-form ctx form)]
+        (cond error                 (error-block form error)
+              (not (edn-value? ok)) (error-block form "the value does not read back as EDN")
+              :else                 ok)))))
 
 ;; --- the pass (@eval/eval-every) --------------------------------------------
 
 (defn- eval-block? [x] (and (q/block? x) (= :eval (q/tag x))))
 
-(defn- content-ids
-  "The ids of the blocks of `tree` outside `:eval` forms: an `:eval`'s own id
-  counts, the blocks its form builds do not (@eval/eval-every)."
-  [tree]
-  (letfn [(ids [x] (when (q/block? x)
-                     (cons (q/id x) (when-not (eval-block? x) (mapcat ids (q/children x))))))]
-    (set (remove nil? (ids tree)))))
+(defn- result-for?
+  "Is `x` a `[:result [:for @id] …]` for the id `k`?"
+  [x k]
+  (and (q/block? x) (= :result (q/tag x))
+       (let [f (second x)]
+         (and (q/block? f) (= :for (q/tag f))
+              (let [r (second f)]
+                (and (q/block? r) (= :ref (q/tag r)) (= k (second r))))))))
 
-(defn eval-tree
-  "The evaluation pass over `tree` (@eval): the form of every `:eval` in the
-  tree's content runs once in `ctx` (by default the @eval/default-context),
-  outside another `:eval`'s form and attribute values, and its value is placed
-  by @render/splice: an `:eval` with no `:id` is replaced by it; one with an
-  `:id` is kept, with one `[:result {:for id} value]` after it, a stale one
-  right after it replaced. A failed form, or a value that would break a @tree
-  requirement, gives an @tree/error block instead."
-  ([tree] (eval-tree (default-context tree) tree))
-  ([ctx tree]
-   (let [ids (volatile! (content-ids tree))
-         value (fn [form parent-head?]
-                 (let [{:keys [ok error]} (eval-form ctx form)]
-                   (if error
-                     (error-block form error)
-                     (if-let [why (why-invalid ok parent-head? @ids)]
-                       (error-block form why)
-                       (do (when (q/block? ok)
-                             (vswap! ids into (keep q/id (q/blocks ok (constantly true)))))
-                           ok)))))
-         walk (fn walk [x]
+(defn eval-doc
+  "The evaluation pass over `doc` (@eval): every `:eval` among its blocks runs
+  once in `ctx` (by default the @eval/default-context), and its value is
+  placed: an `:eval` with no id is replaced by it (@eval/eval-splice); one with
+  an id is kept, followed by `[:result [:for @id] value]`, in place of such a
+  result right after it (@eval/eval-cell). Nothing else changes (@eval/eval-only)."
+  ([doc] (eval-doc (default-context doc) doc))
+  ([ctx doc]
+   (let [walk (fn walk [x]
                 (if-not (q/block? x)
                   x
-                  (let [attrs  (when (map? (second x)) (second x))
-                        head   (some head? (q/children x))
-                        kids   (loop [cs (seq (q/children x)), out []]
-                                 (if-not cs
-                                   out
-                                   (let [c (first cs)]
-                                     (cond
-                                       (and (eval-block? c) (q/id c))
-                                       (let [id   (q/id c)
-                                             res  [:result {:for id} (value (last c) false)]
-                                             next (if (and (q/block? (second cs)) (= :result (q/tag (second cs)))
-                                                           (= id (:for (q/attr (second cs)))))
-                                                    (nnext cs) (next cs))]
-                                         (recur next (conj out c res)))
-                                       (eval-block? c) (recur (next cs) (conj out (value (last c) head)))
-                                       :else (recur (next cs) (conj out (walk c)))))))]
-                    (into (if attrs [(q/tag x) attrs] [(q/tag x)]) kids))))]
-     (walk tree))))
+                  (loop [cs (seq (rest x)), out [(first x)]]
+                    (if-not cs
+                      (with-meta out (meta x))
+                      (let [c (first cs)]
+                        (cond
+                          (and (eval-block? c) (q/id c))
+                          (let [k    (q/id c)
+                                res  [:result [:for [:ref k]] (value ctx c)]
+                                more (if (result-for? (second cs) k) (nnext cs) (next cs))]
+                            (recur more (conj out (walk c) res)))
+                          (eval-block? c) (recur (next cs) (conj out (value ctx c)))
+                          :else (recur (next cs) (conj out (walk c)))))))))]
+     (if (eval-block? doc)
+       (value ctx doc)
+       (walk doc)))))

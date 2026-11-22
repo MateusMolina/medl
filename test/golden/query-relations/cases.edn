@@ -1,35 +1,56 @@
-;; @query/relations — a tree's relation graph (@query/edge), as [from to type]:
-;; a block with :from and :to links each target of one to each of the other,
-;; typed by its tag; a block with an :id links itself to the targets of each
-;; attribute, typed by the key; nothing else links anything.
-[{:name "from-to-block" :satisfy [:query/edge-block]
-  :input "[:satisfy {:from @t :to @r}]" :edges #{[:t :r :satisfy]}}
- {:name "fan-out" :satisfy [:query/edge-block]
-  :input "[:rel {:from [@a @b] :to [@x @y]}]"
-  :edges #{[:a :x :rel] [:a :y :rel] [:b :x :rel] [:b :y :rel]}}
- {:name "vector-of-references" :satisfy [:query/edge-block]
-  :input "[:rel {:from @a :to [[:ref :x] [:ref :y]]}]" :edges #{[:a :x :rel] [:a :y :rel]}}
- {:name "targets-as-written" :satisfy [:query/edge-block]
-  :input "[:rel {:from @a :to @doc/b}]" :edges #{[:a :doc/b :rel]}}
- {:name "nested-block" :satisfy [:query/edge-block]
-  :input "[:x [:y [:rel {:from @a :to @b}]]]" :edges #{[:a :b :rel]}}
- {:name "one-endpoint-links-nothing" :satisfy [:query/edge-block :query/edge-only]
-  :input "[:rel {:from @a}]" :edges #{}}
+;; @query/relations — a document's relation graph (@query/edge), as [from to type],
+;; the document at `a.medl` resolved alone (@analysis/resolved-workspace): a block
+;; with an id links, through each child block other than a head or a reference
+;; group that holds references and no text, its endpoint to the endpoint each of
+;; those references resolves to, typed by the child's tag; nothing else links.
+[{:name "satisfy-child" :satisfy [:query/edge-child]
+  :input "[:inspection #i [:satisfy @r1 @r2]]\n[:r #r1]\n[:r #r2]"
+  :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
+ {:name "through-a-reference-group" :satisfy [:query/edge-child]
+  :input "[:inspection #i :satisfy: [@r1 @r2]]\n[:r #r1]\n[:r #r2]"
+  :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
+ {:name "a-block-beside-the-reference-is-no-text" :satisfy [:query/edge-child]
+  :input "[:test #t [:satisfy @r [:author \"m\"]]]\n[:r #r]"
+  :edges #{[["a.medl" :t] ["a.medl" :r] :satisfy]}}
+ {:name "typed-by-the-childs-tag" :satisfy [:query/edge-child]
+  :input "[:req #a :refines: @b :see: @b]\n[:req #b]"
+  :edges #{[["a.medl" :a] ["a.medl" :b] :refines] [["a.medl" :a] ["a.medl" :b] :see]}}
+ {:name "a-paragraph-that-is-a-reference-alone" :satisfy [:query/edge-child]
+  :input "[:x #a]\n  @r\n[:r #r]"
+  :edges #{[["a.medl" :a] ["a.medl" :r] :p]}}
+ {:name "from-a-nested-block" :satisfy [:query/edge-child]
+  :input "[:outer [:x #a [:rel @r]]]\n[:r #r]"
+  :edges #{[["a.medl" :a] ["a.medl" :r] :rel]}}
+ {:name "endpoints-by-first-id" :satisfy [:query/edge-child]
+  :input "[:x #a #alias [:rel @r2]]\n[:r #r #r2]"
+  :edges #{[["a.medl" :a] ["a.medl" :r] :rel]}}
+ {:name "to-a-document" :satisfy [:query/edge-child]
+  :input "[:x #b [:see @a]]"
+  :edges #{[["a.medl" :b] ["a.medl"] :see]}}
+ {:name "from-the-document" :satisfy [:query/edge-child]
+  :input "{#d}\n[:see @r]\n[:r #r]"
+  :edges #{[["a.medl"] ["a.medl" :r] :see]}}
+ {:name "identical-edges-are-one" :satisfy [:query/edge-child]
+  :input "[:x #a [:rel @r] [:rel @r]]\n[:r #r]"
+  :edges #{[["a.medl" :a] ["a.medl" :r] :rel]}}
 
- {:name "attribute-of-an-id-block" :satisfy [:query/edge-attribute]
-  :input "[:inspection #i {:satisfy @r}]" :edges #{[:i :r :satisfy]}}
- {:name "every-attribute" :satisfy [:query/edge-attribute]
-  :input "[:x #x {:satisfy [@a @b] :see @c}]"
-  :edges #{[:x :a :satisfy] [:x :b :satisfy] [:x :c :see]}}
- {:name "no-id-links-nothing" :satisfy [:query/edge-attribute :query/edge-only]
-  :input "[:x {:satisfy @r}]" :edges #{}}
- {:name "relation-block-with-an-id" :satisfy [:query/edge-block :query/edge-attribute]
-  :input "[:rel #e {:from @a :to @b}]"
-  :edges #{[:a :b :rel] [:e :a :from] [:e :b :to]}}
- {:name "values-that-are-no-reference" :satisfy [:query/edge-attribute :query/edge-only]
-  :input "[:x #x {:note \"@a\" :k :a :v [:a 1]}]" :edges #{}}
-
- {:name "references-in-children-link-nothing" :satisfy [:query/edge-only]
-  :input "[:x #x {:satisfy @r} \"see \" [:ref :a]]" :edges #{[:x :r :satisfy]}}
+ {:name "text-beside-the-reference" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:x #a [:p \"see \" @b]]\n[:b #b]" :edges #{}}
+ {:name "a-reference-child-of-the-block-itself" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:p #x \"see \" @a]\n[:a #a]" :edges #{}}
+ {:name "a-head-links-nothing" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:def #x] @y\n[:y #y]" :edges #{}}
+ {:name "no-id-to-link-from" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:satisfy @r]\n[:r #r]" :edges #{}}
+ {:name "unresolved-links-nothing" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:x #a [:rel @nowhere]]" :edges #{}}
+ {:name "a-reference-group-child-links-nothing" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:x #x [@a @b]]\n[:a #a]\n[:b #b]" :edges #{}}
+ {:name "a-group-in-running-text" :satisfy [:query/edge-child :query/edge-only]
+  :input "see [@a @b]. {#x}\n\n[:a #a]\n[:b #b]" :edges #{}}
+ {:name "a-reference-in-data-links-nothing" :satisfy [:query/edge-child :query/edge-only]
+  :input "[:x #a [:rel {:k @r}]]\n[:r #r]" :edges #{}}
+ {:name "a-keyword-links-nothing" :satisfy [:query/edge-only]
+  :input "[:x #a [:rel :r]]\n[:r #r]" :edges #{}}
  {:name "references-in-prose-link-nothing" :satisfy [:query/edge-only]
-  :input "See @a and [@b @c]." :edges #{}}]
+  :input "See @a and [@b @c].\n\n[:a #a]" :edges #{}}]

@@ -9,7 +9,7 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 4 0 13] :severity 1}}}]}
  {:name "unresolved-in-a-group" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def {#a}] A\n\nSee [@a @nope].\n"}
+  :files {"x.medl" "[:def #a] A\n\nSee [@a @nope].\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [2 8 2 13] :severity 1}}}]}
  {:name "unresolved-with-a-display" :satisfy [:lsp/lsp-diagnostics]
@@ -17,13 +17,13 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 4 0 9] :severity 1}}}]}
  {:name "ambiguous" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
-  :files {"a.medl" "[:def {#block}] A\n" "b.medl" "[:def {#block}] B\n" "y.medl" "See @block.\n"}
+  :files {"a.medl" "[:def #block] A\n" "b.medl" "[:def #block] B\n" "y.medl" "See @block.\n"}
   :steps [{:open "y.medl"}
           {:diagnostics "y.medl" :expect #{{:range [0 4 0 10] :severity 2}}}]}
  {:name "glued" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
-  :files {"x.medl" "[:def {#a}] A\n\nper-@a.\n"}
+  :files {"x.medl" "[:def #a] A\n\nper-@a.\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 2}}}]}
  {:name "glued-naming-nothing" :satisfy [:lsp/lsp-diagnostics]
   :files {"x.medl" "write to user@example.com\n"}
   :steps [{:open "x.medl"}
@@ -36,28 +36,32 @@
   :files {"x.medl" "fine\n\ntext with `unclosed\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [2 10 _ _] :severity 1}}}]}
- {:name "parser-warning-is-an-error" :satisfy [:lsp/lsp-severity]
-  :files {"x.medl" "[:x {:a 1} {:a 2}]\n"}
+ {:name "parser-error-with-its-severity" :satisfy [:lsp/lsp-severity]
+  :files {"x.medl" "a *b\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
- {:name "parser-duplicate-id-only" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def {#a}] A\n[:def {#a}] B\n"}
+          {:diagnostics "x.medl" :expect #{{:range [0 2 _ _] :severity 1}}}]}
+ {:name "parser-info-is-not-published" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "x-@nope\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
+          {:diagnostics "x.medl" :expect []}]}
+ {:name "duplicate-id-at-each-id" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "[:def #a] A\n[:def #a] B\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 6 0 8] :severity 1} {:range [1 6 1 8] :severity 1}}}]}
  {:name "no-lints-of-its-own" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "{:title \"T\"}\n\n# T\n{#t}\n\n[:def {#a}] A\n\nSee @a.\n"}
+  :files {"x.medl" "{:title: \"T\"}\n\n# T\n{#t}\n\n[:def #a] A\n\nSee @a and @t.\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:severity 1}}}]}
+          {:diagnostics "x.medl" :expect []}]}
  {:name "all-together" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def {#a}] A\n\nper-@a, @nope and `@nope`.\n"}
+  :files {"x.medl" "[:def #a] A\n\nper-@a, @nope and `@nope`.\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 4} {:range [2 8 2 13] :severity 1}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 4 2 6] :severity 2} {:range [2 8 2 13] :severity 1}}}]}
 
  {:name "unresolved-in-medn" :satisfy [:lsp/lsp-diagnostics]
   :files {"x.medl" "[:ref :nope]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 6 0 11] :severity 1}}}]}
- {:name "unresolved-in-a-medn-group" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def {#a}] A\n\nSee [:ref :a :nope].\n"}
+ {:name "a-ref-with-two-targets-is-no-reference" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def #a] A\n\nSee [:ref :a :nope].\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 13 2 18] :severity 1}}}]}]
+          {:diagnostics "x.medl" :expect []}]}]

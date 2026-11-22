@@ -5,33 +5,50 @@
   :input "@doc/name" :expect [:ref :doc/name]}
  {:name "sentence-period" :satisfy [:parser/ref-at]
   :input "see @a." :expect [:p "see " [:ref :a] "."]}
+ {:name "path-keeps-the-document-and-id" :satisfy [:parser/ref-at]
+  :input "@path/to/doc/id" :expect [:ref :doc/id]}
 
  {:name "group" :satisfy [:parser/ref-group]
-  :input "[@a @b]" :expect [:ref :a :b]}
- {:name "map-inside" :satisfy [:parser/ref-group]
-  :input "[@a @b {:pages \"3\"}]" :expect [:ref {:pages "3"} :a :b]}
- {:name "map-glued" :satisfy [:parser/ref-group :parser/attrs-glued]
-  :input "[@a @b]{:pages \"3\"}" :expect [:ref {:pages "3"} :a :b]}
- {:name "bracket-in-a-string" :satisfy [:parser/ref-group]
-  :input "[@a {:locator \"Table [3]\"}]" :expect [:ref {:locator "Table [3]"} :a]}
+  :input "see [@a @b]." :expect [:p "see " [:refs [:ref :a] [:ref :b]] "."]}
+ {:name "group-of-one" :satisfy [:parser/ref-group]
+  :input "per-[@a]" :expect [:p "per-" [:refs [:ref :a]]]}
+ {:name "group-in-medn" :satisfy [:parser/ref-group]
+  :input "[:x [@a @b]]" :expect [:x [:refs [:ref :a] [:ref :b]]]}
+ {:name "attachment-glued-to-a-group" :satisfy [:parser/ref-group :parser/attach-glued]
+  :input "[@a @b]{:pages: \"3\"}" :expect [:refs [:ref :a] [:ref :b] [:pages "3"]]}
+ {:name "bracket-in-a-string" :satisfy [:parser/ref-group :parser/medn-content]
+  :input "[:cite @a :locator: \"Table [3]\"]" :expect [:cite [:ref :a] [:locator "Table [3]"]]}
  {:name "cross-document-targets" :satisfy [:parser/ref-group]
-  :input "[@x/a @b]" :expect [:ref :x/a :b]}
+  :input "[@x/a @b]" :expect [:refs [:ref :x/a] [:ref :b]]}
+ {:name "references-in-a-block-are-not-a-group" :satisfy [:parser/ref-group]
+  :input "[:cite @a @b :pages: \"3\"]" :expect [:cite [:ref :a] [:ref :b] [:pages "3"]]}
 
  {:name "word" :satisfy [:parser/ref-display]
-  :input "@aref|pl" :expect [:ref {:display :pl} :aref]}
+  :input "@aref|pl" :expect [:ref :aref [:display :pl]]}
  {:name "quoted" :satisfy [:parser/ref-display]
-  :input "@aref|\"alias\"" :expect [:ref {:display "alias"} :aref]}
- {:name "group-alias" :satisfy [:parser/ref-display]
-  :input "[@aref|the alias]" :expect [:ref {:display "the alias"} :aref]}
+  :input "@aref|\"alias\"" :expect [:ref :aref [:display "alias"]]}
  {:name "cross-document" :satisfy [:parser/ref-display]
-  :input "@lsp/eval|short" :expect [:ref {:display :short} :lsp/eval]}
+  :input "@lsp/eval|short" :expect [:ref :lsp/eval [:display :short]]}
+ {:name "inside-a-group" :satisfy [:parser/ref-display]
+  :input "[@a @b|pl]" :expect [:refs [:ref :a] [:ref :b [:display :pl]]]}
+ {:name "quoted-inside-a-group" :satisfy [:parser/ref-display]
+  :input "[@a|\"first\" @b]" :expect [:refs [:ref :a [:display "first"]] [:ref :b]]}
+
+ {:name "group-alias" :satisfy [:parser/ref-group-display]
+  :input "[@a @b|both sources]" :expect [:refs [:ref :a] [:ref :b] [:display "both sources"]]}
+ {:name "group-alias-of-one" :satisfy [:parser/ref-group-display]
+  :input "[@aref|the alias]" :expect [:refs [:ref :aref] [:display "the alias"]]}
+ ;; escalated (@parser/ref-group-display): the selector after `@a|` is read up to
+ ;; the `]`, and holds whitespace, so it is the group's alias, not `|pl` on @a
+ {:name "a-selector-holding-whitespace-is-the-groups" :satisfy [:parser/ref-group-display]
+  :input "[@a|pl @b]" :expect [:refs [:ref :a] [:display "pl @b"]]}
 
  {:name "period" :satisfy [:parser/ref-punctuation]
-  :input "see @ox|pl." :expect [:p "see " [:ref {:display :pl} :ox] "."]}
+  :input "see @ox|pl." :expect [:p "see " [:ref :ox [:display :pl]] "."]}
  {:name "parenthesis-and-comma" :satisfy [:parser/ref-punctuation]
-  :input "(see @ox|pl), then" :expect [:p "(see " [:ref {:display :pl} :ox] "), then"]}
+  :input "(see @ox|pl), then" :expect [:p "(see " [:ref :ox [:display :pl]] "), then"]}
  {:name "question-mark" :satisfy [:parser/ref-punctuation]
-  :input "@a|full?" :expect [:p [:ref {:display :full} :a] "?"]}
+  :input "@a|full?" :expect [:p [:ref :a [:display :full]] "?"]}
 
  ;; @parser/ref-glued — an `@` after a letter, a digit, `/`, `.`, `_` or `-` is text
  {:name "glued-email" :satisfy [:parser/ref-glued]
@@ -52,9 +69,10 @@
  {:name "after-a-quote" :satisfy [:parser/ref-glued :parser/ref-at]
   :input "\"@a\"" :doc [:doc [:p "\"" [:ref :a] "\""]]}
 
- ;; @parser/ref-glued-report — each glued `@name`, beside the diagnostics, at its `@`
+ ;; @parser/ref-glued-report — each glued `@name`, an :info diagnostic at its `@`
  {:name "glued-report-punctuation" :satisfy [:parser/ref-glued-report]
-  :input "per-@a." :glued [{:line 1 :col 5 :name "a"}] :no-diagnostics true}
+  :input "per-@a." :glued [{:line 1 :col 5 :name "a"}]
+  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "a"}]}
  {:name "glued-report-email" :satisfy [:parser/ref-glued-report]
   :input "user@example.com" :glued [{:line 1 :col 5 :name "example.com"}]}
  {:name "glued-report-namespaced" :satisfy [:parser/ref-glued-report]
@@ -64,10 +82,10 @@
  {:name "glued-report-in-a-heading" :satisfy [:parser/ref-glued-report]
   :input "## see per-@a" :glued [{:line 1 :col 12 :name "a"}]}
  {:name "glued-report-inline-code" :satisfy [:parser/ref-glued-report]
-  :input "`per-@a`" :glued []}
+  :input "`per-@a`" :glued [] :no-diagnostics true}
  {:name "glued-report-fence" :satisfy [:parser/ref-glued-report]
-  :input "```text\nper-@a\n```" :glued []}
+  :input "```text\nper-@a\n```" :glued [] :no-diagnostics true}
  {:name "glued-report-no-name" :satisfy [:parser/ref-glued-report]
   :input "a@ b@1" :glued []}
  {:name "glued-report-a-reference" :satisfy [:parser/ref-glued-report]
-  :input "see @a and [@b]" :glued []}]
+  :input "see @a and [@b]" :glued [] :no-diagnostics true}]

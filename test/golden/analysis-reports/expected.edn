@@ -1,0 +1,24 @@
+;; @analysis/resolved-workspace — the document as analysis gives it back: each
+;; reference among its blocks holds its mark, after its other children, or its
+;; report; a block that shares an id with another holds a duplicate report, after
+;; its mark; a reference inside data is no reference, and nothing else changes.
+{"a.medl"
+ {:doc [:doc
+        [:path "a.medl"]
+        [:def [:id :t] [:h "T"]]
+        [:p "See "
+         [:ref :t [:display :pl] [:resolved "a.medl" :t]]
+         ", "
+         [:refs [:ref :t [:resolved "a.medl" :t]] [:ref :nowhere [:report :error :unresolved]]]
+         ", and "
+         [:ref :t [:id :r] [:resolved "a.medl" :t] [:report :error :duplicate]]
+         "."]
+        [:x [:id :a] {:k [:ref :t]} [1 [:ref :t]] [:report :error :duplicate]]
+        [:y [:id :a] [:report :error :duplicate]]
+        [:z [:id :r] [:report :error :duplicate]]
+        [:w [:id :c] [:id :c]]
+        [:p "See "
+         [:ref :c [:resolved "a.medl" :c]]
+         " and "
+         [:ref :a [:report :warning :ambiguous ["a.medl" :a] ["a.medl" :a]]]
+         "."]]}}

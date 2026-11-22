@@ -2,74 +2,82 @@
 ;; and keeps the diagnostics of every open document current.
 [;; @lsp/lsp-reading — a position is on a reference exactly when the parser reads one there
  {:name "reading-inline-code" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {#a}] Alpha\n\nSee `@a` and @a.\n"}
+  :files {"x.medl" "[:def #a] Alpha\n\nSee `@a` and @a.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at ["`@a`" 1] :expect none}
           {:request "textDocument/definition" :doc "x.medl" :at ["and @a" 4]
-           :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}
+           :expect [{:uri "x.medl" :range [0 6 0 8]}]}]}
  {:name "reading-fence-and-comment" :satisfy [:lsp/lsp-reading]
-  :files {"x.medl" "[:def {#a}] Alpha\n\n```text\n@a\n```\n\n;; @a in a comment\n"}
+  :files {"x.medl" "[:def #a] Alpha\n\n```text\n@a\n```\n\n;; @a in a comment\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at ["\n@a" 1] :expect none}
           {:request "textDocument/definition" :doc "x.medl" :at [";; @a" 3] :expect none}
           {:request "textDocument/hover" :doc "x.medl" :at ["\n@a" 1] :expect none}]}
  {:name "reading-glued" :satisfy [:lsp/lsp-reading]
-  :files {"x.medl" "[:def {#a}] Alpha\n\nper-@a\n"}
+  :files {"x.medl" "[:def #a] Alpha\n\nper-@a\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at ["-@a" 1] :expect none}]}
- {:name "reading-group-is-one-reference" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {#a}] A\n[:def {#b}] B\n\nSee [@a @b].\n"}
+ {:name "reading-group-holds-its-references" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def #a] A\n[:def #b] B\n\nSee [@a @b].\n"}
   :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at "@a"
+           :expect [{:uri "x.medl" :range [0 6 0 8]}]}
           {:request "textDocument/definition" :doc "x.medl" :at "@b"
-           :expect #{{:uri "x.medl" :range [0 7 0 9]} {:uri "x.medl" :range [1 7 1 9]}}}]}
+           :expect [{:uri "x.medl" :range [1 6 1 8]}]}]}
  {:name "reading-attribute-value" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {#a}] A\n\n[:rel {:from @a}]\n"}
+  :files {"x.medl" "[:def #a] A\n\n[:rel :from: @a]\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/definition" :doc "x.medl" :at "@a}"
-           :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at "@a]"
+           :expect [{:uri "x.medl" :range [0 6 0 8]}]}]}
  {:name "reading-explicit-id" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {:id :a}] A\n\nsee @a\n"}
+  :files {"x.medl" "[:def [:id :a]] A\n\nsee @a\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at "@a"
            :expect [{:uri "x.medl" :range [0 11 0 13]}]}]}
 
  ;; @lsp/lsp-workspace — the root folder, with the editor's text for open documents
  {:name "workspace-never-opened" :satisfy [:lsp/lsp-workspace]
-  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def {#x}] X\n"}
+  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def #x] X\n"}
   :steps [{:open "a.medl"}
           {:diagnostics "a.medl" :expect none}
           {:request "textDocument/definition" :doc "a.medl" :at "@b/x"
-           :expect [{:uri "b.medl" :range [0 7 0 9]}]}]}
+           :expect [{:uri "b.medl" :range [0 6 0 8]}]}]}
  {:name "workspace-editor-text" :satisfy [:lsp/lsp-workspace]
-  :files {"a.medl" "See @b/y.\n" "b.medl" "[:def {#x}] X\n"}
+  :files {"a.medl" "See @b/y.\n" "b.medl" "[:def #x] X\n"}
   :steps [{:open "a.medl"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 8]}]}
-          {:open "b.medl" :text "[:def {#x}] X\n[:def {#y}] Y\n"}
+          {:open "b.medl" :text "[:def #x] X\n[:def #y] Y\n"}
           {:diagnostics "a.medl" :expect none}
           {:request "textDocument/definition" :doc "a.medl" :at "@b/y"
-           :expect [{:uri "b.medl" :range [1 7 1 9]}]}]}
+           :expect [{:uri "b.medl" :range [1 6 1 8]}]}]}
  {:name "workspace-open-outside" :satisfy [:lsp/lsp-workspace]
   :files {"a.medl" "See @o/z.\n"}
-  :outside {"o.medl" "[:def {#z}] Z\n"}
+  :outside {"o.medl" "[:def #z] Z\n"}
   :steps [{:open "a.medl"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 8]}]}
           {:open "outside/o.medl"}
           {:diagnostics "a.medl" :expect none}
           {:request "textDocument/definition" :doc "a.medl" :at "@o/z"
-           :expect [{:uri "outside/o.medl" :range [0 7 0 9]}]}]}
+           :expect [{:uri "outside/o.medl" :range [0 6 0 8]}]}]}
  {:name "workspace-closed-outside" :satisfy [:lsp/lsp-workspace :lsp/lsp-refresh]
   :files {"a.medl" "See @o/z.\n"}
-  :outside {"o.medl" "[:def {#z}] Z\n"}
+  :outside {"o.medl" "[:def #z] Z\n"}
   :steps [{:open "a.medl"}
           {:open "outside/o.medl"}
           {:close "outside/o.medl"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 8]}]}]}
+ {:name "workspace-no-file" :satisfy [:lsp/lsp-workspace]
+  :files {"a.medl" "[:def #x] X\n\nSee @u.\n"}
+  :steps [{:open "a.medl"}
+          {:open-untitled "u1" :text "[:def #u] U\n\nSee @u and @x.\n"}
+          {:diagnostics "a.medl" :expect [{:range [2 4 2 6] :severity 1}]}
+          {:diagnostics "untitled:u1" :expect []}]}
  {:name "workspace-first-folder" :satisfy [:lsp/lsp-workspace]
   :root :folders
-  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def {#x}] X\n"}
+  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def #x] X\n"}
   :steps [{:open "a.medl"}
           {:request "textDocument/definition" :doc "a.medl" :at "@b/x"
-           :expect [{:uri "b.medl" :range [0 7 0 9]}]}]}
+           :expect [{:uri "b.medl" :range [0 6 0 8]}]}]}
 
  ;; @lsp/lsp-refresh — any change republishes every open document's diagnostics
  {:name "refresh-editor" :satisfy [:lsp/lsp-refresh]
@@ -77,12 +85,12 @@
   :steps [{:open "a.medl"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 8]}]}
           {:open "b.medl"}
-          {:change "b.medl" :text "[:def {#x}] X\n"}
+          {:change "b.medl" :text "[:def #x] X\n"}
           {:diagnostics "a.medl" :expect none}
           {:change "b.medl" :text "nothing\n"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 8]}]}]}
  {:name "refresh-close-reads-disk" :satisfy [:lsp/lsp-refresh]
-  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def {#x}] X\n"}
+  :files {"a.medl" "See @b/x.\n" "b.medl" "[:def #x] X\n"}
   :steps [{:open "a.medl"}
           {:open "b.medl"}
           {:change "b.medl" :text "nothing\n"}
@@ -93,11 +101,11 @@
   :files {"a.medl" "See @x.\n"}
   :steps [{:open "a.medl"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 6]}]}
-          {:disk "c.medl" :text "[:def {#x}] X\n"}
+          {:disk "c.medl" :text "[:def #x] X\n"}
           {:diagnostics "a.medl" :expect none}
           {:disk "c.medl" :text "nothing\n"}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 6]}]}
-          {:disk "c.medl" :text "[:def {#x}] X\n"}
+          {:disk "c.medl" :text "[:def #x] X\n"}
           {:disk "c.medl" :delete true}
           {:diagnostics "a.medl" :expect [{:range [0 4 0 6]}]}]}
 
@@ -116,13 +124,13 @@
 
  ;; @lsp/source-range — a position lies in a range up to the position right after it, both included
  {:name "reading-end-of-a-name" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {#a}] A\n\nSee @a and\n"}
+  :files {"x.medl" "[:def #a] A\n\nSee @a and\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/definition" :doc "x.medl" :at ["See @a" 6] :expect [{:uri "x.medl" :range [0 7 0 9]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["See @a" 6] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
           {:request "textDocument/definition" :doc "x.medl" :at ["See @a " 7] :expect none}]}
  ;; a reference written in medn is a reference too, its targets its keywords
  {:name "reading-medn-reference" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
-  :files {"x.medl" "[:def {#a}] A\n\n[:ref :a]\n"}
+  :files {"x.medl" "[:def #a] A\n\n[:ref :a]\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/definition" :doc "x.medl" :at ":a]" :expect [{:uri "x.medl" :range [0 7 0 9]}]}
-          {:request "textDocument/definition" :doc "x.medl" :at "[:ref" :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}]
+          {:request "textDocument/definition" :doc "x.medl" :at ":a]" :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at "[:ref" :expect [{:uri "x.medl" :range [0 6 0 8]}]}]}]

@@ -1,6 +1,6 @@
 ;; @parser/comments — `;;` comments, and where they land.
 [{:name "line-start" :satisfy [:parser/comment-open]
-  :input ";; a note" :doc [:doc {} [:comment "a note"]]}
+  :input ";; a note" :doc [:doc [:comment "a note"]]}
  {:name "after-whitespace" :satisfy [:parser/comment-open]
   :input "text ;; note" :expect [:p "text" [:comment "note"]]}
  {:name "not-after-a-word" :satisfy [:parser/comment-open]
@@ -10,7 +10,7 @@
  {:name "not-in-code" :satisfy [:parser/comment-open]
   :input "`a ;; b` x" :expect [:p [:code "a ;; b"] " x"]}
  {:name "not-in-math" :satisfy [:parser/comment-open]
-  :input "$x ;; y$" :expect [:p [:code {:lang :math} "x ;; y"]]}
+  :input "$x ;; y$" :expect [:p [:code [:lang :math] "x ;; y"]]}
  {:name "not-in-a-string" :satisfy [:parser/comment-open]
   :input "[:x \"s ;; t\"]" :expect [:x "s ;; t"]}
  {:name "not-in-a-string-in-prose" :satisfy [:parser/comment-open]
@@ -22,7 +22,7 @@
  {:name "after-a-code-span" :satisfy [:parser/comment-open]
   :input "`x` ;; c" :expect [:p [:code "x"] [:comment "c"]]}
  {:name "after-a-math-span" :satisfy [:parser/comment-open]
-  :input "$a$ ;; c" :expect [:p [:code {:lang :math} "a"] [:comment "c"]]}
+  :input "$a$ ;; c" :expect [:p [:code [:lang :math] "a"] [:comment "c"]]}
  {:name "after-a-string-in-a-form" :satisfy [:parser/comment-open]
   :input "[:x \"s\"] ;; c" :expect [:x "s" [:comment "c"]]}
  {:name "not-in-a-fence" :satisfy [:parser/comment-open]
@@ -35,7 +35,7 @@
  {:name "after-a-line-of-a-paragraph" :satisfy [:parser/comment-place]
   :input "a ;; x\nb" :expect [:p "a" [:comment "x"] " b"]}
  {:name "on-an-opener" :satisfy [:parser/comment-place]
-  :input "[:def {#a}] A ;; why\n    body" :expect [:def {:id :a} [:h "A" [:comment "why"]] [:p "body"]]}
+  :input "[:def #a] A ;; why\n    body" :expect [:def [:id :a] [:h "A" [:comment "why"]] [:p "body"]]}
  {:name "on-a-heading" :satisfy [:parser/comment-place]
   :input "## H ;; note" :expect [:sec [:h "H" [:comment "note"]]]}
  {:name "in-an-item" :satisfy [:parser/comment-place]

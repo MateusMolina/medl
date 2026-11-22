@@ -1,34 +1,39 @@
 ;; @parser/lines — a line's marker decides the block it opens and what its text becomes.
 [{:name "item" :satisfy [:parser/line-marker]
-  :input "- milk" :doc [:doc {} [:list [:item "milk"]]]}
+  :input "- milk" :doc [:doc [:list [:item "milk"]]]}
  {:name "opener-text-is-its-head" :satisfy [:parser/line-marker]
-  :input "[:figure {:src \"cat.png\"}] A **big** cat"
-  :doc [:doc {} [:figure {:src "cat.png"} [:h "A " [:b "big"] " cat"]]]}
+  :input "[:figure :src: \"cat.png\"] A **big** cat"
+  :doc [:doc [:figure [:src "cat.png"] [:h "A " [:b "big"] " cat"]]]}
  {:name "head-before-the-children" :satisfy [:parser/line-marker]
-  :input "[:def {#line}] Line\n    One line of the source text."
-  :doc [:doc {} [:def {:id :line} [:h "Line"] [:p "One line of the source text."]]]}
+  :input "[:def #line] Line\n    One line of the source text."
+  :doc [:doc [:def [:id :line] [:h "Line"] [:p "One line of the source text."]]]}
  {:name "cell-text" :satisfy [:parser/line-marker]
-  :input "[:cell] an @opener" :doc [:doc {} [:cell [:h "an " [:ref :opener]]]]}
+  :input "[:cell] an @opener" :doc [:doc [:cell [:h "an " [:ref :opener]]]]}
  {:name "heading-text-is-its-head" :satisfy [:parser/line-marker]
-  :input "## Methods and *tools*" :doc [:doc {} [:sec [:h "Methods and " [:i "tools"]]]]}
- {:name "document-head-comes-first" :satisfy [:parser/line-marker :parser/heading]
-  :input "text\n# Title" :doc [:doc {} [:h "Title"] [:p "text"]]}
- {:name "bare-opener-has-no-head" :satisfy [:parser/line-marker]
-  :input "[:ablock]" :doc [:doc {} [:ablock]]}
+  :input "## Methods and *tools*" :doc [:doc [:sec [:h "Methods and " [:i "tools"]]]]}
+ {:name "bare-block-has-no-head" :satisfy [:parser/line-marker]
+  :input "[:ablock]" :doc [:doc [:ablock]]}
  {:name "quote-text-is-content" :satisfy [:parser/line-marker]
-  :input "> a *b*" :doc [:doc {} [:quote [:p "a " [:i "b"]]]]}
- {:name "block-then-text-is-prose" :satisfy [:parser/line-marker :parser/edn-block]
-  :input "[:b \"bold text\"]. tail" :doc [:doc {} [:p [:b "bold text"] ". tail"]]}
- {:name "block-then-text-joins-with-prose" :satisfy [:parser/line-marker :parser/edn-block]
-  :input "intro\n[:b \"x\"] more" :doc [:doc {} [:p "intro " [:b "x"] " more"]]}
+  :input "> a *b*" :doc [:doc [:quote [:p "a " [:i "b"]]]]}
+ {:name "a-block-with-children-then-text-opens" :satisfy [:parser/line-marker]
+  :input "[:b \"bold text\"]. tail" :doc [:doc [:b "bold text" [:h ". tail"]]]}
+ {:name "an-opener-line-does-not-join-the-prose-before-it" :satisfy [:parser/line-marker :parser/join]
+  :input "intro\n[:b \"x\"] more" :doc [:doc [:p "intro"] [:b "x" [:h "more"]]]}
  {:name "an-opener-takes-a-head" :satisfy [:parser/line-marker]
-  :input "[:b] text" :doc [:doc {} [:b [:h "text"]]]}
+  :input "[:b] text" :doc [:doc [:b [:h "text"]]]}
+ {:name "inline-notation-is-prose" :satisfy [:parser/line-marker :parser/inline-pairs]
+  :input "**x** more" :doc [:doc [:p [:b "x"] " more"]]}
+ {:name "a-reference-group-does-not-open" :satisfy [:parser/line-marker :parser/ref-group]
+  :input "[@a @b] show that" :doc [:doc [:p [:refs [:ref :a] [:ref :b]] " show that"]]}
+ {:name "a-link-does-not-open" :satisfy [:parser/line-marker]
+  :input "[medl](https://x.org) is text" :doc [:doc [:p [:link [:href "https://x.org"] "medl"] " is text"]]}
 
- {:name "bare" :satisfy [:parser/opener-hidden]
-  :input "[:def-]" :expect [:def {:hidden true}]}
- {:name "with-id" :satisfy [:parser/opener-hidden]
-  :input "[:def- {#scratch}]" :expect [:def {:id :scratch :hidden true}]}
- {:name "with-head" :satisfy [:parser/opener-hidden]
-  :input "[:def-] Draft" :expect [:def {:hidden true} [:h "Draft"]]}
- {:name "interior-hyphen" :satisfy [:parser/opener-hidden]
-  :input "[:code-block {:lang :clojure}]" :expect [:code-block {:lang :clojure}]}]
+ {:name "marker-children-first" :satisfy [:parser/marker-children]
+  :input "[:figure #f .wide :src: \"cat.png\"] A cat"
+  :doc [:doc [:figure [:id :f] [:wide] [:src "cat.png"] [:h "A cat"]]]}
+ {:name "marker-children-in-written-order" :satisfy [:parser/marker-children]
+  :input "[:x :src: \"a\" .wide #f] T" :doc [:doc [:x [:src "a"] [:wide] [:id :f] [:h "T"]]]}
+ {:name "marker-children-before-child-lines" :satisfy [:parser/marker-children]
+  :input "[:x #a]\n  body" :doc [:doc [:x [:id :a] [:p "body"]]]}
+ {:name "status-first-in-an-item" :satisfy [:parser/marker-children :parser/task-item]
+  :input "- [x] done {#d}" :doc [:doc [:list [:item [:status :closed] "done" [:id :d]]]]}]

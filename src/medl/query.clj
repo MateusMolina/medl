@@ -2,21 +2,16 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.query
-  "Read-only queries over a compiled medl tree.
+  "Read-only queries over medl documents (spec: @query).
 
-  The input is the pure-EDN document tree that medl.parser emits: every block is
-  `[tag attrs? & children]`, and a reference is already a `[:ref target]` node
-  (`target` a keyword, or a vector of keywords). So query never re-parses `@` —
-  the parser stays the single source of truth for what a reference is; this
-  namespace only *walks* the result.
+  The input is the plain-EDN document medl.parser emits: every block is
+  `[tag & children]`, and a reference is already a `[:ref target]` block. So
+  query never re-parses `@`; it only walks the result.
 
-  Two views over the same tree:
-   - blocks/refs — what exists and what points where;
-   - edges       — the relation graph (@query/relations).
-
-  It shares its `blocks`/selector primitive with the numbering pass in
-  medl.transform, and is the tree-oriented companion to the position-aware
-  medl.analyze (which the language server uses)."
+  Two views over a document:
+   - blocks — what exists (@query/queries);
+   - edges  — the relation graph (@query/relations), whose endpoints are where
+              analysis resolved the references (@analysis/resolved-mark)."
   (:require [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -25,12 +20,34 @@
 
 (defn block? [x] (and (vector? x) (keyword? (first x))))
 (defn tag    [x] (when (block? x) (first x)))
-(defn attr   [x] (if (and (block? x) (map? (second x))) (second x) {}))
-(defn children [x] (when (block? x) (if (map? (second x)) (drop 2 x) (rest x))))
-(defn id     [x] (:id (attr x)))
+(defn children [x] (when (block? x) (rest x)))
+
+(defn child-blocks
+  "The children of `x` that are blocks, in order."
+  [x]
+  (filter block? (children x)))
+
+(defn ids
+  "The @analysis/id|pl of a block: the keyword of each of its `[:id k]`
+  children, in order."
+  [x]
+  (vec (for [c (child-blocks x)
+             :when (and (= :id (first c)) (= 2 (count c)) (keyword? (second c)) (nil? (namespace (second c))))]
+         (second c))))
+
+(defn id
+  "A block's first @analysis/id, or nil."
+  [x]
+  (first (ids x)))
+
+(defn path
+  "The path a document carries in its first child `[:path p]` (@analysis/workspace)."
+  [doc]
+  (let [c (second doc)]
+    (when (and (block? c) (= :path (first c))) (second c))))
 
 (defn head
-  "A block's head (@tree/head): its child of tag `:h`, or nil."
+  "A block's first head (@parser/head): its child of tag `:h`, or nil."
   [x]
   (some #(when (= :h (tag %)) %) (children x)))
 
@@ -44,80 +61,68 @@
 
 (defn head-text
   "A block's head as plain text, trimmed; nil when it has no head or an empty
-  one. What a component that only needs a label reads (@tree/head)."
+  one."
   [x]
   (some-> (head x) text str/trim not-empty))
-
-(defn classes
-  "The block's @classes: its tag, then the keys of its attributes whose value is
-  `true`."
-  [x]
-  (when (block? x)
-    (distinct (cons (tag x) (for [[k v] (attr x) :when (true? v)] k)))))
-
-(defn has-class
-  "A selector for `blocks`: matches a block whose tag is `k` or whose attribute
-  `k` is `true` — `(blocks tree (has-class :ref))` finds `[:ref …]` and
-  `[:sec {.ref}]` alike."
-  [k]
-  (fn [b] (boolean (some #{k} (classes b)))))
 
 ;; ---------------------------------------------------------------------------
 ;; selection
 ;; ---------------------------------------------------------------------------
 
-(defn- matcher
-  "A keyword selects the blocks of that class (@query/classes); a function, the
-  blocks it holds true for."
-  [t] (if (fn? t) t (has-class t)))
-
 (defn blocks
-  "`tree` and every block in its content at any depth, each before the blocks in
-  it, siblings in order (@query/query-blocks). With `t`, a keyword, only the
-  blocks of that class (@query/query-blocks-class), or with a predicate only those
-  it holds for."
-  ([tree] (filter block? (tree-seq block? children tree)))
-  ([tree t] (filter (matcher t) (blocks tree))))
-
-(defn- ref->targets
-  "The targets of a reference: its keyword children, in order (@tree/ref-shape)."
-  [ref-node]
-  (filterv keyword? (children ref-node)))
+  "The @block/blocks-of `t`, each before the blocks in its own content,
+  siblings in order (@query/query-blocks). With `k`, a keyword, only those of
+  that tag (@query/query-blocks-tag); with a predicate, only those it holds for."
+  ([t] (filter block? (tree-seq block? child-blocks t)))
+  ([t k] (filter (if (keyword? k) #(= k (tag %)) k) (blocks t))))
 
 (defn refs
-  "Every `[:ref …]` node within `node` (deep)."
+  "Every `[:ref …]` among the blocks of `node`."
   [node]
-  (blocks node #(= :ref (tag %))))
+  (blocks node :ref))
 
 ;; ---------------------------------------------------------------------------
 ;; the graph (@query/relations)
 ;; ---------------------------------------------------------------------------
 
-(defn value-targets
-  "The targets an attribute value names (@query/value-targets): those of the
-  reference it is, or of each reference among the items of the vector it is.
-  Any other value names nothing (@tree/ref-only)."
-  [v]
-  (cond
-    (and (vector? v) (= :ref (first v))) (ref->targets v)
-    (vector? v) (into [] (mapcat #(when (and (vector? %) (= :ref (first %))) (ref->targets %))) v)
-    :else       []))
+(defn endpoint
+  "The @analysis/endpoint of a block of the document `doc`: `[p k]`, `k` its
+  first id, or `[p]` for the document itself."
+  [doc b]
+  (if (identical? doc b) [(path doc)] [(path doc) (id b)]))
+
+(defn resolved
+  "The @analysis/endpoint a reference's `[:resolved …]` mark names, or nil."
+  [r]
+  (some #(when (= :resolved (tag %)) (vec (rest %))) (children r)))
+
+(defn- linking-refs
+  "The references a child block links through (@query/edge-child): those in its
+  content or in that of a reference group in it, when that content holds no
+  string; nil when it holds a string or no reference."
+  [c]
+  (let [content (filter #(or (string? %) (block? %)) (children c))
+        groups  (filter #(= :refs (tag %)) content)
+        inner   (mapcat (fn [g] (filter #(or (string? %) (block? %)) (children g))) groups)
+        all     (concat content inner)
+        rs      (filter #(= :ref (tag %)) all)]
+    (when (and (seq rs) (not-any? string? all))
+      rs)))
 
 (defn edges
-  "The relation graph of `tree` (@query/edge), as the set of `{:from k :to k
-  :type kw}` (@query/query-edges): a block with both `:from` and `:to` links each of their
-  targets, typed by its tag (@query/edge-block), and a block with an `:id`
-  links that id to the targets of each of its attributes, typed by the key
-  (@query/edge-attribute). Nothing else links anything (@query/edge-only)."
-  [tree]
+  "The relation graph of `doc`, a document of a resolved workspace
+  (@query/edge), as the set of `{:from e :to e :type kw}` (@query/query-edges):
+  each block with an id links, for each child block other than a head or a
+  reference group that holds references and no text, its endpoint to the
+  endpoint each of those references resolves to, typed by the child's tag
+  (@query/edge-child). Nothing else links anything (@query/edge-only)."
+  [doc]
   (set
-   (for [b (blocks tree)
-        :let [a (attr b)]
-        e (concat
-           (when (and (contains? a :from) (contains? a :to))
-             (for [f (value-targets (:from a)), t (value-targets (:to a))]
-               {:from f :to t :type (tag b)}))
-           (when-let [i (:id a)]
-             (for [[k v] a, t (value-targets v)]
-               {:from i :to t :type k})))]
-    e)))
+   (for [b (blocks doc)
+         :when (id b)
+         c (child-blocks b)
+         :when (not (#{:h :refs} (tag c)))
+         r (linking-refs c)
+         :let [to (resolved r)]
+         :when to]
+     {:from (endpoint doc b) :to to :type (tag c)})))

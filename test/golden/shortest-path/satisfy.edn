@@ -1,1 +1,1 @@
-[:analysis/resolve-local :analysis/resolve-nearest :analysis/resolve-document :analysis/resolve-qualified :analysis/resolve-unresolved]
+[:analysis/resolve-local :analysis/resolve-nearest :analysis/resolve-document :analysis/resolve-qualified :analysis/resolve-unresolved :analysis/resolved-mark]

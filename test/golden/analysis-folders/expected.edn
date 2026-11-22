@@ -1,8 +1,10 @@
 ;; @analysis/resolution across folders: the nearest folder wins, a nearer block
 ;; shadows a document of the same name, and a dotted namespace tells apart two
-;; documents that share a name.
-{"sub/y.medl" {"@term"    {:status :ok :target :near/term}}                ;; same folder beats the root
- "lib/x.medl" {"@term"    {:status :ok :target :a/term}}                   ;; parent (1) beats a sibling folder (2)
- "a.medl"     {"@term"    {:status :ok :target :term}
-               "@x/k"     {:status :ambiguous :candidates ["lib/x.medl" "sub/x.medl"]}
-               "@sub.x/k" {:status :ok :target :sub.x/k}}}
+;; documents that share a name; each target holds the mark or report analysis
+;; adds to it.
+{"sub/y.medl" {:marks {:term [[:resolved "sub/near.medl" :term]]}}            ;; same folder beats the root
+ "lib/x.medl" {:marks {:term [[:resolved "a.medl" :term]]}}                   ;; parent (1) beats a sibling folder (2)
+ "a.medl"     {:marks {:term    [[:resolved "a.medl" :term]]                  ;; own document first
+                       :x       [[:report :warning :ambiguous ["lib/x.medl"] ["sub/x.medl"]]]
+                       :x/k     [[:report :warning :ambiguous ["lib/x.medl" :k] ["sub/x.medl" :k]]]
+                       :sub.x/k [[:resolved "sub/x.medl" :k]]}}}

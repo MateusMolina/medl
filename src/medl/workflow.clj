@@ -17,6 +17,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
+            [medl.analyze :as a]
             [medl.parser :as p]
             [medl.query :as q]))
 
@@ -200,7 +201,8 @@
 
 (defn inspection-blocks
   "{doc/id {:block b :satisfy #{doc/id …}}} for every `:inspection` in `docs`
-  ({doc-name medl-source}) (@workflow/inspection)."
+  ({doc-name medl-source}) (@workflow/inspection): the targets of the
+  references in its `[:satisfy …]` children."
   [docs]
   (into {}
         (for [[doc src] docs
@@ -208,49 +210,62 @@
               :let [i (q/id b)]
               :when i]
           [(qualify doc i) {:block   (canonical b)
-                            :satisfy (set (map #(qualify doc %) (q/value-targets (:satisfy (q/attr b)))))}])))
+                            :satisfy (set (for [c (q/child-blocks b)
+                                                :when (= :satisfy (q/tag c))
+                                                t (ref-target-ids c)]
+                                            (qualify doc t)))}])))
 
-(defn- split-id
-  "[document id] of a document-qualified id; a bare one (a directory case of the
-  corpus) belongs to the document `corpus`."
+(def default-index-path
+  "Where the @workflow/indexer's document stands in the workspace, unless the
+  project's `workflow.edn` declares another as `:index`."
+  "test/index.medl")
+
+(defn- local-id
+  "A corpus test's id as an @analysis/id: `dir/name` becomes `dir.name`."
   [k]
-  [(or (namespace k) "corpus") (keyword (name k))])
+  (keyword (if (namespace k) (str (namespace k) "." (name k)) (name k))))
+
+(defn index-doc
+  "The @workflow/indexer's document for `tests` ([{:id doc/id :satisfy [doc/id …]}]):
+  one `:test` per test, with its @workflow/satisfy relations, at `path`."
+  [tests path]
+  (with-meta
+    (into [:doc [:path path]]
+          (for [{:keys [id satisfy]} tests]
+            (into [:test [:id (local-id id)]] (for [r satisfy] [:satisfy [:ref r]]))))
+    {::test-ids (into {} (for [{:keys [id]} tests] [(local-id id) id]))}))
 
 (defn graph
-  "The relation graph (@workflow/traceability) as medl documents, {doc-name tree}
-  (@workflow/indexer): a `:req` per requirement of `docs` and their `:refines`
-  relations, in the document they come from; a `:test` per corpus case of `tests`
-  ([{:id doc/id :satisfy [doc/id …]}]) and an `:inspection` per inspection of
-  `inspections` ({doc-name medl-source}), with their `:satisfy` relations, in
-  the document their id names. Ids are plain within their document
-  (@tree/id-keyword); a reference to another document's block is `doc/id`."
+  "The documents of the @workflow/relation-graph: those of `docs` (the
+  specification, {doc-name medl-source}) at `spec/<doc>.medl`, those of
+  `inspections` at `test/<doc>.medl`, and the indexer's document of `tests`
+  at `index-path`, resolved together (@analysis/resolved-workspace)."
   ([docs tests] (graph docs tests {}))
-  ([docs tests inspections]
-   (let [block (fn [tag id satisfy]
-                 (let [[doc i] (split-id id)]
-                   [doc (cons [tag {:id i}]
-                              (for [r satisfy] [:satisfy {:from [:ref i] :to [:ref r]}]))]))
-         parts (concat
-                (for [[id {:keys [tag]}] (sort-by key (spec-blocks docs)) :when (= tag :req)]
-                  (let [[doc i] (split-id id)] [doc [[:req {:id i}]]]))
-                (for [[doc src] docs
-                      e (q/edges (p/parse src))
-                      :when (= :refines (:type e))]
-                  [doc [[:refines {:from [:ref (:from e)] :to [:ref (:to e)]}]]])
-                (for [{:keys [id satisfy]} tests] (block :test id satisfy))
-                (for [[id {:keys [satisfy]}] (sort-by key (inspection-blocks inspections))]
-                  (block :inspection id (sort satisfy))))]
-     (reduce (fn [g [doc blocks]] (update g doc (fnil into [:doc {}]) blocks)) (sorted-map) parts))))
+  ([docs tests inspections] (graph docs tests inspections default-index-path))
+  ([docs tests inspections index-path]
+   (let [at (fn [dir [doc src]] (into [:doc [:path (str dir "/" doc ".medl")]] (rest (p/parse src))))]
+     (a/resolve-workspace
+      (vec (concat (map #(at "spec" %) (sort-by key docs))
+                   (map #(at "test" %) (sort-by key inspections))
+                   [(index-doc tests index-path)]))))))
+
+(defn- display-id
+  "The id an endpoint is reported by: `doc/id`, or a corpus test's own id."
+  [test-ids [p k]]
+  (or (get test-ids [p k])
+      (let [doc (a/basename p)] (if k (keyword doc (name k)) (keyword doc)))))
 
 (defn trace
-  "Violations of @workflow/traceability in graph `g` ({doc-name tree}), each
-  {:req :id :message}, every id document-qualified."
+  "Violations of @workflow/traceability in the documents `g` of the
+  @workflow/relation-graph, each {:req :id :message}, every id
+  document-qualified."
   [g]
-  (let [ids-of    (fn [& tags] (set (for [[doc t] g, tag tags, b (q/blocks t tag)] (qualify doc (q/id b)))))
-        reqs      (ids-of :req)
-        tests     (ids-of :test :inspection)
-        es        (for [[doc t] g, e (q/edges t)]
-                    (assoc e :from (qualify doc (:from e)) :to (qualify doc (:to e))))
+  (let [test-ids  (into {} (for [d g, [k id] (::test-ids (meta d))] [[(q/path d) k] id]))
+        shown     #(display-id test-ids %)
+        eps-of    (fn [& tags] (set (for [d g, tag tags, b (q/blocks d tag) :when (q/id b)] (q/endpoint d b))))
+        reqs      (eps-of :req)
+        tests     (eps-of :test :inspection)
+        es        (mapcat q/edges g)
         sat       (filter #(= :satisfy (:type %)) es)
         refs      (filter #(= :refines (:type %)) es)
         satisfied (set (map :to sat))
@@ -269,16 +284,16 @@
         v         (fn [req id msg] {:req req :id id :message msg})]
     (vec
      (concat
-      (for [r (sort reqs) :when (not (covered? r #{}))]
-        (v :trace-covered r "no test satisfies this requirement"))
-      (for [r (sort reqs) :when (reaches? r r #{})]
-        (v :trace-acyclic r "this requirement refines itself through a cycle"))
+      (for [r (sort-by shown reqs) :when (not (covered? r #{}))]
+        (v :trace-covered (shown r) "no test satisfies this requirement"))
+      (for [r (sort-by shown reqs) :when (reaches? r r #{})]
+        (v :trace-acyclic (shown r) "this requirement refines itself through a cycle"))
       (for [{:keys [from to]} sat :when (not (and (tests from) (reqs to)))]
-        (v :trace-endpoints from (str "satisfies " to ", which is not a requirement")))
+        (v :trace-endpoints (shown from) (str "satisfies " (shown to) ", which is not a requirement")))
       (for [{:keys [from to]} refs :when (not (and (reqs from) (reqs to)))]
-        (v :trace-endpoints from (str "refines " to "; both ends must be requirements")))
-      (for [t (sort tests) :when (not (contains? (set (map :from sat)) t))]
-        (v :trace-orphan t "this test or inspection satisfies no requirement"))))))
+        (v :trace-endpoints (shown from) (str "refines " (shown to) "; both ends must be requirements")))
+      (for [t (sort-by shown tests) :when (not (contains? (set (map :from sat)) t))]
+        (v :trace-orphan (shown t) "this test or inspection satisfies no requirement"))))))
 
 ;; --- requirements as text (@workflow/req-id, @workflow/req-normative) -------
 
@@ -405,7 +420,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "render.edn" "cli.edn" "lsp.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
+(def ^:private per-case-files #{"cases.edn" "eval.edn" "cli.edn" "lsp.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s
@@ -551,14 +566,14 @@
   (let [root   (str/trim (git "rev-parse" "--show-toplevel"))
         config (or (read-config root)
                    (throw (ex-info "no workflow.edn at the repository root" {})))]
-    {:root root :areas (:areas config)}))
+    {:root root :areas (:areas config) :index (or (:index config) default-index-path)}))
 
 
 (defn index-cmd
   "Print the relation graph of the specification and the corpus as EDN."
   [& _]
-  (let [{:keys [root areas]} (project)]
-    (prn (graph (docs-now root areas :spec) (corpus-tests root areas) (docs-now root areas :inspection)))
+  (let [{:keys [root areas index]} (project)]
+    (prn (graph (docs-now root areas :spec) (corpus-tests root areas) (docs-now root areas :inspection) index))
     0))
 
 (defn trace-cmd
@@ -567,9 +582,9 @@
   there is an error.
   `--edn` prints them as data."
   [& args]
-  (let [{:keys [root areas]} (project)
+  (let [{:keys [root areas index]} (project)
         spec (docs-now root areas :spec)
-        vs   (trace (graph spec (corpus-tests root areas) (docs-now root areas :inspection)))
+        vs   (trace (graph spec (corpus-tests root areas) (docs-now root areas :inspection) index))
         lint (spec-lint spec)
         all  (into (mapv (fn [{:keys [id] :as v}] (assoc v :where id :severity :error)) vs) lint)]
     (if (some #{"--edn"} args)
