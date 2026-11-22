@@ -284,11 +284,20 @@
   [^String s i]
   (some-> (re-find glued-name-re (subs s (inc i))) (str/replace trailing-punct "") not-empty))
 
+(defn- group-alias
+  "The group's display that the `|` at `j` begins, or nil: the text up to the
+  `]` closing the group, when it holds whitespace, does not start with `\"`
+  and holds no `@` (@parser/ref-group-display)."
+  [^String s j]
+  (when-let [stop (str/index-of s "]" j)]
+    (let [t (subs s (inc j) stop)]
+      (when (and (re-find #"\s" t) (not (str/starts-with? t "\"")) (not (str/includes? t "@")))
+        [(str/trim t) (inc stop)]))))
+
 (defn- read-ref-group
-  "`[@a @b …]` at `i` (@parser/ref-group): [refs end]. `|word` and `|\"alias\"`
-  belong to the reference before them (@parser/ref-display); `|alias text`,
-  which holds whitespace, closes the group and is its display
-  (@parser/ref-group-display)."
+  "`[@a @b …]` at `i` (@parser/ref-group): [refs end]. A `|` whose text up to
+  the `]` is the group's display closes the group (@parser/ref-group-display);
+  every other selector belongs to the reference before it (@parser/ref-display)."
   [^String s i pos]
   (let [n (count s)]
     (loop [j (skip-ws s (inc i)), refs []]
@@ -301,21 +310,15 @@
           (let [nm (or (re-find ref-name-re (subs s (inc j)))
                        (throw (ex-info "a reference needs a name after @" {::at j})))
                 te (+ j 1 (count nm))
-                [display e] (if (= \| (get s te))
-                              (let [stop (or (str/index-of s "]" te) n)
-                                    sel  (subs s te stop)]
-                                (if (and (not (str/starts-with? sel "|\"")) (re-find #"\s" (str/trim sel)))
-                                  [nil te]
-                                  (read-display s te)))
+                [display e] (if (and (= \| (get s te)) (not (group-alias s te)))
+                              (read-display s te)
                               [nil te])]
             (recur (skip-ws s e) (conj refs (ref-block (name->kw nm) display [(pos j) (pos e)] [(pos j) (pos te)]))))
 
           (= c \|)
-          (let [stop (or (str/index-of s "]" j) n)
-                alias (str/trim (subs s (inc j) stop))]
-            (when (>= stop n) (throw (ex-info "unclosed reference group" {::at i})))
-            [(with-meta (conj (into [:refs] refs) [:display alias]) {::range [(pos i) (pos (inc stop))]})
-             (inc stop)])
+          (if-let [[alias e] (group-alias s j)]
+            [(with-meta (conj (into [:refs] refs) [:display alias]) {::range [(pos i) (pos e)]}) e]
+            (throw (ex-info "a selector belongs right after its reference" {::at j})))
 
           :else (throw (ex-info (str "unexpected " c " in a reference group") {::at j})))))))
 

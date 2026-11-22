@@ -38,10 +38,21 @@
   :input "[@a @b|both sources]" :expect [:refs [:ref :a] [:ref :b] [:display "both sources"]]}
  {:name "group-alias-of-one" :satisfy [:parser/ref-group-display]
   :input "[@aref|the alias]" :expect [:refs [:ref :aref] [:display "the alias"]]}
- ;; escalated (@parser/ref-group-display): the selector after `@a|` is read up to
- ;; the `]`, and holds whitespace, so it is the group's alias, not `|pl` on @a
- {:name "a-selector-holding-whitespace-is-the-groups" :satisfy [:parser/ref-group-display]
-  :input "[@a|pl @b]" :expect [:refs [:ref :a] [:display "pl @b"]]}
+ ;; the witness of the ref-group-display escalation in f778ac0, settled by 34c10e7
+ {:name "a-selector-before-a-later-reference-is-its-display" :satisfy [:parser/ref-display :parser/ref-group-display]
+  :input "[@a|pl @b]" :expect [:refs [:ref :a [:display :pl]] [:ref :b]]}
+ {:name "an-alias-holding-an-at-is-a-word-then-a-reference" :satisfy [:parser/ref-display :parser/ref-group-display]
+  :input "[@a @b|see @c]" :expect [:refs [:ref :a] [:ref :b [:display :see]] [:ref :c]]}
+ {:name "a-quoted-selector-holding-whitespace-is-the-references" :satisfy [:parser/ref-display :parser/ref-group-display]
+  :input "[@a @b|\"x y\"]" :expect [:refs [:ref :a] [:ref :b [:display "x y"]]]}
+ {:name "a-word-ends-at-the-closing-bracket" :satisfy [:parser/ref-display]
+  :input "[@a|pl]" :expect [:refs [:ref :a [:display :pl]]]}
+ {:name "an-alias-after-a-word-display" :satisfy [:parser/ref-group-display :parser/ref-display]
+  :input "[@a|pl @b|both of them]" :expect [:refs [:ref :a [:display :pl]] [:ref :b] [:display "both of them"]]}
+ {:name "the-alias-is-trimmed" :satisfy [:parser/ref-group-display]
+  :input "[@a @b|  pl x  ]" :expect [:refs [:ref :a] [:ref :b] [:display "pl x"]]}
+ {:name "any-text-holding-whitespace-is-the-groups" :satisfy [:parser/ref-group-display]
+  :input "[@a @b|pl x]" :expect [:refs [:ref :a] [:ref :b] [:display "pl x"]]}
 
  {:name "period" :satisfy [:parser/ref-punctuation]
   :input "see @ox|pl." :expect [:p "see " [:ref :ox [:display :pl]] "."]}
