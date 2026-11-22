@@ -115,6 +115,20 @@
            :expect [{:name "p" :range [0 0 1 6] :selectionRange [0 7 0 9]}
                     {:name "h" :range [3 4 3 14] :selectionRange [3 11 3 13]}
                     {:name "t" :range [5 0 5 5] :selectionRange [6 1 6 3]}]}]}
+ {:name "symbols-at-the-whole-block-of-several-parts" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "one\ntwo {#p}\n\n| a {#c} | b |\n\n[:note #n] ;; c\n\n[:x #y]\n  child\n\n## A {#b} {#s}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "p" :range [0 0 1 8] :selectionRange [1 5 1 7]}
+                    {:name "c" :range [3 2 3 8] :selectionRange [3 5 3 7]}
+                    {:name "n" :range [5 0 5 15] :selectionRange [5 7 5 9]}
+                    {:name "y" :range [7 0 8 7] :selectionRange [7 4 7 6]}
+                    {:name "A" :selectionRange [10 3 10 4]}]}]}
+ {:name "symbols-of-a-fence" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "```clj {#c}\nx\n```\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "c" :range [0 0 2 3] :selectionRange [0 8 0 10]}]}]}
  {:name "symbols-head-before-its-attachments" :satisfy [:lsp/lsp-symbols]
   :files {"x.medl" "## Methods {#methods}\n\n[:def #a] A {#b} ;; why\n"}
   :steps [{:open "x.medl"}

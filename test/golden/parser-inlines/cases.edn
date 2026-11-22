@@ -49,4 +49,6 @@
   :input "!(str \"#?(x)\")" :expect [:eval (str "#?(x)")]}
  {:name "in-a-bracketed-eval" :satisfy [:parser/clj-edn]
   :input "[:eval #c (re-pattern \"a\") (f #\"a\")]"
-  :expect [:eval [:id :c] (re-pattern "a") [:error [:message _] "(f #\"a\")"]]}]
+  :expect [:eval [:id :c] (re-pattern "a") [:error [:message _] "(f #\"a\")"]]}
+ {:name "parenthesis-after-a-word-is-text" :satisfy [:parser/inline-pairs]
+  :input "f(x) and !(+ 1)" :expect [:p "f(x) and " [:eval (+ 1)]]}]

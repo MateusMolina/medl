@@ -24,7 +24,7 @@
   ;; found by the generative parser test: `:[:x` does not read back as EDN
   :input "```[:x\nbody\n```"
   :doc [:doc [:code-block [:error [:message _] "[:x"] "body"]]
-  :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
+  :diagnostics [{:line 1 :col 4 :severity :error :kind :unreadable}]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `:a/0` does not read back as EDN
   :input "@a/0"

@@ -13,6 +13,19 @@
           {:request "textDocument/definition" :doc "x.medl" :at ["\n@a" 1] :expect none}
           {:request "textDocument/definition" :doc "x.medl" :at [";; @a" 3] :expect none}
           {:request "textDocument/hover" :doc "x.medl" :at ["\n@a" 1] :expect none}]}
+ {:name "reading-inside-spans" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def #a] Alpha\n\nSee **bold @a** and [the @a](u) and _x @a_.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["@a" 1 0] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["@a" 1 1] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["@a" 1 2] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at "bold" :expect none}
+          {:request "textDocument/definition" :doc "x.medl" :at "the" :expect none}]}
+ {:name "reading-inside-a-quote" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def #a] Alpha\n\n> one\n> quoted @a here\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["@a" 1] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at "here" :expect none}]}
  {:name "reading-glued-attachment" :satisfy [:lsp/lsp-reading :lsp/lsp-definition :lsp/lsp-hover]
   :files {"x.medl" "[:def #a] Alpha\n\nSee @a{:locator: \"S\"} now.\n"}
   :steps [{:open "x.medl"}
