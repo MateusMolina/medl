@@ -58,6 +58,28 @@
   :input "```clj\nx\n```\n;; why" :doc [:doc [:code-block [:lang :clj] "x"] [:comment "why"]]}
  {:name "attachment-after-a-fence" :satisfy [:parser/attached]
   :input "```clj\nx\n```\n{#c}" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
+ {:name "attachment-after-a-comment-after-a-fence" :satisfy [:parser/attached]
+  ;; the witness of 0b971eb
+  :input "```\nx\n```\n;; n\n{#c}" :doc [:doc [:code-block "x" [:id :c]] [:comment "n"]]}
+ {:name "comments-leave-a-fence-in-order" :satisfy [:parser/attached]
+  :input "```\nx\n```\n;; a\n;; b\n{#c}" :doc [:doc [:code-block "x" [:id :c]] [:comment "a"] [:comment "b"]]}
+ {:name "a-run-mixed-after-a-fence" :satisfy [:parser/attached]
+  :input "```\nx\n```\n{#c}\n;; a\n{.w}\n;; b"
+  :doc [:doc [:code-block "x" [:id :c] [:w]] [:comment "a"] [:comment "b"]]}
+ {:name "a-run-after-a-block-line" :satisfy [:parser/attached]
+  :input "[:x]\n;; n\n{#c}" :doc [:doc [:x [:comment "n"] [:id :c]]]}
+ {:name "a-run-in-a-paragraph" :satisfy [:parser/attached :parser/join-break]
+  :input "a\n;; n\n{#c}\nb" :doc [:doc [:p "a" [:comment "n"] [:id :c] " b"]]}
+ {:name "a-run-between-items" :satisfy [:parser/attached]
+  :input "1. a\n;; n\n{#c}\n2. b" :doc [:doc [:list [:ordered] [:item "a"] [:comment "n"] [:id :c] [:item "b"]]]}
+ {:name "a-run-with-no-sibling-before-it" :satisfy [:parser/attached]
+  :input "{#a}\n;; n\n{#b}" :doc [:doc [:id :a] [:comment "n"] [:id :b]]}
+ {:name "a-blank-line-in-a-run" :satisfy [:parser/attached]
+  :input "[:x]\n{#a}\n\n{#b}" :doc [:doc [:x [:id :a]] [:id :b]]}
+ {:name "a-blank-line-after-a-comment-in-a-run" :satisfy [:parser/attached]
+  :input "[:x]\n;; n\n\n{#c}" :doc [:doc [:x [:comment "n"]] [:id :c]]}
+ {:name "a-child-run-below-a-fence" :satisfy [:parser/attached :parser/nest-parent]
+  :input "```\nx\n```\n  ;; a\n  {#c}\n  ;; b" :doc [:doc [:code-block "x" [:id :c]] [:comment "a"] [:comment "b"]]}
  {:name "attachment-at-its-position-among-children" :satisfy [:parser/attached]
   :input "[:x]\n  a\n\n  {.f}\n\n  b" :doc [:doc [:x [:p "a"] [:f] [:p "b"]]]}
 

@@ -147,8 +147,9 @@ HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 def head(begin):
     return {"name": "markup.heading.medl", "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
 
-# an attached line: an attachment alone on its line (@parser/attached-line)
-ATT_LINE = r"[ \t]*\{" + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\}[ \t]*$'
+# an attached line: an attachment alone on its line, or a whole comment
+# (@parser/attached-line)
+ATT_LINE = r"[ \t]*(?:\{" + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\}[ \t]*$|;;)'
 LEAD = r"^[ \t]*"
 
 def holding(rule, blanks):

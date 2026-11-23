@@ -1259,14 +1259,19 @@
           (case kind
             (:comment :attach)
             (let [kids (if (= kind :attach) (:kids-of nd) [[:comment (:text nd)]])
+                  ;; the block the nearest previous sibling that is no attached
+                  ;; line is: the last one out, past the comments that left a
+                  ;; code block to follow it (@parser/attached)
+                  ti   (when (= prev :block)
+                         (last (keep-indexed (fn [i b] (when-not (::left (meta b)) i)) out)))
+                  tb   (when ti (nth out ti))
                   [out g]
                   (cond
                     (= prev :group) [out (attach-to-group g nd)]
-                    ;; to the block the previous sibling is (@parser/attached)
-                    (and (= prev :block) (seq out) (block? (peek out))
-                         (not (and (= kind :comment) (= :code-block (first (peek out))))))
-                    [(conj (pop out) (widen (with-meta (into (peek out) kids) (meta (peek out)))
-                                            (second (node-range nd)))) g]
+                    (and (block? tb) (= kind :comment) (= :code-block (first tb)))
+                    [(conj out (with-meta (first kids) {::left true})) g]
+                    (block? tb)
+                    [(assoc out ti (widen (with-meta (into tb kids) (meta tb)) (second (node-range nd)))) g]
                     ;; else to the parent's block, at its position
                     :else [(into out kids) g])
                   more (:kids (build-kids (:kids nd) {:tag tag}))]

@@ -162,6 +162,11 @@
                      :children [{:name "B" :range [3 0 4 1] :selectionRange [3 4 3 5]}]}
                     {:name "C" :range [7 0 12 7] :selectionRange [7 3 7 4]
                      :children [{:name "D" :range [10 2 11 6] :selectionRange [10 5 10 6]}]}]}]}
+ {:name "symbols-of-a-fence-past-its-comment" :satisfy [:lsp/lsp-symbols :parser/attached]
+  :files {"x.medl" "```clj\nx\n```\n;; n\n{#c}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "c" :range [0 0 4 4] :selectionRange [4 1 4 3]}]}]}
  {:name "symbols-of-a-fence-not-its-comment" :satisfy [:lsp/lsp-symbols]
   :files {"x.medl" "```clj {#c}\nx\n```\n  ;; n\n"}
   :steps [{:open "x.medl"}

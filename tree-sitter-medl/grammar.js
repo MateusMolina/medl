@@ -129,13 +129,13 @@ module.exports = grammar({
     opener_line: $ => seq($.block, optional(seq($._ws, $.head)), optional($._trailing)),
 
     // A block at the start of a line, with the lines below it that write its
-    // children (@parser/source-range): an attached line right after it, and
+    // children (@parser/source-range): the attached lines right after it, and
     // the more indented lines, with the blank lines between them. Without an
     // external scanner the grammar cannot compare indentations, so it holds
     // them only for a block at column 0.
     // each line held adds to the parse's dynamic precedence, so that the block
     // holds every line it can
-    _attached_line: $ => prec.dynamic(1, seq($._nl, $.attachment, optional($._ws))),
+    _attached_line: $ => prec.dynamic(1, seq($._nl, choice(seq($.attachment, optional($._ws)), $.comment))),
     _child_line: $ => prec(2, prec.dynamic(1, seq($._nl_ws, $._line_body))),
     _blank_line: $ => choice($._nl, $._nl_ws),
     held_fence: $ => prec.dynamic(4, seq($.fence, $._held_lines)),
