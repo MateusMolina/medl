@@ -212,25 +212,12 @@
 
 ;; --- sections and symbols (@parser/source-range, @lsp/lsp-symbols) -------------
 
-(defn- sec-range
-  "A heading's `:sec` runs from its line to the line before the next heading at
-  its level or above, or to the end of the document (@parser/source-range)."
-  [{:keys [line level]} headings lines]
-  (let [nxt (some (fn [h] (when (and (> (:line h) line) (<= (:level h) level)) (:line h)))
-                  (sort-by :line headings))
-        end (max line (dec (or nxt (count lines))))]
-    {:start {:line line :character 0}
-     :end   {:line end :character (count (nth lines end ""))}}))
-
 (defn- first-id-range [b]
   (some (fn [c] (when (and (block? c) (= :id (first c))) (some-> (::p/range (meta c)) lsp-range)))
         (q/children b)))
 
-(defn- block-range [b headings lines]
-  (let [m (meta b)]
-    (cond (::p/heading m) (sec-range (::p/heading m) headings lines)
-          (::p/range m)   (lsp-range (::p/range m))
-          :else           (first-id-range b))))
+(defn- block-range [b]
+  (or (some-> (::p/range (meta b)) lsp-range) (first-id-range b)))
 
 (def ^:private symbol-kind
   {:sec 3 :figure 23 :table 23 :code-block 15 :quote 10 :def 13 :req 13})
@@ -239,15 +226,15 @@
   "Document symbols for `b` and the blocks in it: a `:sec` holds the symbols
   of its content; any other block with an id is a symbol beside the symbols in
   it (@lsp/lsp-symbols)."
-  [b headings lines]
+  [b]
   (if-not (block? b)
     []
     (let [tag  (first b)
           id   (q/id b)
-          kids (mapcat #(symbols-of % headings lines) (q/child-blocks b))]
+          kids (mapcat symbols-of (q/child-blocks b))]
       (if (or (= :sec tag) id)
         (let [head  (q/head b)
-              rng   (or (block-range b headings lines)
+              rng   (or (block-range b)
                         (some-> (meta head) ::p/range lsp-range)
                         doc-top)
               sel   (or (some-> (meta head) ::p/range lsp-range)
@@ -269,12 +256,10 @@
   references, ids, sections, glued names, the parser's diagnostics, and its
   `doc-info` for resolution."
   [uri src]
-  (let [{:keys [tree diagnostics titles]}
+  (let [{:keys [tree diagnostics]}
         (try (p/parse* src) (catch Exception _ {:tree [:doc] :diagnostics []}))
         lines    (vec (str/split-lines src))
         blocks   (q/blocks tree)
-        headings (concat (keep #(::p/heading (meta %)) blocks)
-                         (map (fn [l] {:line l :level 1}) titles))
         refs     (vec (by-start
                        (for [b blocks
                              :when (and (reference? b) (::p/range (meta b)))
@@ -292,8 +277,8 @@
      :lines lines :refs refs :defs defs
      :info (doc-info uri tree)
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
-     :symbols (vec (mapcat #(symbols-of % headings lines) (q/child-blocks tree)))
-     :secs (vec (for [b blocks :when (= :sec (first b)) :let [r (block-range b headings lines)] :when r] r))
+     :symbols (vec (symbols-of tree))
+     :secs (vec (for [b blocks :when (= :sec (first b)) :let [r (block-range b)] :when r] r))
      :glued (vec (for [{:keys [line col kind data]} diagnostics
                        :when (= :glued kind)]
                    {:target (name->kw data)

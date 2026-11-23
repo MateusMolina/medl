@@ -40,6 +40,22 @@
 ((inline_block (block (tag) @_t (block (tag) @_l (datum) @_m))) @markup.math
   (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
 
+; a block at the start of a line holds the lines below it that write its
+; children (@parser/source-range), which take its class
+(held_fence) @markup.raw
+(held_math_fence) @markup.math
+((held_opener (opener_line (block (tag) @_t))) @markup.strong (#match? @_t "^:b$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.italic (#match? @_t "^:i$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.strikethrough (#match? @_t "^:s$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.raw (#match? @_t "^:code(-block)?$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.link.url (#match? @_t "^:link$"))
+((held_opener (opener_line (block (tag) @_t))) @function.macro (#match? @_t "^:eval$"))
+((held_opener (opener_line (block (tag) @_t))) @comment (#match? @_t "^:comment$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.heading (#match? @_t "^:h$"))
+((held_opener (opener_line (block (tag) @_t))) @markup.link (#match? @_t "^:refs?$"))
+((held_opener (opener_line (block (tag) @_t (block (tag) @_l (datum) @_m)))) @markup.math
+  (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
+
 (strong) @markup.strong
 (emphasis) @markup.italic
 (strikethrough) @markup.strikethrough

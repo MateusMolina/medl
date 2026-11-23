@@ -28,6 +28,13 @@ tree-sitter build --wasm .        # tree-sitter-medl.wasm, for web-based editors
   lines are not joined into paragraphs, lists or tables, since highlighting
   needs only the marker. A span or a bracketed block may still run over
   several lines.
+- **Held lines.** A fence, and a line that starts with a block of a classed
+  tag, hold the lines below them that write their children (`held_fence`,
+  `held_math_fence`, `held_opener`): an attachment alone on the next line and,
+  for the block, the more indented lines, which then take its class. A line
+  break and the next line's indentation are one token (`_nl_ws`), so that a
+  more indented line is decided at once. With no scanner to compare
+  indentations, only a block at column 0 holds lines.
 - **No external scanner.** Whitespace and line breaks are tokens, so an
   emphasis span can neither start nor end with whitespace. A word swallows its
   intraword underscores and a glued `@`, and a word followed by `_` is its own

@@ -5,23 +5,41 @@
   "comment": "The medl highlighter for VS Code (spec/highlight.medl), built by build-grammar.py: edit the rules there. classes.json maps its scopes to the classes of @highlight/classes.",
   "patterns": [
     {
-      "name": "markup.raw.block.medl",
-      "begin": "^[ \\t]*```[^\\s{`]*[ \\t]*(\\{.*\\})?[ \\t]*$",
-      "end": "^[ \\t]*```[ \\t]*$",
-      "beginCaptures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#attachment"
+      "begin": "^(?=([ \\t]*)```[^\\s{`]*[ \\t]*(\\{.*\\})?[ \\t]*$)",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)",
+      "patterns": [
+        {
+          "begin": "\\G[ \\t]*```[^\\s{`]*[ \\t]*(\\{.*\\})?[ \\t]*$",
+          "end": "^[ \\t]*```[ \\t]*$",
+          "beginCaptures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#attachment"
+                }
+              ]
             }
-          ]
+          }
+        },
+        {
+          "include": "#attachment"
         }
-      }
+      ],
+      "name": "markup.raw.block.medl"
     },
     {
-      "name": "markup.math.block.medl",
-      "begin": "^[ \\t]*\\$\\$[ \\t]*$",
-      "end": "^[ \\t]*\\$\\$[ \\t]*$"
+      "begin": "^(?=([ \\t]*)\\$\\$[ \\t]*$)",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)",
+      "patterns": [
+        {
+          "begin": "\\G[ \\t]*\\$\\$[ \\t]*$",
+          "end": "^[ \\t]*\\$\\$[ \\t]*$"
+        },
+        {
+          "include": "#attachment"
+        }
+      ],
+      "name": "markup.math.block.medl"
     },
     {
       "begin": "^[ \\t]*(#+)(?=[ \\t]|$)",
@@ -72,7 +90,7 @@
       "match": "^[ \\t]*\\|(?:[ \\t]*:?-+:?[ \\t]*\\|)+[ \\t]*$"
     },
     {
-      "begin": "^[ \\t]*(?=\\|.*\\|[ \\t]*$)",
+      "begin": "^[ \\t]*(?=\\|(?:[^\\\\\\n]|\\\\.)*\\|[ \\t]*$)",
       "end": "$",
       "patterns": [
         {
@@ -114,287 +132,419 @@
       }
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$)(?=[ \\t\\n]+\\[[ \\t]*:lang[ \\t]+:math[ \\t]*\\]))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$)(?=[ \\t\\n]+\\[[ \\t]*:lang[ \\t]+:math[ \\t]*\\])))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$)(?=[ \\t\\n]+\\[[ \\t]*:lang[ \\t]+:math[ \\t]*\\]))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.math.block.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:code(?:-block)?(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.raw.block.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:b(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:b(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:b(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.bold.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:i(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:i(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:i(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.italic.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:s(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:s(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:s(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.strikethrough.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:link(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:link(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:link(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "meta.link.inline.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:eval(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:eval(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:eval(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "meta.embedded.eval.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:comment(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:comment(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:comment(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "comment.block.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "markup.heading.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$))",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ],
       "name": "entity.name.reference.medl"
     },
     {
-      "begin": "^[ \\t]*(?=\\[[ \\t]*:[A-Za-z])",
-      "end": "$",
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:[A-Za-z]))",
+      "end": "(?!\\G)^(?!\\1[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\}[ \\t]*$)(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
       "patterns": [
         {
-          "include": "#blocks-prose"
-        },
-        {
-          "name": "markup.heading.medl",
-          "begin": "(?<=\\])[ \\t]+(?=\\S)",
-          "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:[A-Za-z])",
+          "end": "$",
           "patterns": [
             {
-              "include": "#inline"
+              "include": "#blocks-prose"
+            },
+            {
+              "name": "markup.heading.medl",
+              "begin": "(?<=\\])[ \\t]+(?=\\S)",
+              "end": "(?=(?:[ \\t]*\\{(?=[ \\t]*(?:#[A-Za-z]|\\.[A-Za-z]|:[A-Za-z][^\\s,;()\\[\\]{}\"]*:(?=[\\s,]|$)))(?:[^{}\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{[^{}\\n]*\\})*\\})*[ \\t]*(?:;;.*)?$)",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            },
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#attachment-trailing"
             }
           ]
         },
         {
-          "include": "#comment"
+          "include": "#attachment"
         },
         {
-          "include": "#attachment-trailing"
+          "include": "$self"
         }
       ]
     },
@@ -1444,7 +1594,7 @@
           "match": "\\G[ \\t]*\\|(?:[ \\t]*:?-+:?[ \\t]*\\|)+[ \\t]*$"
         },
         {
-          "begin": "\\G[ \\t]*(?=\\|.*\\|[ \\t]*$)",
+          "begin": "\\G[ \\t]*(?=\\|(?:[^\\\\\\n]|\\\\.)*\\|[ \\t]*$)",
           "end": "$",
           "patterns": [
             {

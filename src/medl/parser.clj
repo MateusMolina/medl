@@ -31,9 +31,8 @@
 
 ;; Where a block was read from rides on the document as metadata, which leaves
 ;; its value unchanged: `::range` [[line col] [line col]], its
-;; @parser/source-range, on every block but the document and a section, and on
-;; an `[:id k]` child (the token that names it); a reference's `::targets`, the
-;; range of its target; a section heading's `::heading`.
+;; @parser/source-range, on every block, and on an `[:id k]` child (the token
+;; that names it); a reference's `::targets`, the range of its target.
 
 (defn- diag!
   "Report a @parser/diagnostic at `[line col]`."
@@ -112,6 +111,8 @@
 
 (defn- token-start? [^String s i]
   (or (zero? i) (let [c (.charAt s (dec i))] (or (ws? c) (#{\( \[ \{} c)))))
+
+(defn- ascii-punct? [c] (and c (re-matches #"[!-/:-@\[-`{-~]" (str c))))
 
 (defn- math-span-end
   "Index after a medn `$…$` opening at `i`: it closes at a `$` followed by a
@@ -533,6 +534,7 @@
                          :else (recur (inc i) code math true depth))
             code (recur (inc i) (not= c \`) math false depth)
             (= c \`) (recur (inc i) true math false depth)
+            (and math (= c \\) (ascii-punct? (.charAt s (inc i)))) (recur (+ i 2) false true false depth)
             math (recur (inc i) false (not= c \$) false depth)
             (= c \$) (recur (inc i) false true false depth)
             (and (= c \") (pos? depth)) (recur (inc i) false false true depth)
@@ -593,7 +595,16 @@
 (def ^:private emphasis
   [["**" :b] ["__" :b] ["~~" :s] ["*" :i] ["_" :i]])
 
-(defn- ascii-punct? [c] (and c (re-matches #"[!-/:-@\[-`{-~]" (str c))))
+
+(defn- math-close
+  "Index of the `$` that closes a `$…$` span of prose opening at `i`: the first
+  that is not part of an @parser/escape, read in pairs (@parser/math-escape)."
+  [^String s i]
+  (loop [k (inc i)]
+    (when-let [c (char-at s k)]
+      (cond (and (= c \\) (ascii-punct? (char-at s (inc k)))) (recur (+ k 2))
+            (= c \$) k
+            :else (recur (inc k))))))
 
 (defn- link-end
   "For `[text](url)` at `i`: [text-end url-start url-end] or nil."
@@ -724,9 +735,7 @@
                  (recur (+ i m) out glue)))
 
              (= c \$)
-             (if-let [k (loop [k (inc i)]
-                          (when-let [k (str/index-of s "$" k)]
-                            (if (= \\ (char-at s (dec k))) (recur (inc k)) k)))]
+             (if-let [k (math-close s i)]
                (let [[out e] (emit [:code [:lang :math] (subs s (inc i) k)] (inc k))]
                  (recur e out e))
                (do (unclosed! (pos i) "$")
@@ -847,17 +856,28 @@
         (when (< (inc j) n)
           (recur (inc j) (str text "\n" (nth lines (inc j)))))))))
 
-(defn- row-cells
-  "The cells of a table row: split at `|` outside code spans and escapes."
+(defn- bars
+  "The indices of the `|` of `t` that are not part of an @parser/escape, read
+  from left to right."
   [^String t]
   (let [n (count t)]
-    (loop [j 1, start 1, cells []]
+    (loop [j 0, out []]
       (cond
-        (>= j (dec n)) (conj cells [start (subs t start (dec n))])
-        (= \\ (.charAt t j)) (recur (+ j 2) start cells)
-        (= \` (.charAt t j)) (recur (or (code-span-end t j) (inc j)) start cells)
-        (= \| (.charAt t j)) (recur (inc j) (inc j) (conj cells [start (subs t start j)]))
-        :else (recur (inc j) start cells)))))
+        (>= j n) out
+        (and (= \\ (.charAt t j)) (ascii-punct? (char-at t (inc j)))) (recur (+ j 2) out)
+        (= \| (.charAt t j)) (recur (inc j) (conj out j))
+        :else (recur (inc j) out)))))
+
+(defn- table-row?
+  "A @parser/table-row: starts with `|` and ends with a `|` that is not part
+  of an escape."
+  [^String t]
+  (and (str/starts-with? t "|") (> (count t) 1) (= (dec (count t)) (peek (bars t)))))
+
+(defn- row-cells
+  "The cells of a table row: the texts between consecutive bars (@parser/table-row)."
+  [^String t]
+  (vec (for [[a b] (partition 2 1 (bars t))] [(inc a) (subs t (inc a) b)])))
 
 (defn- classify
   "Records for `lines`: the kind of each line, with what it carries.
@@ -958,7 +978,7 @@
                                               :text-col (+ c0 lead (if box (- (count body) (count text)) 0))
                                               :comment note))))
 
-            (let [[tt] (split-comment t)] (and (str/starts-with? tt "|") (str/ends-with? tt "|") (> (count tt) 1)))
+            (table-row? (first (split-comment t)))
             (let [[tt note] (split-comment t)
                   cells (row-cells tt)]
               (recur (inc i) (conj out (assoc rec :kind :row :cells cells :comment note
@@ -1012,10 +1032,6 @@
 ;; ---------------------------------------------------------------------------
 ;; the block pass
 ;; ---------------------------------------------------------------------------
-
-(def ^:private ^:dynamic *titles*
-  "An atom of the lines of the `#` headings, which head the document."
-  nil)
 
 (def ^:private ^:dynamic *map-pos*
   "[line col] in a quote's text → [line col] in the source."
@@ -1158,6 +1174,7 @@
   "Add an attached line to the block the open join `g` makes, at its position
   (@parser/attached): a comment joins a quote's text as a line of it."
   [g nd]
+  (let [g (with-node g nd)]
   (if (= :attach (:kind nd))
     (case (:type g)
       :prose (update g :segs conj {:attach (:kids-of nd)})
@@ -1169,7 +1186,7 @@
         :prose (update g :segs conj {:comment (:text nd)})
         :quote (update g :lines conj {:text (str ";; " (:text nd)) :line (:line nd) :col (:col nd)})
         :item  (update g :items conj c)
-        :row   (update g :rows conj [c])))))
+        :row   (update g :rows conj [c]))))))
 
 (defn- last-line
   "The last line a node and the nodes nested in it were read from."
@@ -1187,8 +1204,8 @@
   [nd]
   (case (:kind nd)
     :heading (let [[lead after] (head-block nd)]
-               [(vary-meta (finish :sec [] (concat lead after) (build-kids (:kids nd) {:tag :sec}))
-                           assoc ::heading {:line (first (at (:line nd) 0)) :level (:level nd)})])
+               [(ranged (finish :sec [] (concat lead after) (build-kids (:kids nd) {:tag :sec}))
+                        (first (node-range nd)) (second (node-range nd)))])
     :opener  (let [form (:form nd)
                    tag  (first form)
                    [lead after] (head-block nd)]
@@ -1242,7 +1259,8 @@
                     ;; to the block the previous sibling is (@parser/attached)
                     (and (= prev :block) (seq out) (block? (peek out))
                          (not (and (= kind :comment) (= :code-block (first (peek out))))))
-                    [(conj (pop out) (with-meta (into (peek out) kids) (meta (peek out)))) g]
+                    [(conj (pop out) (widen (with-meta (into (peek out) kids) (meta (peek out)))
+                                            (second (node-range nd)))) g]
                     ;; else to the parent's block, at its position
                     :else [(into out kids) g])
                   more (:kids (build-kids (:kids nd) {:tag tag}))]
@@ -1287,7 +1305,6 @@
               (if (and (= kind :heading) (= 1 (:level nd)))
                 ;; `#` heads the document, wherever it stands (@parser/heading)
                 (let [[lead after] (head-block nd)]
-                  (when *titles* (swap! *titles* conj (first (at (:line nd) 0))))
                   (recur (next nodes) (-> out (into lead) (into after) (into (:kids (build-kids (:kids nd) {:tag :doc}))))
                          nil :doc given))
                 (recur (next nodes) (into out (block-of nd)) nil :block given)))))
@@ -1304,18 +1321,21 @@
 ;; ---------------------------------------------------------------------------
 
 (defn parse*
-  "Compile `src` to {:tree doc :diagnostics [{:line :col :severity :kind :data} …]
-  :titles [line …]}: the @block/document, the @parser/diagnostic|pl, and the
-  lines of the `#` headings. The document's blocks carry where they were read
-  from as metadata (`::range`, `::targets`, `::heading`); positions count from 0."
+  "Compile `src` to {:tree doc :diagnostics [{:line :col :severity :kind :data} …]}:
+  the @block/document and the @parser/diagnostic|pl. The document's blocks
+  carry where they were read from as metadata (`::range`, `::targets`);
+  positions count from 0."
   [src]
   (binding [*diags*     (atom [])
-            *titles*    (atom [])
             *src-lines* (vec (str/split-lines src))]
-    (let [{:keys [kids given]} (parse-lines (str/split-lines src) :doc)]
-      {:tree        (into [:doc] (concat given kids))
-       :diagnostics @*diags*
-       :titles      @*titles*})))
+    (let [{:keys [kids given]} (parse-lines (str/split-lines src) :doc)
+          ;; every line that is not blank writes the document or a block in it
+          written (keep-indexed (fn [i l] (when-not (str/blank? l) i)) *src-lines*)]
+      {:tree        (cond-> (into [:doc] (concat given kids))
+                      (seq written)
+                      (ranged [(first written) (second (indent-of (nth *src-lines* (first written))))]
+                              [(last written) (count (nth *src-lines* (last written)))]))
+       :diagnostics @*diags*})))
 
 (defn parse
   "Compile a medl string into its document."

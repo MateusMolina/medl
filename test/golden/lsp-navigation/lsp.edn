@@ -114,7 +114,7 @@
           {:request "textDocument/documentSymbol" :doc "x.medl"
            :expect [{:name "p" :range [0 0 1 6] :selectionRange [0 7 0 9]}
                     {:name "h" :range [3 4 3 14] :selectionRange [3 11 3 13]}
-                    {:name "t" :range [5 0 5 5] :selectionRange [6 1 6 3]}]}]}
+                    {:name "t" :range [5 0 6 4] :selectionRange [6 1 6 3]}]}]}
  {:name "symbols-at-the-whole-block-of-several-parts" :satisfy [:lsp/lsp-symbols]
   :files {"x.medl" "one\ntwo {#p}\n\n| a {#c} | b |\n\n[:note #n] ;; c\n\n[:x #y]\n  child\n\n## A {#b} {#s}\n"}
   :steps [{:open "x.medl"}
@@ -124,6 +124,44 @@
                     {:name "n" :range [5 0 5 15] :selectionRange [5 7 5 9]}
                     {:name "y" :range [7 0 8 7] :selectionRange [7 4 7 6]}
                     {:name "A" :selectionRange [10 3 10 4]}]}]}
+ {:name "symbols-with-the-lines-attached-below" :satisfy [:lsp/lsp-symbols]
+  ;; the witness of the escalation in 9a657a3, settled by 8c8a23f
+  :files {"x.medl" "```clj\nx\n```\n{#c}\n{.w}\n\n$$\nm\n$$\n{#m}\n\n[:b \"x\"]\n{#y}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "c" :range [0 0 4 4] :selectionRange [3 1 3 3]}
+                    {:name "m" :range [6 0 9 4] :selectionRange [9 1 9 3]}
+                    {:name "y" :range [11 0 12 4] :selectionRange [12 1 12 3]}]}]}
+ {:name "symbols-not-past-a-blank-line" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "```clj {#c}\nx\n```\n\n{#d}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "d" :range [0 0 4 4] :selectionRange [4 1 4 3]}
+                    {:name "c" :range [0 0 2 3] :selectionRange [0 8 0 10]}]}]}
+ {:name "symbols-of-an-item-past-a-blank-line" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "- item\n  ```clj {#c}\n  x\n  ```\n\n  {#d}\n- other\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "d" :range [0 0 5 6] :selectionRange [5 3 5 5]}
+                    {:name "c" :range [1 2 3 5] :selectionRange [1 10 1 12]}]}]}
+ {:name "symbols-of-the-document" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "\n  # Title {#t}\n\ntext\n\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "Title" :range [1 2 3 4] :selectionRange [1 4 1 9]}]}]}
+ {:name "symbols-of-children-after-a-blank-line" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "[:x #y]\n  child\n\n  {#z}\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "y" :range [0 0 3 6] :selectionRange [0 4 0 6]}]}]}
+ {:name "symbols-of-sections" :satisfy [:lsp/lsp-symbols]
+  :files {"x.medl" "## A\ntext\n\n### B\nx\n\n\n## C\n\n- item\n  ## D\n  more\n- other\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/documentSymbol" :doc "x.medl"
+           :expect [{:name "A" :range [0 0 4 1] :selectionRange [0 3 0 4]
+                     :children [{:name "B" :range [3 0 4 1] :selectionRange [3 4 3 5]}]}
+                    {:name "C" :range [7 0 12 7] :selectionRange [7 3 7 4]
+                     :children [{:name "D" :range [10 2 11 6] :selectionRange [10 5 10 6]}]}]}]}
  {:name "symbols-of-a-fence" :satisfy [:lsp/lsp-symbols]
   :files {"x.medl" "```clj {#c}\nx\n```\n"}
   :steps [{:open "x.medl"}
@@ -150,7 +188,24 @@
   :files {"x.medl" "## A\n### A1\nx\n\n## B\ny\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/foldingRange" :doc "x.medl"
-           :expect-some [{:startLine 0 :endLine 3} {:startLine 1 :endLine 3} {:startLine 4 :endLine 5}]}]}
+           :expect-some [{:startLine 0 :endLine 2} {:startLine 1 :endLine 2} {:startLine 4 :endLine 5}]
+           :expect-none [{:startLine 0 :endLine 3} {:startLine 1 :endLine 3}]}]}
+ {:name "folding-ends-at-the-last-child" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "## A\ntext\n\n\n## B\nx\n\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect-some [{:startLine 0 :endLine 1} {:startLine 4 :endLine 5}]
+           :expect-none [{:startLine 0 :endLine 3} {:startLine 4 :endLine 6}]}]}
+ {:name "folding-no-range-for-an-empty-section" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "## A\n\n## B\nx\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect-some [{:startLine 2 :endLine 3}] :expect-none [{:startLine 0}]}]}
+ {:name "folding-a-section-in-an-item" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "- item\n  ## A\n  text\n- other\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect-some [{:startLine 1 :endLine 2}] :expect-none [{:startLine 1 :endLine 3}]}]}
 
  {:name "references-each-target-alone" :satisfy [:lsp/lsp-references]
   :files {"x.medl" "[:def #a] A\n[:def #b] B\n\n[:ref :a] and [@a @b] and [@a]\n"}

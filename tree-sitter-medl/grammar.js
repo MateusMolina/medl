@@ -6,7 +6,8 @@
  * highlighting needs: each part of @highlight/classes is a node, nested as the
  * parts nest, and queries/highlights.scm captures it; queries/classes.json maps
  * each capture to its class. Lines are not joined into paragraphs, lists or
- * tables: a line's marker is enough.
+ * tables: a line's marker is enough, except that a fence or a block of a
+ * classed tag at column 0 holds the lines below it that write its children.
  *
  * No external scanner: whitespace and line breaks are tokens, so a marker is
  * only valid at the start of a line and an emphasis span can neither start nor
@@ -66,16 +67,33 @@ module.exports = grammar({
     [$._atom, $.link], [$._atom, $.attachment], [$._atom, $.table_row],
     [$._items], [$.head], [$._inner], [$.reference], [$._prose],
     [$.heading_line], [$.opener_line], [$.list_item_line],
+    [$.held_math_fence],
+    [$.held_fence],
+    [$.held_opener],
+    [$._atom, $.link, $.group, $.block, $._eval_block, $._classed_block],
+    [$.block, $.classed_block],
+    [$._soft_nl, $.group, $.block, $._eval_block, $._classed_block],
+    [$.link, $.group, $.block, $._eval_block, $._classed_block],
+    [$._atom, $.group, $.block, $._eval_block, $._classed_block],
+    [$._trailing, $.classed_opener_line],
+    [$._block_rest, $._medn_item],
+    [$._eval_block, $._medn_item],
+    [$._line_body, $.held_fence], [$._line_body, $.held_math_fence], [$._line_body, $.held_opener],
   ],
 
   rules: {
-    document: $ => seq(optional($._line), repeat(seq($._nl, optional($._line)))),
+    document: $ => seq(optional($._line), repeat(choice(
+      seq($._nl, optional($._line)), seq($._nl_ws, optional($._line_body))))),
 
+    // a line break, and a line break with the indentation of the next line,
+    // one token so that a line below a block decides at once whether it is
+    // more indented (held_opener)
     _nl: () => /\r?\n/,
+    _nl_ws: () => token(/\r?\n[ \t]+/),
     _ws: () => /[ \t]+/,
 
     // --- lines: a line's marker decides what it is ----------------------------
-    _line: $ => seq(optional($._ws), $._line_body),
+    _line: $ => choice(seq(optional($._ws), $._line_body), $.held_fence, $.held_math_fence, $.held_opener),
     _line_body: $ => choice(
       $.heading_line, $.list_item_line, $.quote_line, $.table_row, $.separator_row,
       $.fence, $.math_fence, $.opener_line, $._prose),
@@ -110,6 +128,24 @@ module.exports = grammar({
     // a line that starts with a bracketed block: the block, its head, and what follows
     opener_line: $ => seq($.block, optional(seq($._ws, $.head)), optional($._trailing)),
 
+    // A block at the start of a line, with the lines below it that write its
+    // children (@parser/source-range): an attached line right after it, and
+    // for a bracketed block the more indented lines, with the blank lines
+    // between them. Without an external scanner the grammar cannot compare
+    // indentations, so it holds them only for a block at column 0.
+    // each line held adds to the parse's dynamic precedence, so that the block
+    // holds every line it can
+    _attached_line: $ => prec.dynamic(1, seq($._nl, $.attachment, optional($._ws))),
+    _child_line: $ => prec(2, prec.dynamic(1, seq($._nl_ws, $._line_body))),
+    _blank_line: $ => choice($._nl, $._nl_ws),
+    held_fence: $ => prec.dynamic(4, seq($.fence, repeat1($._attached_line))),
+    held_math_fence: $ => prec.dynamic(4, seq($.math_fence, repeat1($._attached_line))),
+    // only a block of a classed tag: the lines it holds take its class, and an
+    // unclassed one gives them none
+    classed_opener_line: $ => seq(alias($.classed_block, $.block), optional(seq($._ws, $.head)), optional($._trailing)),
+    held_opener: $ => prec.dynamic(4, seq(alias($.classed_opener_line, $.opener_line), repeat1(choice(
+      $._attached_line, $._child_line, seq(repeat1($._blank_line), $._child_line))))),
+
     _prose: $ => choice($._items, $.comment),
     _items: $ => seq($._pitem, repeat(seq(optional($._ws), $._pitem)), optional(seq($._ws, optional($.comment)))),
     _pitem: $ => choice($._atom, $.attachment),
@@ -140,7 +176,7 @@ module.exports = grammar({
 
     // content of a span: starts and ends with something that is not whitespace
     _inner: $ => seq($._atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), $._atom))),
-    _soft_nl: $ => seq($._nl, optional($._ws)),
+    _soft_nl: $ => choice(seq($._nl, optional($._ws)), $._nl_ws),
 
     strong: $ => prec.dynamic(2, choice(
       glued($, '**', $._inner, '**'),
@@ -170,14 +206,18 @@ module.exports = grammar({
     inline_block: $ => glued($, $.block),
 
     // --- medn: inside a bracketed block and an attachment ------------------------
-    block: $ => choice(
-      seq('[', optional($._mws), alias($.eval_tag, $.tag), repeat(choice($._medn_item, $.clj_list)), optional($._mws), ']'),
-      seq('[', optional($._mws), $.tag, repeat(choice($._medn_item, $.data_list)), optional($._mws), ']')),
+    block: $ => choice($._eval_block, $._classed_block, seq('[', optional($._mws), $.tag, $._block_rest)),
+    _eval_block: $ => seq('[', optional($._mws), alias($.eval_tag, $.tag), repeat(choice($._medn_item, $.clj_list)), optional($._mws), ']'),
+    _classed_block: $ => seq('[', optional($._mws), alias($.classed_tag, $.tag), $._block_rest),
+    _block_rest: $ => seq(repeat(choice($._medn_item, $.data_list)), optional($._mws), ']'),
+    // a block whose tag @highlight/classes gives a class
+    classed_block: $ => choice($._eval_block, $._classed_block),
+    classed_tag: () => token(prec(1, /:(b|i|s|code|code-block|link|comment|h|refs?)/)),
     tag: () => token(prec(1, new RegExp(':[A-Za-z]' + TOK + '*'))),
     eval_tag: () => token(prec(2, ':eval')),
     clj_list: $ => seq('(', repeat($._clj), ')'),
 
-    _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl)),
+    _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl, $._nl_ws)),
     _medn: $ => choice($._medn_item, $.data_list),
     _medn_item: $ => choice(
       $._mws, $.string, $.block, $.group, $.data_vector, $.data_map, $.data_set,

@@ -147,10 +147,36 @@ HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 def head(begin):
     return {"name": "markup.heading.medl", "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
 
+# an attached line: an attachment alone on its line (@parser/attached-line)
+ATT_LINE = r"[ \t]*\{" + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\}[ \t]*$'
+LEAD = r"^[ \t]*"
+
+def holding(rule, children):
+    """`rule`, a line rule anchored at the start of a line, wrapped so that the
+    block it opens keeps the lines that write its children, which lie in its
+    @parser/source-range: an attached line right after it at its indentation,
+    and, when `children`, the more indented lines below it, with the blank
+    lines between them. The wrapper takes the block's scope; \\1 is its
+    indentation."""
+    rule = dict(rule)
+    name = rule.pop("name", None)
+    assert rule["begin"].startswith(LEAD)
+    rest = rule["begin"][len(LEAD):]
+    rule["begin"] = r"\G[ \t]*" + rest
+    end = r"(?!\G)^(?!\1" + ATT_LINE + r")"
+    if children:
+        end += r"(?!\1[ \t]+\S)(?![ \t]*$)"
+    r = {"begin": r"^(?=([ \t]*)" + rest + ")", "end": end,
+         "patterns": [rule, {"include": "#attachment"}] + ([{"include": "$self"}] if children else [])}
+    if name: r["name"] = name
+    return r
+
 def line_rules(a):
     """The rules a line's marker decides, anchored at `a`: the start of a line,
-    or the text of a quote line (\\G)."""
-    return [
+    or the text of a quote line (\\G). At the start of a line, a fence and a
+    line that starts with a bracketed block keep the lines below them that write
+    their children (`holding`)."""
+    rules = [
         {"name": "markup.raw.block.medl",
          "begin": a + r"[ \t]*```[^\s{`]*[ \t]*(\{.*\})?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
          "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
@@ -160,12 +186,18 @@ def line_rules(a):
         {"begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": MARK}}, "end": "$",
          "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
         {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
-        {"begin": a + r"[ \t]*(?=\|.*\|[ \t]*$)", "end": "$",
+        # a table row, whose last bar is not part of an escape (@parser/table-row)
+        {"begin": a + r"[ \t]*(?=\|(?:[^\\\n]|\\.)*\|[ \t]*$)", "end": "$",
          "patterns": [{"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
                       code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]},
         {"match": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
          "captures": {"1": {"name": MARK}, "2": {"name": MARK}}},
-    ] + [opener(a, tag, name) for tag, name in OPENERS]
+    ]
+    openers = [opener(a, tag, name) for tag, name in OPENERS]
+    if a == "^":
+        rules = [holding(rules[0], False), holding(rules[1], False)] + rules[2:]
+        openers = [holding(o, True) for o in openers]
+    return rules + openers
 
 MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
 OPENERS = [("code(?:-block)?" + END + MATH_LANG, "markup.math.block.medl"),

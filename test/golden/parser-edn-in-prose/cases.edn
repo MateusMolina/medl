@@ -52,6 +52,26 @@
   :input "\\*not\\* \\@a \\$5 \\`c\\`" :expect [:p "*not* @a $5 `c`"] :no-diagnostics true}
  {:name "not-punctuation" :satisfy [:parser/edn-escape]
   :input "a\\b" :expect [:p "a\\b"]}
+ {:name "escapes-read-in-pairs" :satisfy [:parser/edn-escape]
+  :input "a \\\\*b*" :expect [:p "a \\" [:i "b"]] :no-diagnostics true}
+ {:name "escape-starts-no-line" :satisfy [:parser/edn-escape]
+  :input "\\# a\n\n\\- b\n\n\\| c |" :doc [:doc [:p "# a"] [:p "- b"] [:p "| c |"]] :no-diagnostics true}
+ {:name "escape-in-a-cell" :satisfy [:parser/edn-escape :parser/table-rows]
+  :input "| \\*a\\* |" :expect [:row [:cell "*a*"]]}
+ {:name "code-span-keeps-backslash" :satisfy [:parser/edn-escape]
+  :input "`a\\` b" :doc [:doc [:p [:code "a\\"] " b"]] :no-diagnostics true}
+
+ {:name "math-keeps-escape" :satisfy [:parser/math-escape]
+  :input "$a\\$b$" :doc [:doc [:p [:code [:lang :math] "a\\$b"]]] :no-diagnostics true}
+ {:name "math-keeps-escaped-punctuation" :satisfy [:parser/math-escape]
+  :input "$a\\_b \\{c\\}$" :doc [:doc [:p [:code [:lang :math] "a\\_b \\{c\\}"]]] :no-diagnostics true}
+ {:name "math-escapes-read-in-pairs" :satisfy [:parser/math-escape]
+  :input "$c\\\\$ d" :doc [:doc [:p [:code [:lang :math] "c\\\\"] " d"]] :no-diagnostics true}
+ {:name "no-comment-after-an-escaped-dollar" :satisfy [:parser/math-escape :parser/comment-open]
+  :input "$a\\$ ;; b$" :doc [:doc [:p [:code [:lang :math] "a\\$ ;; b"]]] :no-diagnostics true}
+ {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed]
+  :input "$a\\$" :doc [:doc [:p "$a$"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "$"}]}
 
  {:name "brace-group-of-symbols" :satisfy [:parser/edn-text]
   :input "the set {x, y}" :doc [:doc [:p "the set {x, y}"]] :no-diagnostics true}
