@@ -136,6 +136,18 @@
  {:name "child-lines-of-a-classed-block" :satisfy [:highlight/highlight-class]
   :input "[:i] T\n  more\n    *deeper*\n\n  after a blank\nsibling"
   :spans [[:emphasis "["] [:tag ":i"] [:emphasis "]"] [:heading "T"] [:emphasis "more\n    *deeper*\n\n  after a blank"]]}
+ {:name "child-lines-of-an-indented-classed-block" :satisfy [:highlight/highlight-class]
+  :input "- a\n  [:i] T\n    more\n  next"
+  :spans [[:marker "-"] [:emphasis "["] [:tag ":i"] [:emphasis "]"] [:heading "T"] [:emphasis "more"]]}
+ {:name "attached-line-after-an-indented-fence" :satisfy [:highlight/highlight-class]
+  :input "- a\n  ```\n  x\n  ```\n  {#c}\n{#d}"
+  :spans [[:marker "-"] [:code "```\n  x\n  ```\n  {"] [:id "#c"] [:code "}"] [:id "#d"]]}
+ {:name "opener-lines-below-a-fence-after-a-list" :satisfy [:highlight/highlight-class]
+  ;; tree-sitter read [:role] as prose when a strong span came before (GLR pruning)
+  :input "- **Sugar desugars.** Every shorthand.\n```medl\n```\n      [:role] @block/content: the block @medn-id gives\n  [:written] a string, `$…$`, `` `…` ``"
+  :spans [[:marker "-"] [:strong "**Sugar desugars.**"] [:code "```medl\n```\n      ["] [:tag ":role"] [:code "]"]
+          [:reference "@block/content"] [:heading ": the block"] [:reference "@medn-id"] [:heading "gives"]
+          [:code "["] [:tag ":written"] [:code "]"] [:heading "a string,"] [:code "`$…$`"] [:heading ","] [:code "`` `…` ``"]]}
  {:name "lines-after-an-unclassed-block" :satisfy [:highlight/highlight-class]
   :input "[:x] T\n  more\n{#y}"
   :spans [[:tag ":x"] [:heading "T"] [:id "#y"]]}

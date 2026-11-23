@@ -28,14 +28,17 @@ tree-sitter build --wasm .        # tree-sitter-medl.wasm, for web-based editors
   lines are not joined into paragraphs, lists or tables, since highlighting
   needs only the marker. A span or a bracketed block may still run over
   several lines.
-- **Held lines.** A fence, and a line that starts with a block of a classed
-  tag, hold the lines below them that write their children (`held_fence`,
-  `held_math_fence`, `held_opener`): an attachment alone on the next line and
-  the more indented lines, which then take its class. A line
-  break and the next line's indentation are one token (`_nl_ws`), so that a
-  more indented line is decided at once. With no scanner to compare
-  indentations, only a block at column 0 holds lines.
-- **No external scanner.** Whitespace and line breaks are tokens, so an
+- **Held lines.** A fence, and a line that starts with a block, hold the
+  lines below them that write their children (`held_block`): the more
+  indented lines, blank lines between them included, and the attached lines
+  right after them at their indentation, which then take the block's class.
+- **An external scanner for the line structure.** `src/scanner.c` compares
+  indentations, which a grammar cannot: it says where a held block starts,
+  which lines it holds and where it ends, and where a head's line goes on with
+  only attachments and a comment (`_head_end`). Its tokens are zero-width, so
+  the grammar's own tokens still read the text, and each decides something
+  the parser would otherwise have to try both ways.
+- **Tokens for the rest.** Whitespace and line breaks are tokens, so an
   emphasis span can neither start nor end with whitespace. A word swallows its
   intraword underscores and a glued `@`, and a word followed by `_` is its own
   token, so an underscore after a letter can close a span but never open one.
