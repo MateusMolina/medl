@@ -44,12 +44,12 @@ Requirements follow @workflow.
 
 [:def #source-range] Source Range
     The characters of a document's text that a part of its @block/document was read from.
-    A @block/block's run from the first character that writes it to the last, its delimiters, its @marker and an @attachment glued to it (@attach-glued) included, except that a `:sec`'s run from its heading's @line to the @line before the next heading at its level or above, or to the end of the document.
-    A @marker's are the characters it is, and a value read in @medn's the characters that write it.
+    A @block/block's run from the first character that writes it or any of its @block/children, at any depth, to the last, its delimiters, its @marker and the braces of each @attachment that adds to it included.
+    A @marker's and an @escape's are the characters they are, and a value read in @medn's the characters that write it.
     A @analysis/id's is the characters that write it: `#x`, or the keyword `k` of its `[:id k]`; a @analysis/reference-target's is the characters that write it, the `@` and the name or the keyword in @medn, without a display (@ref-display).
 
 [:def #table-row] Table Row
-    A @line that starts and ends with `|`; its cells are the texts between consecutive `|` characters, and it is a separator row when every cell is dashes, with an optional `:` at either end.
+    A @line that starts with `|` and ends with a `|` that is not part of an @escape; its cells are the texts between consecutive `|` characters that are not part of an @escape, and it is a separator row when every cell is dashes, with an optional `:` at either end.
 
 [:def #fence] Fence
     An opening @line of three backticks, a language and an optional @attachment, or of `$$` alone; the @line|pl after it up to the next @line of the same three backticks or `$$`, which are its body; and that closing @line.
@@ -69,6 +69,9 @@ Requirements follow @workflow.
 
 [:def #prose] Prose
     The @environment of running text: the markdown notations of @inline-notations, the blocks of @edn-block, the @attachment|pl and the @analysis/reference|pl of @refs are read, and every other character is text (@edn-text).
+
+[:def #escape] Escape
+    A `\` and the ASCII punctuation character right after it, read from left to right, so that `\\` is one escape and a character after it starts afresh.
 
 [:def #medn] Medn
     The @environment inside a bracketed block and an @attachment: plain EDN plus the shorthands of @medn-rules, and no other markdown.
@@ -285,7 +288,7 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
   [:notation] `` `…` ``
       [:gives] `[:code "…"]`, verbatim
   [:notation] `$…$`
-      [:gives] `[:code [:lang :math] "…"]`
+      [:gives] `[:code [:lang :math] "…"]`, verbatim
   [:notation] `[text](url)`
       [:gives] `[:link [:href "url"] …]`
   [:notation] `!(…)`
@@ -319,7 +322,21 @@ What happens _here_ {#here}?     → [:p "What happens " [:i "here"] [:id :here]
 ```
 
 [:req #edn-escape]
-    In @prose, `\` followed by an ASCII punctuation character MUST produce that character alone, as text.
+    In @prose outside a `` `…` `` or `$…$` span of @inline-notations, an @escape MUST produce its character alone, as text.
+
+[:req #math-escape]
+    In a `$…$` span of @inline-notations, an @escape MUST be kept as written and MUST NOT close the span.
+
+A @table-row's bars are found before its cells are read, so an escaped `|` never splits a row, and inside a `` `…` `` span it is kept as written.
+Apart from that, a `` `…` `` span reads `\` as a character like any other.
+
+```medl
+a \*b\* c              → [:p "a *b* c"]
+| a \| b |             → [:table [:row [:cell "a | b"]]]
+| `a\|b` |             → [:table [:row [:cell [:code "a\\|b"]]]]
+$a\$b$ and $c\\$       → [:p [:code [:lang :math] "a\\$b"] " and " [:code [:lang :math] "c\\\\"]]
+`a\` b                 → [:p [:code "a\\"] " b"]
+```
 
 [:req #edn-text]
     In @prose, a bracket or brace that no notation of this document reads MUST stay text.

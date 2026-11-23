@@ -65,7 +65,7 @@ Requirements follow @workflow.
       [:class] `:string`
   [:part] any other value of the data role of @parser/roles
       [:class] `:data`
-  [:part] a `\` and the character @parser/edn-escape reads with it
+  [:part] an @parser/escape that @parser/edn-escape reads as its character alone
       [:class] `:escape`
 
 [:req #highlight-class]
