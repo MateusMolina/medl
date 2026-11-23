@@ -69,6 +69,8 @@
   :input "$c\\\\$ d" :doc [:doc [:p [:code [:lang :math] "c\\\\"] " d"]] :no-diagnostics true}
  {:name "no-comment-after-an-escaped-dollar" :satisfy [:parser/math-escape :parser/comment-open]
   :input "$a\\$ ;; b$" :doc [:doc [:p [:code [:lang :math] "a\\$ ;; b"]]] :no-diagnostics true}
+ {:name "comment-after-a-math-span-with-an-escape" :satisfy [:parser/math-escape :parser/comment-open]
+  :input "$a\\$$ ;; c" :doc [:doc [:p [:code [:lang :math] "a\\$"] [:comment "c"]]] :no-diagnostics true}
  {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed]
   :input "$a\\$" :doc [:doc [:p "$a$"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "$"}]}

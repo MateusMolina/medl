@@ -46,6 +46,12 @@
   :input "| a |\n| b |" :doc [:doc [:table [:row [:cell "a"]] [:row [:cell "b"]]]]}
  {:name "cells-read-in-prose" :satisfy [:parser/table-rows]
   :input "| *a* | @r |" :expect [:row [:cell [:i "a"]] [:cell [:ref :r]]]}
+ {:name "a-bar-alone-is-no-row" :satisfy [:parser/table-rows]
+  :input "|" :doc [:doc [:p "|"]]}
+ {:name "two-bars-are-a-row" :satisfy [:parser/table-rows]
+  :input "||" :doc [:doc [:table [:row [:cell]]]]}
+ {:name "separator-row-only-of-dashes" :satisfy [:parser/table-rows]
+  :input "| a | b |\n|---| x |" :doc [:doc [:table [:row [:cell "a"] [:cell "b"]] [:row [:cell "---"] [:cell "x"]]]]}
  {:name "escaped-bar-in-a-cell" :satisfy [:parser/table-rows]
   :input "| a \\| b |" :doc [:doc [:table [:row [:cell "a | b"]]]]}
  {:name "escaped-backslash-before-a-bar" :satisfy [:parser/table-rows]
