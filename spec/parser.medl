@@ -166,8 +166,8 @@ Indentation and line adjacency decide the block structure.
     Indentation MUST be measured in columns, a tab advancing to the next multiple of 4.
 
 [:req #attached]
-    An @attached-line MUST add to the block its previous sibling joined into (@join), or else to the block that sibling is (@block-line); or to its parent's block, when it has no previous sibling or a blank @line comes between them.
-    The children of an @attachment, and a comment, MUST become that block's children at the @line's position, except that a comment added to a `:quote` MUST join the quote's text as a @line of it, and a comment that would be the child of a `:code-block` MUST instead follow it as its sibling.
+    An @attached-line MUST add to the block its nearest previous sibling that is not an @attached-line joined into (@join), or else to the block that sibling is (@block-line); or to its parent's block, when it has no such sibling or a blank @line comes between them.
+    The children of an @attachment, and a comment, MUST become that block's children at the @line's position, except that a comment added to a `:quote` MUST join the quote's text as a @line of it, and a comment that would be the child of a `:code-block` MUST instead follow it as its sibling, in the order written.
 
 An @attachment after a @table-row therefore goes to the table, and a comment between two items stays between them, in the list (@comments).
 A quote's text is medl, so a comment among its lines reads as it would unquoted, and the join goes on (@join-break):
@@ -175,6 +175,10 @@ A quote's text is medl, so a comment among its lines reads as it would unquoted,
 ```medl
 | a | b |
 {#t}                   → [:table [:row [:cell "a"] [:cell "b"]] [:id :t]]
+
+[:x]
+;; n
+{#c}                   → [:x [:comment "n"] [:id :c]]
 
 > a
 ;; n
