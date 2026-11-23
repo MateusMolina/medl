@@ -1269,7 +1269,7 @@
                   (cond
                     (= prev :group) [out (attach-to-group g nd)]
                     (and (block? tb) (= kind :comment) (= :code-block (first tb)))
-                    [(conj out (with-meta (first kids) {::left true})) g]
+                    [(conj out (with-meta [:comment (:text nd)] {::left true})) g]
                     (block? tb)
                     [(assoc out ti (widen (with-meta (into tb kids) (meta tb)) (second (node-range nd)))) g]
                     ;; else to the parent's block, at its position
