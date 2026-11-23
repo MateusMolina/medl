@@ -80,6 +80,10 @@
   :input "[:x]\n;; n\n\n{#c}" :doc [:doc [:x [:comment "n"]] [:id :c]]}
  {:name "a-child-run-below-a-fence" :satisfy [:parser/attached :parser/nest-parent]
   :input "```\nx\n```\n  ;; a\n  {#c}\n  ;; b" :doc [:doc [:code-block "x" [:id :c]] [:comment "a"] [:comment "b"]]}
+ {:name "attachment-after-a-join-into-the-parent-with-a-child" :satisfy [:parser/attached :parser/join-parent]
+  :input "[:p #x]\n  one\n    child\n  {.a}" :doc [:doc [:p [:id :x] "one" [:p "child"] [:a]]]}
+ {:name "a-child-of-a-quote-ends-it" :satisfy [:parser/join-break :parser/nest-parent]
+  :input "> a\n  b\n> c" :doc [:doc [:quote [:p "a"] [:p "b"]] [:quote [:p "c"]]]}
  {:name "attachment-at-its-position-among-children" :satisfy [:parser/attached]
   :input "[:x]\n  a\n\n  {.f}\n\n  b" :doc [:doc [:x [:p "a"] [:f] [:p "b"]]]}
 
