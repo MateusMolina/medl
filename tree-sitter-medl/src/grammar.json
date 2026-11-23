@@ -2544,7 +2544,7 @@
       "type": "TOKEN",
       "content": {
         "type": "PREC",
-        "value": 2,
+        "value": 1,
         "content": {
           "type": "STRING",
           "value": ":eval"

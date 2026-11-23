@@ -136,6 +136,9 @@
  {:name "lines-after-an-unclassed-block" :satisfy [:highlight/highlight-class]
   :input "[:x] T\n  more\n{#y}"
   :spans [[:tag ":x"] [:heading "T"] [:id "#y"]]}
+ {:name "tags-that-start-like-classed-ones" :satisfy [:highlight/highlight-class]
+  :input "see [:evaluate x], [:bold y] and [:input z]"
+  :spans [[:tag ":evaluate"] [:data "x"] [:tag ":bold"] [:data "y"] [:tag ":input"] [:data "z"]]}
  {:name "nested-tag-and-head" :satisfy [:highlight/highlight-class]
   :input "[:figure [:h \"Cap\"]]"
   :spans [[:tag ":figure"] [:heading "["] [:tag ":h"] [:string "\"Cap\""] [:heading "]"]]}

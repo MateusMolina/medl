@@ -214,7 +214,7 @@ module.exports = grammar({
     classed_block: $ => choice($._eval_block, $._classed_block),
     classed_tag: () => token(prec(1, /:(b|i|s|code|code-block|link|comment|h|refs?)/)),
     tag: () => token(prec(1, new RegExp(':[A-Za-z]' + TOK + '*'))),
-    eval_tag: () => token(prec(2, ':eval')),
+    eval_tag: () => token(prec(1, ':eval')),
     clj_list: $ => seq('(', repeat($._clj), ')'),
 
     _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl, $._nl_ws)),
