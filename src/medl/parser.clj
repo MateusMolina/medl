@@ -1223,15 +1223,21 @@
                                  (catch clojure.lang.ExceptionInfo ex
                                    [(error-block (pos (or (::at (ex-data ex)) 0)) (error-message ex) info)])
                                  (catch Exception ex [(error-block (pos 0) (error-message ex) info)]))))]
-               (into [(apply ranged
-                             (into [:code-block]
-                            (concat (when-let [k (:lang nd)]
-                                      [(if (edn-value? k)
-                                         [:lang k]
-                                         (error-block (at (:line nd) (+ (:col nd) 3)) "the language does not read back as EDN" (name k)))])
-                                    info [(:body nd)]))
-                             (node-range nd))]
-                     (:kids (build-kids (:kids nd) {:tag :doc}))))
+               ;; its child lines are its children (@parser/nest-parent), except
+               ;; that a comment follows it as its sibling (@parser/attached)
+               (let [{notes true owned false} (group-by #(= :comment (:kind %)) (:kids nd))
+                     kids   (:kids (build-kids owned {:tag :code-block :block-line true}))
+                     [start] (node-range nd)
+                     end    (second (node-range (assoc nd :kids owned)))]
+                 (into [(ranged
+                         (into [:code-block]
+                               (concat (when-let [k (:lang nd)]
+                                         [(if (edn-value? k)
+                                            [:lang k]
+                                            (error-block (at (:line nd) (+ (:col nd) 3)) "the language does not read back as EDN" (name k)))])
+                                       info [(:body nd)] kids))
+                         start end)]
+                       (:kids (build-kids notes {:tag :doc})))))
     :error   (into [(error-block (or (:at nd) (at (:line nd) (:col nd))) (:message nd) (:source nd))]
                    (:kids (build-kids (:kids nd) {:tag :doc})))))
 

@@ -130,21 +130,21 @@ module.exports = grammar({
 
     // A block at the start of a line, with the lines below it that write its
     // children (@parser/source-range): an attached line right after it, and
-    // for a bracketed block the more indented lines, with the blank lines
-    // between them. Without an external scanner the grammar cannot compare
-    // indentations, so it holds them only for a block at column 0.
+    // the more indented lines, with the blank lines between them. Without an
+    // external scanner the grammar cannot compare indentations, so it holds
+    // them only for a block at column 0.
     // each line held adds to the parse's dynamic precedence, so that the block
     // holds every line it can
     _attached_line: $ => prec.dynamic(1, seq($._nl, $.attachment, optional($._ws))),
     _child_line: $ => prec(2, prec.dynamic(1, seq($._nl_ws, $._line_body))),
     _blank_line: $ => choice($._nl, $._nl_ws),
-    held_fence: $ => prec.dynamic(4, seq($.fence, repeat1($._attached_line))),
-    held_math_fence: $ => prec.dynamic(4, seq($.math_fence, repeat1($._attached_line))),
+    held_fence: $ => prec.dynamic(4, seq($.fence, $._held_lines)),
+    held_math_fence: $ => prec.dynamic(4, seq($.math_fence, $._held_lines)),
+    _held_lines: $ => repeat1(choice($._attached_line, $._child_line, seq(repeat1($._blank_line), $._child_line))),
     // only a block of a classed tag: the lines it holds take its class, and an
     // unclassed one gives them none
     classed_opener_line: $ => seq(alias($.classed_block, $.block), optional(seq($._ws, $.head)), optional($._trailing)),
-    held_opener: $ => prec.dynamic(4, seq(alias($.classed_opener_line, $.opener_line), repeat1(choice(
-      $._attached_line, $._child_line, seq(repeat1($._blank_line), $._child_line))))),
+    held_opener: $ => prec.dynamic(4, seq(alias($.classed_opener_line, $.opener_line), $._held_lines)),
 
     _prose: $ => choice($._items, $.comment),
     _items: $ => seq($._pitem, repeat(seq(optional($._ws), $._pitem)), optional(seq($._ws, optional($.comment)))),

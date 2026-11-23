@@ -698,11 +698,8 @@
             "name": "fence"
           },
           {
-            "type": "REPEAT1",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_attached_line"
-            }
+            "type": "SYMBOL",
+            "name": "_held_lines"
           }
         ]
       }
@@ -718,11 +715,40 @@
             "name": "math_fence"
           },
           {
-            "type": "REPEAT1",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_attached_line"
-            }
+            "type": "SYMBOL",
+            "name": "_held_lines"
+          }
+        ]
+      }
+    },
+    "_held_lines": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_attached_line"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_child_line"
+          },
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "REPEAT1",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_blank_line"
+                }
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_child_line"
+              }
+            ]
           }
         ]
       }
@@ -790,36 +816,8 @@
             "value": "opener_line"
           },
           {
-            "type": "REPEAT1",
-            "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "_attached_line"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "_child_line"
-                },
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "REPEAT1",
-                      "content": {
-                        "type": "SYMBOL",
-                        "name": "_blank_line"
-                      }
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "_child_line"
-                    }
-                  ]
-                }
-              ]
-            }
+            "type": "SYMBOL",
+            "name": "_held_lines"
           }
         ]
       }

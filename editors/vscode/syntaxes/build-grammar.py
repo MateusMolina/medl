@@ -151,23 +151,23 @@ def head(begin):
 ATT_LINE = r"[ \t]*\{" + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\}[ \t]*$'
 LEAD = r"^[ \t]*"
 
-def holding(rule, children):
+def holding(rule, blanks):
     """`rule`, a line rule anchored at the start of a line, wrapped so that the
     block it opens keeps the lines that write its children, which lie in its
     @parser/source-range: an attached line right after it at its indentation,
-    and, when `children`, the more indented lines below it, with the blank
-    lines between them. The wrapper takes the block's scope; \\1 is its
-    indentation."""
+    and the more indented lines below it, with the blank lines between them
+    when `blanks`. The wrapper takes the block's scope; \\1 is its indentation.
+    A grammar that reads one line at a time cannot tell an attached line after
+    a blank line, which adds to the parent, from one right after the block:
+    with `blanks` it takes both as the block's, without it neither."""
     rule = dict(rule)
     name = rule.pop("name", None)
     assert rule["begin"].startswith(LEAD)
     rest = rule["begin"][len(LEAD):]
     rule["begin"] = r"\G[ \t]*" + rest
-    end = r"(?!\G)^(?!\1" + ATT_LINE + r")"
-    if children:
-        end += r"(?!\1[ \t]+\S)(?![ \t]*$)"
+    end = r"(?!\G)^(?!\1" + ATT_LINE + r")(?!\1[ \t]+\S)" + (r"(?![ \t]*$)" if blanks else "")
     r = {"begin": r"^(?=([ \t]*)" + rest + ")", "end": end,
-         "patterns": [rule, {"include": "#attachment"}] + ([{"include": "$self"}] if children else [])}
+         "patterns": [rule, {"include": "#attachment"}, {"include": "$self"}]}
     if name: r["name"] = name
     return r
 

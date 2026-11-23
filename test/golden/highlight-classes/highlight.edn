@@ -114,6 +114,9 @@
  {:name "attached-lines-after-a-fence" :satisfy [:highlight/highlight-class]
   :input "```clj\nx\n```\n{#c}\n{.w}\ntext"
   :spans [[:code "```clj\nx\n```\n{"] [:id "#c"] [:code "}\n{"] [:property ".w"] [:code "}"]]}
+ {:name "child-line-below-a-fence" :satisfy [:highlight/highlight-class]
+  :input "```clj\nx\n```\n  more *e*\n    deeper\nnext"
+  :spans [[:code "```clj\nx\n```\n  more"] [:emphasis "*e*"] [:code "deeper"]]}
  {:name "attachment-after-a-blank-line" :satisfy [:highlight/highlight-class]
   :input "```clj\nx\n```\n\n{#c}" :spans [[:code "```clj\nx\n```"] [:id "#c"]]}
  {:name "attached-line-after-a-math-fence" :satisfy [:highlight/highlight-class]

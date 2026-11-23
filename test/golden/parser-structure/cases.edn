@@ -119,4 +119,10 @@
   :input "line one\n;; note\nline two."
   :doc [:doc [:p "line one" [:comment "note"] " line two."]]}
  {:name "comment-line-between-items" :satisfy [:parser/join-break :parser/attached]
-  :input "1. a\n;; n\n2. b" :doc [:doc [:list [:ordered] [:item "a"] [:comment "n"] [:item "b"]]]}]
+  :input "1. a\n;; n\n2. b" :doc [:doc [:list [:ordered] [:item "a"] [:comment "n"] [:item "b"]]]}
+ {:name "indented-line-below-a-fence-is-its-child" :satisfy [:parser/nest-parent]
+  :input "```clj\nx\n```\n  more\nnext" :doc [:doc [:code-block [:lang :clj] "x" [:p "more"]] [:p "next"]]}
+ {:name "indented-attachment-below-a-fence" :satisfy [:parser/nest-parent :parser/attached]
+  :input "```clj\nx\n```\n  {#c}" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
+ {:name "indented-comment-below-a-fence-follows-it" :satisfy [:parser/attached]
+  :input "```clj\nx\n```\n  ;; n" :doc [:doc [:code-block [:lang :clj] "x"] [:comment "n"]]}]
