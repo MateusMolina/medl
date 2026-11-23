@@ -1226,7 +1226,7 @@
                ;; its child lines are its children (@parser/nest-parent), except
                ;; that a comment follows it as its sibling (@parser/attached)
                (let [{notes true owned false} (group-by #(= :comment (:kind %)) (:kids nd))
-                     kids   (:kids (build-kids owned {:tag :code-block :block-line true}))
+                     kids   (:kids (build-kids owned {:tag :code-block}))
                      [start] (node-range nd)
                      end    (second (node-range (assoc nd :kids owned)))]
                  (into [(ranged
