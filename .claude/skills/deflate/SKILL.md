@@ -8,7 +8,7 @@ argument-hint: [--since <rev>] [requirement ids to start with]
 
 Every requirement in the committed specification is approved (`@workflow/spec-human`). Your job is to bring the conformance corpus and the implementation into line with it, and to hand back, with evidence, what the specification does not settle. This runs mostly without the person; they see the result and the escalations.
 
-Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds, Deflate, Escalation), `workflow.edn`, and the golden runner (`test/medl/golden_test.clj`) for the case shapes the corpus supports.
+Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds, Deflate, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
 
 ## 0. Preconditions
 
@@ -29,7 +29,7 @@ Handle `:removed` first, so you work in a smaller codebase.
 - **Added, changed, or opened by a definition:**
   1. Read the requirement and every block it references. For `:ref`, read the old and new version of the block in `:via` (`git show <last-deflate>:<file>`) and decide whether the requirement's meaning changed.
   2. Start from the `Cases:` list in the body of the spec commit that opened it (`git log --format=%B <last-deflate>..HEAD -- <spec files>`), if it has one: those are the cases the person saw. Write each one, in whatever shape fits; a case you change or leave out, say why in the commit. A listed case that contradicts the requirement's text follows the text: name it in the commit.
-     Choose how a conformance case checks it: an existing case shape, or a new shape added to the golden runner when the interface takes data in and gives data out. Conformance cases are data, independent of the implementation. Do not substitute an implementation test (Clojure under `test/medl/`) for a conformance case: implementation tests never count towards coverage.
+     Choose how a conformance case checks it: an existing case shape, or a new shape added to the corpus runner when the interface takes data in and gives data out. Conformance cases are data, independent of the implementation. Do not substitute an implementation test (Clojure under `test/medl/`) for a conformance case: implementation tests never count towards coverage.
   3. **Hunt the edge cases** the requirement's own wording points at, beyond the one case that shows it holds:
      - each condition both ways: "a block with an `:id`" → one with and one without;
      - each quantifier with none, one and several: "each of its targets" → zero targets, one, many;

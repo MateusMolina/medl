@@ -2,7 +2,7 @@
 with: a highlighter (spec/highlight.medl) whose scopes classes.json maps to
 the classes of @highlight/classes. Edit the rules here, then run
 `python3 build-grammar.py` from this directory; the conformance corpus checks
-the result (test/golden/highlight-*, bb test)."""
+the result (test/corpus/highlight-*, bb test)."""
 import json, os, sys
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "medl.tmLanguage.json")

@@ -11,7 +11,7 @@
   from git and a project's `workflow.edn`, so the same check runs as a
   commit-msg hook and in tests:
 
-    {:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}
+    {:areas {:spec [\"spec/*.medl\"] :test [\"test/corpus/**\"] :impl [\"src/**\"]}
      :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
   (:require [clojure.string :as str]
             [clojure.edn :as edn]

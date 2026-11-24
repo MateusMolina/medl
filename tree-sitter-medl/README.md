@@ -13,7 +13,7 @@ A highlighter as `spec/highlight.medl` specifies: every part the parser reads
 that `@highlight/classes` gives a class is a node, nested as the parts nest;
 `queries/highlights.scm` captures each and `queries/classes.json` maps the
 captures to the classes. The conformance corpus checks it against the same
-cases as the VS Code grammar (`test/golden/highlight-*`, run by `bb test`).
+cases as the VS Code grammar (`test/corpus/highlight-*`, run by `bb test`).
 
 ```sh
 cd tree-sitter-medl

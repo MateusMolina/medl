@@ -1,5 +1,5 @@
 // Tokenize medl texts with a TextMate grammar, for the conformance corpus's
-// highlight cases (test/golden/**/highlight.edn, @highlight/highlight-class).
+// highlight cases (test/corpus/**/highlight.edn, @highlight/highlight-class).
 // stdin: {"grammar": path, "texts": [text …]}
 // stdout: for each text, [[start end [scope …]] …], start and end the UTF-16
 // offsets into the whole text, scopes from outermost to innermost.

@@ -20,4 +20,4 @@
            (wf/impl-test-plan ["editors/vscode/extension.js"] parts))))
   (testing "files outside the impl area run nothing"
     (is (= {:run [] :untested []}
-           (wf/impl-test-plan ["spec/workflow.medl" "test/golden/a/cases.edn" "README.md"] parts)))))
+           (wf/impl-test-plan ["spec/workflow.medl" "test/corpus/a/cases.edn" "README.md"] parts)))))

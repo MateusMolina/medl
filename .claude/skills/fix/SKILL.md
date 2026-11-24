@@ -8,7 +8,7 @@ argument-hint: <issue number | description of the wrong behaviour>
 
 A fix corrects an implementation that violates a requirement (`@workflow/kind-fix`). A defect that no requirement covers is not a fix: it is a missing requirement, and belongs to `/spec`.
 
-Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and the golden runner (`test/medl/golden_test.clj`) for the case shapes.
+Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes.
 
 ## Steps
 

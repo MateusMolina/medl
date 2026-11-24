@@ -20,7 +20,7 @@
  * (dynamic precedence), as the parser opens a span whenever it can close it.
  *
  * Validate with `tree-sitter generate`; the conformance corpus runs it
- * (test/golden/highlight-*, bb test).
+ * (test/corpus/highlight-*, bb test).
  */
 
 const NAME = /[A-Za-z]([A-Za-z0-9\/_-]*[A-Za-z0-9\/-])?(\.([A-Za-z0-9\/_-]*[A-Za-z0-9\/-]))*/;

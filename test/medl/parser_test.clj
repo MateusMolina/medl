@@ -1,6 +1,6 @@
 (ns medl.parser-test
   "Implementation tests of medl.parser. The parser's behaviour is specified by
-  @parser and checked by the conformance corpus (test/golden); these cover only
+  @parser and checked by the conformance corpus (test/corpus); these cover only
   this implementation's own API."
   (:require [clojure.test :refer [deftest is testing]]
             [medl.parser :as p]))

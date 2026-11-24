@@ -8,11 +8,11 @@
   Files default to every `src/**.clj`. With `--since`, only the top-level forms
   that `git diff <rev>` touches (the working tree included) are mutated.
 
-  Each mutant runs in a fresh `bb`: it requires the golden runner, loads the
-  mutated file over its namespace and runs `medl.golden-test` alone, since only
+  Each mutant runs in a fresh `bb`: it requires the corpus runner, loads the
+  mutated file over its namespace and runs `medl.corpus-test` alone, since only
   the corpus counts towards coverage (@workflow/traceability); the
   implementation tests are not consulted. A mutant is
-    :killed     a golden case failed or errored, or the run timed out
+    :killed     a corpus case failed or errored, or the run timed out
     :invalid    the mutated file does not load
     :reached    it survived, and the corpus executes the mutated form
     :unreached  it survived, and no case executes the mutated form at all
@@ -142,15 +142,15 @@
      (swap! hits conj (or (first clojure.test/*testing-contexts*) @phase))
      (throw (ex-info \"medl-mutate-reached\" {})))
    (ns user)
-   (require 'clojure.test 'medl.golden-test)
-   (doseq [v ['medl.golden-test/run-document 'medl.golden-test/run-workspace]
+   (require 'clojure.test 'medl.corpus-test)
+   (doseq [v ['medl.corpus-test/run-document 'medl.corpus-test/run-workspace]
            :let [v (resolve v)] :when v]
      (alter-var-root v (fn [f] (fn [dir] (clojure.test/testing (.getName dir) (f dir))))))
    (try (load-file (first *command-line-args*))
         (catch Throwable e (prn @medl-probe/hits) (System/exit 3)))
    (reset! medl-probe/phase :unnamed)
    (let [r (binding [clojure.test/*test-out* (java.io.StringWriter.)]
-             (clojure.test/run-tests 'medl.golden-test))]
+             (clojure.test/run-tests 'medl.corpus-test))]
      (prn @medl-probe/hits)
      (System/exit (if (zero? (+ (:fail r) (:error r))) 0 1)))")
 

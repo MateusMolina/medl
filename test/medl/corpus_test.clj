@@ -1,8 +1,8 @@
 ;; SPDX-FileCopyrightText: 2026 Mateus Molina
 ;; SPDX-License-Identifier: Apache-2.0
 
-(ns medl.golden-test
-  "Runner for the conformance corpus under `test/golden/` (@workflow/test). The
+(ns medl.corpus-test
+  "Runner for the conformance corpus under `test/corpus/` (@workflow/test). The
   corpus is plain data, independent of this implementation; this namespace is
   the one adapter between the two. It runs as one test per component of the
   specification, `conformance-<doc>`, each the cases that satisfy a
@@ -674,7 +674,7 @@
           (and (contains? files "input.medl")
                (contains? files "expected.edn")) (when (dir-case?) (run-document dir))
           (contains? files "expected.edn")  (when (dir-case?) (run-workspace dir))
-          :else (is false (str "golden case " (.getName dir) " has no recognised shape")))))))
+          :else (is false (str "corpus case " (.getName dir) " has no recognised shape")))))))
 
 (defn- components
   "The components of the specification: the documents of spec/."

@@ -74,7 +74,7 @@ comments, references, ids, tags, properties, strings, EDN data, escapes), and
 `syntaxes/classes.json` maps its scopes to those classes. The grammar is built
 by `syntaxes/build-grammar.py`: edit the rules there and run it. The
 conformance corpus checks it, and the tree-sitter grammar in
-`tree-sitter-medl/`, against the same cases (`test/golden/highlight-*`).
+`tree-sitter-medl/`, against the same cases (`test/corpus/highlight-*`).
 
 ## Notes
 

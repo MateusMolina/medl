@@ -1,7 +1,7 @@
 {
   "name": "medl-highlight-runner",
   "private": true,
-  "description": "Tokenizes medl text with the TextMate grammar for the conformance corpus (test/golden, highlight.edn).",
+  "description": "Tokenizes medl text with the TextMate grammar for the conformance corpus (test/corpus, highlight.edn).",
   "type": "module",
   "dependencies": {
     "vscode-oniguruma": "2.0.1",

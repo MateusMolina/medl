@@ -1,6 +1,6 @@
 (ns medl.analyze-test
   "Implementation tests of medl.analyze: invariants over every input that the
-  conformance corpus (test/golden/lsp-*, analysis-*) cannot state case by case."
+  conformance corpus (test/corpus/lsp-*, analysis-*) cannot state case by case."
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.java.io :as io]
             [clojure.string :as str]
