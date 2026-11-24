@@ -40,7 +40,7 @@ Requirements follow @workflow.
     The start of a @line that decides, by @markers, the block the @line opens; what follows it is the @line's text.
 
 [:def #opener] Opener
-    A block of @edn-block at the start of a @line with text after it on that @line, as `[:figure #f .wide :src: "cat.png"]` in `[:figure #f .wide :src: "cat.png"] A cat`.
+    A block of @edn-block at the start of a @line with text after it on that @line, as `[:figure #f [:wide] [:src "cat.png"]]` in `[:figure #f [:wide] [:src "cat.png"]] A cat`.
 
 [:def #source-range] Source Range
     The characters of a document's text that a part of its @block/document was read from.
@@ -83,7 +83,7 @@ Requirements follow @workflow.
     A block read from @prose: a block of @inline-notations, a block of @edn-block, a @analysis/reference of @ref-at, or an @analysis/reference-group of @ref-group.
 
 [:def #attachment] Attachment
-    A balanced `{…}` in @prose, within a @line's text or alone on a @line, or after a @fence's language, whose first item is a `#name` of @medn-id, a `.name` of @medn-flag or a `:key:` of @medn-key; its items, read in @medn, are @block/children it adds to a block already begun.
+    A balanced `{…}` in @prose, within a @line's text or alone on a @line, or after a @fence's language, whose first item is a `#name` of @medn-id or a block of @edn-block; its items, read in @medn, are @block/children it adds to a block already begun.
 
 ## Reading
 {#reading}
@@ -142,7 +142,8 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
 
 ```medl
 - milk                                   → [:list [:item "milk"]]
-[:figure .wide :src: "cat.png"] A cat   → [:figure [:wide] [:src "cat.png"] [:h "A cat"]]
+[:figure [:wide] [:src "cat.png"]] A cat
+                                         → [:figure [:wide] [:src "cat.png"] [:h "A cat"]]
 [:def #line] Line
     One line of the source text.         → [:def [:id :line] [:h "Line"] [:p "One line of the source text."]]
 [:input @block] the compiled form        → [:input [:ref :block] [:h "the compiled form"]]
@@ -218,7 +219,7 @@ a
 - other point          → [:list [:item "point" [:list [:item "child point"] [:item "other child point"]]]
                                 [:item "other point"]]
 
-[:list :style: :roman]
+[:list [:style :roman]]
   1. a
   2. b                 → [:list [:style :roman] [:ordered] [:item "a"] [:item "b"]]
 
@@ -227,11 +228,11 @@ a
   two                  → [:p [:id :x] "one two"]
 
 a
-{:x: 1}
+{[:x 1]}
 b                      → [:p "a" [:x 1] " b"]
 
 - item
-  {.unverified}
+  {[:unverified]}
 - two                  → [:list [:item "item" [:unverified]] [:item "two"]]
 
 [:p] Hello
@@ -325,9 +326,9 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
     Any other @attachment within a @line's text MUST become children of the block it is written in at its position, the whitespace before it dropped, or, when that block is a @head, of the block it heads, right after the @head and the children earlier @attachment|pl in it gave.
 
 ```medl
-What happens _here_{#here .key}? → [:p "What happens " [:i "here" [:id :here] [:key]] "?"]
-What happens _here_ {#here}?     → [:p "What happens " [:i "here"] [:id :here] "?"]
-- abc {#point1}                  → [:list [:item "abc" [:id :point1]]]
+What happens _here_{#here [:key]}? → [:p "What happens " [:i "here" [:id :here] [:key]] "?"]
+What happens _here_ {#here}?       → [:p "What happens " [:i "here"] [:id :here] "?"]
+- abc {#point1}                    → [:list [:item "abc" [:id :point1]]]
 ```
 
 [:req #edn-escape]
@@ -355,63 +356,58 @@ $a\$b$ and $c\\$       → [:p [:code [:lang :math] "a\\$b"] " and " [:code [:la
 ## Medn
 {#medn-rules}
 
-Every item written in a block plays one role, decided by its kind alone and never by its neighbours or its position, a `:key:` and its form counting as one item:
+Every item written in a block plays one role, decided by its kind alone and never by its neighbours or its position:
 
 [:roles #roles]
-  [:written] `#name`, `.name`, `:key:` and its form
-      [:role] @block/content: the block @medn-id, @medn-flag or @medn-key gives
+  [:written] `#name`
+      [:role] @block/content: the block @medn-id gives
   [:written] a string, a block, `$…$`, `` `…` ``, `@…`
       [:role] @block/content
   [:written] any other EDN value, a map included
       [:role] data, for whatever knows the @block/tag
 
-A keyword is data: `[:x :p "v"]` is a keyword and a string, never `[:p "v"]`, written `:p: "v"` (@medn-key), or `[:p]`, written `.p` (@medn-flag).
+A keyword is data: `[:x :p "v"]` holds a keyword and a string.
 A map is data too: braces attach children only as an @attachment.
 
 [:req #medn-id]
     `#name`, where `name` has no namespace and is not one of EDN's built-in tags, MUST read as the child `[:id :name]`.
 
-[:req #medn-flag]
-    `.name` MUST read as the child `[:name]`.
-
-[:req #medn-key]
-    `:key:` followed by a form MUST read as the child `[:key v]`, `v` the form read in @medn.
-
 [:req #medn-quote]
     A form after `'` MUST be read by a plain EDN reader, with no shorthand, and the `'` dropped.
 
 [:req #medn-misplaced]
-    A `#name`, `.name` or `:key:` that stands neither directly in a block nor in an @attachment MUST produce an @error block.
+    A `#name` that stands neither directly in a block nor in an @attachment MUST produce an @error block.
 
 [:req #medn-content]
     The shorthands of @block/content in @roles, `$…$`, `` `…` `` and the @analysis/reference|pl of @refs, MUST read in @medn as they do in @prose, where they start a token; inside a string they stay text.
 
 [:req #medn-edn]
-    EDN that an EDN reader accepts, and in which no token starts with `.`, `$` or a backtick, ends in `:`, or is a `#name` of @medn-id, MUST be read in @medn as that EDN.
+    EDN that an EDN reader accepts, and in which no token starts with `$` or a backtick or is a `#name` of @medn-id, MUST be read in @medn as that EDN.
 
 ```medl
-[:figure #f .wide [:h "Cap"] :src: "x.png"]  → [:figure [:id :f] [:wide] [:h "Cap"] [:src "x.png"]]
-[:x {:a 1} "t"]                              → [:x {:a 1} "t"]
-[:x :at: #inst "2020-01-01" :p: #geo/point [1 2]]
-                                             → [:x [:at #inst "2020-01-01T…"] [:p #geo/point [1 2]]]
-[:x '.sym '$y$ '{:c $d$}]                    → [:x .sym $y$ {:c $d$}]
+[:figure #f [:wide] [:h "Cap"] [:src "x.png"]]
+                                             → [:figure [:id :f] [:wide] [:h "Cap"] [:src "x.png"]]
+[:x {:a 1} "t" [0 10]]                       → [:x {:a 1} "t" [0 10]]
+[:x [:at #inst "2020-01-01"] #geo/point [1 2]]
+                                             → [:x [:at #inst "2020-01-01T…"] #geo/point [1 2]]
+[:x '$y$ '{:c $d$}]                          → [:x $y$ {:c $d$}]
 ```
 
 A tagged literal's tag has a namespace (EDN reserves the others), and an id never does (@analysis/id), so `#ns/tag` is always a tagged literal and `#name` an id; `inst` and `uuid`, EDN's own tags, are the two names `#name` cannot write.
-`#{…}`, `#_` and `##Inf` stay EDN, Clojure reads no keyword that ends in `:`, and any form that clashes with a shorthand is quoted, so medn loses no EDN.
+`#{…}`, `#_` and `##Inf` stay EDN, and any form that clashes with a shorthand is quoted, so medn loses no EDN.
 Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, as Lisp does.
 
 ## References
 {#refs}
 
 [:req #ref-at]
-    `@name` MUST produce `[:ref :name]`, and `@doc/name` `[:ref :doc/name]`.
+    `@name` MUST produce `[:ref :name]`, and `@doc/name` `[:ref :doc/name]`, `name` the characters a keyword name takes, without a trailing run of the characters @ref-punctuation lists.
 
 [:req #ref-glued]
     An `@` right after a letter, a digit, `/`, `.`, `_` or `-` MUST stay text: `user@example.com` and `per-@a` hold no @analysis/reference.
 
 [:req #ref-glued-report]
-    The parser MUST report an `:info` @diagnostic of kind `:glued` for each `@name` that @ref-glued keeps as text, outside inline code and a @fence, at the line and column of its `@`, its data `name`, the characters a keyword name takes, without a trailing run of the characters of @ref-punctuation.
+    The parser MUST report an `:info` @diagnostic of kind `:glued` for each `@name` that @ref-glued keeps as text, outside inline code and a @fence, at the line and column of its `@`, its data `name` as @ref-at would read it.
 
 [:req #ref-group]
     A bracketed group `[@a @b …]`, in @prose as in @medn, MUST be read as a @analysis/reference-group holding its @analysis/reference|pl, separated by whitespace: `[:refs [:ref :a] [:ref :b]]`.
@@ -426,17 +422,16 @@ Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, a
     The run of the characters `.` `,` `;` `:` `!` `?` `)` `]` `}` `"` `'` that ends a `|word` selector MUST stay in the text after the @analysis/reference.
 
 ```medl
-@a{:locator: "S"}                → [:p [:ref :a [:locator "S"]]]
+@a{[:locator "S"]}               → [:p [:ref :a [:locator "S"]]]
 see [@a @b].                     → [:p "see " [:refs [:ref :a] [:ref :b]] "."]
 [@a @b|both sources]             → [:p [:refs [:ref :a] [:ref :b] [:display "both sources"]]]
 [@a @b|pl]                       → [:p [:refs [:ref :a] [:ref :b [:display :pl]]]]
 [@a|pl @b]                       → [:p [:refs [:ref :a [:display :pl]] [:ref :b]]]
-[:cite @a @b :pages: "3"]        → [:cite [:ref :a] [:ref :b] [:pages "3"]]
+[:cite @a @b [:pages "3"]]       → [:cite [:ref :a] [:ref :b] [:pages "3"]]
 see @ox|pl.                      → [:p "see " [:ref :ox [:display :pl]] "."]
 ```
 
-`:satisfy: @r` therefore writes `[:satisfy [:ref :r]]`, a relation when its block has an @analysis/id (@query/relations).
-A `]` inside a quoted string does not close a block (`[:cite @a :locator: "Table [3]"]`).
+A `]` inside a quoted string does not close a block (`[:cite @a [:locator "Table [3]"]]`).
 
 ## Comments
 {#comments}

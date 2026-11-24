@@ -32,7 +32,7 @@ In these examples, written in `a.medl` where every target but `nowhere` resolves
 
 ```medl
 [:inspection #i [:satisfy @r1 @r2]]          → :i to :r1 and :i to :r2, typed :satisfy
-[:inspection #i :satisfy: [@r1 @r2]]         → the same, through the @analysis/reference-group (@parser/medn-key)
+[:inspection #i [:satisfy [@r1 @r2]]]        → the same, through the @analysis/reference-group (@parser/ref-group)
 [:test #t [:satisfy @r [:author "m"]]]       → :t to :r: a block beside the reference is no text
 [:p #x "see " @a]                            → none: a reference that is a child of the block itself links nothing
 [:x #a [:p "see " @b]]                       → none: the reference is running text

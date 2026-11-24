@@ -59,8 +59,6 @@ Requirements follow @workflow.
       [:class] `:id`
   [:part] the @block/tag of a bracketed block, in @parser/prose or in @parser/medn
       [:class] `:tag`
-  [:part] a `.name` of @parser/medn-flag, or the `:key:` of @parser/medn-key
-      [:class] `:property`
   [:part] a string read in @parser/medn
       [:class] `:string`
   [:part] any other value of the data role of @parser/roles
@@ -77,7 +75,7 @@ Spaces, tabs and line breaks take no part in the check, so a @highlighter may en
 ```medl
 ## Methods **now**      → :marker "##", :heading "Methods", :strong "**now**"
 - [ ] see @x|pl.        → :marker "-", :marker "[ ]", :reference "@x|pl"
-[:fig #f .w :n: 2] Cap  → :tag ":fig", :id "#f", :property ".w", :property ":n:", :data "2", :heading "Cap"
+[:fig #f [:n 2]] Cap   → :tag ":fig", :id "#f", :tag ":n", :data "2", :heading "Cap"
 `@a` and $x$ ;; why     → :code "`@a`", :math "$x$", :comment ";; why"
 a \*b\* c               → :escape "\*", :escape "\*"
 ```

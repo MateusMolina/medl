@@ -45,5 +45,8 @@ Any keyword is a @tag, so authors can attach any metadata to any @block as a chi
 [:def #blocks-of] Blocks Of
     The blocks of a @block: the @block and every @block in its @content at any depth; a @block inside data, as in a map, is none of them.
 
+[:def #lies-in] Lies In
+    A value lies in a @block when it is one of the @block's @children, an item, key or value of a collection that lies in the @block, or lies in a @block that lies in the @block.
+
 [:def #edn-value] EDN Value
     A value that prints as EDN and reads back as an equal value.

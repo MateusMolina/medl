@@ -63,7 +63,7 @@ They are @rationale, not @requirement|pl.
 [:def #open] Open
     A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
     It is also open when the last @deflate named it as escalated (@deflate-names), until a @deflate names it as deflated.
-    Versions are matched by their first @analysis/id, a document by its @analysis/document-name, and compared as compiled @block/block|pl.
+    Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path, and compared as compiled @block/block|pl; a referenced block whose version at the last @deflate has no match counts as changed.
 
 [:def #area] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of @path-pattern|pl.
@@ -94,7 +94,7 @@ The @specification states what holds now.
 Why it changed, and what it no longer says, belong to the @change that changed it, so no text in it is written against a version a reader may never have seen.
 
 [:req #req-id]
-    Every @requirement MUST carry a @analysis/id.
+    Every @requirement MUST carry a @analysis/id that no other @block/block of its document carries.
 
 [:req #req-normative]
     The @block/content of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
