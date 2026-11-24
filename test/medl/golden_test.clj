@@ -4,7 +4,9 @@
 (ns medl.golden-test
   "Runner for the conformance corpus under `test/golden/` (@workflow/test). The
   corpus is plain data, independent of this implementation; this namespace is
-  the one adapter between the two. Case shapes, discovered by the files a case
+  the one adapter between the two. It runs as one test per component of the
+  specification, `conformance-<doc>`, each the cases that satisfy a
+  requirement of that document. Case shapes, discovered by the files a case
   directory contains:
 
     input.medl + expected.edn   a *document* case: (= (parse input) expected)
@@ -63,7 +65,7 @@
   (`p1__12#`, `%1`) match each other in order of appearance (@parser/clj-edn).
   Positions in the corpus are 1-based, as an editor shows them; this parser
   reports them 0-based."
-  (:require [clojure.test :refer [deftest testing is]]
+  (:require [clojure.test :as t :refer [deftest testing is]]
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [clojure.string :as str]
@@ -81,6 +83,29 @@
 (def ^:private root (io/file "test" "golden"))
 
 (defn- read-edn [f] (edn/read-string {:default tagged-literal} (slurp f)))
+
+;; --- components ----------------------------------------------------------------
+;;
+;; The corpus runs as one test per component of the specification, a document of
+;; spec/ (#26): each test runs the cases that satisfy a requirement of its
+;; document, so a case that satisfies requirements of two runs under both.
+
+(def ^:private ^:dynamic *component*
+  "The specification document whose cases run, or nil for every case."
+  nil)
+
+(defn- for-component?
+  "Does a case satisfying `satisfy` ([doc/id …]) run for `*component*`?"
+  [satisfy]
+  (or (nil? *component*) (boolean (some #(= *component* (namespace (keyword %))) satisfy))))
+
+(defn- read-cases
+  "The cases of a case file for `*component*`: a vector of cases, or a map
+  holding them under :cases."
+  [f]
+  (let [x (read-edn f)
+        keep (fn [cases] (vec (filter #(for-component? (:satisfy %)) cases)))]
+    (if (map? x) (update x :cases keep) (keep x))))
 
 (defn- medl-files
   "Every `.medl` file under `dir`, recursively, as {relative-path File}."
@@ -140,7 +165,7 @@
   (first (a/resolve-workspace [(into [:doc [:path "a.medl"]] (rest doc))])))
 
 (defn- run-cases [file]
-  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics] :as c} (read-edn file)]
+  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics] :as c} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [{:keys [tree] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
@@ -167,7 +192,7 @@
 ;; --- eval case -------------------------------------------------------------
 
 (defn- run-eval [file]
-  (doseq [{:keys [name input expect-kids]} (read-edn file)]
+  (doseq [{:keys [name input expect-kids]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [doc (e/eval-doc (if (string? input) (p/parse input) input))]
         (is (matches? (vec expect-kids) (vec (rest doc)))
@@ -184,7 +209,7 @@
     (if (and (not= eof one) (= eof (edn/read {:eof eof :default tagged-literal} r))) one ::not-one)))
 
 (defn- run-cli [file]
-  (doseq [{:keys [name args files expect]} (read-edn file)]
+  (doseq [{:keys [name args files expect]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir  (.toFile (java.nio.file.Files/createTempDirectory "medl-cli" (make-array java.nio.file.attribute.FileAttribute 0)))
             args (concat (take 1 args) (map #(.getPath (io/file dir %)) (rest args)))
@@ -346,7 +371,7 @@
     (is (str/includes? (pr-str got) s) (str "result includes " s ", got " (pr-str got)))))
 
 (defn- run-lsp [file]
-  (doseq [{:keys [name files outside init root steps capabilities]} (read-edn file)]
+  (doseq [{:keys [name files outside init root steps capabilities]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [base  (tmp-dir "medl-lsp")
             dir   (doto (io/file base "root") .mkdirs)
@@ -430,7 +455,7 @@
 ;; --- workflow cases --------------------------------------------------------
 
 (defn- run-commits [file]
-  (let [{:keys [config reqs cases]} (read-edn file)]
+  (let [{:keys [config reqs cases]} (read-cases file)]
     (doseq [{:keys [name message files open stale-inspections expect]} cases]
       (testing (str (.. file getParentFile getName) "/" name)
         (let [got (set (map :req (wf/check {:message message :files files :reqs reqs :open open
@@ -438,7 +463,7 @@
           (is (= expect got) (str "commit case " name)))))))
 
 (defn- run-trace [file]
-  (doseq [{:keys [name spec tests inspections expect holds]} (:cases (read-edn file))]
+  (doseq [{:keys [name spec tests inspections expect holds]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [g   (wf/graph spec tests (or inspections {}))
             got (set (map (juxt :req :id) (wf/trace g)))]
@@ -447,20 +472,20 @@
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
 (defn- run-open [file]
-  (doseq [{:keys [name before after last-deflate expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name before after last-deflate expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
                           (wf/open-reqs before after (wf/escalated-in last-deflate))))]
         (is (= expect got) (str "open case " name))))))
 
 (defn- run-lint [file]
-  (doseq [{:keys [name spec expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name spec expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [got (set (map (juxt :req :where :severity) (wf/spec-lint spec)))]
         (is (= expect got) (str "lint case " name))))))
 
 (defn- run-indexer [file]
-  (doseq [{:keys [name areas files expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name areas files expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-index" (make-array java.nio.file.attribute.FileAttribute 0)))]
         (doseq [[path text] files]
@@ -469,7 +494,7 @@
           (is (= expect got) (str "indexer case " name)))))))
 
 (defn- run-report [file]
-  (doseq [{:keys [name tool files message expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name tool files message expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-report" (make-array java.nio.file.attribute.FileAttribute 0)))
             msg (io/file dir ".git-msg")]
@@ -492,7 +517,7 @@
                   (str "a line holds " needles ", printed " out)))))))))
 
 (defn- run-withdraw [file]
-  (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-edn file))]
+  (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (is (= expect (set (wf/stale-inspections spec-before spec-after inspections-before inspections-after)))
           (str "withdraw case " name)))))
@@ -604,7 +629,8 @@
               :else                       (recur (inc i) {:c c :s i :e i} (close out)))))))))
 
 (defn- run-highlight [file]
-  (let [cases (read-edn file)
+  (when-let [cases (not-empty (read-cases file))]
+   (let [cases cases
         texts (mapv :input cases)]
     (doseq [{:keys [name input]} cases]
       (testing (str (.. file getParentFile getName) "/" name)
@@ -615,16 +641,20 @@
       (doseq [[{:keys [name input ignore] :as c} tokens] (map vector cases toks)]
         (testing (str (.. file getParentFile getName) "/" name " (" (:name h) ")")
           (let [got (spans input (char-classes h input tokens) ignore)]
-            (is (= (:spans c) got) (str (:name h) ": expect " (pr-str (:spans c)) ", got " (pr-str got)))))))))
+            (is (= (:spans c) got) (str (:name h) ": expect " (pr-str (:spans c)) ", got " (pr-str got))))))))))
 
 ;; --- discovery -------------------------------------------------------------
 
 (defn- case-dirs [] (filter #(.isDirectory %) (.listFiles root)))
 
-(deftest golden-corpus
+(defn- run-corpus
+  "Run every case directory, each through the runner of its shape; a directory
+  case runs when its satisfy.edn names `*component*`."
+  []
   (when (.isDirectory root)
     (doseq [dir (sort-by #(.getName %) (case-dirs))]
-      (let [files (into #{} (map #(.getName %)) (.listFiles dir))]
+      (let [files (into #{} (map #(.getName %)) (.listFiles dir))
+            dir-case? (fn [] (for-component? (read-edn (io/file dir "satisfy.edn"))))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
           (contains? files "eval.edn")      (run-eval (io/file dir "eval.edn"))
@@ -639,6 +669,31 @@
           (contains? files "indexer.edn")   (run-indexer (io/file dir "indexer.edn"))
           (contains? files "report.edn")    (run-report (io/file dir "report.edn"))
           (and (contains? files "input.medl")
-               (contains? files "expected.edn")) (run-document dir)
-          (contains? files "expected.edn")  (run-workspace dir)
+               (contains? files "expected.edn")) (when (dir-case?) (run-document dir))
+          (contains? files "expected.edn")  (when (dir-case?) (run-workspace dir))
           :else (is false (str "golden case " (.getName dir) " has no recognised shape")))))))
+
+(defn- components
+  "The components of the specification: the documents of spec/."
+  []
+  (sort (for [f (.listFiles (io/file "spec"))
+              :let [n (.getName f)]
+              :when (str/ends-with? n ".medl")]
+          (subs n 0 (- (count n) 5)))))
+
+(defn- run-component
+  "Run the cases of component `c`, and print how many assertions they made."
+  [c]
+  (let [before @t/*report-counters*]
+    (binding [*component* c] (run-corpus))
+    (let [after @t/*report-counters*
+          d (fn [k] (- (get after k 0) (get before k 0)))]
+      (println (str c ": " (d :pass) " passed, " (d :fail) " failed, " (d :error) " errors")))))
+
+(defmacro ^:private defcomponent-tests
+  "One deftest per component, conformance-<doc>."
+  []
+  `(do ~@(for [c (components)]
+           `(deftest ~(symbol (str "conformance-" c)) (run-component ~c)))))
+
+(defcomponent-tests)
