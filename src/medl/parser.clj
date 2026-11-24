@@ -306,28 +306,28 @@
   [^String s i pos]
   (let [n (count s)]
     (loop [j (skip-ws s (inc i)), refs []]
-      (when (>= j n) (throw (ex-info "unclosed reference group" {::at i})))
+      (when (>= j n) (throw (ex-info "unclosed reference group" {})))
       (let [c (.charAt s j)]
         (cond
           (= c \]) [(with-meta (into [:refs] refs) {::range [(pos i) (pos (inc j))]}) (inc j)]
 
           (= c \@)
           (let [nm (or (re-find ref-name-re (subs s (inc j)))
-                       (throw (ex-info "a reference needs a name after @" {::at j})))
+                       (throw (ex-info "a reference needs a name after @" {})))
                 te (+ j 1 (count nm))
                 [display e] (if (and (= \| (get s te)) (not (group-alias s te)))
                               (read-display s te)
                               [nil te])
                 _ (when (and (some? display) (not (edn-value? display)))
-                    (throw (ex-info "the display does not read back as EDN" {::at j})))]
+                    (throw (ex-info "the display does not read back as EDN" {})))]
             (recur (skip-ws s e) (conj refs (ref-block (name->kw nm) display [(pos j) (pos e)] [(pos j) (pos te)]))))
 
           (= c \|)
           (if-let [[alias e] (group-alias s j)]
             [(with-meta (conj (into [:refs] refs) [:display alias]) {::range [(pos i) (pos e)]}) e]
-            (throw (ex-info "a selector belongs right after its reference" {::at j})))
+            (throw (ex-info "a selector belongs right after its reference" {})))
 
-          :else (throw (ex-info (str "unexpected " c " in a reference group") {::at j})))))))
+          :else (throw (ex-info (str "unexpected " c " in a reference group") {})))))))
 
 ;; ---------------------------------------------------------------------------
 ;; medn (@parser/medn-rules)
@@ -355,7 +355,7 @@
   [^String s i close pos]
   (loop [j (skip-ws s i), items []]
     (cond
-      (>= j (count s)) (throw (ex-info (str "unclosed, expected " close) {::at i}))
+      (>= j (count s)) (throw (ex-info (str "unclosed, expected " close) {}))
       (= close (.charAt s j)) [items (inc j)]
       :else (let [[item e] (read-item s j pos)]
               (recur (skip-ws s e) (conj items (assoc item :at j :src (subs s j e))))))))
@@ -387,7 +387,7 @@
         c (.charAt s i)
         d (when (< (inc i) n) (.charAt s (inc i)))]
     (cond
-      (= c \") (let [e (or (string-end s i) (throw (ex-info "unclosed string" {::at i})))]
+      (= c \") (let [e (or (string-end s i) (throw (ex-info "unclosed string" {})))]
                  [{:role :content :v (read-edn (subs s i e))} e])
       (= c \[) (read-block-or-vector s i pos)
       (= c \() (let [[items e] (read-items s (inc i) \) pos)]
@@ -396,7 +396,7 @@
                  (if-let [bad (first (filter :short items))]
                    [{:role :content :v (misplaced pos bad)} e]
                    (let [vs (elements items pos)]
-                     (when (odd? (count vs)) (throw (ex-info "a map needs a value for every key" {::at i})))
+                     (when (odd? (count vs)) (throw (ex-info "a map needs a value for every key" {})))
                      [{:role :data :v (apply hash-map vs)} e])))
       (= c \#)
       (cond
@@ -414,38 +414,38 @@
             [{:role :content :short true
               :v (with-meta [:id (keyword nm)] {::range [(pos i) (pos t)]})} t]
             (seq nm)
-            (let [e (or (form-end s i :medn) (throw (ex-info (str "#" nm " needs a form") {::at i})))]
+            (let [e (or (form-end s i :medn) (throw (ex-info (str "#" nm " needs a form") {})))]
               [{:role :data :v (read-edn (subs s i e))} e])
-            :else (throw (ex-info "unreadable #" {::at i})))))
+            :else (throw (ex-info "unreadable #" {})))))
       (= c \') (let [j (skip-ws s (inc i))
-                     e (or (form-end s j :medn) (throw (ex-info "' needs a form" {::at i})))
+                     e (or (form-end s j :medn) (throw (ex-info "' needs a form" {})))
                      v (read-edn (subs s j e))]
                  [{:role (role-of v) :v v} e])
       (and (= c \$) (math-span-end s i))
       (let [e (math-span-end s i)]
         [{:role :content :v [:code [:lang :math] (subs s (inc i) (dec e))]} e])
-      (= c \`) (let [e (or (code-span-end s i) (throw (ex-info "unclosed code span" {::at i})))
+      (= c \`) (let [e (or (code-span-end s i) (throw (ex-info "unclosed code span" {})))
                      m (run-length s i \`)]
                  [{:role :content :v [:code (code-body (subs s (+ i m) (- e m)))]} e])
       (= c \@) (if-let [[r e] (read-bare-ref s i pos)]
                  [{:role :content :v r} e]
-                 (throw (ex-info "a reference needs a name after @" {::at i})))
+                 (throw (ex-info "a reference needs a name after @" {})))
       (and (= c \.) d (Character/isLetter (char d)))
       (let [e (token-end s (inc i))
             k (keyword (subs s (inc i) e))]
         ;; a flag whose tag does not read back as EDN cannot be made (@parser/parse-total)
-        (when-not (edn-value? k) (throw (ex-info "the flag does not read back as EDN" {::at i})))
+        (when-not (edn-value? k) (throw (ex-info "the flag does not read back as EDN" {})))
         [{:role :content :short true :v [k]} e])
       (and (= c \:) (key-token? (subs s i (token-end s i))))
       (let [t  (token-end s i)
             k  (keyword (subs s (inc i) (dec t)))
-            _  (when-not (edn-value? k) (throw (ex-info "the key does not read back as EDN" {::at i})))
+            _  (when-not (edn-value? k) (throw (ex-info "the key does not read back as EDN" {})))
             j  (skip-ws s t)
             _  (when (or (>= j n) (#{\) \] \}} (.charAt s j)))
-                 (throw (ex-info (str ":" (name k) ": needs a form") {::at i})))
+                 (throw (ex-info (str ":" (name k) ": needs a form") {})))
             [{:keys [role v short] :as it} e] (read-item s j pos)
             v  (cond short (misplaced pos (assoc it :at j :src (subs s j e)))
-                     (= role :discard) (throw (ex-info (str ":" (name k) ": needs a form") {::at i}))
+                     (= role :discard) (throw (ex-info (str ":" (name k) ": needs a form") {}))
                      :else v)]
         [{:role :content :short true
           :v (cond-> [k v]
@@ -454,9 +454,9 @@
       (and (= c \;) (= d \;))
       (let [e (or (str/index-of s "\n" i) n)]
         [{:role :content :v [:comment (str/trim (subs s (+ i 2) e))]} e])
-      (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {::at i}))
+      (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {}))
       :else (let [e (form-end s i :medn)]
-              (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {::at i})))
+              (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {})))
               [{:role :data :v (read-edn (subs s i e))} e]))))
 
 (defn- read-eval-block
@@ -464,12 +464,12 @@
   other item in medn."
   [^String s i j pos]
   (loop [j (skip-ws s j), kids []]
-    (when (>= j (count s)) (throw (ex-info "unclosed [:eval" {::at i})))
+    (when (>= j (count s)) (throw (ex-info "unclosed [:eval" {})))
     (let [c (.charAt s j)]
       (cond
         (= c \]) [{:role :content :v (with-meta (into [:eval] kids) {::range [(pos i) (pos (inc j))]})} (inc j)]
         (= c \()
-        (let [e (or (balanced-end s j :clj) (throw (ex-info "unreadable :eval form" {::at j})))
+        (let [e (or (balanced-end s j :clj) (throw (ex-info "unreadable :eval form" {})))
               v (try (read-clj (subs s j e))
                      (catch Exception ex (error-block (pos j) (or (ex-message ex) (str ex)) (subs s j e))))]
           (recur (skip-ws s e) (conj kids v)))
@@ -506,8 +506,8 @@
           [{:role :data :v (elements items pos)} e])))))
 
 (defn- read-medn
-  "Read the medn form at `i` of `s`: [value role end]; throws ex-info carrying
-  ::at on a form it cannot read."
+  "Read the medn form at `i` of `s`: [value role end]; throws ex-info on a form
+  it cannot read."
   [s i pos]
   (let [[{:keys [role v]} e] (read-item s i pos)] [v role e]))
 
