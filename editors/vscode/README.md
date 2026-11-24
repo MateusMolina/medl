@@ -27,10 +27,8 @@ code .                # open this folder in VS Code, then press F5 (Run Extensio
 server starts.
 
 The client runs `bb` directly — `bb --classpath <src> -m medl.lsp` over stdio
-— so there is **no shell wrapper** and it behaves identically on Windows,
-macOS, and Linux. (The earlier `bin/medl-lsp` bash launcher could not run on
-Windows, and `.bat`/`.ps1` wrappers fail to spawn from the LSP client; running
-`bb` directly avoids all of that.)
+— so there is no shell wrapper, and it behaves the same on Windows, macOS and
+Linux.
 
 When running from the repo, the server source is found automatically at
 `../../src`. Two optional settings (Settings → search "medl", or
@@ -63,6 +61,14 @@ code --install-extension medl-0.1.0.vsix
 
 A packaged VSIX bundles the server `src/`, so an installed extension needs only
 `bb` on `PATH` — no repo clone.
+
+## Which version runs
+
+The status bar shows `medl <commit>`, and **medl: Show Version** says where it
+comes from: the commit packaging wrote to `build.json`, or, running from the
+repository, its HEAD, with `+dirty` when the extension or the server source has
+uncommitted changes. A window keeps the code it loaded: reload it after
+pulling. The manifest's version stays `0.1.0`, as VS Code needs a fixed semver.
 
 ## Syntax highlighting
 

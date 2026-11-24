@@ -10,9 +10,10 @@
 
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const {
-  workspace, languages, window,
-  Hover, MarkdownString, Range, ColorThemeKind,
+  workspace, languages, window, commands,
+  Hover, MarkdownString, Range, ColorThemeKind, StatusBarAlignment,
 } = require("vscode");
 const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
 
@@ -158,6 +159,36 @@ function serverSrc(context, cfg) {
   return path.join(context.extensionPath, "src"); // packaged VSIX
 }
 
+// The commit this extension runs: the one packaging wrote to build.json, or,
+// running from the repository, its HEAD, "+dirty" when the extension or the
+// server source has uncommitted changes. The manifest's version stays a fixed
+// semver, which VS Code requires.
+function buildInfo(context, src) {
+  try {
+    const built = JSON.parse(fs.readFileSync(path.join(context.extensionPath, "build.json"), "utf8"));
+    return { commit: built.commit, from: "packaged" };
+  } catch (_e) { /* not packaged */ }
+  try {
+    const git = (...args) => execFileSync("git", ["-C", context.extensionPath, ...args], { encoding: "utf8" }).trim();
+    const commit = git("rev-parse", "--short", "HEAD");
+    const dirty = git("status", "--porcelain", "--", context.extensionPath, src) !== "";
+    return { commit: commit + (dirty ? "+dirty" : ""), from: "the repository" };
+  } catch (_e) {
+    return { commit: "unknown", from: "an unknown build" };
+  }
+}
+
+function showVersion(context, src) {
+  const info = buildInfo(context, src);
+  const item = window.createStatusBarItem(StatusBarAlignment.Right, 0);
+  item.text = `medl ${info.commit}`;
+  item.tooltip = `medl extension at ${info.commit}, from ${info.from}; server source ${src}`;
+  item.command = "medl.showVersion";
+  item.show();
+  context.subscriptions.push(item, commands.registerCommand("medl.showVersion", () =>
+    window.showInformationMessage(item.tooltip)));
+}
+
 function activate(context) {
   const cfg = workspace.getConfiguration("medl");
   // `bb` on PATH by default; `bb.exe` is what the babashka installer puts there
@@ -190,6 +221,7 @@ function activate(context) {
     clientOptions
   );
   client.start();
+  showVersion(context, serverSrc(context, cfg));
 
   // equation preview on hover — client-side, alongside the server's own hovers
   context.subscriptions.push(

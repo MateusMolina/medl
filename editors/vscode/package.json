@@ -17,6 +17,9 @@
         "configuration": "./language-configuration.json"
       }
     ],
+    "commands": [
+      { "command": "medl.showVersion", "title": "medl: Show Version" }
+    ],
     "grammars": [
       {
         "language": "medl",
