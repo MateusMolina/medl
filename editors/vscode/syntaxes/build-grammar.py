@@ -13,7 +13,16 @@ ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\.[A-Za-z]|:[A-Za-z]' + TOK + r'*:(?=[\s,]|$
 ATT_INNER = r'((?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*)'
 GLUED = r'(?:(\{)' + ATT_START + ATT_INNER + r'(\}))?'
 REF = r'@[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*'
-DISPLAY = r'(?:\|"(?:[^"\\]|\\.)*"|\|[^\s\]}{\[("|]*[^\s\]}{\[("|.,;:!?)\'])?'
+def display(stop=None):
+    """A reference's display selector; in an emphasis span its word stops
+    before `stop`, the span's closer, as @parser finds the closer before it
+    reads what the span holds."""
+    word, last = r'[^\s\]}{\[("|]', r'[^\s\]}{\[("|.,;:!?)\']'
+    if stop:
+        word, last = r'(?:(?!' + stop + r')' + word + r')', r'(?:(?!' + stop + r')' + last + r')'
+    return r'(?:\|"(?:[^"\\]|\\.)*"|\|' + word + r'*' + last + r')?'
+
+DISPLAY = display()
 TRAILING_ATTS = r'(?:[ \t]*\{' + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\})*'
 
 MARK = "punctuation.definition.marker.medl"
@@ -109,8 +118,8 @@ def math(glued, lead=""):
     if glued: r["endCaptures"] = glued_caps(0)
     return r
 
-def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF):
-    r = {"name": "entity.name.reference.medl", "match": lead + name + DISPLAY + (GLUED if glued else "")}
+def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF, disp=DISPLAY):
+    r = {"name": "entity.name.reference.medl", "match": lead + name + disp + (GLUED if glued else "")}
     if glued: r["captures"] = glued_caps(0)
     return r
 
@@ -130,14 +139,16 @@ repo["medn"] = {"patterns": [
     {"name": "constant.other.medl", "match": TOK + "+"}]}
 
 # --- prose --------------------------------------------------------------------
-def emphasis(name, begin, end, us=None):
-    """`us`: in an underscore span, the `_` a reference's name may hold, so
-    that the name never runs over the span's closing delimiter, as @parser
-    finds the closer before it reads what the span holds."""
-    refs = [ref(True, lead=r"\G")]
+def emphasis(name, begin, end, us=None, stop=None):
+    """`us`: in an underscore span, the `_` a reference's name may hold, and
+    `stop`: the span's closer, before which a reference's display ends; so that
+    a reference never runs over the span's closing delimiter, as @parser finds
+    the closer before it reads what the span holds."""
+    nm = REF
     if us:
         nm = r"@[A-Za-z](?:[A-Za-z0-9/-]|" + us + r")*(?:\.(?:[A-Za-z0-9/-]|" + us + r")+)*"
-        refs = [ref(True, lead=r"\G", name=nm), ref(True, name=nm)]
+    disp = display(stop)
+    refs = [ref(True, lead=r"\G", name=nm, disp=disp), ref(True, name=nm, disp=disp)]
     return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
             "patterns": refs + [{"include": "#inline"}]}
 
@@ -158,11 +169,11 @@ repo["inline"] = {"patterns": [
      "end": r"\]\([^)]*\)" + GLUED, "endCaptures": glued_caps(0), "patterns": [{"include": "#inline"}]},
     {"include": "#attachment"},
     ref(True),
-    emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*"),
-    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", us=r"_(?!_(?!\w))(?=\w)"),
-    emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~"),
-    emphasis("markup.italic.medl", r"\*(?![\s*])", r"(?<=\S)(?<!\*)\*(?!\*)"),
-    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", us=r"_(?=\w)"),
+    emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*", stop=r"\*\*"),
+    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", us=r"_(?!_(?!\w))(?=\w)", stop=r"__(?!\w)"),
+    emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~", stop=r"~~"),
+    emphasis("markup.italic.medl", r"\*(?![\s*])", r"(?<=\S)(?<!\*)\*(?!\*)", stop=r"\*(?!\*)"),
+    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", us=r"_(?=\w)", stop=r"_(?!\w)"),
 ]}
 
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"

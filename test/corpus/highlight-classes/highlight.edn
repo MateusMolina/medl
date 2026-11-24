@@ -66,6 +66,13 @@
  {:name "reference-opening-an-emphasis" :satisfy [:highlight/highlight-class]
   :input "_@a_ and snake_@a and (_a_)"
   :spans [[:emphasis "_"] [:reference "@a"] [:emphasis "_"] [:emphasis "_a_"]]}
+ {:name "display-ending-an-emphasis" :satisfy [:highlight/highlight-class]
+  :input "_a @x|pl_ b and **c @y|pl** d and *e @z|pl* f and ~~g @w|pl~~ h and __i @v|pl__ j"
+  :spans [[:emphasis "_a"] [:reference "@x|pl"] [:emphasis "_"]
+          [:strong "**c"] [:reference "@y|pl"] [:strong "**"]
+          [:emphasis "*e"] [:reference "@z|pl"] [:emphasis "*"]
+          [:strikethrough "~~g"] [:reference "@w|pl"] [:strikethrough "~~"]
+          [:strong "__i"] [:reference "@v|pl"] [:strong "__"]]}
  {:name "double-backtick-code" :satisfy [:highlight/highlight-class]
   :input "``a`b`` c" :spans [[:code "``a`b``"]]}
  {:name "comment-inside-code-is-code" :satisfy [:highlight/highlight-class]

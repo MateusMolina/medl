@@ -32,19 +32,37 @@ const DLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)?\\r?\\n';
 
 const sep1 = (rule, by) => seq(rule, repeat(seq(by, rule)));
 
+// a reference's display word (@parser/ref-display): it runs to whitespace or
+// `]` and does not end in punctuation. In an emphasis span it stops before the
+// span's closer, as the parser finds the closer before it reads what the span
+// holds: `_` closes unless a letter or digit follows it, `*` and `~` always.
+const DCHAR = '[^\\s\\]}{\\[("|';
+const display_word = (no, keep) => {
+  const w = DCHAR + no + ']', l = DCHAR + no + '.,;:!?)\']';
+  return keep
+    ? new RegExp('\\|(' + w + '|' + keep + ')*(' + l + '|' + keep + ')')
+    : new RegExp('\\|' + w + '*' + l);
+};
+const QUOTED = /\|"([^"\\]|\\.)*"/;
+const display = (no, keep) => () => token.immediate(prec(2, choice(QUOTED, display_word(no, keep))));
+
+// what a span holds, its references' displays stopping before its closer
+const atoms = ($, ref) => choice(
+  $.word, $.word_us, $.word_us2, $._punct, $.escape,
+  $.code, $.math, $.eval, $.inline_block, $.group, $.link, ref,
+  $.strong, $.emphasis, $.strikethrough,
+  // a delimiter that opens nothing stays text
+  '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ',');
+const inner = ($, atom) => seq(atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), atom)));
+const ref = ($, disp) => choice(
+  glued($, $.ref_name, optional(alias(disp, $.display))),
+  prec.dynamic(1, glued($, $.ref_name, token.immediate(/_+/), optional(alias(disp, $.display)))));
+
 // an inline block, and the attachment glued to it, which is the block's
 // (@parser/attach-glued): the parse that keeps them together wins
 const glued = ($, ...items) => choice(seq(...items), prec.dynamic(3, seq(...items, $.attachment)));
 
-module.exports = grammar({
-  name: 'medl',
-
-  extras: () => [],
-
-  // the line structure of held blocks, decided by src/scanner.c
-  externals: $ => [$._held_start, $._held_line, $._held_end, $._head_end, $._error_sentinel],
-
-  conflicts: $ => [
+const conflicts = $ => [
     [$._atom, $.group, $.block, $._eval_block],
     [$.link, $.group, $.block, $._eval_block],
     [$._soft_nl, $.group, $.block, $._eval_block],
@@ -79,7 +97,33 @@ module.exports = grammar({
     [$.heading_line], [$.opener_line], [$.list_item_line],
     [$._block_rest, $._medn_item],
     [$._eval_block, $._medn_item],
-  ],
+];
+
+module.exports = grammar({
+  name: 'medl',
+
+  extras: () => [],
+
+  // the line structure of held blocks, decided by src/scanner.c
+  externals: $ => [$._held_start, $._held_line, $._held_end, $._head_end, $._error_sentinel],
+
+  // each span's atoms, inner and reference conflict as the plain ones do
+  conflicts: $ => {
+    const base = conflicts($);
+    const variants = [['_atom', ['_atom_us', '_atom_star', '_atom_tilde']],
+                      ['_inner', ['_inner_us', '_inner_star', '_inner_tilde']],
+                      ['reference', ['_reference_us', '_reference_star', '_reference_tilde']]];
+    // those a span's atoms or references never need (tree-sitter generate says which)
+    const unneeded = new Set(['_atom group block', '_atom group block _eval_block', '_atom link group block',
+                              'reference _group_ref', '_atom table_row']);
+    const skip = c => unneeded.has(c.map(r => r.name).join(' '));
+    const extra = [];
+    for (const c of base.filter(c => !skip(c)))
+      for (const [from, tos] of variants)
+        if (c.some(r => r.name === from))
+          for (const to of tos) extra.push(c.map(r => (r.name === from ? $[to] : r)));
+    return base.concat(extra);
+  },
 
   rules: {
     document: $ => seq(optional($._line), repeat(seq($._nl, optional($._line)))),
@@ -135,12 +179,10 @@ module.exports = grammar({
     _pitem: $ => choice($._atom, $.attachment),
 
     // --- prose ------------------------------------------------------------------
-    _atom: $ => choice(
-      $.word, $.word_us, $.word_us2, $._punct, $.escape,
-      $.code, $.math, $.eval, $.inline_block, $.group, $.link, $.reference,
-      $.strong, $.emphasis, $.strikethrough,
-      // a delimiter that opens nothing stays text
-      '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ','),
+    _atom: $ => atoms($, $.reference),
+    _atom_us: $ => atoms($, alias($._reference_us, $.reference)),
+    _atom_star: $ => atoms($, alias($._reference_star, $.reference)),
+    _atom_tilde: $ => atoms($, alias($._reference_tilde, $.reference)),
 
 
     word: () => token(new RegExp(WORD)),
@@ -164,26 +206,33 @@ module.exports = grammar({
     _clj: $ => choice(/[^()"\\]+/, /\\./, /"([^"\\]|\\.)*"/, seq('(', repeat($._clj), ')')),
 
     // content of a span: starts and ends with something that is not whitespace
-    _inner: $ => seq($._atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), $._atom))),
+    _inner: $ => inner($, $._atom),
+    _inner_us: $ => inner($, $._atom_us),
+    _inner_star: $ => inner($, $._atom_star),
+    _inner_tilde: $ => inner($, $._atom_tilde),
     _soft_nl: $ => seq(optional($._held_line), $._nl, optional($._ws)),
 
     strong: $ => prec.dynamic(2, choice(
-      glued($, '**', $._inner, '**'),
-      glued($, '__', choice(seq($._inner, choice('__', $.word_us2)), $.word_us2)))),
+      glued($, '**', $._inner_star, '**'),
+      glued($, '__', choice(seq($._inner_us, choice('__', $.word_us2)), $.word_us2)))),
     emphasis: $ => prec.dynamic(2, choice(
-      glued($, '*', $._inner, '*'),
-      glued($, '_', choice(seq($._inner, choice('_', $.word_us)), $.word_us)))),
-    strikethrough: $ => prec.dynamic(2, glued($, '~~', $._inner, '~~')),
+      glued($, '*', $._inner_star, '*'),
+      glued($, '_', choice(seq($._inner_us, choice('_', $.word_us)), $.word_us)))),
+    strikethrough: $ => prec.dynamic(2, glued($, '~~', $._inner_tilde, '~~')),
 
     link: $ => prec.dynamic(1, glued($, '[', repeat(choice($._atom, $._ws, $._soft_nl)), '](', optional($.url), ')')),
     url: () => /[^)]+/,
 
     // a name may end in underscores only where they close no span
-    reference: $ => choice(
-      glued($, $.ref_name, optional($.display)),
-      prec.dynamic(1, glued($, $.ref_name, token.immediate(/_+/), optional($.display)))),
+    reference: $ => ref($, $.display),
+    _reference_us: $ => ref($, $._display_us),
+    _reference_star: $ => ref($, $._display_star),
+    _reference_tilde: $ => ref($, $._display_tilde),
     ref_name: () => token(prec(2, seq('@', NAME))),
-    display: () => token.immediate(prec(2, choice(/\|"([^"\\]|\\.)*"/, /\|[^\s\]}{\[("|]*[^\s\]}{\[("|.,;:!?)']/))),
+    display: display(''),
+    _display_us: display('_', '_+[\\p{L}\\p{N}]'),
+    _display_star: display('*'),
+    _display_tilde: display('~'),
 
     group: $ => prec.dynamic(2, glued($, '[', optional($._mws), sep1($._group_ref, $._mws), optional($._mws),
                     optional($.group_display), ']')),
