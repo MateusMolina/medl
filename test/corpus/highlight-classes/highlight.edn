@@ -25,8 +25,8 @@
  {:name "separator-row" :satisfy [:highlight/highlight-class]
   :input "| h |\n|---|\n| c |" :spans [[:marker "|"] [:marker "|\n|---|\n|"] [:marker "|"]]}
  {:name "opener-and-its-head" :satisfy [:highlight/highlight-class]
-  :input "[:fig #f .w :n: 2] Cap"
-  :spans [[:tag ":fig"] [:id "#f"] [:property ".w :n:"] [:data "2"] [:heading "Cap"]]}
+  :input "[:fig #f [:w] [:n 2]] Cap"
+  :spans [[:tag ":fig"] [:id "#f"] [:tag ":w"] [:tag ":n"] [:data "2"] [:heading "Cap"]]}
  {:name "opener-head-with-a-comment" :satisfy [:highlight/highlight-class]
   :input "[:def #a] A ;; why" :spans [[:tag ":def"] [:id "#a"] [:heading "A"] [:comment ";; why"]]}
  {:name "opener-of-a-classed-tag" :satisfy [:highlight/highlight-class]
@@ -100,15 +100,17 @@
  {:name "group-display-across-lines-is-exempt" :satisfy [:highlight/highlight-class]
   :input "[@a @b|pl\nx] y" :ignore ["[@a @b|pl\nx]"] :spans []}
  {:name "reference-with-a-glued-attachment" :satisfy [:highlight/highlight-class]
-  :input "@a{:locator: \"S\"}"
-  :spans [[:reference "@a{"] [:property ":locator:"] [:string "\"S\""] [:reference "}"]]}
+  :input "@a{[:locator \"S\"]}"
+  :spans [[:reference "@a{["] [:tag ":locator"] [:string "\"S\""] [:reference "]}"]]}
 
  ;; attachments
  {:name "glued-and-enclosing-attachments" :satisfy [:highlight/highlight-class]
-  :input "_here_{#h .k} and text {#p} more"
-  :spans [[:emphasis "_here_{"] [:id "#h"] [:property ".k"] [:emphasis "}"] [:id "#p"]]}
+  :input "_here_{#h [:k]} and text {#p} more"
+  :spans [[:emphasis "_here_{"] [:id "#h"] [:emphasis "["] [:tag ":k"] [:emphasis "]}"] [:id "#p"]]}
  {:name "attachment-with-a-string" :satisfy [:highlight/highlight-class]
-  :input "x {:k: \"v\"}" :spans [[:property ":k:"] [:string "\"v\""]]}
+  :input "x {[:k \"v\"]}" :spans [[:tag ":k"] [:string "\"v\""]]}
+ {:name "braces-that-start-no-attachment" :satisfy [:highlight/highlight-class]
+  :input "the set {$x$, $y$} and {:k: 1}" :spans [[:math "$x$"] [:math "$y$"]]}
 
  ;; fences
  {:name "code-fence" :satisfy [:highlight/highlight-class]
@@ -119,8 +121,8 @@
   ;; the witness of the escalation in 9a657a3, settled by 8c8a23f
   :input "```clj\nx\n```\n{#c}" :spans [[:code "```clj\nx\n```\n{"] [:id "#c"] [:code "}"]]}
  {:name "attached-lines-after-a-fence" :satisfy [:highlight/highlight-class]
-  :input "```clj\nx\n```\n{#c}\n{.w}\ntext"
-  :spans [[:code "```clj\nx\n```\n{"] [:id "#c"] [:code "}\n{"] [:property ".w"] [:code "}"]]}
+  :input "```clj\nx\n```\n{#c}\n{[:w]}\ntext"
+  :spans [[:code "```clj\nx\n```\n{"] [:id "#c"] [:code "}\n{["] [:tag ":w"] [:code "]}"]]}
  {:name "child-line-below-a-fence" :satisfy [:highlight/highlight-class]
   :input "```clj\nx\n```\n  more *e*\n    deeper\nnext"
   :spans [[:code "```clj\nx\n```\n  more"] [:emphasis "*e*"] [:code "deeper"]]}
@@ -170,17 +172,19 @@
   :spans [[:tag ":figure"] [:heading "["] [:tag ":h"] [:string "\"Cap\""] [:heading "]"]]}
  {:name "inline-block-in-prose" :satisfy [:highlight/highlight-class]
   :input "see [:em \"x\"] now" :spans [[:tag ":em"] [:string "\"x\""]]}
- {:name "reference-and-key-in-a-block" :satisfy [:highlight/highlight-class]
-  :input "[:cite @a :pages: \"3\"]"
-  :spans [[:tag ":cite"] [:reference "@a"] [:property ":pages:"] [:string "\"3\""]]}
+ {:name "reference-and-child-block-in-a-block" :satisfy [:highlight/highlight-class]
+  :input "[:cite @a [:pages \"3\"]]"
+  :spans [[:tag ":cite"] [:reference "@a"] [:tag ":pages"] [:string "\"3\""]]}
+ {:name "dotted-symbol-is-data" :satisfy [:highlight/highlight-class]
+  :input "[:figure .wide]" :spans [[:tag ":figure"] [:data ".wide"]]}
  {:name "data-holding-a-string" :satisfy [:highlight/highlight-class]
   :input "[:x {:a 1, :b \"s\"} 3 :k]"
   :spans [[:tag ":x"] [:data "{:a 1, :b"] [:string "\"s\""] [:data "} 3 :k"]]}
  {:name "keyword-as-data" :satisfy [:highlight/highlight-class]
   :input "[:x :p \"v\"]" :spans [[:tag ":x"] [:data ":p"] [:string "\"v\""]]}
  {:name "tagged-literal-and-set" :satisfy [:highlight/highlight-class]
-  :input "[:x :at: #inst \"2020-01-01\" #{1}]"
-  :spans [[:tag ":x"] [:property ":at:"] [:data "#inst"] [:string "\"2020-01-01\""] [:data "#{1}"]]}
+  :input "[:x [:at #inst \"2020-01-01\"] #{1}]"
+  :spans [[:tag ":x"] [:tag ":at"] [:data "#inst"] [:string "\"2020-01-01\""] [:data "#{1}"]]}
  {:name "id-written-out" :satisfy [:highlight/highlight-class]
   :input "[:p [:id :x] \"t\"]" :spans [[:tag ":p"] [:tag ":id"] [:id ":x"] [:string "\"t\""]]}
  {:name "comment-in-a-block" :satisfy [:highlight/highlight-class]

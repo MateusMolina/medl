@@ -19,7 +19,7 @@
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @al" 7] :expect-some [{:insertText "alpha"}]}]}
  {:name "no-spelling-no-offer" :satisfy [:lsp/lsp-completion]
-  :files {"x/dir/doc.medl" "[:def #block] X\n" "y/dir/doc.medl" "[:def #block] Y\n" "notes.medl" "See @\n"}
+  :files {"a.b.medl" "[:def #block] X\n" "c.d.medl" "[:def #block] Y\n" "notes.medl" "See @\n"}
   :steps [{:open "notes.medl"}
           {:request "textDocument/completion" :doc "notes.medl" :at ["See @" 5] :expect none}]}
  {:name "not-a-reference" :satisfy [:lsp/lsp-completion]
@@ -35,4 +35,25 @@
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
            :expect-some [{:insertText "x/a"} {:insertText "y/b"}]
-           :expect-none [{:insertText "a"} {:insertText "b"}]}]}]
+           :expect-none [{:insertText "a"} {:insertText "b"}]}]}
+ {:name "paths-from-the-outer-block-first" :satisfy [:lsp/lsp-completion]
+  :files {"d.medl" "[:fig #f [:comp #c [:out #r]]]\n[:fig #g [:comp #k [:out #r]]]\n\nSee @\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
+           :expect-some [{:insertText "f.r"} {:insertText "g.r"} {:insertText "c"} {:insertText "k"}]
+           :expect-none [{:insertText "c.r"} {:insertText "k.r"} {:insertText "r"}]}]}
+ {:name "aliases-that-tie-each-offered" :satisfy [:lsp/lsp-completion]
+  :files {"d.medl" "[:part [:id :ab] [:id :cd] [:out #r]]\n[:part #ef [:out #r]]\n\nSee @\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
+           :expect-some [{:insertText "ab.r"} {:insertText "cd.r"} {:insertText "ef.r"}]}]}
+ {:name "from-where-the-at-stands" :satisfy [:lsp/lsp-completion]
+  :files {"d.medl" "[:fig #f [:comp #c]]\n    See @\n[:fig #g [:comp #c]]\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
+           :expect-some [{:insertText "c"} {:insertText "g.c"}]}]}
+ {:name "qualified-with-no-namespaced-spelling" :satisfy [:lsp/lsp-completion-qualified]
+  :files {"notes.v2.medl" "[:def #k] K\n" "a.medl" "See @\n"}
+  :init {:refStyle "qualified"}
+  :steps [{:open "a.medl"}
+          {:request "textDocument/completion" :doc "a.medl" :at ["See @" 5] :expect-some [{:insertText "k"}]}]}]

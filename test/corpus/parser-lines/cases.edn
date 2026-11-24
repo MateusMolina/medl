@@ -2,7 +2,7 @@
 [{:name "item" :satisfy [:parser/line-marker]
   :input "- milk" :doc [:doc [:list [:item "milk"]]]}
  {:name "opener-text-is-its-head" :satisfy [:parser/line-marker]
-  :input "[:figure :src: \"cat.png\"] A **big** cat"
+  :input "[:figure [:src \"cat.png\"]] A **big** cat"
   :doc [:doc [:figure [:src "cat.png"] [:h "A " [:b "big"] " cat"]]]}
  {:name "head-before-the-children" :satisfy [:parser/line-marker]
   :input "[:def #line] Line\n    One line of the source text."
@@ -29,10 +29,10 @@
   :input "[medl](https://x.org) is text" :doc [:doc [:p [:link [:href "https://x.org"] "medl"] " is text"]]}
 
  {:name "marker-children-first" :satisfy [:parser/marker-children]
-  :input "[:figure #f .wide :src: \"cat.png\"] A cat"
+  :input "[:figure #f [:wide] [:src \"cat.png\"]] A cat"
   :doc [:doc [:figure [:id :f] [:wide] [:src "cat.png"] [:h "A cat"]]]}
  {:name "marker-children-in-written-order" :satisfy [:parser/marker-children]
-  :input "[:x :src: \"a\" .wide #f] T" :doc [:doc [:x [:src "a"] [:wide] [:id :f] [:h "T"]]]}
+  :input "[:x [:src \"a\"] [:wide] #f] T" :doc [:doc [:x [:src "a"] [:wide] [:id :f] [:h "T"]]]}
  {:name "marker-children-before-child-lines" :satisfy [:parser/marker-children]
   :input "[:x #a]\n  body" :doc [:doc [:x [:id :a] [:p "body"]]]}
  {:name "status-first-in-an-item" :satisfy [:parser/marker-children :parser/task-item]

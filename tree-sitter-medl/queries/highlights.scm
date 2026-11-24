@@ -86,7 +86,5 @@
 ((block (tag) @_t (datum) @label) (#eq? @_t ":id"))
 (tag) @tag
 (id) @label
-(flag) @property
-(key) @property
 (string) @string
 (escape) @string.escape

@@ -13,7 +13,6 @@
   "entity.name.reference": "reference",
   "entity.other.attribute-name.id": "id",
   "entity.name.tag": "tag",
-  "entity.other.attribute-name": "property",
   "string.quoted": "string",
   "meta.data": "data",
   "constant.other": "data",

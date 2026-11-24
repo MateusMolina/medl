@@ -85,7 +85,7 @@
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
  {:name "attachment-on-the-opening-line" :satisfy [:parser/code-fence]
-  :input "```clj {#c .x}\n(f)\n```" :doc [:doc [:code-block [:lang :clj] [:id :c] [:x] "(f)"]]}
+  :input "```clj {#c [:x]}\n(f)\n```" :doc [:doc [:code-block [:lang :clj] [:id :c] [:x] "(f)"]]}
  {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc [:code-block [:lang :math] "x^2 + y^2"]]}
  {:name "several-lines" :satisfy [:parser/code-fence]

@@ -40,19 +40,11 @@
           "named": true
         },
         {
-          "type": "flag",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
         {
           "type": "id",
-          "named": true
-        },
-        {
-          "type": "key",
           "named": true
         },
         {
@@ -119,19 +111,11 @@
           "named": true
         },
         {
-          "type": "flag",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
         {
           "type": "id",
-          "named": true
-        },
-        {
-          "type": "key",
           "named": true
         },
         {
@@ -1461,10 +1445,6 @@
     "named": true
   },
   {
-    "type": "flag",
-    "named": true
-  },
-  {
     "type": "group_display",
     "named": true
   },
@@ -1474,10 +1454,6 @@
   },
   {
     "type": "id",
-    "named": true
-  },
-  {
-    "type": "key",
     "named": true
   },
   {

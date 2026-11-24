@@ -1,0 +1,9 @@
+{#me}
+
+See @me, and !(count [:ref :nowhere]).
+
+[:proof {:for @me} [@me]]
+
+[:def #x] X
+
+See [:ref :.x] and [:ref :x..y].

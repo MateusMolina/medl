@@ -7,13 +7,13 @@
   :input "[:inspection #i [:satisfy @r1 @r2]]\n[:r #r1]\n[:r #r2]"
   :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
  {:name "through-a-reference-group" :satisfy [:query/edge-child]
-  :input "[:inspection #i :satisfy: [@r1 @r2]]\n[:r #r1]\n[:r #r2]"
+  :input "[:inspection #i [:satisfy [@r1 @r2]]]\n[:r #r1]\n[:r #r2]"
   :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
  {:name "a-block-beside-the-reference-is-no-text" :satisfy [:query/edge-child]
   :input "[:test #t [:satisfy @r [:author \"m\"]]]\n[:r #r]"
   :edges #{[["a.medl" :t] ["a.medl" :r] :satisfy]}}
  {:name "typed-by-the-childs-tag" :satisfy [:query/edge-child]
-  :input "[:req #a :refines: @b :see: @b]\n[:req #b]"
+  :input "[:req #a [:refines @b] [:see @b]]\n[:req #b]"
   :edges #{[["a.medl" :a] ["a.medl" :b] :refines] [["a.medl" :a] ["a.medl" :b] :see]}}
  {:name "a-paragraph-that-is-a-reference-alone" :satisfy [:query/edge-child]
   :input "[:x #a]\n  @r\n[:r #r]"
@@ -53,4 +53,7 @@
  {:name "a-keyword-links-nothing" :satisfy [:query/edge-only]
   :input "[:x #a [:rel :r]]\n[:r #r]" :edges #{}}
  {:name "references-in-prose-link-nothing" :satisfy [:query/edge-only]
-  :input "See @a and [@b @c].\n\n[:a #a]" :edges #{}}]
+  :input "See @a and [@b @c].\n\n[:a #a]" :edges #{}}
+ {:name "from-blocks-sharing-an-id-in-two-scopes" :satisfy [:query/edge-child :query/query-edges]
+  :input "[:fig #f1 [:comp #c [:satisfy @r]]]\n[:fig #f2 [:comp #c [:satisfy @r]]]\n[:req #r]"
+  :edges #{[["a.medl" :f1 :c] ["a.medl" :r] :satisfy] [["a.medl" :f2 :c] ["a.medl" :r] :satisfy]}}]

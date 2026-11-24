@@ -141,24 +141,22 @@ static bool opens_held(TSLexer *lexer) {
 }
 
 // Skip an attachment at the lexer, on one line: a balanced `{…}` whose first
-// item is a `#name`, a `.name` or a `:key:` (@parser/attachment).
+// item is a `#name` or a block, a `[` whose first item is a keyword
+// (@parser/attachment).
 static bool skip_attachment(TSLexer *lexer) {
   if (lexer->lookahead != '{') return false;
   advance(lexer);
   while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == ',') advance(lexer);
   int32_t c = lexer->lookahead;
-  if (c == '#' || c == '.') {
+  if (c == '#') {
     advance(lexer);
     if (!is_letter(lexer->lookahead)) return false;
-  } else if (c == ':') {
+  } else if (c == '[') {
+    advance(lexer);
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == ',') advance(lexer);
+    if (lexer->lookahead != ':') return false;
     advance(lexer);
     if (!is_letter(lexer->lookahead)) return false;
-    int32_t last = lexer->lookahead;
-    while (!is_terminator(lexer->lookahead)) {
-      last = lexer->lookahead;
-      advance(lexer);
-    }
-    if (last != ':') return false;
   } else {
     return false;
   }

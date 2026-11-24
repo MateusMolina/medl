@@ -9,7 +9,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 
 TOK = r'[^\s,;()\[\]{}"]'          # a character of an EDN token
 END = r'(?=[\s,;()\[\]{}"]|$)'      # the end of a token
-ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\.[A-Za-z]|:[A-Za-z]' + TOK + r'*:(?=[\s,]|$)))'
+ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\[[ \t]*:[A-Za-z]))'
 ATT_INNER = r'((?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*)'
 GLUED = r'(?:(\{)' + ATT_START + ATT_INNER + r'(\}))?'
 REF = r'@[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*'
@@ -132,8 +132,6 @@ repo["medn"] = {"patterns": [
     data("meta.data.list.medl", r"\(", r"\)"),
     {"name": "entity.other.attribute-name.id.medl",
      "match": TOKSTART + r"#(?!(?:inst|uuid)" + END + r")[A-Za-z][^\s,;()\[\]{}\"/]*" + END},
-    {"name": "entity.other.attribute-name.flag.medl", "match": TOKSTART + r"\.[A-Za-z]" + TOK + "*"},
-    {"name": "entity.other.attribute-name.key.medl", "match": TOKSTART + r":[A-Za-z]" + TOK + r"*:(?=[\s,]|$)"},
     ref(False, lead=TOKSTART),
     code_span(False, lead=TOKSTART), math(False, lead=TOKSTART),
     {"name": "constant.other.medl", "match": TOK + "+"}]}

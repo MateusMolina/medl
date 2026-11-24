@@ -1,6 +1,6 @@
 ;; @parser/medn-content, @parser/medn-edn — `$…$` reads in medn as in prose, but not in a string;
 ;; no other markdown does.
-[{:name "symbol" :satisfy [:parser/medn-content] :input "[:def #a :symbol: $S$] A"      :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
- {:name "quoted-literal" :satisfy [:parser/medn-content] :input "[:def #a :symbol: \"$\\\\pi$\"] A" :expect [:def [:id :a] [:symbol "$\\pi$"] [:h "A"]]}            ;; a string stays literal
- {:name "in-vector" :satisfy [:parser/medn-content] :input "[:def #a :pair: [$x$ $y$]] A"  :expect [:def [:id :a] [:pair [[:code [:lang :math] "x"] [:code [:lang :math] "y"]]] [:h "A"]]}
- {:name "bold-stays" :satisfy [:parser/medn-edn] :input "[:def #a :title: \"The **b** term\"]" :expect [:def [:id :a] [:title "The **b** term"]]}]             ;; no other prose sugar in medn
+[{:name "symbol" :satisfy [:parser/medn-content] :input "[:def #a [:symbol $S$]] A"      :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
+ {:name "quoted-literal" :satisfy [:parser/medn-content] :input "[:def #a [:symbol \"$\\\\pi$\"]] A" :expect [:def [:id :a] [:symbol "$\\pi$"] [:h "A"]]}            ;; a string stays literal
+ {:name "in-vector" :satisfy [:parser/medn-content] :input "[:def #a [:pair [$x$ $y$]]] A"  :expect [:def [:id :a] [:pair [[:code [:lang :math] "x"] [:code [:lang :math] "y"]]] [:h "A"]]}
+ {:name "bold-stays" :satisfy [:parser/medn-edn] :input "[:def #a [:title \"The **b** term\"]]" :expect [:def [:id :a] [:title "The **b** term"]]}]             ;; no other prose sugar in medn

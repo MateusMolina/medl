@@ -239,7 +239,7 @@ module.exports = grammar({
     _group_ref: $ => seq($.ref_name, optional($.display), optional($.string)),
     group_display: () => token(prec(3, /\|[^\]@"\s][^\]@]*\s[^\]@]*|\|[ \t]+[^\]@]*/)),
 
-    attachment: $ => prec.dynamic(1, seq('{', optional($._mws), choice($.id, $.flag, $.key), repeat($._medn), optional($._mws), '}')),
+    attachment: $ => prec.dynamic(1, seq('{', optional($._mws), choice($.id, $.block), repeat($._medn), optional($._mws), '}')),
 
     inline_block: $ => glued($, $.block),
 
@@ -255,20 +255,18 @@ module.exports = grammar({
     _medn: $ => choice($._medn_item, $.data_list),
     _medn_item: $ => choice(
       $._mws, $.string, $.block, $.group, $.data_vector, $.data_map, $.data_set,
-      $.id, $.flag, $.key, $.reference, $.code, $.math, $.tagged, $.datum),
+      $.id, $.reference, $.code, $.math, $.tagged, $.datum),
 
     string: () => token(prec(2, /"([^"\\]|\\.)*"/)),
     id: () => token(prec(3, new RegExp('#[A-Za-z][^\\s,;()\\[\\]{}"/]*'))),
     tagged: () => token(prec(4, new RegExp('#(inst|uuid)|#[A-Za-z]' + TOK + '*/' + TOK + '+'))),
-    flag: () => token(prec(3, new RegExp('\\.[A-Za-z]' + TOK + '*'))),
-    key: () => token(prec(4, new RegExp(':[A-Za-z]' + TOK + '*:'))),
-    datum: () => token(prec(0, new RegExp('[^\\s,;()\\[\\]{}"#.@`$]' + TOK + '*|#_|##' + TOK + '+'))),
+    datum: () => token(prec(0, new RegExp('[^\\s,;()\\[\\]{}"#@`$]' + TOK + '*|#_|##' + TOK + '+'))),
 
     data_vector: $ => seq('[', repeat($._data), ']'),
     data_map: $ => seq('{', repeat($._data), '}'),
     data_list: $ => seq('(', repeat($._data), ')'),
     data_set: $ => seq('#{', repeat($._data), '}'),
     _data: $ => choice($._mws, $.string, $.data_vector, $.data_map, $.data_list, $.data_set,
-                       $.tagged, $.datum, alias($.tag, $.datum), alias($.key, $.datum), alias($.id, $.datum), alias($.flag, $.datum)),
+                       $.tagged, $.datum, alias($.tag, $.datum), alias($.id, $.datum)),
   },
 });

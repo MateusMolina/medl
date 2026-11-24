@@ -3234,11 +3234,7 @@
               },
               {
                 "type": "SYMBOL",
-                "name": "flag"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "key"
+                "name": "block"
               }
             ]
           },
@@ -3565,14 +3561,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "flag"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "key"
-        },
-        {
-          "type": "SYMBOL",
           "name": "reference"
         },
         {
@@ -3626,28 +3614,6 @@
         }
       }
     },
-    "flag": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PREC",
-        "value": 3,
-        "content": {
-          "type": "PATTERN",
-          "value": "\\.[A-Za-z][^\\s,;()\\[\\]{}\"]*"
-        }
-      }
-    },
-    "key": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PREC",
-        "value": 4,
-        "content": {
-          "type": "PATTERN",
-          "value": ":[A-Za-z][^\\s,;()\\[\\]{}\"]*:"
-        }
-      }
-    },
     "datum": {
       "type": "TOKEN",
       "content": {
@@ -3655,7 +3621,7 @@
         "value": 0,
         "content": {
           "type": "PATTERN",
-          "value": "[^\\s,;()\\[\\]{}\"#.@`$][^\\s,;()\\[\\]{}\"]*|#_|##[^\\s,;()\\[\\]{}\"]+"
+          "value": "[^\\s,;()\\[\\]{}\"#@`$][^\\s,;()\\[\\]{}\"]*|#_|##[^\\s,;()\\[\\]{}\"]+"
         }
       }
     },
@@ -3787,25 +3753,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "key"
-          },
-          "named": true,
-          "value": "datum"
-        },
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
             "name": "id"
-          },
-          "named": true,
-          "value": "datum"
-        },
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "flag"
           },
           "named": true,
           "value": "datum"

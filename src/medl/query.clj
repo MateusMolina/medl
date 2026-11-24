@@ -85,11 +85,52 @@
 ;; the graph (@query/relations)
 ;; ---------------------------------------------------------------------------
 
+(defn- ends-with? [chain run]
+  (and (>= (count chain) (count run)) (= run (subvec chain (- (count chain) (count run))))))
+
+(defn id-chains
+  "For each of the @block/blocks-of `doc`, in the order of `blocks`, its
+  @analysis/id-chain, or nil when it has no id: the first ids of the blocks
+  enclosing it that have one, outermost first, then its own first id."
+  [doc]
+  (let [out (volatile! [])]
+    ((fn walk [b chain]
+       (let [k      (id b)
+             chain' (if k (conj chain k) chain)]
+         (vswap! out conj (when k chain'))
+         (doseq [c (child-blocks b)] (walk c chain'))))
+     doc [])
+    @out))
+
+(defn endpoints
+  "For each of the @block/blocks-of `doc`, in the order of `blocks`, its
+  @analysis/endpoint, or nil when it has no id: `[p & ks]`, `ks` the shortest
+  final run of its id chain that ends the id chain of no other block of `doc`,
+  or its whole chain when every run does; `[p]` for the document itself."
+  [doc]
+  (let [p      (path doc)
+        chains (id-chains doc)
+        by-end (group-by peek (remove nil? chains))]
+    (vec (map-indexed
+          (fn [i chain]
+            (cond
+              (zero? i) [p]
+              (nil? chain) nil
+              :else
+              (let [others (remove #(identical? % chain) (get by-end (peek chain)))
+                    run    (or (first (for [n (range 1 (inc (count chain)))
+                                            :let [run (subvec chain (- (count chain) n))]
+                                            :when (not-any? #(ends-with? % run) others)]
+                                        run))
+                               chain)]
+                (into [p] run))))
+          chains))))
+
 (defn endpoint
-  "The @analysis/endpoint of a block of the document `doc`: `[p k]`, `k` its
-  first id, or `[p]` for the document itself."
+  "The @analysis/endpoint of a block of the document `doc` (see `endpoints`)."
   [doc b]
-  (if (identical? doc b) [(path doc)] [(path doc) (id b)]))
+  (let [bs (vec (blocks doc))]
+    (some (fn [[x e]] (when (identical? x b) e)) (map vector bs (endpoints doc)))))
 
 (defn resolved
   "The @analysis/endpoint a reference's `[:resolved …]` mark names, or nil."
@@ -118,11 +159,11 @@
   (@query/edge-child). Nothing else links anything (@query/edge-only)."
   [doc]
   (set
-   (for [b (blocks doc)
+   (for [[b from] (map vector (blocks doc) (endpoints doc))
          :when (id b)
          c (child-blocks b)
          :when (not (#{:h :refs} (tag c)))
          r (linking-refs c)
          :let [to (resolved r)]
          :when to]
-     {:from (endpoint doc b) :to to :type (tag c)})))
+     {:from from :to to :type (tag c)})))

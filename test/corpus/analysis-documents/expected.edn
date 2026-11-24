@@ -1,0 +1,14 @@
+;; @analysis/resolution — documents near before far: a document name, a namespace and a
+;; document's own name in a namespace take the nearest document; a namespace names its
+;; document's folders, one `.` per folder; documents at one distance are ambiguous.
+{"a.medl"
+ {:marks {:c         [[:resolved "c.medl"]]
+          :sub.c/c   [[:resolved "sub/c.medl"]]
+          :c/c       [[:resolved "c.medl"]]
+          :c/k       [[:resolved "sub/c.medl" :k]]
+          :g         [[:report :warning :ambiguous ["p/g.medl"] ["q/g.medl"]]]
+          :a.b.doc/t [[:resolved "a/b/doc.medl" :t]]
+          :x.b.doc/t [[:report :error :unresolved]]}}
+ "sub/x.medl"
+ {:marks {:c [[:resolved "sub/c.medl"]]
+          :k [[:resolved "sub/c.medl" :k]]}}}

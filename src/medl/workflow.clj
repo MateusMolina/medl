@@ -187,38 +187,39 @@
     :else x))
 
 (defn- endpoint-key
-  "The key of the block an endpoint `[path k?]` names: `doc/k`, or the bare
-  `doc` keyword of a document."
-  [[p k]]
+  "The key of the block an endpoint `[path & ks]` names: `doc/k`, `doc/a.k`
+  for a longer endpoint, or the bare `doc` keyword of a document."
+  [[p & ks]]
   (let [doc (str/replace (last (str/split p #"/")) #"\.[^.]+$" "")]
-    (if k (keyword doc (name k)) (keyword doc))))
+    (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
 
 (defn spec-blocks
   "{key {:tag t :block b :refs #{key …}}} for every block of `docs` ({doc-name
-  medl-source}) that carries an id, keyed `doc/id`, and for every document,
-  keyed by the bare `doc` keyword (@workflow/open): `:block` as compared for
-  change (`canonical`), `:refs` the keys of the blocks its references resolve to
-  in the specification's resolved workspace (@analysis/resolved-workspace)."
+  medl-source}) that carries an id, keyed by its document's path and the ids of
+  its @analysis/endpoint (`endpoint-key`), and for every document, keyed by the
+  bare `doc` keyword (@workflow/open): `:block` as compared for change
+  (`canonical`), `:refs` the keys of the blocks its references resolve to in the
+  specification's resolved workspace (@analysis/resolved-workspace)."
   [docs]
   (let [docs     (sort-by key docs)
-        parsed   (into {} (for [[doc src] docs] [doc (p/parse src)]))
-        resolved (a/resolve-workspace
-                  (vec (for [[doc _] docs]
-                         (into [:doc [:path (str "spec/" doc ".medl")]] (rest (parsed doc))))))
+        trees    (vec (for [[doc src] docs]
+                        (into [:doc [:path (str "spec/" doc ".medl")]] (rest (p/parse src)))))
+        resolved (a/resolve-workspace trees)
         refs-of  (fn [b] (set (for [r (q/refs b)
                                     c (q/child-blocks r)
                                     :when (= :resolved (q/tag c))]
-                                (endpoint-key (vec (rest c))))))]
-    (let [first-by-id (fn [doc tree f]
-                        ;; the first block of a document to carry an id is the one it names
-                        (reduce (fn [m b] (let [k (qualify doc (q/id b))] (if (contains? m k) m (assoc m k (f b)))))
-                                {} (filter q/id (q/blocks tree))))
-          refs (into {} (for [[[doc _] rdoc] (map vector docs resolved)] (first-by-id doc rdoc refs-of)))]
-      (merge
-       (into {} (for [[doc tree] parsed] [(keyword doc) {:tag :doc :block (canonical tree)}]))
-       (into {} (for [[doc tree] parsed
-                      [k b] (first-by-id doc tree identity)]
-                  [k {:tag (q/tag b) :block (canonical b) :refs (get refs k #{})}]))))))
+                                (endpoint-key (vec (rest c))))))
+        ;; the first block of a document to have an endpoint is the one it names
+        keyed    (fn [tree f]
+                   (reduce (fn [m [b e]] (let [k (endpoint-key e)] (if (contains? m k) m (assoc m k (f b)))))
+                           {} (rest (filter #(some? (second %)) (map vector (q/blocks tree) (q/endpoints tree))))))
+        refs     (into {} (map #(keyed % refs-of) resolved))]
+    (merge
+     (into {} (for [[[doc _] tree] (map vector docs trees)]
+                [(keyword doc) {:tag :doc :block (canonical (into [:doc] (drop 2 tree)))}]))
+     (into {} (for [tree trees
+                    [k b] (keyed tree identity)]
+                [k {:tag (q/tag b) :block (canonical b) :refs (get refs k #{})}])))))
 
 (defn inspection-blocks
   "{doc/id {:block b :satisfy #{doc/id …}}} for every `:inspection` in `docs`
@@ -242,9 +243,10 @@
   "test/index.medl")
 
 (defn- local-id
-  "A corpus test's id as an @analysis/id: `dir/name` becomes `dir.name`."
+  "A corpus test's id as an @analysis/id: `dir/name` becomes `dir+name`, as an
+  id holds no `.` (@analysis/report-dotted-id)."
   [k]
-  (keyword (if (namespace k) (str (namespace k) "." (name k)) (name k))))
+  (keyword (if (namespace k) (str (namespace k) "+" (name k)) (name k))))
 
 (defn index-doc
   "The @workflow/indexer's document for `tests` ([{:id doc/id :satisfy [doc/id …]}]):
@@ -271,10 +273,11 @@
                    [(index-doc tests index-path)]))))))
 
 (defn- display-id
-  "The id an endpoint is reported by: `doc/id`, or a corpus test's own id."
-  [test-ids [p k]]
-  (or (get test-ids [p k])
-      (let [doc (a/basename p)] (if k (keyword doc (name k)) (keyword doc)))))
+  "The id an endpoint is reported by: `doc/id`, `doc/a.id` for a longer one, or
+  a corpus test's own id."
+  [test-ids [p & ks]]
+  (or (when (= 1 (count ks)) (get test-ids [p (first ks)]))
+      (let [doc (a/basename p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
 
 (defn trace
   "Violations of @workflow/traceability in the documents `g` of the
@@ -283,7 +286,9 @@
   [g]
   (let [test-ids  (into {} (for [d g, [k id] (::test-ids (meta d))] [[(q/path d) k] id]))
         shown     #(display-id test-ids %)
-        eps-of    (fn [& tags] (set (for [d g, tag tags, b (q/blocks d tag) :when (q/id b)] (q/endpoint d b))))
+        eps-of    (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
+                                          :when (and (some #{(q/tag b)} tags) (q/id b))]
+                                      e)))
         reqs      (eps-of :req)
         tests     (eps-of :test :inspection)
         es        (mapcat q/edges g)
@@ -364,6 +369,10 @@
                   v [(when-not id
                        {:req :req-id :where where :severity :error
                         :message "a requirement must carry an :id"})
+                     (when (and id (not-any? #(= 1 (count (filter (fn [x] (some #{%} (q/ids x))) (q/blocks tree))))
+                                             (q/ids b)))
+                       {:req :req-id :where where :severity :error
+                        :message "another block of this document carries the requirement's :id"})
                      (when-not (re-find rfc2119-re (plain-text b))
                        {:req :req-normative :where where :severity :error
                         :message "a requirement must state at least one RFC 2119 keyword"})]
@@ -419,7 +428,9 @@
         a    (spec-blocks after)
         req? (fn [m id] (= :req (:tag (get m id))))
         ;; every block that changed or went, documents included (@workflow/open)
-        changed (set (for [[id x] b :when (not= (:block x) (:block (get a id)))] id))
+        changed (into (set (for [[id x] b :when (not= (:block x) (:block (get a id)))] id))
+                      ;; a referenced block whose version at the last deflate has no match
+                      (remove #(contains? b %) (keys a)))
         direct (concat
                 (for [id (keys a) :when (and (req? a id) (not (req? b id)))] {:id id :status :added})
                 (for [id (keys b) :when (and (req? b id) (not (req? a id)))] {:id id :status :removed})

@@ -22,13 +22,20 @@
            :expect #{{:edit #{["notes.medl" "See @p.doc/block.\n"]}}
                      {:edit #{["notes.medl" "See @q.doc/block.\n"]}}}}]}
  {:name "ambiguous-no-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
-  :files {"x/dir/doc.medl" "[:def #block] X\n" "y/dir/doc.medl" "[:def #block] Y\n"
+  ;; a document name holding a `.` has no spelling (@analysis/report-dotted-name)
+  :files {"a.b.medl" "[:def #block] X\n" "c.d.medl" "[:def #block] Y\n"
           "notes.medl" "See @block.\n"}
   :steps [{:open "notes.medl"}
           {:diagnostics "notes.medl" :expect #{{:range [0 4 0 10] :severity 2}}}
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@block" :expect none}]}
- {:name "ambiguous-only-those-with-a-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+ {:name "ambiguous-namespaces-of-several-folders" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"x/dir/doc.medl" "[:def #block] X\n" "y/dir/doc.medl" "[:def #block] Y\n"
+          "notes.medl" "See @block.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
+           :expect #{{:edit #{["notes.medl" "See @x.dir.doc/block.\n"]}} {:edit #{["notes.medl" "See @y.dir.doc/block.\n"]}}}}]}
+ {:name "ambiguous-only-those-with-a-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"x/w/a.b.medl" "[:def #block] X\n" "y/w/c.d.medl" "[:def #block] Y\n"
           "z/w/e.medl" "[:def #block] E\n" "notes.medl" "See @block.\n"}
   :steps [{:open "notes.medl"}
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
@@ -37,7 +44,8 @@
   :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "notes.medl" "See @g.\n"}
   :steps [{:open "notes.medl"}
           {:diagnostics "notes.medl" :expect #{{:severity 2}}}
-          {:request "textDocument/codeAction" :doc "notes.medl" :at "@g" :expect none}]}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@g"
+           :expect #{{:edit #{["notes.medl" "See @p.g/g.\n"]}} {:edit #{["notes.medl" "See @q.g/g.\n"]}}}}]}
  {:name "glued" :satisfy [:lsp/lsp-fix-glued]
   :files {"x.medl" "[:def #a] A\n\nper-@a.\n"}
   :steps [{:open "x.medl"}
@@ -53,4 +61,10 @@
   :files {"a.medl" "[:def #block] A\n" "b.medl" "[:def #block] B\n" "y.medl" "See [:ref :block].\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/codeAction" :doc "y.medl" :at ":block"
-           :expect #{{:edit #{["y.medl" "See [:ref :a/block].\n"]}} {:edit #{["y.medl" "See [:ref :b/block].\n"]}}}}]}]
+           :expect #{{:edit #{["y.medl" "See [:ref :a/block].\n"]}} {:edit #{["y.medl" "See [:ref :b/block].\n"]}}}}]}
+ {:name "ambiguous-prefix-of-a-path" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @c.r.\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/codeAction" :doc "d.medl" :at "@c.r"
+           :expect #{{:edit #{["d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @f1.c.r.\n"]}}
+                     {:edit #{["d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @f2.c.r.\n"]}}}}]}]

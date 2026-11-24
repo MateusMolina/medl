@@ -1,0 +1,12 @@
+[:fig #f [:comp #c] [:comp #d [:id :c]]]
+
+## A
+[:def #k] One
+
+## B
+[:def #k] Two
+
+[:fig #f1 [:comp #x]]
+[:fig #f2 [:comp #x]]
+
+[:def #v1.2] Version

@@ -9,8 +9,8 @@
   :doc [:doc [:error [:message _] "[:def #b"] [:p "After."]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-attachment-in-prose" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "text {:a: } more\n\nnext"
-  :doc [:doc [:p "text " [:error [:message _] "{:a: }"] " more"] [:p "next"]]
+  :input "text {[:a 1x]} more\n\nnext"
+  :doc [:doc [:p "text " [:error [:message _] "{[:a 1x]}"] " more"] [:p "next"]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-eval" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "x !(f #y) z"
@@ -26,22 +26,22 @@
   :doc [:doc [:code-block [:error [:message _] "[:x"] "body"]]
   :diagnostics [{:line 1 :col 4 :severity :error :kind :unreadable}]}
  {:name "unreadable-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "```clj {:a: }\nx\n```"
-  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{:a: }"] "x"]]
+  :input "```clj {[:a 1x]}\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{[:a 1x]}"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
  {:name "unreadable-value-in-a-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "```clj {:a: 1x}\nx\n```"
-  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{:a: 1x}"] "x"]]
+  :input "```clj {#a 1x}\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{#a 1x}"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `:a/0` does not read back as EDN
   :input "@a/0"
   :doc [:doc [:p [:error [:message _] "@a/0"]]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
- {:name "unreadable-flag-and-key" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  ;; found by the generative parser test: `.f:` gives the tag :f:, which does not read back as EDN
+ {:name "unreadable-tokens" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  ;; found by the generative parser test: `.f:`, `:k::` and `.a/` are no EDN; `.ok` is a symbol
   :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"
-  :doc [:doc [:error [:message _] "[:def .f:]"] [:error [:message _] "[:x :k:: 1]"] [:error [:message _] "[:y .a/]"] [:z [:ok]]]
+  :doc [:doc [:error [:message _] "[:def .f:]"] [:error [:message _] "[:x :k:: 1]"] [:error [:message _] "[:y .a/]"] [:z .ok]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}
                 {:line 3 :col 1 :severity :error :kind :unreadable}
                 {:line 5 :col 1 :severity :error :kind :unreadable}]}
@@ -103,5 +103,9 @@
   :input "" :doc [:doc]}
  {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/edn-block]
   :input "[:doc [:k 1]\n [:p \"x\"]]" :doc [:doc [:doc [:k 1] [:p "x"]]]}
- {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-flag :parser/medn-content]
-  :input "[:doc\n [:x #a .f {:n 1} $m$]]" :doc [:doc [:doc [:x [:id :a] [:f] {:n 1} [:code [:lang :math] "m"]]]]}]
+ {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-edn :parser/medn-content]
+  :input "[:doc\n [:x #a .f {:n 1} $m$]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
+ {:name "a-keyword-ending-in-a-colon-does-not-read" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  :input "[:x :k: 1]\n\nafter"
+  :doc [:doc [:error [:message _] "[:x :k: 1]"] [:p "after"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}]

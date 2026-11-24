@@ -1,6 +1,10 @@
 ;; @analysis/report-glued — a glued `@name` is given back when `name` would
 ;; resolve from its document: a block (`a`, nearest or own), a document (`b`), a
-;; qualified block (`b/q`); not `example.com` or `nope`, which name nothing.
+;; qualified block (`b/q`); not `example.com` or `nope`, which name nothing in a.
+;; Where the name stands counts: `site.org` is a path in d, and `k` resolves
+;; inside f1 but is ambiguous at the top of e.
 {"a.medl" {:glued #{"a" "b" "b/q"}}
  "b.medl" {:glued #{}}
- "c.medl" {:glued #{"a" "q"}}}
+ "c.medl" {:glued #{"a" "q"}}
+ "d.medl" {:glued #{"site.org" "k"}}
+ "e.medl" {:glued #{}}}

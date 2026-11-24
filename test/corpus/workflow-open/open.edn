@@ -95,4 +95,12 @@
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :last-deflate "deflate(a): x\n\ndeflated: @a/r1\n"
-   :expect #{}}]}
+   :expect #{}}
+ {:name "a-requirement-moved-to-another-section" :satisfy [:workflow/open-report :workflow/open-compare]
+   :before {"a" "## A\n{#sa}\n\n[:req #x]\n    It MUST hold.\n\n## B\n{#sb}\n"}
+   :after {"a" "## A\n{#sa}\n\n## B\n{#sb}\n\n[:req #x]\n    It MUST hold.\n"}
+   :expect #{}}
+  {:name "a-referenced-block-whose-endpoint-grows" :satisfy [:workflow/open-report]
+   :before {"a" "[:fig #f1 [:comp #c]]\n\n[:req #r1]\n    It MUST hold for @f1.c.\n"}
+   :after {"a" "[:fig #f1 [:comp #c]]\n[:fig #f2 [:comp #c]]\n\n[:req #r1]\n    It MUST hold for @f1.c.\n"}
+   :expect #{[:a/r1 :ref :a/c]}}]}

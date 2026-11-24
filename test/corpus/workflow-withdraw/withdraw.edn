@@ -4,36 +4,36 @@
  [{:name "changed-req-inspection-kept" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n"}
-   :inspections-before {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked.\n"}
-   :inspections-after {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
    :expect #{:inspections/rv}}
   {:name "changed-req-inspection-removed" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n"}
-   :inspections-before {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
    :inspections-after {"inspections" "Nothing inspected yet.\n"}
    :expect #{}}
   {:name "changed-req-inspection-rewritten" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n"}
-   :inspections-before {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked.\n"}
-   :inspections-after {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked again, against the new text.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked again, against the new text.\n"}
    :expect #{}}
   {:name "unrelated-inspection-kept" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST hold too.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n\n[:req #r2]\n    It MUST hold too.\n"}
-   :inspections-before {"inspections" "[:inspection #rv :satisfy: @a/r2]\n    Checked.\n"}
-   :inspections-after {"inspections" "[:inspection #rv :satisfy: @a/r2]\n    Checked.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r2]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r2]]\n    Checked.\n"}
    :expect #{}}
   {:name "def-change-opens" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
    :spec-after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
-   :inspections-before {"inspections" "[:inspection #rv :satisfy: [@a/r1]]\n    Checked.\n"}
-   :inspections-after {"inspections" "[:inspection #rv :satisfy: [@a/r1]]\n    Checked.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy [@a/r1]]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy [@a/r1]]]\n    Checked.\n"}
    :expect #{:inspections/rv}}
   {:name "inspection-only-change" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :inspections-before {}
-   :inspections-after {"inspections" "[:inspection #rv :satisfy: @a/r1]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
    :expect #{}}]}

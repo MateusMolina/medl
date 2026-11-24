@@ -27,4 +27,10 @@
    :expect #{[:req-normative :a/intro :warning]}}
   {:name "keyword-in-rationale-code" :satisfy [:workflow/req-normative]
    :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req #r1]\n    It MAY hold.\n"}
+   :expect #{}}
+ {:name "an-id-another-block-carries" :satisfy [:workflow/req-id]
+   :spec {"a" "[:req #x]\n    It MUST hold.\n\n[:fig #f [:comp #x]]\n"}
+   :expect #{[:req-id :a/x :error]}}
+  {:name "an-alias-no-other-block-carries" :satisfy [:workflow/req-id]
+   :spec {"a" "[:req #x #r1]\n    It MUST hold.\n\n[:fig #f [:comp #x]]\n"}
    :expect #{}}]}

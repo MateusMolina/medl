@@ -343,11 +343,6 @@
 (defn- id-name? [nm]
   (and (re-matches #"[A-Za-z][A-Za-z0-9._*+!?-]*" nm) (not (#{"inst" "uuid"} nm))))
 
-(defn- key-token?
-  "Is `t` a `:key:` of @parser/medn-key?"
-  [t]
-  (boolean (re-matches #":[A-Za-z][^\s,;()\[\]{}\"]*:" t)))
-
 (declare read-block-or-vector read-item)
 
 (defn- read-items
@@ -430,27 +425,6 @@
       (= c \@) (if-let [[r e] (read-bare-ref s i pos)]
                  [{:role :content :v r} e]
                  (throw (ex-info "a reference needs a name after @" {})))
-      (and (= c \.) d (Character/isLetter (char d)))
-      (let [e (token-end s (inc i))
-            k (keyword (subs s (inc i) e))]
-        ;; a flag whose tag does not read back as EDN cannot be made (@parser/parse-total)
-        (when-not (edn-value? k) (throw (ex-info "the flag does not read back as EDN" {})))
-        [{:role :content :short true :v [k]} e])
-      (and (= c \:) (key-token? (subs s i (token-end s i))))
-      (let [t  (token-end s i)
-            k  (keyword (subs s (inc i) (dec t)))
-            _  (when-not (edn-value? k) (throw (ex-info "the key does not read back as EDN" {})))
-            j  (skip-ws s t)
-            _  (when (or (>= j n) (#{\) \] \}} (.charAt s j)))
-                 (throw (ex-info (str ":" (name k) ": needs a form") {})))
-            [{:keys [role v short] :as it} e] (read-item s j pos)
-            v  (cond short (misplaced pos (assoc it :at j :src (subs s j e)))
-                     (= role :discard) (throw (ex-info (str ":" (name k) ": needs a form") {}))
-                     :else v)]
-        [{:role :content :short true
-          :v (cond-> [k v]
-               (and (= :id k) (keyword? v)) (with-meta {::range [(pos j) (pos e)]}))}
-         e])
       (and (= c \;) (= d \;))
       (let [e (or (str/index-of s "\n" i) n)]
         [{:role :content :v [:comment (str/trim (subs s (+ i 2) e))]} e])
@@ -626,11 +600,11 @@
         [rb (+ rb 2) rp]))))
 
 (defn- attachment-start?
-  "Does the `{` at `i` open a @parser/attachment: is its first item a `#name`,
-  a `.name` or a `:key:`?"
+  "Does the `{` at `i` open a @parser/attachment: is its first item a `#name`
+  or a block, a `[` whose first item is a keyword?"
   [^String s i]
   (let [j (skip-ws s (inc i))]
-    (boolean (re-find #"^(?:#[A-Za-z]|\.[A-Za-z]|:[A-Za-z][^\s,;()\[\]{}\"]*:(?=[\s,]|$))" (subs s j)))))
+    (boolean (re-find #"^(?:#[A-Za-z]|\[\s*:[^\s\[\]{}()\"]+)" (subs s j)))))
 
 (defn- fence-open?
   "Does line text `t` open a fence (@parser/fence): three backticks, a language
