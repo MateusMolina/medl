@@ -51,6 +51,12 @@ So an `@a` inside inline code or a fence is no reference for any request, and a 
 
 A change in one document can resolve or break a reference in another, so every @open-document is checked again.
 
+[:req #lsp-capabilities]
+    The server's answer to `initialize` MUST advertise the capability of each request this document requires it to answer and of no other request, and the synchronization of opening, changing and closing a document.
+
+An editor offers only what the server advertises: a capability left out hides a request the server answers, and one too many sends requests nothing answers.
+How a capability is configured beyond being there, such as the characters that trigger completion, is the server's choice, as are the kinds it gives symbols and completion items.
+
 ## Diagnostics
 {#diagnostics}
 
@@ -99,9 +105,9 @@ A @analysis/reference's display (@parser/ref-display) is not part of its target,
     Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other of the @block/blocks-of its @block/document with a @analysis/id, inside the innermost `:sec` that holds it or else at the top level; each named by its first @parser/head, else its first @analysis/id, else its @block/tag, at its @parser/source-range, with the @parser/source-range of that @parser/head or @analysis/id as its selection.
 
 [:req #lsp-folding]
-    Folding ranges MUST give one range for each `:sec` block whose @parser/source-range spans more than one line, over the lines of that range.
+    Folding ranges MUST give one range for each of the @block/blocks-of the @block/document other than the document itself whose @parser/source-range spans more than one line, over the lines of that range, and no other.
 
-Other folding ranges, of a fence or a list, are the server's choice.
+A list and its first item start on one line, as a section and its heading do; an editor may fold any one of the ranges that start on a line.
 
 [:req #lsp-completion]
     After an `@` that @parser/ref-at would read as a @analysis/reference, completion MUST offer every @analysis/id of the @analysis/workspace that has an @analysis/shortest-spelling of its block from the document at hand, inserted as that spelling.

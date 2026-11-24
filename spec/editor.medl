@@ -1,0 +1,50 @@
+# medl — editor
+
+An editor that reads medl recognizes medl files, highlights them and takes its answers from the language server.
+This document specifies what every such editor does, whichever program it is built on.
+
+[:component #editor] Editor
+    [:input] an editor program and its extension interfaces
+    [:input @highlight/highlighter] one that the program can run
+    [:input @lsp/lsp] the language server
+    [:output] medl files, recognized, highlighted and served by the @lsp/lsp
+    [:behavior]
+        An editor program extended to read medl: it recognizes medl files, highlights them with the @highlight/highlighter and connects to the @lsp/lsp.
+
+Requirements follow @workflow.
+
+## Principles
+{#principles}
+
+- **Glue, not features.** What an @editor shows of a document agrees with what @parser reads, as @highlight and @lsp do, so every @editor shows a document the same way.
+- **What the program can.** An @editor uses what its program offers and adds only what the program lacks, such as a preview of an equation.
+
+## Requirements
+{#requirements}
+
+[:req #editor-files]
+    An @editor MUST treat every file whose name ends in `.medl` as medl.
+
+[:req #editor-comment]
+    An @editor MUST take the `;;` of @parser/comment-open as the line comment of medl.
+
+[:req #editor-highlight]
+    An @editor MUST highlight medl files with a @highlight/highlighter, giving each @highlight/class a colour of its theme.
+
+[:req #editor-server]
+    An @editor MUST start the @lsp/lsp for its medl files, with its root folder.
+
+[:req #editor-options]
+    An @editor MUST let its user set each initialization option the @lsp/lsp reads.
+
+[:req #editor-answers]
+    An @editor MUST take from the @lsp/lsp each answer its program can take from a language server, and give none of its own for those requests.
+
+[:req #editor-preview]
+    An @editor SHOULD show, where its program can, a rendering of each part @highlight/classes gives the class `:math` when its user points at it.
+
+So an @editor whose program folds by a language server's ranges folds as @lsp/lsp-folding says, and one whose program cannot takes its folding from its highlighter.
+
+What an @editor does is a matter of its program's configuration and extension interfaces, which no conformance case reaches, so each @editor the project ships can be checked only by an @workflow/inspection.
+The project ships one, on VS Code (`editors/vscode`), which highlights with the TextMate grammar and renders equations with MathJax.
+The tree-sitter grammar (`tree-sitter-medl`) is a @highlight/highlighter that an @editor on Neovim, Helix or Zed would run.
