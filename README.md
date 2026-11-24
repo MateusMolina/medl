@@ -40,11 +40,14 @@ See [`spec/roadmap.medl`](spec/roadmap.medl) for the authoritative capability li
 
 ## Repository layout
 
-- `src/medl/` — `parser`, `analyze`, `lsp`, `eval`, `render`, `cli` (core is `parser` + `analyze` + `lsp` + the CLI; render backends are downstream)
-- `spec/` — the specifications (`parser`, `tree`, `analysis`, `lsp`, `query`, `eval`, `render`, `workflow`), all written in medl
-- `editors/vscode/` — the VS Code extension
-- `tree-sitter-medl/` — grammar and queries for Neovim/Helix/Zed/Emacs
-- `site/` — the landing page
+- `spec/` — the specification, written in medl: one document per component (`block`, `parser`, `analysis`, `query`, `eval`, `cli`, `lsp`, `highlight`, `editor`) and the `workflow` that keeps the rest in step
+- `src/medl/` — the Clojure implementation: `parser`, `analyze`, `query`, `eval`, `cli`, `lsp`, and `workflow` (the workflow's checks)
+- `test/` — what checks the project: the conformance corpus, implementation-independent data, and this implementation's own tests (`test/medl/`, the corpus runner among them)
+- `editors/vscode/` — the editor on VS Code. Its highlighter, the TextMate grammar, lives inside it (`syntaxes/`), since VS Code loads a grammar only from its extension's folder
+- `tree-sitter-medl/` — the tree-sitter grammar and its queries, a highlighter for editors on Neovim, Helix or Zed, kept at the place and under the name they are pointed at
+- `tools/` — project tooling, such as `bb mutate`
+
+Another editor starts the language server on stdio with `bb -cp <repo>/src -m medl.lsp`, or `bb lsp` from the repository.
 
 ## Development
 
