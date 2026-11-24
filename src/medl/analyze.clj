@@ -278,7 +278,8 @@
      :info (doc-info uri tree)
      :def-ranges (reduce (fn [m {:keys [id range]}] (update m id (fnil conj []) range)) {} defs)
      :symbols (vec (symbols-of tree))
-     :secs (vec (for [b blocks :when (= :sec (first b)) :let [r (block-range b)] :when r] r))
+     ;; every block of the document but the document itself, by its range
+     :folds (vec (for [b blocks :when (not (identical? b tree)) :let [r (some-> (::p/range (meta b)) lsp-range)] :when r] r))
      :glued (vec (for [{:keys [line col kind data]} diagnostics
                        :when (= :glued kind)]
                    {:target (name->kw data)
@@ -438,9 +439,9 @@
 (defn document-symbols [idx] (:symbols idx))
 
 (defn folding-ranges
-  "@lsp/lsp-folding: one range for each `:sec` over more than one line."
+  "@lsp/lsp-folding: one range for each block over more than one line."
   [idx]
-  (vec (for [{:keys [start end]} (:secs idx)
+  (vec (for [{:keys [start end]} (:folds idx)
              :when (> (:line end) (:line start))]
          {:startLine (:line start) :endLine (:line end) :kind "region"})))
 

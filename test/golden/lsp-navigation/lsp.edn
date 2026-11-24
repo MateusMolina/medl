@@ -189,6 +189,20 @@
           {:request "textDocument/documentSymbol" :doc "x.medl" :expect none}]}
 
  ;; @lsp/lsp-folding
+ {:name "folding-every-block-over-lines" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "- a\n  b\n- c\n\n```\nx\n```\n\none\ntwo\n\n[:x] one line\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect [{:startLine 0 :endLine 2} {:startLine 0 :endLine 1} {:startLine 4 :endLine 6} {:startLine 8 :endLine 9}]}]}
+ {:name "folding-none-for-one-line" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "[:x] a\n\n- b\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl" :expect none}]}
+ {:name "folding-a-block-and-its-children" :satisfy [:lsp/lsp-folding]
+  :files {"x.medl" "[:def #d] D\n    body\n    more\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/foldingRange" :doc "x.medl"
+           :expect [{:startLine 0 :endLine 2} {:startLine 1 :endLine 2}]}]}
  {:name "folding-sections" :satisfy [:lsp/lsp-folding]
   :files {"x.medl" "## A\none\ntwo\n## B\n"}
   :steps [{:open "x.medl"}

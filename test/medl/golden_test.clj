@@ -39,7 +39,9 @@
                                 is empty (:out-empty, :err-empty) or not (:err-some)
     lsp.edn                     an *lsp* vector: per case, a server started on
                                 a fresh root folder holding :files, driven by
-                                :steps of LSP messages (see `run-lsp`)
+                                :steps of LSP messages (see `run-lsp`); with
+                                :capabilities, the exact set `initialize`
+                                advertises
     highlight.edn               a *highlight* vector: per case, every editor
                                 grammar (@highlight/highlighter) classes :input,
                                 which must be error-free; compare :spans, the
@@ -344,7 +346,7 @@
     (is (str/includes? (pr-str got) s) (str "result includes " s ", got " (pr-str got)))))
 
 (defn- run-lsp [file]
-  (doseq [{:keys [name files outside init root steps]} (read-edn file)]
+  (doseq [{:keys [name files outside init root steps capabilities]} (read-edn file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [base  (tmp-dir "medl-lsp")
             dir   (doto (io/file base "root") .mkdirs)
@@ -368,10 +370,20 @@
                         (swap! diags assoc (rel (get-in o [:params :uri])) (get-in o [:params :diagnostics])))
                       (some #(when (and (contains? % :id) (= (:id msg) (:id %))) (:result %)) outs)))
             ids   (atom 0)]
-        (send! {:id (swap! ids inc) :method "initialize"
-                :params (cond-> {:initializationOptions (or init {})}
-                          (contains? #{nil :uri} root) (assoc :rootUri (uri-of dir))
-                          (= :folders root)  (assoc :workspaceFolders [{:uri (uri-of dir) :name "root"}]))})
+        (let [answer (send! {:id (swap! ids inc) :method "initialize"
+                             :params (cond-> {:initializationOptions (or init {})}
+                                       (contains? #{nil :uri} root) (assoc :rootUri (uri-of dir))
+                                       (= :folders root)  (assoc :workspaceFolders [{:uri (uri-of dir) :name "root"}]))})
+              caps   (:capabilities answer)
+              sync   (:textDocumentSync caps)]
+          ;; :capabilities, the exact set of capabilities `initialize` advertises;
+          ;; the document sync among them covers opening, changing and closing
+          (when capabilities
+            (is (= capabilities (set (keep (fn [[k v]] (when v k)) caps)))
+                (str "capabilities, got " (pr-str caps)))
+            (when (contains? capabilities :textDocumentSync)
+              (is (and (:openClose sync) (pos? (or (:change sync) 0)))
+                  (str "document sync of open, change and close, got " (pr-str sync))))))
         (send! {:method "initialized" :params {}})
         (doseq [{:keys [request doc at params diagnostics disk] :as step} steps]
           (cond

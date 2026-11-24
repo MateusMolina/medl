@@ -23,14 +23,14 @@
   :input "| a | b |\n{#t}" :doc [:doc [:table [:row [:cell "a"] [:cell "b"]] [:id :t]]]}
  {:name "attachment-between-items-goes-to-the-list" :satisfy [:parser/attached :parser/join-break]
   :input "- a\n{#l}\n- b" :doc [:doc [:list [:item "a"] [:id :l] [:item "b"]]]}
- {:name "comment-between-rows" :satisfy [:parser/attached]
+ {:name "comment-between-rows" :satisfy [:parser/attached :parser/attached-place]
   :input "| a |\n;; n\n| b |" :doc [:doc [:table [:row [:cell "a"]] [:comment "n"] [:row [:cell "b"]]]]}
  {:name "attachment-that-does-not-read" :satisfy [:parser/attached :parser/parse-total]
   :input "para\n{:a: }" :doc [:doc [:p "para"] [:error [:message _] "{:a: }"]]
   :diagnostics [{:line 2 :kind :unreadable}]}
  {:name "attachment-with-a-comment-after-it" :satisfy [:parser/attached :parser/comment-place]
   :input "para\n{:a: 1} ;; why" :doc [:doc [:p "para" [:a 1] [:comment "why"]]]}
- {:name "comment-in-a-quote-joins-its-text" :satisfy [:parser/attached :parser/join-break]
+ {:name "comment-in-a-quote-joins-its-text" :satisfy [:parser/attached :parser/attached-place :parser/join-break]
   ;; the witness of the attached/join-break escalation in b0f21a7
   :input "> a\n;; n\n> b" :doc [:doc [:quote [:p "a" [:comment "n"] " b"]]]}
  {:name "brace-group-alone-is-not-attached" :satisfy [:parser/attached :parser/edn-text]
@@ -53,22 +53,22 @@
   :input "{:k: 1}\ntext" :doc [:doc [:k 1] [:p "text"]]}
  {:name "first-line-id-is-the-documents" :satisfy [:parser/attached]
   :input "{#d}\ntext" :doc [:doc [:id :d] [:p "text"]]}
- {:name "comment-after-a-fence" :satisfy [:parser/attached]
+ {:name "comment-after-a-fence" :satisfy [:parser/attached-code-block]
   ;; the witness of #10
   :input "```clj\nx\n```\n;; why" :doc [:doc [:code-block [:lang :clj] "x"] [:comment "why"]]}
  {:name "attachment-after-a-fence" :satisfy [:parser/attached]
   :input "```clj\nx\n```\n{#c}" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
- {:name "attachment-after-a-comment-after-a-fence" :satisfy [:parser/attached]
+ {:name "attachment-after-a-comment-after-a-fence" :satisfy [:parser/attached :parser/attached-code-block]
   ;; the witness of 0b971eb
   :input "```\nx\n```\n;; n\n{#c}" :doc [:doc [:code-block "x" [:id :c]] [:comment "n"]]}
- {:name "comments-leave-a-fence-in-order" :satisfy [:parser/attached]
+ {:name "comments-leave-a-fence-in-order" :satisfy [:parser/attached-code-block]
   :input "```\nx\n```\n;; a\n;; b\n{#c}" :doc [:doc [:code-block "x" [:id :c]] [:comment "a"] [:comment "b"]]}
- {:name "a-run-mixed-after-a-fence" :satisfy [:parser/attached]
+ {:name "a-run-mixed-after-a-fence" :satisfy [:parser/attached :parser/attached-code-block]
   :input "```\nx\n```\n{#c}\n;; a\n{.w}\n;; b"
   :doc [:doc [:code-block "x" [:id :c] [:w]] [:comment "a"] [:comment "b"]]}
  {:name "a-run-after-a-block-line" :satisfy [:parser/attached]
   :input "[:x]\n;; n\n{#c}" :doc [:doc [:x [:comment "n"] [:id :c]]]}
- {:name "a-run-in-a-paragraph" :satisfy [:parser/attached :parser/join-break]
+ {:name "a-run-in-a-paragraph" :satisfy [:parser/attached :parser/attached-place :parser/join-break]
   :input "a\n;; n\n{#c}\nb" :doc [:doc [:p "a" [:comment "n"] [:id :c] " b"]]}
  {:name "a-run-between-items" :satisfy [:parser/attached]
   :input "1. a\n;; n\n{#c}\n2. b" :doc [:doc [:list [:ordered] [:item "a"] [:comment "n"] [:id :c] [:item "b"]]]}
@@ -78,13 +78,19 @@
   :input "[:x]\n{#a}\n\n{#b}" :doc [:doc [:x [:id :a]] [:id :b]]}
  {:name "a-blank-line-after-a-comment-in-a-run" :satisfy [:parser/attached]
   :input "[:x]\n;; n\n\n{#c}" :doc [:doc [:x [:comment "n"]] [:id :c]]}
- {:name "a-child-run-below-a-fence" :satisfy [:parser/attached :parser/nest-parent]
+ {:name "a-child-run-below-a-fence" :satisfy [:parser/attached :parser/attached-code-block :parser/nest-parent]
   :input "```\nx\n```\n  ;; a\n  {#c}\n  ;; b" :doc [:doc [:code-block "x" [:id :c]] [:comment "a"] [:comment "b"]]}
  {:name "attachment-after-a-join-into-the-parent-with-a-child" :satisfy [:parser/attached :parser/join-parent]
   :input "[:p #x]\n  one\n    child\n  {.a}" :doc [:doc [:p [:id :x] "one" [:p "child"] [:a]]]}
  {:name "a-child-of-a-quote-ends-it" :satisfy [:parser/join-break :parser/nest-parent]
   :input "> a\n  b\n> c" :doc [:doc [:quote [:p "a"] [:p "b"]] [:quote [:p "c"]]]}
- {:name "attachment-at-its-position-among-children" :satisfy [:parser/attached]
+ {:name "a-blank-line-among-the-children-is-no-gap" :satisfy [:parser/attached]
+  :input "[:x]\n  a\n\n  b\n{#c}" :doc [:doc [:x [:p "a"] [:p "b"] [:id :c]]]}
+ {:name "a-blank-line-after-the-children-is-a-gap" :satisfy [:parser/attached]
+  :input "[:x]\n  a\n\n{#c}" :doc [:doc [:x [:p "a"]] [:id :c]]}
+ {:name "a-blank-line-before-the-first-child-is-no-gap" :satisfy [:parser/attached]
+  :input "[:x]\n\n  a\n{#c}" :doc [:doc [:x [:p "a"] [:id :c]]]}
+ {:name "attachment-at-its-position-among-children" :satisfy [:parser/attached :parser/attached-place]
   :input "[:x]\n  a\n\n  {.f}\n\n  b" :doc [:doc [:x [:p "a"] [:f] [:p "b"]]]}
 
  {:name "prose-lines" :satisfy [:parser/join]
@@ -139,16 +145,16 @@
  {:name "child-of-an-item-is-not-a-child-of-the-list" :satisfy [:parser/join-break]
   :input "1. one\n    more\n2. two"
   :doc [:doc [:list [:ordered] [:item "one" [:p "more"]] [:item "two"]]]}
- {:name "attached-line-in-prose" :satisfy [:parser/join-break :parser/attached]
+ {:name "attached-line-in-prose" :satisfy [:parser/join-break :parser/attached :parser/attached-place]
   :input "a\n{:x: 1}\nb" :doc [:doc [:p "a" [:x 1] " b"]]}
  {:name "comment-line-in-prose" :satisfy [:parser/join-break :parser/comment-place]
   :input "line one\n;; note\nline two."
   :doc [:doc [:p "line one" [:comment "note"] " line two."]]}
- {:name "comment-line-between-items" :satisfy [:parser/join-break :parser/attached]
+ {:name "comment-line-between-items" :satisfy [:parser/join-break :parser/attached :parser/attached-place]
   :input "1. a\n;; n\n2. b" :doc [:doc [:list [:ordered] [:item "a"] [:comment "n"] [:item "b"]]]}
  {:name "indented-line-below-a-fence-is-its-child" :satisfy [:parser/nest-parent]
   :input "```clj\nx\n```\n  more\nnext" :doc [:doc [:code-block [:lang :clj] "x" [:p "more"]] [:p "next"]]}
  {:name "indented-attachment-below-a-fence" :satisfy [:parser/nest-parent :parser/attached]
   :input "```clj\nx\n```\n  {#c}" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
- {:name "indented-comment-below-a-fence-follows-it" :satisfy [:parser/attached]
+ {:name "indented-comment-below-a-fence-follows-it" :satisfy [:parser/attached-code-block]
   :input "```clj\nx\n```\n  ;; n" :doc [:doc [:code-block [:lang :clj] "x"] [:comment "n"]]}]

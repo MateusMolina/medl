@@ -39,26 +39,67 @@ function getMathJax() {
 // Find the math span covering `offset`: display `$$...$$` first (it may span
 // lines, and its inner text must never re-match as inline), then single-line
 // inline `$...$`. Returns { tex, display, start, end } or null.
+// The math parts of a text as @parser reads them, which @highlight classes
+// `:math` (@editor/editor-preview): a `$$` fence, a `$$` line to the next, and
+// a `$…$` span of prose, which closes at its first `$` no escape holds
+// (@parser/math-escape). Code spans and fences hold no math, and an escaped `$`
+// opens none. Returns [{tex, display, start, end}].
+const PUNCT = /[!-\/:-@\[-`{-~]/;
+function mathParts(text) {
+  const parts = [];
+  const lines = text.split("\n");
+  let offset = 0, fence = null; // fence: {kind: "```"|"$$", start, body}
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (fence) {
+      if (fence.kind === "$$" && trimmed === "$$") {
+        parts.push({ tex: fence.body.join("\n").trim(), display: true, start: fence.start, end: offset + line.length });
+        fence = null;
+      } else if (fence.kind === "```" && trimmed.startsWith("```")) {
+        fence = null;
+      } else {
+        fence.body.push(line);
+      }
+    } else if (trimmed === "$$") {
+      fence = { kind: "$$", start: offset, body: [] };
+    } else if (trimmed.startsWith("```")) {
+      fence = { kind: "```", body: [] };
+    } else {
+      inlineMath(line, offset, parts);
+    }
+    offset += line.length + 1;
+  }
+  return parts;
+}
+
+function inlineMath(line, offset, parts) {
+  let i = 0;
+  while (i < line.length) {
+    const c = line[i];
+    if (c === "\\" && PUNCT.test(line[i + 1] || "")) { i += 2; continue; }
+    if (c === "`") {
+      let n = 0; while (line[i + n] === "`") n++;
+      const close = line.indexOf("`".repeat(n), i + n);
+      i = close < 0 ? i + n : close + n;
+      continue;
+    }
+    if (c === "$") {
+      let j = i + 1;
+      while (j < line.length && line[j] !== "$") {
+        j += line[j] === "\\" && PUNCT.test(line[j + 1] || "") ? 2 : 1;
+      }
+      if (j < line.length) {
+        parts.push({ tex: line.slice(i + 1, j).trim(), display: false, start: offset + i, end: offset + j + 1 });
+        i = j + 1;
+        continue;
+      }
+    }
+    i++;
+  }
+}
+
 function mathAt(text, offset) {
-  const displays = [];
-  const displayRe = /\$\$([\s\S]+?)\$\$/g;
-  let m;
-  while ((m = displayRe.exec(text))) {
-    const start = m.index, end = m.index + m[0].length;
-    displays.push([start, end]);
-    if (offset >= start && offset <= end) {
-      return { tex: m[1].trim(), display: true, start, end };
-    }
-  }
-  const inlineRe = /\$([^$\r\n]+?)\$/g;
-  while ((m = inlineRe.exec(text))) {
-    const start = m.index, end = m.index + m[0].length;
-    if (displays.some(([a, b]) => start >= a && end <= b)) continue;
-    if (offset >= start && offset <= end) {
-      return { tex: m[1].trim(), display: false, start, end };
-    }
-  }
-  return null;
+  return mathParts(text).find((m) => offset >= m.start && offset <= m.end) || null;
 }
 
 // TeX → an <svg> string sized in px and colored for the current theme.

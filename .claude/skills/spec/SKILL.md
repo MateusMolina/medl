@@ -34,7 +34,7 @@ Read before starting:
 7. **Check the draft:**
    - `bb medl parse <file>` shows no `:error` node.
    - every reference resolves (the language server's diagnostics, or check each `@id` names a block that carries `#id`).
-   - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed definition opens every requirement that references it; say so when that happens.
+   - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed block opens every requirement that references it, a definition, another requirement, a table or a document alike; say so when that happens.
 
 8. **Independent review** (`@workflow/spec-review`). Before the person sees the draft, have an agent that did not draft it review it: a fresh subagent (the Agent tool with a general-purpose agent, never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
 

@@ -1,6 +1,6 @@
 ---
 name: deflate
-description: Deflate a medl specification - turn every open requirement (added, changed, removed, or opened by a changed definition since the last deflate) into conformance tests and implementation, escalate the ones the specification does not settle, and commit as a deflate. Use when the user says /deflate, after a spec commit, or asks to implement the specification or the open requirements.
+description: Deflate a medl specification - turn every open requirement (added, changed, removed, or opened by a changed block it references since the last deflate) into conformance tests and implementation, escalate the ones the specification does not settle, and commit as a deflate. Use when the user says /deflate, after a spec commit, or asks to implement the specification or the open requirements.
 argument-hint: [--since <rev>] [requirement ids to start with]
 ---
 
@@ -18,7 +18,7 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 1. The work list
 
-`bb open --edn` gives the open requirements since the last deflate (`--since <rev>` to override). Each is `:added`, `:changed`, `:removed`, `:def` (opened by the changed definition in `:via`), or `:escalated` (the last deflate escalated it and no `spec` change has touched it since). For an escalated one, read the last deflate's message (`git log -1 --format=%B <rev>`): it holds the witness and the reading that deflate followed. Nothing open means nothing to deflate: say so and stop.
+`bb open --edn` gives the open requirements since the last deflate (`--since <rev>` to override). Each is `:added`, `:changed`, `:removed`, `:ref` (opened by the changed block in `:via`, which a requirement, a definition, a table or a document can be), or `:escalated` (the last deflate escalated it and no `spec` change has touched it since). For an escalated one, read the last deflate's message (`git log -1 --format=%B <rev>`): it holds the witness and the reading that deflate followed. Nothing open means nothing to deflate: say so and stop.
 
 ## 2. For each open requirement
 
@@ -27,7 +27,7 @@ Handle `:removed` first, so you work in a smaller codebase.
 - **Removed:** for each `:satisfy` entry pointing to a removed requirement, point it at the requirements that now ask what the case checks, or drop it when none does: a renamed, merged or split requirement keeps its cases this way (`@workflow/deflate-remove`). Delete every case left with no `:satisfy` entry, then delete implementation that only those cases needed.
 
 - **Added, changed, or opened by a definition:**
-  1. Read the requirement and every definition it references. For `:def`, read the old and new definition (`git show <last-deflate>:<file>`) and decide whether the requirement's meaning changed.
+  1. Read the requirement and every block it references. For `:ref`, read the old and new version of the block in `:via` (`git show <last-deflate>:<file>`) and decide whether the requirement's meaning changed.
   2. Start from the `Cases:` list in the body of the spec commit that opened it (`git log --format=%B <last-deflate>..HEAD -- <spec files>`), if it has one: those are the cases the person saw. Write each one, in whatever shape fits; a case you change or leave out, say why in the commit. A listed case that contradicts the requirement's text follows the text: name it in the commit.
      Choose how a conformance case checks it: an existing case shape, or a new shape added to the golden runner when the interface takes data in and gives data out. Conformance cases are data, independent of the implementation. Do not substitute an implementation test (Clojure under `test/medl/`) for a conformance case: implementation tests never count towards coverage.
   3. **Hunt the edge cases** the requirement's own wording points at, beyond the one case that shows it holds:

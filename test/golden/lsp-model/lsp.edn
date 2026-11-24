@@ -1,6 +1,12 @@
 ;; @lsp/model — the server reads as @parser reads, over the whole workspace,
 ;; and keeps the diagnostics of every open document current.
-[;; @lsp/lsp-reading — a position is on a reference exactly when the parser reads one there
+[{:name "capabilities-of-the-requests-it-answers" :satisfy [:lsp/lsp-capabilities]
+  :files {}
+  :capabilities #{:textDocumentSync :definitionProvider :referencesProvider :hoverProvider
+                  :documentSymbolProvider :foldingRangeProvider :renameProvider
+                  :completionProvider :codeActionProvider}
+  :steps []}
+ ;; @lsp/lsp-reading — a position is on a reference exactly when the parser reads one there
  {:name "reading-inline-code" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
   :files {"x.medl" "[:def #a] Alpha\n\nSee `@a` and @a.\n"}
   :steps [{:open "x.medl"}

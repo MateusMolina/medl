@@ -1,0 +1,32 @@
+;; @workflow/area and @workflow/path-pattern — which area a path falls in, seen
+;; through what a `spec` commit may touch: one that touches the `test` or `impl`
+;; area violates @workflow/kind-spec, one that touches a file in no area does not.
+{:config {:areas {:spec ["spec/*.medl"]
+                  :test ["test/**/golden/*.edn"]
+                  :inspection ["test/inspections.medl"]
+                  :impl ["src/**" "x?.clj"]}
+          :agent-pattern "(?im)^Co-Authored-By:.*Claude"}
+ :reqs #{}
+ :cases
+ [{:name "trailing-globstar-takes-every-path-below" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "src/a/b/c.clj"}] :expect #{:kind-spec}}
+  {:name "a-pattern-matches-from-the-root" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "xsrc/a.clj"}] :expect #{}}
+  {:name "a-pattern-matches-the-whole-path" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "lib/src/a.clj"}] :expect #{}}
+  {:name "globstar-slash-takes-no-segment" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "test/golden/c.edn"}] :expect #{:kind-spec}}
+  {:name "globstar-slash-takes-several-segments" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "test/a/b/golden/c.edn"}] :expect #{:kind-spec}}
+  {:name "star-stays-in-its-segment" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "test/golden/sub/c.edn"}] :expect #{}}
+  {:name "star-takes-no-character" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "test/golden/.edn"}] :expect #{:kind-spec}}
+  {:name "question-mark-takes-one-character" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "x1.clj"}] :expect #{:kind-spec}}
+  {:name "question-mark-takes-no-more" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "x12.clj"}] :expect #{}}
+  {:name "question-mark-takes-no-slash" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "x/.clj"}] :expect #{}}
+  {:name "other-characters-are-themselves" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "spec/aXmedl"}] :expect #{}}]}

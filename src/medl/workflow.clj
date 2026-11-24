@@ -67,7 +67,7 @@
 
 (defn- violation [req msg] {:req req :message msg})
 
-(defn- fmt-id [k] (str "@" (namespace k) "/" (name k)))
+(defn- fmt-id [k] (str "@" (when (namespace k) (str (namespace k) "/")) (name k)))
 
 (defn- report-line
   "One violation as the workflow's tools report it (@workflow/check-report):
@@ -186,19 +186,39 @@
             merged))
     :else x))
 
+(defn- endpoint-key
+  "The key of the block an endpoint `[path k?]` names: `doc/k`, or the bare
+  `doc` keyword of a document."
+  [[p k]]
+  (let [doc (str/replace (last (str/split p #"/")) #"\.[^.]+$" "")]
+    (if k (keyword doc (name k)) (keyword doc))))
+
 (defn spec-blocks
-  "{doc/id {:tag t :block b :refs #{doc/id …}}} for every `:req` and `:def` in
-  `docs` ({doc-name medl-source})."
+  "{key {:tag t :block b :refs #{key …}}} for every block of `docs` ({doc-name
+  medl-source}) that carries an id, keyed `doc/id`, and for every document,
+  keyed by the bare `doc` keyword (@workflow/open): `:block` as compared for
+  change (`canonical`), `:refs` the keys of the blocks its references resolve to
+  in the specification's resolved workspace (@analysis/resolved-workspace)."
   [docs]
-  (into {}
-        (for [[doc src] docs
-              b (q/blocks (p/parse src))
-              :when (#{:req :def} (q/tag b))
-              :let [i (q/id b)]
-              :when i]
-          [(qualify doc i) {:tag   (q/tag b)
-                            :block (canonical b)
-                            :refs  (set (map #(qualify doc %) (filter keyword? (ref-target-ids b))))}])))
+  (let [docs     (sort-by key docs)
+        parsed   (into {} (for [[doc src] docs] [doc (p/parse src)]))
+        resolved (a/resolve-workspace
+                  (vec (for [[doc _] docs]
+                         (into [:doc [:path (str "spec/" doc ".medl")]] (rest (parsed doc))))))
+        refs-of  (fn [b] (set (for [r (q/refs b)
+                                    c (q/child-blocks r)
+                                    :when (= :resolved (q/tag c))]
+                                (endpoint-key (vec (rest c))))))]
+    (let [first-by-id (fn [doc tree f]
+                        ;; the first block of a document to carry an id is the one it names
+                        (reduce (fn [m b] (let [k (qualify doc (q/id b))] (if (contains? m k) m (assoc m k (f b)))))
+                                {} (filter q/id (q/blocks tree))))
+          refs (into {} (for [[[doc _] rdoc] (map vector docs resolved)] (first-by-id doc rdoc refs-of)))]
+      (merge
+       (into {} (for [[doc tree] parsed] [(keyword doc) {:tag :doc :block (canonical tree)}]))
+       (into {} (for [[doc tree] parsed
+                      [k b] (first-by-id doc tree identity)]
+                  [k {:tag (q/tag b) :block (canonical b) :refs (get refs k #{})}]))))))
 
 (defn inspection-blocks
   "{doc/id {:block b :satisfy #{doc/id …}}} for every `:inspection` in `docs`
@@ -388,8 +408,9 @@
 
 (defn open-reqs
   "The open requirements (@workflow/open) going from `before` to `after`, both
-  {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:def|:escalated
-  :via doc/id?} …], sorted by id. `escalated` lists the references the last
+  {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:ref|:escalated
+  :via key?} …], sorted by id: `:ref` for one opened by a changed block it
+  references, which `:via` names. `escalated` lists the references the last
   deflate named as escalated (`escalated-in`); each requirement of `after` they
   name is open, unless it is open for another reason already."
   ([before after] (open-reqs before after []))
@@ -397,9 +418,8 @@
   (let [b    (spec-blocks before)
         a    (spec-blocks after)
         req? (fn [m id] (= :req (:tag (get m id))))
-        changed-defs (set (for [[id x] b
-                                :when (and (= :def (:tag x)) (not= (:block x) (:block (get a id))))]
-                            id))
+        ;; every block that changed or went, documents included (@workflow/open)
+        changed (set (for [[id x] b :when (not= (:block x) (:block (get a id)))] id))
         direct (concat
                 (for [id (keys a) :when (and (req? a id) (not (req? b id)))] {:id id :status :added})
                 (for [id (keys b) :when (and (req? b id) (not (req? a id)))] {:id id :status :removed})
@@ -407,17 +427,18 @@
                                              (not= (:block (get a id)) (:block (get b id))))]
                   {:id id :status :changed}))
         seen   (set (map :id direct))
-        by-def (for [[id x] a
+        by-ref (for [[id x] a
                      :when (and (= :req (:tag x)) (not (seen id)))
-                     :let [d (first (sort (filter changed-defs (:refs x))))]
+                     ;; what it referenced before too: a block that went resolves to nothing now
+                     :let [d (first (sort-by str (filter changed (disj (into (:refs x) (:refs (get b id))) id))))]
                      :when d]
-                 {:id id :status :def :via d})
-        seen   (into seen (map :id by-def))
+                 {:id id :status :ref :via d})
+        seen   (into seen (map :id by-ref))
         esc    (for [id (keys a)
                      :when (and (req? a id) (not (seen id))
                                 (named? escalated (str (namespace id) "/" (name id))))]
                  {:id id :status :escalated})]
-    (vec (sort-by (comp str :id) (concat direct by-def esc))))))
+    (vec (sort-by (comp str :id) (concat direct by-ref esc))))))
 
 ;; --- the corpus ------------------------------------------------------------
 

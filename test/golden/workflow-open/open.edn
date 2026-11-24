@@ -1,5 +1,5 @@
 ;; @workflow/open — two versions of a spec ({doc source}) -> the requirements
-;; they open, as [id status] or [id :def via-def] entries.
+;; they open, as [id status] or [id :ref via] entries, `via` the changed block.
 {:cases
  [{:name "added" :satisfy [:workflow/open-report]
    :before {}
@@ -29,7 +29,7 @@
   {:name "via-changed-def" :satisfy [:workflow/open-report]
    :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    It MUST hold.\n"}
    :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    It MUST hold.\n"}
-   :expect #{[:a/r1 :def :a/d]}}
+   :expect #{[:a/r1 :ref :a/d]}}
   {:name "changed-wins-over-def" :satisfy [:workflow/open-report]
    :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
    :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold, always.\n"}
@@ -37,7 +37,35 @@
   {:name "one-reference-deep" :satisfy [:workflow/open-report]
    :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
    :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
-   :expect #{[:a/r1 :def :a/d]}}
+   :expect #{[:a/r1 :ref :a/d]}}
+  {:name "via-changed-table" :satisfy [:workflow/open-report]
+   :before {"a" "[:kinds #t]\n  [:kind] one\n\n[:req #r1]\n    Each of @t MUST hold.\n"}
+   :after {"a" "[:kinds #t]\n  [:kind] one\n  [:kind] two\n\n[:req #r1]\n    Each of @t MUST hold.\n"}
+   :expect #{[:a/r1 :ref :a/t]}}
+  {:name "via-changed-requirement" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
+   :after {"a" "[:req #r1]\n    It MUST always hold.\n\n[:req #r2]\n    @r1 MUST be checked.\n"}
+   :expect #{[:a/r1 :changed] [:a/r2 :ref :a/r1]}}
+  {:name "via-changed-document" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    Every line of @b MUST hold.\n" "b" "# B\n\nOne line.\n"}
+   :after {"a" "[:req #r1]\n    Every line of @b MUST hold.\n" "b" "# B\n\nOne line.\nAnother.\n"}
+   :expect #{[:a/r1 :ref :b]}}
+  {:name "via-block-of-another-document" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    Every @d MUST hold.\n" "b" "[:def #d] Thing\n    A thing.\n"}
+   :after {"a" "[:req #r1]\n    Every @d MUST hold.\n" "b" "[:def #d] Thing\n    A thing that holds.\n"}
+   :expect #{[:a/r1 :ref :b/d]}}
+  {:name "via-removed-block" :satisfy [:workflow/open-report]
+   :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    Every @d MUST hold.\n"}
+   :expect #{[:a/r1 :ref :a/d]}}
+  {:name "referenced-block-layout-only" :satisfy [:workflow/open-compare]
+   :before {"a" "[:def #d] Thing\n    A thing\n    that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :after {"a" "[:def #d] Thing\n    A thing   that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :expect #{}}
+  {:name "not-two-references-deep" :satisfy [:workflow/open-report]
+   :before {"a" "[:def #d2] Part\n    A part.\n\n[:def #d1] Thing\n    A @d2 of it.\n\n[:req #r1]\n    Every @d1 MUST hold.\n"}
+   :after {"a" "[:def #d2] Part\n    A small part.\n\n[:def #d1] Thing\n    A @d2 of it.\n\n[:req #r1]\n    Every @d1 MUST hold.\n"}
+   :expect #{}}
   {:name "escalated-stays-open" :satisfy [:workflow/open-report :workflow/deflate-names]
    :before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
