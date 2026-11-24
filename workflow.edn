@@ -6,7 +6,7 @@
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
 ;; .claude/skills holds the agent skills. Those that carry out the requirements
 ;; constraining agents (/deflate, /fix, /spec) are implementation too; the
-;; helpers no requirement asks for (/triage, /audit) are tooling, in no area,
+;; helpers no requirement asks for (/triage, /audit, /exhaust) are tooling, in no area,
 ;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/golden/**"]
