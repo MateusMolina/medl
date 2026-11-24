@@ -121,10 +121,12 @@
 ;; --- patterns ----------------------------------------------------------------
 
 (defn- generated-name?
-  "Does `s` look like a name Clojure's reader generates (@parser/clj-edn)?"
+  "Does `s` look like a name Clojure's reader generates (@parser/clj-edn)?
+  Readers differ: one reads the `%` of `#(* 2 %)` as `p1__1#`, babashka from
+  1.13 as `%1#`."
   [s]
   (and (symbol? s) (nil? (namespace s))
-       (boolean (re-matches #"(?:p\d+__\d+#|%\d*|%&|rest__\d+#|.+__\d+__auto__)" (name s)))))
+       (boolean (re-matches #"(?:p\d+__\d+#|%\d*#?|%&#?|rest__\d+#|.+__\d+__auto__)" (name s)))))
 
 (defn- gen-names
   "`x` with each generated name replaced by `G1`, `G2`, … in order of first
