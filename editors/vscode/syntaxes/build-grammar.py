@@ -16,11 +16,33 @@ REF = r'@[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*'
 DISPLAY = r'(?:\|"(?:[^"\\]|\\.)*"|\|[^\s\]}{\[("|]*[^\s\]}{\[("|.,;:!?)\'])?'
 TRAILING_ATTS = r'(?:[ \t]*\{' + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\})*'
 
+MARK = "punctuation.definition.marker.medl"
+# A list item's and a quote's marker, and a quote's text, look as in Markdown:
+# themes key them on the Markdown grammar's scopes, so the marker sits within
+# that scope, MARK inside giving its class; markup.quote adds no class.
+LIST_MARK = "punctuation.definition.list.begin.markdown " + MARK
+QUOTE_MARK = "punctuation.definition.quote.begin.markdown " + MARK
+QUOTE = "markup.quote.medl"
+# A head is bold in the text's colour, as markup.bold is; classes.json names
+# markup.bold.heading for :heading. Outside markup.heading, no theme rule such as
+# `markup.heading entity.name` recolours what the head holds.
+HEADING = "markup.bold.heading.medl"
+# What writes or adds to a block's structure: the `#` of a heading, the `[` and
+# `]` of a bracketed block, the braces of an attachment. Themes show markup.bold
+# in bold, in the text's colour; classes.json names markup.bold.medl alone, so
+# this scope adds no class: the character keeps its part's class.
+STRUCT = "markup.bold.structure.medl"
+# Code and math look alike: themes colour markup.inline.raw alone, so every code
+# and math part sits within it, its own scope inside giving its class.
+RAW = "markup.inline.raw.medl"
+CODE_BLOCK = RAW + " markup.raw.block.medl"
+MATH_BLOCK = RAW + " markup.math.block.medl"
+MATH_INLINE = RAW + " markup.math.inline.medl"
+
 def glued_caps(base):
     """Captures for a glued attachment whose three groups start at `base`."""
-    return {str(base + 2): {"patterns": [{"include": "#medn"}]}}
-
-MARK = "punctuation.definition.marker.medl"
+    return {str(base + 1): {"name": STRUCT}, str(base + 2): {"patterns": [{"include": "#medn"}]},
+            str(base + 3): {"name": STRUCT}}
 
 repo = {}
 
@@ -43,26 +65,26 @@ repo["medn-data"] = {"patterns": [
     {"name": "constant.other.medl", "match": TOK + "+"}]}
 
 def block(tag, name, glued, extra=None, lookahead=""):
-    begin = r"\[([ \t]*)(:" + tag + r")" + END + lookahead
-    end = r"\]" + (GLUED if glued else "")
-    r = {"begin": begin, "beginCaptures": {"2": {"name": "entity.name.tag.medl"}},
-         "end": end, "patterns": (extra or []) + [{"include": "#medn"}]}
+    begin = r"(\[)([ \t]*)(:" + tag + r")" + END + lookahead
+    end = r"(\])" + (GLUED if glued else "")
+    r = {"begin": begin, "beginCaptures": {"1": {"name": STRUCT}, "3": {"name": "entity.name.tag.medl"}},
+         "end": end, "endCaptures": {"1": {"name": STRUCT}}, "patterns": (extra or []) + [{"include": "#medn"}]}
     if name: r["name"] = name
-    if glued: r["endCaptures"] = glued_caps(0)
+    if glued: r["endCaptures"].update(glued_caps(1))
     return r
 
 def blocks(glued):
     raw_math = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
     return [
-        block("code(?:-block)?", "markup.math.block.medl", glued, lookahead=raw_math),
-        block("code(?:-block)?", "markup.raw.block.medl", glued),
+        block("code(?:-block)?", MATH_BLOCK, glued, lookahead=raw_math),
+        block("code(?:-block)?", CODE_BLOCK, glued),
         block("b", "markup.bold.medl", glued),
         block("i", "markup.italic.medl", glued),
         block("s", "markup.strikethrough.medl", glued),
         block("link", "meta.link.inline.medl", glued),
         block("eval", "meta.embedded.eval.medl", glued, extra=[{"include": "#clj-list"}]),
         block("comment", "comment.block.medl", glued),
-        block("h", "markup.heading.medl", glued),
+        block("h", HEADING, glued),
         block("refs?", "entity.name.reference.medl", glued),
         block("id", None, glued, extra=[{"name": "entity.other.attribute-name.id.medl", "match": ":[A-Za-z]" + TOK + "*"}]),
         block("[A-Za-z]" + TOK + "*", "meta.block.medl", glued),
@@ -78,12 +100,12 @@ def group(glued):
     return r
 
 def code_span(glued, lead=""):
-    r = {"name": "markup.inline.raw.medl", "begin": lead + r"(`+)", "end": r"(?<!`)\1(?!`)" + (GLUED if glued else "")}
+    r = {"name": RAW, "begin": lead + r"(`+)", "end": r"(?<!`)\1(?!`)" + (GLUED if glued else "")}
     if glued: r["endCaptures"] = glued_caps(0)
     return r
 
 def math(glued, lead=""):
-    r = {"name": "markup.math.inline.medl", "begin": lead + r"\$", "end": r"(?<!\\)\$" + (GLUED if glued else "")}
+    r = {"name": MATH_INLINE, "begin": lead + r"\$", "end": r"(?<!\\)\$" + (GLUED if glued else "")}
     if glued: r["endCaptures"] = glued_caps(0)
     return r
 
@@ -119,10 +141,11 @@ def emphasis(name, begin, end, us=None):
     return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
             "patterns": refs + [{"include": "#inline"}]}
 
+BRACES = {"beginCaptures": {"0": {"name": STRUCT}}, "endCaptures": {"0": {"name": STRUCT}}}
 repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\{" + ATT_START, "end": r"\}",
-                      "patterns": [{"include": "#medn"}]}
+                      **BRACES, "patterns": [{"include": "#medn"}]}
 repo["attachment-trailing"] = {"name": "meta.attachment.trailing.medl", "begin": r"\{" + ATT_START, "end": r"\}",
-                               "patterns": [{"include": "#medn"}]}
+                               **BRACES, "patterns": [{"include": "#medn"}]}
 
 repo["inline"] = {"patterns": [
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
@@ -145,7 +168,7 @@ repo["inline"] = {"patterns": [
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 
 def head(begin):
-    return {"name": "markup.heading.medl", "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
+    return {"name": HEADING, "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
 
 # an attached line: an attachment alone on its line, or a whole comment
 # (@parser/attached-line)
@@ -178,13 +201,13 @@ def line_rules(a):
     line that starts with a bracketed block keep the lines below them that write
     their children (`holding`)."""
     rules = [
-        {"name": "markup.raw.block.medl",
+        {"name": CODE_BLOCK,
          "begin": a + r"[ \t]*```[^\s{`]*[ \t]*(\{.*\})?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
          "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
-        {"name": "markup.math.block.medl", "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
-        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": MARK}}, "end": "$",
+        {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
+        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": STRUCT + " " + MARK}}, "end": "$",
          "patterns": [head(r"\G[ \t]+(?=\S)"), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
-        {"begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": MARK}}, "end": "$",
+        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": QUOTE_MARK}}, "end": "$",
          "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
         {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
         # a table row, whose last bar is not part of an escape (@parser/table-row)
@@ -192,7 +215,7 @@ def line_rules(a):
          "patterns": [{"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
                       code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]},
         {"match": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
-         "captures": {"1": {"name": MARK}, "2": {"name": MARK}}},
+         "captures": {"1": {"name": LIST_MARK}, "2": {"name": MARK}}},
     ]
     openers = [opener(a, tag, name) for tag, name in OPENERS]
     if a == "^":
@@ -201,11 +224,11 @@ def line_rules(a):
     return rules + openers
 
 MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
-OPENERS = [("code(?:-block)?" + END + MATH_LANG, "markup.math.block.medl"),
-           ("code(?:-block)?" + END, "markup.raw.block.medl"), ("b" + END, "markup.bold.medl"),
+OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
+           ("code(?:-block)?" + END, CODE_BLOCK), ("b" + END, "markup.bold.medl"),
            ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
            ("link" + END, "meta.link.inline.medl"), ("eval" + END, "meta.embedded.eval.medl"),
-           ("comment" + END, "comment.block.medl"), ("h" + END, "markup.heading.medl"),
+           ("comment" + END, "comment.block.medl"), ("h" + END, HEADING),
            ("refs?" + END, "entity.name.reference.medl"), ("[A-Za-z]", None)]
 
 def opener(a, tag, name):
