@@ -1,7 +1,7 @@
 ;; The specification workflow's project config (spec/workflow.medl).
 ;; Areas: which files each change kind may touch (@workflow/area). Files in no
 ;; area — discussions, docs, site, CI, this file — are free in every kind.
-;; test/golden holds the implementation-independent conformance corpus; the
+;; test/corpus holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
 ;; .claude/skills holds the agent skills. Those that carry out the requirements
@@ -9,7 +9,7 @@
 ;; helpers no requirement asks for (/triage, /audit, /exhaust) are tooling, in no area,
 ;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
 {:areas {:spec ["spec/*.medl"]
-         :test ["test/golden/**"]
+         :test ["test/corpus/**"]
          :inspection ["test/inspections.medl"]
          :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".claude/skills/deflate/**" ".claude/skills/fix/**" ".claude/skills/spec/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs

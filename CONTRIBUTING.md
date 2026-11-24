@@ -25,7 +25,7 @@ bb medl parse spec/parser.medl          # print the compiled EDN tree
 ```
 
 The specs are themselves medl documents and are **dogfooded**: the conformance
-corpus under `test/golden` checks the implementation against their requirements
+corpus under `test/corpus` checks the implementation against their requirements
 (`bb trace` lists the requirements no case covers yet). `bb mutate [--since
 <rev>]` mutates the implementation and lists the mutants no case notices, each
 with the requirements of the cases that reach it: a report, not a gate. When you change a
