@@ -431,11 +431,15 @@
                  [{:role :content :v r} e]
                  (throw (ex-info "a reference needs a name after @" {::at i})))
       (and (= c \.) d (Character/isLetter (char d)))
-      (let [e (token-end s (inc i))]
-        [{:role :content :short true :v [(keyword (subs s (inc i) e))]} e])
+      (let [e (token-end s (inc i))
+            k (keyword (subs s (inc i) e))]
+        ;; a flag whose tag does not read back as EDN cannot be made (@parser/parse-total)
+        (when-not (edn-value? k) (throw (ex-info "the flag does not read back as EDN" {::at i})))
+        [{:role :content :short true :v [k]} e])
       (and (= c \:) (key-token? (subs s i (token-end s i))))
       (let [t  (token-end s i)
             k  (keyword (subs s (inc i) (dec t)))
+            _  (when-not (edn-value? k) (throw (ex-info "the key does not read back as EDN" {::at i})))
             j  (skip-ws s t)
             _  (when (or (>= j n) (#{\) \] \}} (.charAt s j)))
                  (throw (ex-info (str ":" (name k) ": needs a form") {::at i})))
@@ -766,7 +770,7 @@
                  (if-let [e (balanced-end s i)]
                    (let [node (try (first (read-medn s i pos))
                                    (catch clojure.lang.ExceptionInfo ex
-                                     (error-block (pos (or (::at (ex-data ex)) i)) (error-message ex) (subs s i e)))
+                                     (error-block (pos i) (error-message ex) (subs s i e)))
                                    (catch Exception ex
                                      (error-block (pos i) (error-message ex) (subs s i e))))
                          [out e] (emit node e)]
@@ -787,12 +791,10 @@
              (and (= c \{) (attachment-start? s i))
              (if-let [e (balanced-end s i)]
                (let [res (try {:kids (first (read-attachment s i pos))}
-                              (catch clojure.lang.ExceptionInfo ex
-                                {:error (error-message ex) :at (::at (ex-data ex))})
                               (catch Exception ex {:error (error-message ex)}))]
                  (cond
                    (:error res)
-                   (let [[out e'] (emit (error-block (pos (or (:at res) i)) (:error res) (subs s i e)) e)]
+                   (let [[out e'] (emit (error-block (pos i) (:error res) (subs s i e)) e)]
                      (recur e' out e'))
                    ;; glued to the inline block before it (@parser/attach-glued)
                    (and (= glue i) (block? (peek out)))
@@ -928,14 +930,13 @@
             (let [[text e j] (extend-form lines i c0 :medn)
                   pos (text-pos text [i c0])
                   res (try {:kids (first (read-attachment text 0 pos))}
-                           (catch clojure.lang.ExceptionInfo ex {:error (error-message ex) :at (::at (ex-data ex))})
                            (catch Exception ex {:error (error-message ex)}))
                   note (second (split-comment (subs text e)))]
               (recur (inc j)
                      (cond-> (conj out (if (:kids res)
                                          (assoc rec :kind :attach :kids-of (:kids res) :last j)
                                          (assoc rec :kind :error :message (:error res) :source (subs text 0 e)
-                                                :at (pos (or (:at res) 0)) :last j)))
+                                                :at (pos 0) :last j)))
                        note (conj (assoc rec :kind :comment :text note :line j)))))
 
             ;; a bracketed block: alone on its line(s), or an opener
@@ -944,12 +945,11 @@
               (let [[trail note] (split-comment (subs text e))
                     pos  (text-pos text [i c0])
                     read (try {:v (first (read-medn text 0 pos))}
-                              (catch clojure.lang.ExceptionInfo ex {:error (error-message ex) :at (::at (ex-data ex))})
                               (catch Exception ex {:error (error-message ex)}))]
                 (cond
                   (:error read)
                   (recur (inc j) (conj out (assoc rec :kind :error :message (:error read) :source (subs text 0 e)
-                                                  :at (pos (or (:at read) 0)) :last j)))
+                                                  :at (pos 0) :last j)))
                   (not (block? (:v read)))
                   (recur (inc j) (conj out (assoc rec :kind :form :form (:v read) :comment note :last j)))
                   (str/blank? trail)
@@ -1221,7 +1221,7 @@
                           (let [pos (fn [i] (at (:line nd) (+ (:info-col nd) i)))]
                             (try (first (read-attachment info 0 pos))
                                  (catch clojure.lang.ExceptionInfo ex
-                                   [(error-block (pos (or (::at (ex-data ex)) 0)) (error-message ex) info)])
+                                   [(error-block (pos 0) (error-message ex) info)])
                                  (catch Exception ex [(error-block (pos 0) (error-message ex) info)]))))]
                ;; its child lines are its children (@parser/nest-parent), except
                ;; that a comment follows it as its sibling (@parser/attached)

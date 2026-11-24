@@ -30,6 +30,13 @@
   :input "@a/0"
   :doc [:doc [:p [:error [:message _] "@a/0"]]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+ {:name "unreadable-flag-and-key" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  ;; found by the generative parser test: `.f:` gives the tag :f:, which does not read back as EDN
+  :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"
+  :doc [:doc [:error [:message _] "[:def .f:]"] [:error [:message _] "[:x :k:: 1]"] [:error [:message _] "[:y .a/]"] [:z [:ok]]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}
+                {:line 3 :col 1 :severity :error :kind :unreadable}
+                {:line 5 :col 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-reference-display" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `:k` and `)#` give displays that do not read back as EDN
   :input "@a|:k: and @b|)# and @c|pl"
