@@ -25,9 +25,12 @@
   :input "- a\n{#l}\n- b" :doc [:doc [:list [:item "a"] [:id :l] [:item "b"]]]}
  {:name "comment-between-rows" :satisfy [:parser/attached :parser/attached-place]
   :input "| a |\n;; n\n| b |" :doc [:doc [:table [:row [:cell "a"]] [:comment "n"] [:row [:cell "b"]]]]}
- {:name "attachment-that-does-not-read" :satisfy [:parser/attached :parser/parse-total]
+ {:name "attachment-that-does-not-read" :satisfy [:parser/attached :parser/parse-total :parser/error-diagnostic]
   :input "para\n{:a: }" :doc [:doc [:p "para"] [:error [:message _] "{:a: }"]]
-  :diagnostics [{:line 2 :kind :unreadable}]}
+  :diagnostics [{:line 2 :col 1 :kind :unreadable}]}
+ {:name "indented-attachment-that-does-not-read" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  :input "[:x]\n  {:a: }" :doc [:doc [:x [:error [:message _] "{:a: }"]]]
+  :diagnostics [{:line 2 :col 3 :kind :unreadable}]}
  {:name "attachment-with-a-comment-after-it" :satisfy [:parser/attached :parser/comment-place]
   :input "para\n{:a: 1} ;; why" :doc [:doc [:p "para" [:a 1] [:comment "why"]]]}
  {:name "comment-in-a-quote-joins-its-text" :satisfy [:parser/attached :parser/attached-place :parser/join-break]

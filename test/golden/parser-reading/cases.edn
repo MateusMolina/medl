@@ -25,6 +25,14 @@
   :input "```[:x\nbody\n```"
   :doc [:doc [:code-block [:error [:message _] "[:x"] "body"]]
   :diagnostics [{:line 1 :col 4 :severity :error :kind :unreadable}]}
+ {:name "unreadable-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  :input "```clj {:a: }\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{:a: }"] "x"]]
+  :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
+ {:name "unreadable-value-in-a-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  :input "```clj {:a: 1x}\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{:a: 1x}"] "x"]]
+  :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `:a/0` does not read back as EDN
   :input "@a/0"
