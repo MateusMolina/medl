@@ -632,6 +632,15 @@
   (let [j (skip-ws s (inc i))]
     (boolean (re-find #"^(?:#[A-Za-z]|\.[A-Za-z]|:[A-Za-z][^\s,;()\[\]{}\"]*:(?=[\s,]|$))" (subs s j)))))
 
+(defn- fence-open?
+  "Does line text `t` open a fence (@parser/fence): three backticks, a language
+  holding no space, backtick or brace, and an optional attachment, alone?"
+  [^String t]
+  (when-let [[_ _ more] (re-matches #"```([^\s`{]*)[ \t]*(.*)" t)]
+    (let [r (str/trimr more)]
+      (or (empty? r)
+          (and (str/starts-with? r "{") (attachment-start? r 0) (= (count r) (balanced-end r 0)))))))
+
 (defn- attached
   "A placeholder, among prose children, for the children an attachment gives
   the block it is written in (@parser/attach-enclosing)."
@@ -897,13 +906,13 @@
             (str/blank? l) (recur (inc i) (conj out {:kind :blank :line i}))
 
             ;; a fence: three backticks and a language, or `$$` alone (@parser/fence)
-            (or (str/starts-with? t "```") (= "$$" (str/trimr t)))
+            (or (fence-open? t) (= "$$" (str/trimr t)))
             (let [math? (str/starts-with? t "$$")
                   delim (if math? "$$" "```")
                   info  (if math? "" (str/trim (subs t 3)))
                   brace (str/index-of info "{")
                   lang  (if math? "math" (str/trim (if brace (subs info 0 brace) info)))
-                  closes? (fn [l] (if math? (= "$$" (str/trim l)) (str/starts-with? (str/triml l) delim)))
+                  closes? (fn [l] (= delim (str/trim l)))
                   close (or (some #(when (closes? (nth lines %)) %) (range (inc i) n)) n)
                   strip (fn [bl] (let [[_ k] (indent-of bl)] (subs bl (min k c0))))
                   body  (str/join "\n" (map strip (subvec lines (inc i) (min close n))))]

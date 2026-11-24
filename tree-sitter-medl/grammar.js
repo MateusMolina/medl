@@ -26,7 +26,8 @@
 const NAME = /[A-Za-z]([A-Za-z0-9\/_-]*[A-Za-z0-9\/-])?(\.([A-Za-z0-9\/_-]*[A-Za-z0-9\/-]))*/;
 const TOK = '[^\\s,;()\\[\\]{}"]';
 const WORD = '[\\p{L}\\p{N}]+([_\\/.\\-]+[\\p{L}\\p{N}]+|[_\\/.\\-]*@[\\p{L}\\p{N}_\\/.\\-]*)*';
-const LINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?)?\\r?\\n';
+// a line of a fence's body: any but one of its three backticks alone
+const LINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?|```[ \\t]*[^ \\t\\r\\n][^\\n]*)?\\r?\\n';
 const DLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)?\\r?\\n';
 
 const sep1 = (rule, by) => seq(rule, repeat(seq(by, rule)));
@@ -149,9 +150,14 @@ module.exports = grammar({
     escape: () => token(prec(3, /\\[!-\/:-@\[-`{-~]/)),
     comment: () => token(prec(3, /;;[^\n]*/)),
 
+    // a run of one, two or three backticks to the next run of as many
+    // (@parser/inline-pairs): the text of two or three starts with no
+    // backtick, so that it never opens inside a longer run, and three, which a
+    // fence's line would start, stay on their line
     code: $ => glued($, choice(
       token(prec(2, /`[^`]+`/)),
-      token(prec(2, /``([^`]|`[^`])+``/)))),
+      token(prec(2, /``[^`]([^`]|`[^`])*``/)),
+      token(prec(2, /```[^`\n]([^`\n]|`[^`\n]|``[^`\n])*```/)))),
     math: $ => glued($, token(prec(2, /\$([^$\\]|\\.)*\$/))),
 
     eval: $ => glued($, '!(', repeat($._clj), ')'),

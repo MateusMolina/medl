@@ -120,6 +120,10 @@
  {:name "attachment-after-a-comment-after-a-fence" :satisfy [:highlight/highlight-class]
   :input "```clj\nx\n```\n;; n\n{#c}"
   :spans [[:code "```clj\nx\n```"] [:comment ";; n"] [:code "{"] [:id "#c"] [:code "}"]]}
+ {:name "backticks-that-open-no-fence" :satisfy [:highlight/highlight-class]
+  :input "```a``` b\n\n```clj {\"x\"}```" :spans [[:code "```a```"] [:code "```clj {\"x\"}```"]]}
+ {:name "a-fence-closes-on-its-backticks-alone" :satisfy [:highlight/highlight-class]
+  :input "```\nx\n```medl\ny\n```\nz" :spans [[:code "```\nx\n```medl\ny\n```"]]}
  {:name "attachment-after-a-blank-line" :satisfy [:highlight/highlight-class]
   :input "```clj\nx\n```\n\n{#c}" :spans [[:code "```clj\nx\n```"] [:id "#c"]]}
  {:name "attached-line-after-a-math-fence" :satisfy [:highlight/highlight-class]

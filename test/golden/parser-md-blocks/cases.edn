@@ -73,6 +73,12 @@
   :input "```clj\n(f 1)\n```" :doc [:doc [:code-block [:lang :clj] "(f 1)"]]}
  {:name "no-language" :satisfy [:parser/code-fence]
   :input "```\nx\n```" :doc [:doc [:code-block "x"]]}
+ {:name "a-line-of-another-form-opens-no-fence" :satisfy [:parser/code-fence]
+  ;; three backticks open a fence only before a language and an optional attachment (@parser/fence)
+  :input "```a``` b\n\n```clj {\"x\"}```" :doc [:doc [:p [:code "a"] " b"] [:p [:code "clj {\"x\"}"]]]
+  :no-diagnostics true}
+ {:name "only-the-three-backticks-close" :satisfy [:parser/code-fence]
+  :input "```\nx\n```medl\ny\n```" :doc [:doc [:code-block "x\n```medl\ny"]]}
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
  {:name "attachment-on-the-opening-line" :satisfy [:parser/code-fence]

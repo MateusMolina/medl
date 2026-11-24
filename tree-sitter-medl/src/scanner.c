@@ -78,8 +78,12 @@ static void skip_eol(TSLexer *lexer) {
   if (lexer->lookahead == '\n') advance(lexer);
 }
 
-// Does a line that opens a held block start at the lexer: a fence, a `$$`
-// fence alone, or a balanced block whose first item is a keyword?
+static bool skip_attachment(TSLexer *lexer);
+
+// Does a line that opens a held block start at the lexer: a fence (three
+// backticks, a language holding no space, backtick or brace, and an optional
+// attachment, alone), a `$$` fence alone, or a balanced block whose first item
+// is a keyword?
 static bool opens_held(TSLexer *lexer) {
   int32_t c = lexer->lookahead;
   if (c == '`') {
@@ -87,7 +91,14 @@ static bool opens_held(TSLexer *lexer) {
       if (lexer->lookahead != '`') return false;
       advance(lexer);
     }
-    return true;
+    while (!at_eol(lexer) && lexer->lookahead != ' ' && lexer->lookahead != '\t' &&
+           lexer->lookahead != '`' && lexer->lookahead != '{') {
+      advance(lexer);
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
+    if (lexer->lookahead == '{' && !skip_attachment(lexer)) return false;
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
+    return at_eol(lexer);
   }
   if (c == '$') {
     advance(lexer);

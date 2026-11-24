@@ -483,7 +483,7 @@
             "type": "REPEAT",
             "content": {
               "type": "PATTERN",
-              "value": "[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?)?\\r?\\n"
+              "value": "[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?|```[ \\t]*[^ \\t\\r\\n][^\\n]*)?\\r?\\n"
             }
           },
           {
@@ -984,7 +984,18 @@
                     "value": 2,
                     "content": {
                       "type": "PATTERN",
-                      "value": "``([^`]|`[^`])+``"
+                      "value": "``[^`]([^`]|`[^`])*``"
+                    }
+                  }
+                },
+                {
+                  "type": "TOKEN",
+                  "content": {
+                    "type": "PREC",
+                    "value": 2,
+                    "content": {
+                      "type": "PATTERN",
+                      "value": "```[^`\\n]([^`\\n]|`[^`\\n]|``[^`\\n])*```"
                     }
                   }
                 }
@@ -1019,7 +1030,18 @@
                       "value": 2,
                       "content": {
                         "type": "PATTERN",
-                        "value": "``([^`]|`[^`])+``"
+                        "value": "``[^`]([^`]|`[^`])*``"
+                      }
+                    }
+                  },
+                  {
+                    "type": "TOKEN",
+                    "content": {
+                      "type": "PREC",
+                      "value": 2,
+                      "content": {
+                        "type": "PATTERN",
+                        "value": "```[^`\\n]([^`\\n]|`[^`\\n]|``[^`\\n])*```"
                       }
                     }
                   }
