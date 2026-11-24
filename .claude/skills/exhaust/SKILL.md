@@ -36,7 +36,7 @@ After each commit, `bb test` and `bb trace` must pass as they did before it. The
 ## 2. Budget
 
 - An item that resists 5 implement-and-test rounds stops (`@workflow/esc-budget`): in a deflate, escalate it; otherwise drop it from the round and report what you tried.
-- A change that needs a design decision the person has not taken (a new dependency, an external tool, reversing what a README or a principle states) is not made: report it with the options.
+- A change that needs a design decision the person has not taken (a new dependency, an external tool, reversing what a README or a principle states) is not made: report it with the options, each shown on a concrete input with what it gives.
 
 ## 3. Report to the person
 
