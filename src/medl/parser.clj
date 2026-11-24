@@ -636,10 +636,9 @@
   "Does line text `t` open a fence (@parser/fence): three backticks, a language
   holding no space, backtick or brace, and an optional attachment, alone?"
   [^String t]
-  (when-let [[_ _ more] (re-matches #"```([^\s`{]*)[ \t]*(.*)" t)]
-    (let [r (str/trimr more)]
-      (or (empty? r)
-          (and (str/starts-with? r "{") (attachment-start? r 0) (= (count r) (balanced-end r 0)))))))
+  (when-let [[_ _ r] (re-matches #"```([^\s`{]*)[ \t]*(.*?)[ \t]*" t)]
+    ;; an attachment is balanced from its `{` (balanced-end) and opens like one
+    (or (empty? r) (and (attachment-start? r 0) (= (count r) (balanced-end r 0))))))
 
 (defn- attached
   "A placeholder, among prose children, for the children an attachment gives
