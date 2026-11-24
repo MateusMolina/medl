@@ -66,6 +66,11 @@
    :before {"a" "[:def #d2] Part\n    A part.\n\n[:def #d1] Thing\n    A @d2 of it.\n\n[:req #r1]\n    Every @d1 MUST hold.\n"}
    :after {"a" "[:def #d2] Part\n    A small part.\n\n[:def #d1] Thing\n    A @d2 of it.\n\n[:req #r1]\n    Every @d1 MUST hold.\n"}
    :expect #{}}
+  {:name "via-block-of-a-document-whose-name-holds-a-dot" :satisfy [:workflow/open-report]
+   ;; the document of spec/a.b.medl is a.b (@analysis/document-name)
+   :before {"a.b" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :after {"a.b" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :expect #{[:a.b/r1 :ref :a.b/d]}}
   {:name "escalated-stays-open" :satisfy [:workflow/open-report :workflow/deflate-names]
    :before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
