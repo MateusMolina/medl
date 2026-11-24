@@ -1,45 +1,30 @@
 # Contributing to medl
 
-Thanks for your interest in medl. This is a small, spec-driven project; the
-workflow is deliberately lightweight.
+medl is specified in medl. The requirements in `spec/` are the contract, and
+[`spec/workflow.medl`](spec/workflow.medl) says how they, the conformance corpus
+and the implementation stay in step.
 
-## The specification workflow
-
-medl is specified in medl: the requirements in `spec/*.medl` are the contract,
-and [`spec/workflow.medl`](spec/workflow.medl) says how they, the conformance
-corpus and the implementation stay in step. A person approves a requirement by
-committing it (`spec(…)`); a `deflate(…)` then brings tests and code into line,
-and a `fix(…)` names the requirement it restores. Open questions, decisions and
-escalations are GitHub issues.
-
-If you are proposing a change to the language or tooling, open an issue first.
-Bug fixes and docs can go straight to a PR.
-
-## Building and testing
-
-The only prerequisite is [babashka](https://babashka.org) (`bb`) on your PATH.
+## Setup
 
 ```sh
-bb test                                 # run the full test suite
-bb medl parse spec/parser.medl          # print the compiled EDN tree
+git config core.hooksPath .githooks     # the hook checks every commit's kind
+bb test                                 # the whole suite, one test per component
 ```
 
-The specs are themselves medl documents and are **dogfooded**: the conformance
-corpus under `test/corpus` checks the implementation against their requirements
-(`bb trace` lists the requirements no case covers yet). `bb mutate [--since
-<rev>]` mutates the implementation and lists the mutants no case notices, each
-with the requirements of the cases that reach it: a report, not a gate. When you change a
-spec, confirm every `@…` reference still resolves (an unresolved reference is a
-lint error, surfaced by the language server and the analyzer).
+## Changes
 
-## Before you open a PR
+Every commit declares one kind, which fixes the files it may touch:
 
-- `bb test` is green.
-- New behaviour has a test in `test/medl/`.
-- Any spec change keeps the dogfooding test passing (regenerated golden, all
-  references resolve).
+- `spec`, `inspect` — a person writes and commits them; committing is the approval.
+- `deflate` — brings the corpus and the implementation into line with the specification.
+- `fix` — restores a requirement, with a case that failed before.
+- `test`, `refactor`, `tool`, `chore` — cases only, implementation only, tooling, renames.
+
+`bb open` lists the requirements waiting for a deflate, `bb trace` those no case
+covers, and `bb mutate` what the corpus misses. Questions and escalations are
+GitHub issues.
 
 ## License
 
 By contributing, you agree that your contributions are licensed under the
-[Apache License 2.0](LICENSE), the license of this project (inbound = outbound).
+[Apache License 2.0](LICENSE).
