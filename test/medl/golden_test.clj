@@ -80,7 +80,10 @@
             [medl.workflow :as wf]
             [medl.cli :as cli]))
 
-(def ^:private root (io/file "test" "golden"))
+(def ^:private root
+  "The corpus: the folder the project's `test` area declares (workflow.edn)."
+  (let [areas (:areas (edn/read-string (slurp "workflow.edn")))]
+    (io/file (str/replace (first (:test areas)) #"/\*\*$" ""))))
 
 (defn- read-edn [f] (edn/read-string {:default tagged-literal} (slurp f)))
 
