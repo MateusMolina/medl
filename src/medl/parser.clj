@@ -239,11 +239,10 @@
     (keyword s)))
 
 (defn- ref-start?
-  "Is the `@` at `i` a reference, not part of a word (an e-mail address)?
-  An `@[` always is (@parser/ref-glued)."
+  "Is the `@` at `i` a reference, not part of a word (an e-mail address)? An
+  `@[` is read before this is asked (@parser/ref-glued)."
   [^String s i]
   (or (zero? i)
-      (= \[ (char-at s (inc i)))
       (let [p (.charAt s (dec i))]
         (not (or (Character/isLetterOrDigit p) (#{\/ \. \_ \-} p))))))
 
@@ -257,12 +256,10 @@
       (str/starts-with? after "|\"")
       (if-let [e (string-end s (inc i))] [(read-edn (subs s (inc i) e)) e] [nil i])
 
-      (str/starts-with? after "|")
+      :else
       (let [w  (second (re-find #"^\|([^\s\]}{\[(\"|]+)" after))
             w' (some-> w (str/replace trailing-punct ""))]
-        (if (seq w') [(keyword w') (+ i 1 (count w'))] [nil i]))
-
-      :else [nil i])))
+        (if (seq w') [(keyword w') (+ i 1 (count w'))] [nil i])))))
 
 (defn- with-display
   "Block `b` with `[:display d]` added, when there is a display; throws when it
@@ -311,7 +308,6 @@
   (loop [u u]
     (let [c (last u)]
       (cond
-        (nil? c) u
         (and (= c \)) (> (count (filter #{\(} u)) (dec (count (filter #{\)} u))))) u
         (re-matches #"[.,;:!?)\]}\"'_*~]" (str c)) (recur (subs u 0 (dec (count u))))
         :else u))))
