@@ -43,7 +43,8 @@
                                 a fresh root folder holding :files, driven by
                                 :steps of LSP messages (see `run-lsp`); with
                                 :capabilities, the exact set `initialize`
-                                advertises
+                                advertises; with :triggers, characters it
+                                advertises as asking for completion
     highlight.edn               a *highlight* vector: per case, every editor
                                 grammar (@highlight/highlighter) classes :input,
                                 which must be error-free; compare :spans, the
@@ -376,7 +377,7 @@
     (is (str/includes? (pr-str got) s) (str "result includes " s ", got " (pr-str got)))))
 
 (defn- run-lsp [file]
-  (doseq [{:keys [name files outside init root steps capabilities]} (read-cases file)]
+  (doseq [{:keys [name files outside init root steps capabilities triggers]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [base  (tmp-dir "medl-lsp")
             dir   (doto (io/file base "root") .mkdirs)
@@ -413,7 +414,11 @@
                 (str "capabilities, got " (pr-str caps)))
             (when (contains? capabilities :textDocumentSync)
               (is (and (:openClose sync) (pos? (or (:change sync) 0)))
-                  (str "document sync of open, change and close, got " (pr-str sync))))))
+                  (str "document sync of open, change and close, got " (pr-str sync)))))
+          ;; :triggers, characters `initialize` advertises as asking for completion
+          (when triggers
+            (is (every? (set (:triggerCharacters (:completionProvider caps))) triggers)
+                (str "completion triggers, got " (pr-str (:completionProvider caps))))))
         (send! {:method "initialized" :params {}})
         (doseq [{:keys [request doc at params diagnostics disk] :as step} steps]
           (cond

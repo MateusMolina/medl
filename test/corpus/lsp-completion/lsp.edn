@@ -1,6 +1,10 @@
 ;; @lsp/lsp-completion — after an `@` read as a reference, every `:id` with a
 ;; shortest spelling, inserted as that spelling.
-[{:name "another-document" :satisfy [:lsp/lsp-completion]
+[{:name "asked-inside-a-reference-group" :satisfy [:lsp/lsp-completion]
+  :triggers #{"@" "[" " "}
+  :files {"x.medl" "[:def #a] A\n"}
+  :steps []}
+ {:name "another-document" :satisfy [:lsp/lsp-completion]
   :files {"x.medl" "[:def #a] A\n" "y.medl" "See @\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}

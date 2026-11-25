@@ -14,6 +14,13 @@
     (is (true? (get-in r [:result :capabilities :foldingRangeProvider]))
         "folding is advertised so VS Code can collapse sections (disc002 issue 1.2)")))
 
+(deftest completion-triggers-inside-a-reference-group
+  (let [[_ [r]] (lsp/process {:docs {}} {:id 1 :method "initialize" :params {}})
+        trig (set (get-in r [:result :capabilities :completionProvider :triggerCharacters]))]
+    (is (contains? trig "@"))
+    (is (contains? trig "[") "`@[` opens a group: completion is asked for its first item")
+    (is (contains? trig " ") "a space inside `@[…]` starts the next item: completion is asked for it")))
+
 (deftest folding-range-request
   (let [s (open {:docs {}} "file:///parser.medl" "spec/parser.medl")
         [_ [r]] (lsp/process s {:id 11 :method "textDocument/foldingRange"
