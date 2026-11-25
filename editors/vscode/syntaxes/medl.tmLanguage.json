@@ -51,13 +51,13 @@
       "begin": "^[ \\t]*(#+)(?=[ \\t]|$)",
       "beginCaptures": {
         "1": {
-          "name": "markup.bold.structure.medl punctuation.definition.marker.medl"
+          "name": "markup.heading.medl punctuation.definition.marker.medl"
         }
       },
       "end": "$",
       "patterns": [
         {
-          "name": "markup.bold.heading.medl",
+          "name": "markup.heading.medl meta.heading.medl",
           "begin": "\\G[ \\t]+(?=\\S)",
           "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
           "patterns": [
@@ -110,7 +110,7 @@
           "end": "(?<!`)\\1(?!`)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -120,7 +120,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -156,7 +156,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -194,7 +194,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -232,7 +232,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -270,7 +270,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -308,7 +308,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -346,7 +346,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -384,7 +384,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -422,7 +422,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -460,7 +460,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -484,7 +484,7 @@
           "include": "$self"
         }
       ],
-      "name": "markup.bold.heading.medl"
+      "name": "meta.heading.medl"
     },
     {
       "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$)))",
@@ -498,7 +498,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -536,7 +536,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -648,7 +648,7 @@
           "begin": "(\\[)([ \\t]*)(:code(?:-block)?)(?=[\\s,;()\\[\\]{}\"]|$)(?=[ \\t\\n]+\\[[ \\t]*:lang[ \\t]+:math[ \\t]*\\])",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -657,7 +657,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -671,7 +671,7 @@
           "begin": "(\\[)([ \\t]*)(:code(?:-block)?)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -680,7 +680,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -694,7 +694,7 @@
           "begin": "(\\[)([ \\t]*)(:b)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -703,7 +703,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -717,7 +717,7 @@
           "begin": "(\\[)([ \\t]*)(:i)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -726,7 +726,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -740,7 +740,7 @@
           "begin": "(\\[)([ \\t]*)(:s)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -749,7 +749,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -763,7 +763,7 @@
           "begin": "(\\[)([ \\t]*)(:link)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -772,7 +772,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -786,7 +786,7 @@
           "begin": "(\\[)([ \\t]*)(:eval)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -795,7 +795,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -812,7 +812,7 @@
           "begin": "(\\[)([ \\t]*)(:comment)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -821,7 +821,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -835,7 +835,7 @@
           "begin": "(\\[)([ \\t]*)(:h)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -844,7 +844,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -852,13 +852,13 @@
               "include": "#medn"
             }
           ],
-          "name": "markup.bold.heading.medl"
+          "name": "meta.heading.medl"
         },
         {
           "begin": "(\\[)([ \\t]*)(:refs?)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -867,7 +867,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -881,7 +881,7 @@
           "begin": "(\\[)([ \\t]*)(:id)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -890,7 +890,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -907,7 +907,7 @@
           "begin": "(\\[)([ \\t]*)(:[A-Za-z][^\\s,;()\\[\\]{}\"]*)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -916,7 +916,7 @@
           "end": "(\\])",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -934,7 +934,7 @@
           "begin": "(\\[)([ \\t]*)(:code(?:-block)?)(?=[\\s,;()\\[\\]{}\"]|$)(?=[ \\t\\n]+\\[[ \\t]*:lang[ \\t]+:math[ \\t]*\\])",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -943,10 +943,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -956,7 +956,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -970,7 +970,7 @@
           "begin": "(\\[)([ \\t]*)(:code(?:-block)?)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -979,10 +979,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -992,7 +992,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1006,7 +1006,7 @@
           "begin": "(\\[)([ \\t]*)(:b)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1015,10 +1015,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1028,7 +1028,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1042,7 +1042,7 @@
           "begin": "(\\[)([ \\t]*)(:i)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1051,10 +1051,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1064,7 +1064,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1078,7 +1078,7 @@
           "begin": "(\\[)([ \\t]*)(:s)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1087,10 +1087,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1100,7 +1100,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1114,7 +1114,7 @@
           "begin": "(\\[)([ \\t]*)(:link)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1123,10 +1123,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1136,7 +1136,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1150,7 +1150,7 @@
           "begin": "(\\[)([ \\t]*)(:eval)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1159,10 +1159,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1172,7 +1172,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1189,7 +1189,7 @@
           "begin": "(\\[)([ \\t]*)(:comment)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1198,10 +1198,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1211,7 +1211,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1225,7 +1225,7 @@
           "begin": "(\\[)([ \\t]*)(:h)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1234,10 +1234,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1247,7 +1247,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1255,13 +1255,13 @@
               "include": "#medn"
             }
           ],
-          "name": "markup.bold.heading.medl"
+          "name": "meta.heading.medl"
         },
         {
           "begin": "(\\[)([ \\t]*)(:refs?)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1270,10 +1270,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1283,7 +1283,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1297,7 +1297,7 @@
           "begin": "(\\[)([ \\t]*)(:id)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1306,10 +1306,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1319,7 +1319,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1336,7 +1336,7 @@
           "begin": "(\\[)([ \\t]*)(:[A-Za-z][^\\s,;()\\[\\]{}\"]*)(?=[\\s,;()\\[\\]{}\"]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "name": "entity.name.tag.medl"
@@ -1345,10 +1345,10 @@
           "end": "(\\])(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "3": {
               "patterns": [
@@ -1358,7 +1358,7 @@
               ]
             },
             "4": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1472,12 +1472,12 @@
       "end": "\\]",
       "beginCaptures": {
         "0": {
-          "name": "markup.bold.structure.medl"
+          "name": "punctuation.definition.structure.medl"
         }
       },
       "endCaptures": {
         "0": {
-          "name": "markup.bold.structure.medl"
+          "name": "punctuation.definition.structure.medl"
         }
       },
       "patterns": [
@@ -1492,12 +1492,12 @@
       "end": "\\]",
       "beginCaptures": {
         "0": {
-          "name": "markup.bold.structure.medl"
+          "name": "punctuation.definition.structure.medl"
         }
       },
       "endCaptures": {
         "0": {
-          "name": "markup.bold.structure.medl"
+          "name": "punctuation.definition.structure.medl"
         }
       },
       "patterns": [
@@ -1521,7 +1521,7 @@
           "end": "(?<!`)\\1(?!`)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1531,7 +1531,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1541,7 +1541,7 @@
           "end": "(?<!\\\\)\\$(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1551,7 +1551,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1561,7 +1561,7 @@
           "end": "\\)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1571,7 +1571,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1603,7 +1603,7 @@
           ],
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1613,7 +1613,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1628,7 +1628,7 @@
           ],
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1638,7 +1638,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1647,7 +1647,7 @@
           "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|[^\\s\\]}{\\[(\"|]*[^\\s\\]}{\\[(\"|.,;:!?)\\'])?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "captures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1657,7 +1657,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1666,7 +1666,7 @@
           "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|[^\\s\\]}{\\[(\"|]*[^\\s\\]}{\\[(\"|.,;:!?)\\'])?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "captures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1676,7 +1676,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           }
         },
@@ -1686,7 +1686,7 @@
           "end": "(?<=\\S)\\*\\*(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1696,7 +1696,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1711,7 +1711,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1721,7 +1721,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1736,7 +1736,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1746,7 +1746,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1755,7 +1755,7 @@
               "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|])*(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1765,7 +1765,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1774,7 +1774,7 @@
               "match": "\\G@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|])*(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1784,7 +1784,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1793,7 +1793,7 @@
               "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|])*(?:(?!\\*\\*)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1803,7 +1803,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1818,7 +1818,7 @@
           "end": "(?<=\\S)__(?!\\w)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1828,7 +1828,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1843,7 +1843,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1853,7 +1853,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1868,7 +1868,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1878,7 +1878,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1887,7 +1887,7 @@
               "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1897,7 +1897,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1906,7 +1906,7 @@
               "match": "\\G@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1916,7 +1916,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1925,7 +1925,7 @@
               "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!__(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1935,7 +1935,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -1950,7 +1950,7 @@
           "end": "(?<=\\S)~~(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -1960,7 +1960,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -1975,7 +1975,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -1985,7 +1985,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2000,7 +2000,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2010,7 +2010,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2019,7 +2019,7 @@
               "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!~~)[^\\s\\]}{\\[(\"|])*(?:(?!~~)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2029,7 +2029,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2038,7 +2038,7 @@
               "match": "\\G@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!~~)[^\\s\\]}{\\[(\"|])*(?:(?!~~)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2048,7 +2048,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2057,7 +2057,7 @@
               "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!~~)[^\\s\\]}{\\[(\"|])*(?:(?!~~)[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2067,7 +2067,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2082,7 +2082,7 @@
           "end": "(?<=\\S)(?<!\\*)\\*(?!\\*)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -2092,7 +2092,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -2107,7 +2107,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2117,7 +2117,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2132,7 +2132,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2142,7 +2142,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2151,7 +2151,7 @@
               "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|])*(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2161,7 +2161,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2170,7 +2170,7 @@
               "match": "\\G@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|])*(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2180,7 +2180,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2189,7 +2189,7 @@
               "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|])*(?:(?!\\*(?!\\*))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2199,7 +2199,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2214,7 +2214,7 @@
           "end": "(?<=\\S)(?<!_)_(?!\\w)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
           "endCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             },
             "2": {
               "patterns": [
@@ -2224,7 +2224,7 @@
               ]
             },
             "3": {
-              "name": "markup.bold.structure.medl"
+              "name": "punctuation.definition.structure.medl"
             }
           },
           "patterns": [
@@ -2239,7 +2239,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2249,7 +2249,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2264,7 +2264,7 @@
               ],
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2274,7 +2274,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2283,7 +2283,7 @@
               "match": "@(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)(?:[^\\s|\\[()]|\\([^\\s|\\[()]*\\))*(?:[^\\s|\\[().,;:!?\\]}\"\\'_*~]|\\([^\\s|\\[()]*\\))(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2293,7 +2293,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2302,7 +2302,7 @@
               "match": "\\G@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2312,7 +2312,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2321,7 +2321,7 @@
               "match": "(?<![A-Za-z0-9/._-])@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?(?:\\|\"(?:[^\"\\\\]|\\\\.)*\"|\\|(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|])*(?:(?!_(?!\\w))[^\\s\\]}{\\[(\"|.,;:!?)\\']))?(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "captures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2331,7 +2331,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2367,13 +2367,13 @@
           "begin": "\\G[ \\t]*(#+)(?=[ \\t]|$)",
           "beginCaptures": {
             "1": {
-              "name": "markup.bold.structure.medl punctuation.definition.marker.medl"
+              "name": "markup.heading.medl punctuation.definition.marker.medl"
             }
           },
           "end": "$",
           "patterns": [
             {
-              "name": "markup.bold.heading.medl",
+              "name": "markup.heading.medl meta.heading.medl",
               "begin": "\\G[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2426,7 +2426,7 @@
               "end": "(?<!`)\\1(?!`)(?:(\\[)(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))((?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*)(\\]))?",
               "endCaptures": {
                 "1": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 },
                 "2": {
                   "patterns": [
@@ -2436,7 +2436,7 @@
                   ]
                 },
                 "3": {
-                  "name": "markup.bold.structure.medl"
+                  "name": "punctuation.definition.structure.medl"
                 }
               }
             },
@@ -2468,7 +2468,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2494,7 +2494,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2520,7 +2520,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2546,7 +2546,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2572,7 +2572,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2598,7 +2598,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2624,7 +2624,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2650,7 +2650,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2676,7 +2676,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2692,7 +2692,7 @@
               "include": "#attachment-trailing"
             }
           ],
-          "name": "markup.bold.heading.medl"
+          "name": "meta.heading.medl"
         },
         {
           "begin": "\\G[ \\t]*(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$))",
@@ -2702,7 +2702,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [
@@ -2728,7 +2728,7 @@
               "include": "#blocks-prose"
             },
             {
-              "name": "markup.bold.heading.medl",
+              "name": "meta.heading.medl",
               "begin": "(?<=\\])[ \\t]+(?=\\S)",
               "end": "(?=(?:[ \\t]*\\[(?=[ \\t]*(?:#[A-Za-z]|\\[[ \\t]*:[A-Za-z]|@))(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])*[ \\t]*(?:;;.*)?$)",
               "patterns": [

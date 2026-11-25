@@ -43,15 +43,15 @@ MARK = "punctuation.definition.marker.medl"
 LIST_MARK = "punctuation.definition.list.begin.markdown " + MARK
 QUOTE_MARK = "punctuation.definition.quote.begin.markdown " + MARK
 QUOTE = "markup.quote.medl"
-# A head is bold in the text's colour, as markup.bold is; classes.json names
-# markup.bold.heading for :heading. Outside markup.heading, no theme rule such as
+# A head is plain text, not bold (heads and brackets were too emphasized); classes.json names
+# meta.heading for :heading. Outside markup.heading, no theme rule such as
 # `markup.heading entity.name` recolours what the head holds.
-HEADING = "markup.bold.heading.medl"
+HEADING = "meta.heading.medl"
 # What writes or adds to a block's structure: the `#` of a heading, the `[` and
-# `]` of a bracketed block, the brackets of an attachment. Themes show markup.bold
-# in bold, in the text's colour; classes.json names markup.bold.medl alone, so
+# `]` of a bracketed block, the brackets of an attachment. Themes show it in
+# the text's colour, not bold; classes.json names no such scope, so
 # this scope adds no class: the character keeps its part's class.
-STRUCT = "markup.bold.structure.medl"
+STRUCT = "punctuation.definition.structure.medl"
 # Code and math look alike: themes colour markup.inline.raw alone, so every code
 # and math part sits within it, its own scope inside giving its class.
 RAW = "markup.inline.raw.medl"
@@ -195,8 +195,11 @@ repo["inline"] = {"patterns": [
 
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 
-def head(begin):
-    return {"name": HEADING, "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
+# A section head (`## Title`) takes the theme's heading colour; other heads stay plain.
+SECTION = "markup.heading.medl " + HEADING
+
+def head(begin, name=HEADING):
+    return {"name": name, "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
 
 # an attached line: an attachment alone on its line, or a whole comment
 # (@parser/attached-line)
@@ -233,8 +236,8 @@ def line_rules(a):
          "begin": a + r"[ \t]*```[^\s\[`]*[ \t]*(\[.*\])?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
          "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
         {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
-        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": STRUCT + " " + MARK}}, "end": "$",
-         "patterns": [head(r"\G[ \t]+(?=\S)"), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
+        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}}, "end": "$",
+         "patterns": [head(r"\G[ \t]+(?=\S)", SECTION), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
         {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": QUOTE_MARK}}, "end": "$",
          "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
         {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},

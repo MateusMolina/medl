@@ -1,6 +1,6 @@
 {
   "punctuation.definition.marker": "marker",
-  "markup.bold.heading": "heading",
+  "meta.heading": "heading",
   "markup.bold.medl": "strong",
   "markup.italic": "emphasis",
   "markup.strikethrough": "strikethrough",
