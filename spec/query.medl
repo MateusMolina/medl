@@ -13,7 +13,7 @@ This document specifies the relations a document states (@relations) and the hel
 Requirements follow @workflow.
 
 ## Relations
-{#relations}
+[#relations]
 
 A relation is a link a @block/document states from a @block/block with a @analysis/id (@edge-child).
 No block is reserved for it, and any @block/tag can type one.
@@ -32,7 +32,7 @@ In these examples, written in `a.medl` where every target but `nowhere` resolves
 
 ```medl
 [:inspection #i [:satisfy @r1 @r2]]          → :i to :r1 and :i to :r2, typed :satisfy
-[:inspection #i [:satisfy [@r1 @r2]]]        → the same, through the @analysis/reference-group (@parser/ref-group)
+[:inspection #i [:satisfy @[r1 r2]]]         → the same, through the @analysis/reference-group (@parser/ref-bracket)
 [:test #t [:satisfy @r [:author "m"]]]       → :t to :r: a block beside the reference is no text
 [:p #x "see " @a]                            → none: a reference that is a child of the block itself links nothing
 [:x #a [:p "see " @b]]                       → none: the reference is running text
@@ -45,13 +45,13 @@ A child that holds text beside its @analysis/reference|pl, as running text does,
 Resolution names a block by any of its @analysis/id|pl (@analysis/resolution).
 
 ### Endpoints
-{#endpoints}
+[#endpoints]
 
 An @edge links the blocks analysis resolves its references to (@analysis/resolution): in `a.medl`, `[:x #a [:rel @doc/b]]` links `["a.medl" :a]` to `["doc.medl" :b]`.
 A reference that does not resolve, as an ambiguous one, links nothing.
 
 ## Queries
-{#queries}
+[#queries]
 
 The @eval/default-context gives a form two helpers over a document: one selects its blocks, the other gives its relation graph.
 

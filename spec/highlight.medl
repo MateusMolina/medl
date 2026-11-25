@@ -12,13 +12,13 @@ This document specifies the classes and which characters take each.
 Requirements follow @workflow.
 
 ## Principles
-{#principles}
+[#principles]
 
 - **One reading.** A highlighter shows a text as @parser reads it, as the language server does (@lsp/principles), so the colours an author sees never disagree with what the document compiles to.
 - **Any editor.** A @class names what @parser reads, never how an editor shows it: every @highlighter, in any editor, maps its own scopes to the @class|pl and is checked by the same cases.
 
 ## Concepts
-{#concepts}
+[#concepts]
 
 [:def #class] Class
     A keyword that @classes gives a part of a @block/document.
@@ -30,7 +30,7 @@ Requirements follow @workflow.
     A medl text for which @parser reports no @parser/diagnostic of severity `:error`.
 
 ## Classes
-{#classes-section}
+[#classes-section]
 
 [:classes #classes]
   [:part] a @parser/marker other than an @parser/opener, the box of a task item (@parser/task-item) and a separator row of @parser/table-row included
@@ -67,7 +67,7 @@ Requirements follow @workflow.
       [:class] `:escape`
 
 [:req #highlight-class]
-    On an @error-free text, a highlighter MUST give each character other than a space, a tab or a line break the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds, except for the characters of a link, or of an @analysis/reference-group holding a display (@parser/ref-display, @parser/ref-group-display), whose `[` and `]` stand on different @parser/line|pl.
+    On an @error-free text, a highlighter MUST give each character other than a space, a tab or a line break the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
 
 A part is classed by what @parser reads, not by how it was written: `**x**` and `[:b "x"]` are both a `:b` block, and inside the second its @block/tag and its string are classed too, as the @innermost parts there.
 Spaces, tabs and line breaks take no part in the check, so a @highlighter may end a span before or after them.
@@ -81,5 +81,4 @@ a \*b\* c               → :escape "\*", :escape "\*"
 ```
 
 Where @parser reports an `:error`, how far a delimiter reaches can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
-On @error-free text every delimiter @parser/delim-unclosed watches has its closing partner, so a @highlighter can open a part at its delimiter, reading one @parser/line at a time, and never take it back.
-A link and a group's display are the exceptions: what they are depends on the text at and after their `]`, which may stand on a later @parser/line.
+On @error-free text every delimiter @parser/delim-unclosed watches has its closing partner, so a @highlighter can tell where each part ends.

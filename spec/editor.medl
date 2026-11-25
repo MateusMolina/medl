@@ -14,13 +14,13 @@ This document specifies what every such editor does, whichever program it is bui
 Requirements follow @workflow.
 
 ## Principles
-{#principles}
+[#principles]
 
 - **Glue, not features.** What an @editor shows of a document agrees with what @parser reads, as @highlight and @lsp do, so every @editor shows a document the same way.
 - **What the program can.** An @editor uses what its program offers and adds only what the program lacks, such as a preview of an equation.
 
 ## Requirements
-{#requirements}
+[#requirements]
 
 [:req #editor-files]
     An @editor MUST treat every file whose name ends in `.medl` as medl.

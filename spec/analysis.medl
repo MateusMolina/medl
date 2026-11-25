@@ -14,7 +14,7 @@ This document specifies how a @reference-target resolves, and what analysis repo
 Requirements follow @workflow.
 
 ## Concepts
-{#concepts}
+[#concepts]
 
 [:def #id] Id
     The keyword without a namespace that a @block/block's child `[:id k]` holds: a name by which a @reference-target names the @block/block.
@@ -33,7 +33,7 @@ Requirements follow @workflow.
     It is simple when it has no namespace and its name holds no `.`, and namespaced as `:doc/id`, `doc` naming documents; a name that holds a `.` is a path `p.id`, split at its last `.` (@resolution).
 
 [:def #segment] Segment
-    Each part of a @reference-target's name between its `.`s, the `@` or `:` and the namespace written with the first: a segment names what the target that ends with it, in the same namespace, resolves to; its @parser/source-range is the characters that write it.
+    Each part of a @reference-target's name between its `.`s, the `@` or `:` written right before the name, if any, and the namespace written with the first: a segment names what the target that ends with it, in the same namespace, resolves to; its @parser/source-range is the characters that write it.
 
 In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `doc/fig.c` resolves to; a target with no `.` is one segment.
 
@@ -54,7 +54,7 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
 
 A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
 A @reference may stand anywhere in a @block/block but in an `:eval`'s form, in its data too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those in the @block/content of its children build relations (@query/relations).
-A `[:display …]` child of a @reference or a @reference-group (@parser/ref-display, @parser/ref-group-display) is a hint to a @block/backend that shows the document.
+A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
 
 [:def #workspace] Workspace
     The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds (@lsp/lsp-workspace), the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
@@ -87,7 +87,7 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
 
 ## Resolution
-{#resolution}
+[#resolution]
 
 A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, the document last, then anywhere in its own document, then in the nearest other document with a block of that @id, and only then for a document of that name.
 
@@ -157,7 +157,7 @@ Blocks may share an @id when their @scope|pl differ, as the parts of two figures
 ```
 
 ## Reporting
-{#reporting}
+[#reporting]
 
 [:req #resolve-ambiguous]
     When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate, ordered by path and then by the @id|pl after it, item by item, an @endpoint before those it begins.

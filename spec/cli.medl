@@ -12,7 +12,7 @@ This document specifies its command lines and what each writes and returns.
 Requirements follow @workflow.
 
 ## Parse
-{#parse-cmd}
+[#parse-cmd]
 
 [:req #parse]
     `medl parse f`, where `f` is a file that can be read, MUST write to standard output nothing but the @block/document the parser (@parser) gives for the content of `f`, as EDN, and exit with status 0.

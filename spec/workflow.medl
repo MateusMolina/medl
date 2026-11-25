@@ -9,7 +9,7 @@ The keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` are used as in
 Only @requirement|pl are normative; everything else here is @rationale.
 
 ## Principles
-{#principles}
+[#principles]
 
 Three principles steer every @change.
 They are @rationale, not @requirement|pl.
@@ -19,7 +19,7 @@ They are @rationale, not @requirement|pl.
 - **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@analysis/reference), not restated or paraphrased. A new `:def` is added only when no existing one fits, and in the document where the concept belongs.
 
 ## Concepts
-{#concepts}
+[#concepts]
 
 [:def #specification] Specification
     The medl documents in a project's `spec` @area.
@@ -85,7 +85,7 @@ They are @rationale, not @requirement|pl.
     For an inconsistency, an input on which two @requirement|pl demand different results.
 
 ## Writing requirements
-{#writing}
+[#writing]
 
 A @requirement that cannot be written as one testable statement is either @rationale or several @requirement|pl.
 That judgement is the author's; the @requirement|pl below are the parts a tool can check.
@@ -101,7 +101,7 @@ Why it changed, and what it no longer says, belong to the @change that changed i
     @rationale SHOULD NOT contain one.
 
 ## Traceability
-{#traceability}
+[#traceability]
 
 [:req #trace-covered]
     Every @requirement MUST be @covered.
@@ -137,7 +137,7 @@ They guard what no @test can reach, such as protocol plumbing, file and history 
 The project declares the command that runs each part's @impl-test|pl, as it declares its @area|pl, so these rules hold whatever language each part is written in; a part with no @impl-test|pl yet declares none, and a @change that touches it says what went untested.
 
 ## Approval and tracking
-{#tracking}
+[#tracking]
 
 [:req #spec-human]
     A `spec` or `inspect` @change MUST be made by a person.
@@ -166,7 +166,7 @@ A block is referenced as a whole, so a change anywhere in a section, a table or 
 Deeper effects are left to the @test|pl: every @deflate runs the whole suite (@deflate-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
 
 ## Change kinds
-{#kinds}
+[#kinds]
 
 Each @change-kind touches a fixed set of @area|pl.
 A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
@@ -246,7 +246,7 @@ A `fix` names a @requirement because a defect that no @requirement covers is not
 It is corrected by a `spec` @change and the @deflate that follows it.
 
 ## Deflate
-{#deflate}
+[#deflate]
 
 A deflate turns the @open @requirement|pl into @test|pl and implementation.
 It is the step after every `spec` @change.
@@ -269,7 +269,7 @@ Every @requirement in the @specification has been committed by a person (@spec-h
 A @requirement that is renamed, merged or split keeps its @test|pl this way, and a @test is never kept to defend a reading its @requirement does not state.
 
 ## Escalation
-{#escalation}
+[#escalation]
 
 A @deflate hands the problem back to people when the @specification, not the implementation, is at fault.
 It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
@@ -299,7 +299,7 @@ The history is the record: an escalated @requirement stays @open, so every later
 An issue in the project's discussion log is optional; it makes an escalation visible to people outside the session that made it.
 
 ## Checks
-{#checks}
+[#checks]
 
 The @requirement|pl of this document that a tool can check are checked by tools a project runs in CI and in its commit hook.
 
