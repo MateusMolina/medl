@@ -1,1 +1,1 @@
-[:satisfy :analysis/resolve-enclosing :analysis/resolve-local :analysis/resolve-path :analysis/resolve-path-prefix :analysis/resolve-path-empty :analysis/resolve-ambiguous :analysis/report-duplicate :analysis/report-dotted-id :analysis/report-dotted-name :analysis/resolved-mark]
+[:analysis/resolve-enclosing :analysis/resolve-local :analysis/resolve-path :analysis/resolve-path-prefix :analysis/resolve-path-empty :analysis/resolve-ambiguous :analysis/report-duplicate :analysis/report-dotted-id :analysis/report-dotted-name :analysis/resolved-mark]

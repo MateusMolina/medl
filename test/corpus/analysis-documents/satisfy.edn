@@ -1,1 +1,1 @@
-[:satisfy :analysis/resolve-document :analysis/resolve-nearest :analysis/resolve-qualified :analysis/resolve-qualified-document :analysis/resolve-namespace-folder :analysis/resolve-ambiguous]
+[:analysis/resolve-document :analysis/resolve-nearest :analysis/resolve-qualified :analysis/resolve-qualified-document :analysis/resolve-namespace-folder :analysis/resolve-ambiguous]
