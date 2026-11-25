@@ -43,6 +43,12 @@
   :files {"x.medl" "[:def #a] Alpha\n\nper-@a\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at ["-@a" 1] :expect none}]}
+ {:name "reading-a-bracket-of-one-is-the-reference-over-its-brackets" :satisfy [:lsp/lsp-reading :lsp/lsp-definition :parser/ref-bracket]
+  :files {"x.medl" "[:def #a] A\n\nSee @[a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["@[a" 0]
+           :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/hover" :doc "x.medl" :at ["@[a]" 3] :includes ["A"]}]}
  {:name "reading-group-holds-its-references" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
   :files {"x.medl" "[:def #a] A\n[:def #b] B\n\nSee @[a b].\n"}
   :steps [{:open "x.medl"}

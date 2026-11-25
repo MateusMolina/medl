@@ -120,6 +120,10 @@
   :input "a [#x [:code \"c\"] :k 1] b" :expect [:p "a" [:id :x] [:code "c"] :k 1 " b"]}
  {:name "space-dropped-when-the-children-leave-a-head" :satisfy [:parser/attach-space :parser/attach-enclosing]
   :input "## Intro [@r \"t\"] more" :expect [:sec [:h "Intro more"] [:ref :r] "t"]}
+ {:name "a-head-that-starts-with-an-attachment-of-text" :satisfy [:parser/attach-space :parser/attach-enclosing]
+  :input "## [@r \"t\"] more" :expect [:sec [:h "more"] [:ref :r] "t"]}
+ {:name "only-the-space-before-it-leaves-a-head" :satisfy [:parser/attach-space :parser/attach-enclosing]
+  :input "## **x** y [@r] z" :expect [:sec [:h [:b "x"] " y z"] [:ref :r]]}
  {:name "space-dropped-before-a-reference-leaving-an-opener-head" :satisfy [:parser/attach-space]
   :input "[:p] t [@r] more" :expect [:p [:h "t more"] [:ref :r]]}
  {:name "glued-attachment-of-text" :satisfy [:parser/attach-glued]
