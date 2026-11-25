@@ -9,9 +9,9 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 4 0 13] :severity 1}}}]}
  {:name "unresolved-in-a-group" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def #a] A\n\nSee [@a @nope].\n"}
+  :files {"x.medl" "[:def #a] A\n\nSee @[a nope].\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 8 2 13] :severity 1}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 8 2 12] :severity 1}}}]}
  {:name "unresolved-with-a-display" :satisfy [:lsp/lsp-diagnostics]
   :files {"x.medl" "See @nope|pl.\n"}
   :steps [{:open "x.medl"}
@@ -49,7 +49,7 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 6 0 8] :severity 1} {:range [1 6 1 8] :severity 1}}}]}
  {:name "no-lints-of-its-own" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "{[:title \"T\"]}\n\n# T\n{#t}\n\n[:def #a] A\n\nSee @a and @t.\n"}
+  :files {"x.medl" "[[:title \"T\"]]\n\n# T\n[#t]\n\n[:def #a] A\n\nSee @a and @t.\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
  {:name "all-together" :satisfy [:lsp/lsp-diagnostics]
@@ -66,7 +66,7 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
  {:name "dotted-id-and-dotted-name" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
-  :files {"x.medl" "{#a.b}\n\ntext\n" "notes.v2.medl" "text\n"}
+  :files {"x.medl" "[#a.b]\n\ntext\n" "notes.v2.medl" "text\n"}
   :steps [{:open "x.medl"}
           {:open "notes.v2.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 1 0 5] :severity 1}}}

@@ -23,10 +23,12 @@
   :input "[:b] text" :doc [:doc [:b [:h "text"]]]}
  {:name "inline-notation-is-prose" :satisfy [:parser/line-marker :parser/inline-pairs]
   :input "**x** more" :doc [:doc [:p [:b "x"] " more"]]}
- {:name "a-reference-group-does-not-open" :satisfy [:parser/line-marker :parser/ref-group]
-  :input "[@a @b] show that" :doc [:doc [:p [:refs [:ref :a] [:ref :b]] " show that"]]}
- {:name "a-link-does-not-open" :satisfy [:parser/line-marker]
-  :input "[medl](https://x.org) is text" :doc [:doc [:p [:link [:href "https://x.org"] "medl"] " is text"]]}
+ {:name "a-reference-group-does-not-open" :satisfy [:parser/line-marker :parser/ref-bracket]
+  :input "@[a b] show that" :doc [:doc [:p [:refs [:ref :a] [:ref :b]] " show that"]]}
+ {:name "an-attachment-with-text-after-it-does-not-open" :satisfy [:parser/line-marker :parser/attach-enclosing]
+  :input "[@a @b] show that" :doc [:doc [:p [:ref :a] [:ref :b] " show that"]]}
+ {:name "a-link-does-not-open" :satisfy [:parser/line-marker :parser/ref-url]
+  :input "@https://x.org is text" :doc [:doc [:p [:link [:href "https://x.org"] "https://x.org"] " is text"]]}
 
  {:name "marker-children-first" :satisfy [:parser/marker-children]
   :input "[:figure #f [:wide] [:src \"cat.png\"]] A cat"
@@ -36,4 +38,4 @@
  {:name "marker-children-before-child-lines" :satisfy [:parser/marker-children]
   :input "[:x #a]\n  body" :doc [:doc [:x [:id :a] [:p "body"]]]}
  {:name "status-first-in-an-item" :satisfy [:parser/marker-children :parser/task-item]
-  :input "- [x] done {#d}" :doc [:doc [:list [:item [:status :closed] "done" [:id :d]]]]}]
+  :input "- [x] done [#d]" :doc [:doc [:list [:item [:status :closed] "done" [:id :d]]]]}]

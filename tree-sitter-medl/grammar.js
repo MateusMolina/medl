@@ -23,9 +23,16 @@
  * (test/corpus/highlight-*, bb test).
  */
 
-const NAME = /[A-Za-z]([A-Za-z0-9\/_-]*[A-Za-z0-9\/-])?(\.([A-Za-z0-9\/_-]*[A-Za-z0-9\/-]))*/;
+// a bare reference's name, ending in no @parser/ref-punctuation (@parser/ref-at)
+const NAME = /[A-Za-z]([A-Za-z0-9\/_.:*-]*[A-Za-z0-9\/-])?/;
+// a URL after an `@`: to whitespace, `|` or `[`, ending in no
+// @parser/ref-punctuation but a `)` that closes a `(` in it (@parser/ref-url)
+const SCHEME = '([A-Za-z][A-Za-z0-9+.-]*://|mailto:)';
+const URL = '@' + SCHEME + '([^\\s|\\[()]|\\([^\\s|\\[()]*\\))*([^\\s|\\[().,;:!?\\]}"\'_*~]|\\([^\\s|\\[()]*\\))';
 const TOK = '[^\\s,;()\\[\\]{}"]';
-const WORD = '[\\p{L}\\p{N}]+([_\\/.\\-]+[\\p{L}\\p{N}]+|[_\\/.\\-]*@[\\p{L}\\p{N}_\\/.\\-]*)*';
+// a word swallows a glued `@` and the name after it (@parser/ref-glued), but
+// not an `@[`, which is a reference wherever it stands
+const WORD = '[\\p{L}\\p{N}]+([_\\/.\\-]+[\\p{L}\\p{N}]+|[_\\/.\\-]*@[\\p{L}\\p{N}_\\/.\\-]+)*';
 // a line of a fence's body: any but one of its three backticks alone
 const LINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?|```[ \\t]*[^ \\t\\r\\n][^\\n]*)?\\r?\\n';
 const DLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)?\\r?\\n';
@@ -46,57 +53,49 @@ const display_word = (no, keep) => {
 const QUOTED = /\|"([^"\\]|\\.)*"/;
 const display = (no, keep) => () => token.immediate(prec(2, choice(QUOTED, display_word(no, keep))));
 
-// what a span holds, its references' displays stopping before its closer
-const atoms = ($, ref) => choice(
+// what a span holds, its references' and links' displays stopping before its closer
+const atoms = ($, ref, link, group) => choice(
   $.word, $.word_us, $.word_us2, $._punct, $.escape,
-  $.code, $.math, $.eval, $.inline_block, $.group, $.link, ref,
+  $.code, $.math, $.eval, $.inline_block, group, link, ref,
   $.strong, $.emphasis, $.strikethrough,
   // a delimiter that opens nothing stays text
   '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ',');
 const inner = ($, atom) => seq(atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), atom)));
-const ref = ($, disp) => choice(
-  glued($, $.ref_name, optional(alias(disp, $.display))),
-  prec.dynamic(1, glued($, $.ref_name, token.immediate(/_+/), optional(alias(disp, $.display)))));
+const ref = ($, disp) => glued($, $.ref_name, optional(alias(disp, $.display)));
+const link = ($, disp) => choice(
+  glued($, $.url, optional(alias(disp, $.display))),
+  glued($, '@[', optional($._mws), $.url_item, optional($._mws), ']', optional(alias(disp, $.display))));
+// `@[…]` of references (@parser/ref-bracket), a display after its `]`
+const group = ($, disp) => prec.dynamic(2, glued($, '@[', optional($._mws), sep1($._bracket_ref, $._mws),
+                                                  optional($._mws), ']', optional(alias(disp, $.display))));
 
 // an inline block, and the attachment glued to it, which is the block's
 // (@parser/attach-glued): the parse that keeps them together wins
 const glued = ($, ...items) => choice(seq(...items), prec.dynamic(3, seq(...items, $.attachment)));
 
 const conflicts = $ => [
-    [$._atom, $.group, $.block, $._eval_block],
-    [$.link, $.group, $.block, $._eval_block],
-    [$._soft_nl, $.group, $.block, $._eval_block],
-    [$._atom, $.link, $.group, $.block, $._eval_block],
+    [$._atom, $.attachment, $.block, $._eval_block],
     [$._data],
     [$.block, $._data],
     [$.attachment, $._medn_item],
     [$.group],
-    [$.block, $._medn_item],
-    [$._medn_item],
     [$.link],
+    [$._medn_item],
     [$.strikethrough],
     [$.strong],
     [$.emphasis],
     [$._soft_nl],
-    [$._trailing, $.inline_block],
-    [$._trailing, $.opener_line],
     [$.eval],
-    [$.reference, $._group_ref],
-    [$._atom, $.group, $.block],
-    [$.link, $.group, $.block],
-    [$._soft_nl, $.group, $.block],
     [$.inline_block],
     [$.opener_line, $.inline_block],
     [$.math],
     [$.code],
-    [$._atom, $.link, $.group],
-    [$._atom, $.link, $.group, $.block],
     [$._atom, $.strong], [$._atom, $.emphasis], [$._atom, $.strikethrough],
-    [$._atom, $.link], [$._atom, $.attachment], [$._atom, $.table_row],
-    [$._items], [$.head], [$._inner], [$.reference], [$._prose],
-    [$.heading_line], [$.opener_line], [$.list_item_line],
+    [$._atom, $.attachment], [$._atom, $.table_row],
+    [$._inner], [$.reference],
     [$._block_rest, $._medn_item],
     [$._eval_block, $._medn_item],
+    [$._atom, $.block, $._eval_block],
 ];
 
 module.exports = grammar({
@@ -112,10 +111,11 @@ module.exports = grammar({
     const base = conflicts($);
     const variants = [['_atom', ['_atom_us', '_atom_star', '_atom_tilde']],
                       ['_inner', ['_inner_us', '_inner_star', '_inner_tilde']],
-                      ['reference', ['_reference_us', '_reference_star', '_reference_tilde']]];
+                      ['reference', ['_reference_us', '_reference_star', '_reference_tilde']],
+                      ['link', ['_link_us', '_link_star', '_link_tilde']],
+                      ['group', ['_group_us', '_group_star', '_group_tilde']]];
     // those a span's atoms or references never need (tree-sitter generate says which)
-    const unneeded = new Set(['_atom group block', '_atom group block _eval_block', '_atom link group block',
-                              'reference _group_ref', '_atom table_row']);
+    const unneeded = new Set(['_atom table_row']);
     const skip = c => unneeded.has(c.map(r => r.name).join(' '));
     const extra = [];
     for (const c of base.filter(c => !skip(c)))
@@ -157,7 +157,7 @@ module.exports = grammar({
     separator_row: () => token(prec(6, /\|([ \t]*:?-+:?[ \t]*\|)+[ \t]*/)),
 
     fence: $ => seq($.fence_open, optional(seq(optional($._ws), $.attachment)), $.fence_rest),
-    fence_open: () => token(prec(6, /```[^\s`{]*/)),
+    fence_open: () => token(prec(6, /```[^\s`\[]*/)),
     fence_rest: () => token(seq(/[ \t]*\r?\n/, repeat(new RegExp(LINE)), /[ \t]*(```[ \t]*)?/)),
     math_fence: () => token(prec(6, seq(/\$\$[ \t]*\r?\n/, repeat(new RegExp(DLINE)), /[ \t]*(\$\$[ \t]*)?/))),
 
@@ -179,10 +179,10 @@ module.exports = grammar({
     _pitem: $ => choice($._atom, $.attachment),
 
     // --- prose ------------------------------------------------------------------
-    _atom: $ => atoms($, $.reference),
-    _atom_us: $ => atoms($, alias($._reference_us, $.reference)),
-    _atom_star: $ => atoms($, alias($._reference_star, $.reference)),
-    _atom_tilde: $ => atoms($, alias($._reference_tilde, $.reference)),
+    _atom: $ => atoms($, $.reference, $.link, $.group),
+    _atom_us: $ => atoms($, alias($._reference_us, $.reference), alias($._link_us, $.link), alias($._group_us, $.group)),
+    _atom_star: $ => atoms($, alias($._reference_star, $.reference), alias($._link_star, $.link), alias($._group_star, $.group)),
+    _atom_tilde: $ => atoms($, alias($._reference_tilde, $.reference), alias($._link_tilde, $.link), alias($._group_tilde, $.group)),
 
 
     word: () => token(new RegExp(WORD)),
@@ -220,8 +220,13 @@ module.exports = grammar({
       glued($, '_', choice(seq($._inner_us, choice('_', $.word_us)), $.word_us)))),
     strikethrough: $ => prec.dynamic(2, glued($, '~~', $._inner_tilde, '~~')),
 
-    link: $ => prec.dynamic(1, glued($, '[', repeat(choice($._atom, $._ws, $._soft_nl)), '](', optional($.url), ')')),
-    url: () => /[^)]+/,
+    // a link (@parser/ref-url), bare or in `@[…]`
+    link: $ => link($, $.display),
+    _link_us: $ => link($, $._display_us),
+    _link_star: $ => link($, $._display_star),
+    _link_tilde: $ => link($, $._display_tilde),
+    url: () => token(prec(3, new RegExp(URL))),
+    url_item: () => token(prec(4, new RegExp(SCHEME + '[^\\s\\]|]*'))),
 
     // a name may end in underscores only where they close no span
     reference: $ => ref($, $.display),
@@ -234,12 +239,16 @@ module.exports = grammar({
     _display_star: display('*'),
     _display_tilde: display('~'),
 
-    group: $ => prec.dynamic(2, glued($, '[', optional($._mws), sep1($._group_ref, $._mws), optional($._mws),
-                    optional($.group_display), ']')),
-    _group_ref: $ => seq($.ref_name, optional($.display), optional($.string)),
-    group_display: () => token(prec(3, /\|[^\]@"\s][^\]@]*\s[^\]@]*|\|[ \t]+[^\]@]*/)),
+    group: $ => group($, $.display),
+    _group_us: $ => group($, $._display_us),
+    _group_star: $ => group($, $._display_star),
+    _group_tilde: $ => group($, $._display_tilde),
+    _bracket_ref: $ => seq(alias($.bracket_name, $.ref_name), optional($.display)),
+    bracket_name: () => token(prec(2, /[A-Za-z][A-Za-z0-9\/_.:*-]*/)),
 
-    attachment: $ => prec.dynamic(1, seq('{', optional($._mws), choice($.id, $.block), repeat($._medn), optional($._mws), '}')),
+    // its first item a `#name`, a block or an `@` (@parser/attachment)
+    attachment: $ => prec.dynamic(1, seq('[', optional($._mws), choice($.id, $.block, $.reference, $.link, $.group),
+                                         repeat($._medn), optional($._mws), ']')),
 
     inline_block: $ => glued($, $.block),
 
@@ -254,7 +263,7 @@ module.exports = grammar({
     _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl)),
     _medn: $ => choice($._medn_item, $.data_list),
     _medn_item: $ => choice(
-      $._mws, $.string, $.block, $.group, $.data_vector, $.data_map, $.data_set,
+      $._mws, $.string, $.block, $.group, $.link, $.data_vector, $.data_map, $.data_set,
       $.id, $.reference, $.code, $.math, $.tagged, $.datum),
 
     string: () => token(prec(2, /"([^"\\]|\\.)*"/)),
@@ -267,6 +276,7 @@ module.exports = grammar({
     data_list: $ => seq('(', repeat($._data), ')'),
     data_set: $ => seq('#{', repeat($._data), '}'),
     _data: $ => choice($._mws, $.string, $.data_vector, $.data_map, $.data_list, $.data_set,
+                       $.reference, $.link, $.group,
                        $.tagged, $.datum, alias($.tag, $.datum), alias($.id, $.datum)),
   },
 });

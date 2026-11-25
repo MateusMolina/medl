@@ -28,8 +28,8 @@
   {:name "def-change-opens" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
    :spec-after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
-   :inspections-before {"inspections" "[:inspection #rv [:satisfy [@a/r1]]]\n    Checked.\n"}
-   :inspections-after {"inspections" "[:inspection #rv [:satisfy [@a/r1]]]\n    Checked.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @[a/r1]]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @[a/r1]]]\n    Checked.\n"}
    :expect #{:inspections/rv}}
   {:name "inspection-only-change" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}

@@ -15,11 +15,11 @@
  {:name "document-head-at-its-position" :satisfy [:parser/heading]
   :input "text\n# Title" :doc [:doc [:p "text"] [:h "Title"]]}
  {:name "document-head-after-the-first-line-attachment" :satisfy [:parser/heading :parser/attached]
-  :input "{#x}\n# T" :doc [:doc [:id :x] [:h "T"]]}
+  :input "[#x]\n# T" :doc [:doc [:id :x] [:h "T"]]}
  {:name "two-document-heads" :satisfy [:parser/heading]
   :input "# A\n\n# B" :doc [:doc [:h "A"] [:h "B"]]}
  {:name "heading-attachment-follows-the-head" :satisfy [:parser/heading :parser/attach-enclosing]
-  :input "## Methods {#methods}\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
+  :input "## Methods [#methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
 
  {:name "start-three" :satisfy [:parser/list-start]
   :input "3. three\n4. four" :expect [:list [:ordered] [:start 3] [:item "three"] [:item "four"]]}
@@ -85,7 +85,7 @@
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
  {:name "attachment-on-the-opening-line" :satisfy [:parser/code-fence]
-  :input "```clj {#c [:x]}\n(f)\n```" :doc [:doc [:code-block [:lang :clj] [:id :c] [:x] "(f)"]]}
+  :input "```clj [#c [:x]]\n(f)\n```" :doc [:doc [:code-block [:lang :clj] [:id :c] [:x] "(f)"]]}
  {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc [:code-block [:lang :math] "x^2 + y^2"]]}
  {:name "several-lines" :satisfy [:parser/code-fence]

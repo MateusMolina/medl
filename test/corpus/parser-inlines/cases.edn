@@ -1,16 +1,16 @@
 ;; @parser/inlines — inline notations in prose.
 [{:name "each-notation" :satisfy [:parser/inline-pairs]
-  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$ [t](u) !(f 1)"
+  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$ !(f 1)"
   :expect [:p [:b "b"] " " [:b "b"] " " [:i "i"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
-           [:code [:lang :math] "m"] " " [:link [:href "u"] "t"] " " [:eval (f 1)]]}
+           [:code [:lang :math] "m"] " " [:eval (f 1)]]}
  {:name "nested" :satisfy [:parser/inline-pairs]
   :input "**a *b* c**" :expect [:p [:b "a " [:i "b"] " c"]]}
  {:name "code-is-verbatim" :satisfy [:parser/inline-pairs]
   :input "`**not bold** $x$`" :expect [:p [:code "**not bold** $x$"]]}
  {:name "math-is-verbatim" :satisfy [:parser/inline-pairs]
   :input "$a_1 *b*$" :expect [:p [:code [:lang :math] "a_1 *b*"]]}
- {:name "link-text-is-prose" :satisfy [:parser/inline-pairs]
-  :input "[a **b**](http://x.y/z?q=1)" :expect [:p [:link [:href "http://x.y/z?q=1"] "a " [:b "b"]]]}
+ {:name "markdown-link-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
+  :input "[a **b**](http://x.y/z?q=1)" :expect [:p "[a " [:b "b"] "](http://x.y/z?q=1)"]}
 
  {:name "snake-case" :satisfy [:parser/underscore-intraword]
   :input "snake_case and a_b_c" :expect [:p "snake_case and a_b_c"] :no-diagnostics true}

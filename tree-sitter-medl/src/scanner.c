@@ -81,7 +81,7 @@ static void skip_eol(TSLexer *lexer) {
 static bool skip_attachment(TSLexer *lexer);
 
 // Does a line that opens a held block start at the lexer: a fence (three
-// backticks, a language holding no space, backtick or brace, and an optional
+// backticks, a language holding no space, backtick or bracket, and an optional
 // attachment, alone), a `$$` fence alone, or a balanced block whose first item
 // is a keyword?
 static bool opens_held(TSLexer *lexer) {
@@ -92,11 +92,11 @@ static bool opens_held(TSLexer *lexer) {
       advance(lexer);
     }
     while (!at_eol(lexer) && lexer->lookahead != ' ' && lexer->lookahead != '\t' &&
-           lexer->lookahead != '`' && lexer->lookahead != '{') {
+           lexer->lookahead != '`' && lexer->lookahead != '[') {
       advance(lexer);
     }
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
-    if (lexer->lookahead == '{' && !skip_attachment(lexer)) return false;
+    if (lexer->lookahead == '[' && !skip_attachment(lexer)) return false;
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
     return at_eol(lexer);
   }
@@ -140,28 +140,30 @@ static bool opens_held(TSLexer *lexer) {
   return false;
 }
 
-// Skip an attachment at the lexer, on one line: a balanced `{…}` whose first
-// item is a `#name` or a block, a `[` whose first item is a keyword
+// Skip an attachment at the lexer, on one line: a balanced `[…]` whose first
+// item is a `#name`, a block (a `[` whose first item is a keyword) or an `@`
 // (@parser/attachment).
 static bool skip_attachment(TSLexer *lexer) {
-  if (lexer->lookahead != '{') return false;
+  if (lexer->lookahead != '[') return false;
   advance(lexer);
   while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == ',') advance(lexer);
   int32_t c = lexer->lookahead;
+  uint32_t depth = 1;
   if (c == '#') {
     advance(lexer);
     if (!is_letter(lexer->lookahead)) return false;
   } else if (c == '[') {
     advance(lexer);
+    depth = 2;
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == ',') advance(lexer);
     if (lexer->lookahead != ':') return false;
     advance(lexer);
     if (!is_letter(lexer->lookahead)) return false;
-  } else {
+  } else if (c != '@') {
     return false;
   }
-  // the rest of the attachment, to its closing brace, depth 1 from here
-  uint32_t depth = 1, n = 0;
+  // the rest of the attachment, to its closing bracket
+  uint32_t n = 0;
   while (!lexer->eof(lexer) && n++ < MAX_SCAN) {
     int32_t d = lexer->lookahead;
     if (d == '"') {
@@ -171,9 +173,9 @@ static bool skip_attachment(TSLexer *lexer) {
         advance(lexer);
       }
       if (lexer->eof(lexer)) return false;
-    } else if (d == '{') {
+    } else if (d == '[') {
       depth++;
-    } else if (d == '}') {
+    } else if (d == ']') {
       if (--depth == 0) {
         advance(lexer);
         break;
@@ -209,7 +211,7 @@ static bool only_trailing(TSLexer *lexer) {
       space = any = true;
     }
     if (at_eol(lexer)) return any;
-    if (lexer->lookahead == '{') {
+    if (lexer->lookahead == '[') {
       if (!skip_attachment(lexer)) return false;
       any = true;
       continue;

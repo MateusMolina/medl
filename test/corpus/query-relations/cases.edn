@@ -7,8 +7,11 @@
   :input "[:inspection #i [:satisfy @r1 @r2]]\n[:r #r1]\n[:r #r2]"
   :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
  {:name "through-a-reference-group" :satisfy [:query/edge-child]
-  :input "[:inspection #i [:satisfy [@r1 @r2]]]\n[:r #r1]\n[:r #r2]"
+  :input "[:inspection #i [:satisfy @[r1 r2]]]\n[:r #r1]\n[:r #r2]"
   :edges #{[["a.medl" :i] ["a.medl" :r1] :satisfy] [["a.medl" :i] ["a.medl" :r2] :satisfy]}}
+ {:name "a-bracket-of-references-in-a-block-is-data" :satisfy [:query/edge-child]
+  :input "[:inspection #i [:satisfy [@r1 @r2]]]\n[:r #r1]\n[:r #r2]"
+  :edges #{}}
  {:name "a-block-beside-the-reference-is-no-text" :satisfy [:query/edge-child]
   :input "[:test #t [:satisfy @r [:author \"m\"]]]\n[:r #r]"
   :edges #{[["a.medl" :t] ["a.medl" :r] :satisfy]}}
@@ -28,7 +31,7 @@
   :input "[:x #b [:see @a]]"
   :edges #{[["a.medl" :b] ["a.medl"] :see]}}
  {:name "from-the-document" :satisfy [:query/edge-child]
-  :input "{#d}\n[:see @r]\n[:r #r]"
+  :input "[#d]\n[:see @r]\n[:r #r]"
   :edges #{[["a.medl"] ["a.medl" :r] :see]}}
  {:name "identical-edges-are-one" :satisfy [:query/edge-child]
   :input "[:x #a [:rel @r] [:rel @r]]\n[:r #r]"
@@ -47,7 +50,7 @@
  {:name "a-reference-group-child-links-nothing" :satisfy [:query/edge-child :query/edge-only]
   :input "[:x #x [@a @b]]\n[:a #a]\n[:b #b]" :edges #{}}
  {:name "a-group-in-running-text" :satisfy [:query/edge-child :query/edge-only]
-  :input "see [@a @b]. {#x}\n\n[:a #a]\n[:b #b]" :edges #{}}
+  :input "see [@a @b]. [#x]\n\n[:a #a]\n[:b #b]" :edges #{}}
  {:name "a-reference-in-data-links-nothing" :satisfy [:query/edge-child :query/edge-only]
   :input "[:x #a [:rel {:k @r}]]\n[:r #r]" :edges #{}}
  {:name "a-keyword-links-nothing" :satisfy [:query/edge-only]

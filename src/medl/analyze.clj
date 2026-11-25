@@ -678,22 +678,29 @@
          {:startLine (:line start) :endLine (:line end) :kind "region"})))
 
 (defn- ref-context
-  "The column after the `@` before `pos` when @parser would read that `@` as a
-  reference, a name typed after it (@lsp/lsp-completion); nil otherwise."
+  "The column where the target typed before `pos` starts, when @parser would
+  read it as a reference: after an `@`, or where an item of `@[…]` starts, its
+  `]` written or not (@lsp/lsp-completion); nil otherwise."
   [idx pos]
   (let [lines  (:lines idx)
         line   (nth lines (:line pos) "")
         ch     (min (count line) (:character pos))
-        before (subs line 0 ch)]
-    (when-let [typed (second (re-find #"@([A-Za-z0-9/_.-]*)$" before))]
-      (let [at    (- ch (count typed) 1)
-            line' (str before "x" (subs line ch))
-            src   (str/join "\n" (assoc (if (< (:line pos) (count lines)) lines (conj lines "")) (:line pos) line'))
-            tree  (:tree (p/parse* src))]
-        (when (some #(and (= :ref (first (:b %)))
-                          (= [(:line pos) at] (first (::p/range (meta (:b %))))))
-                    (:refs (scan tree)))
-          (inc at))))))
+        before (subs line 0 ch)
+        after  (subs line ch)
+        reads? (fn [line' from]
+                 (let [src  (str/join "\n" (assoc (if (< (:line pos) (count lines)) lines (conj lines "")) (:line pos) line'))
+                       tree (:tree (p/parse* src))]
+                   (some #(and (= :ref (first (:b %)))
+                               (some (fn [[start]] (= [(:line pos) from] start)) (::p/targets (meta (:b %)))))
+                         (:refs (scan tree)))))]
+    (or (when-let [typed (second (re-find #"(?<!\[)@([A-Za-z0-9/_.:*-]*)$" before))]
+          (let [from (- ch (count typed))]
+            ;; a bare target's range starts at its `@` (@parser/source-range)
+            (when (reads? (str before "x" after) (dec from)) from)))
+        (when-let [typed (second (re-find #"@\[(?:[^\[\]]*\s)?([A-Za-z0-9/_.:*-]*)$" before))]
+          (let [from   (- ch (count typed))
+                closed (if (re-find #"^[^\[\]]*\]" after) after (str "]" after))]
+            (when (reads? (str before "x" closed) from) from))))))
 
 (defn completion
   "@lsp/lsp-completion: after an `@` read as a reference, every id of the
@@ -720,9 +727,11 @@
 
 (defn- write-target
   "The text that writes a target spelled `s` where the target at `r` of `idx`
-  is written: `@s`, or the keyword `:s` in medn (@parser/source-range)."
+  is written: `@s`, the keyword `:s` in medn, or `s` alone in `@[…]`
+  (@parser/source-range)."
   [idx r s]
-  (str (if (str/starts-with? (text-at (:lines idx) r) ":") ":" "@") s))
+  (let [t (text-at (:lines idx) r)]
+    (str (cond (str/starts-with? t ":") ":" (str/starts-with? t "@") "@" :else "") s)))
 
 (defn- target-problems
   "Every target of `idx` that does not resolve: [target range resolution ref]."
@@ -780,7 +789,7 @@
               :message (str "no reference can name the document " (:base info) ": a `.` in a reference is a path")}])
           (for [{:keys [target range]} (glued-warnings idx workspace)]
             {:range range :severity 2 :source "medl"
-             :message (str "not a reference: an @ after a word is text; write [@" (spelling target) "]")})))))
+             :message (str "not a reference: an @ after a word is text; write @[" (spelling target) "]")})))))
 
 (defn- same-range? [a b] (= (select-keys a [:start :end]) (select-keys b [:start :end])))
 
@@ -794,7 +803,7 @@
   "Quick fixes for the diagnostics of a `textDocument/codeAction` request: one
   per shortest spelling of each candidate of an ambiguous target, or of the
   shortest prefix whose candidates they are (@lsp/lsp-fix-ambiguous), and
-  `[@name]` for a glued name (@lsp/lsp-fix-glued)."
+  `@[name]` for a glued name (@lsp/lsp-fix-glued)."
   [idx workspace diags]
   (let [uri (:uri idx)
         fix (fn [d title rng text]
@@ -812,7 +821,7 @@
                      (fix d (str "Write @" s) rng (write-target idx tr s)))
                    (for [{:keys [target range]} (glued-warnings idx workspace)
                          :when (same-range? range (:range d))]
-                     (fix d (str "Write [@" (spelling target) "]") range (str "[@" (spelling target) "]"))))]
+                     (fix d (str "Write @[" (spelling target) "]") range (str "@[" (spelling target) "]"))))]
        action))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------

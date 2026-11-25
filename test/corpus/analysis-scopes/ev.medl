@@ -1,4 +1,4 @@
-{#me}
+[#me]
 
 See @me, and !(count [:ref :nowhere]).
 

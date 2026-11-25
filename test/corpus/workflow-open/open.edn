@@ -24,7 +24,7 @@
   {:name "where-an-id-is-written-is-a-change" :satisfy [:workflow/open-compare]
    ;; ids are children in written order, so moving one changes the compiled block
    :before {"a" "[:req #r1] R\n    It MUST hold.\n"}
-   :after {"a" "[:req] R {#r1}\n    It MUST hold.\n"}
+   :after {"a" "[:req] R [#r1]\n    It MUST hold.\n"}
    :expect #{[:a/r1 :changed]}}
   {:name "via-changed-def" :satisfy [:workflow/open-report]
    :before {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n\n[:req #r2]\n    It MUST hold.\n"}
@@ -97,8 +97,8 @@
    :last-deflate "deflate(a): x\n\ndeflated: @a/r1\n"
    :expect #{}}
  {:name "a-requirement-moved-to-another-section" :satisfy [:workflow/open-report :workflow/open-compare]
-   :before {"a" "## A\n{#sa}\n\n[:req #x]\n    It MUST hold.\n\n## B\n{#sb}\n"}
-   :after {"a" "## A\n{#sa}\n\n## B\n{#sb}\n\n[:req #x]\n    It MUST hold.\n"}
+   :before {"a" "## A\n[#sa]\n\n[:req #x]\n    It MUST hold.\n\n## B\n[#sb]\n"}
+   :after {"a" "## A\n[#sa]\n\n## B\n[#sb]\n\n[:req #x]\n    It MUST hold.\n"}
    :expect #{}}
   {:name "a-referenced-block-whose-endpoint-grows" :satisfy [:workflow/open-report]
    :before {"a" "[:fig #f1 [:comp #c]]\n\n[:req #r1]\n    It MUST hold for @f1.c.\n"}

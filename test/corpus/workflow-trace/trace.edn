@@ -32,7 +32,7 @@
    :tests [{:id :c/t :satisfy [:a/r1 :a/r2]}]
    :expect #{[:trace-acyclic :a/r1] [:trace-acyclic :a/r2]}}
   {:name "satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "## Part\n{#part}\n\n[:req #r1]\n    It MUST hold.\n"}
+   :spec {"a" "## Part\n[#part]\n\n[:req #r1]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1 :a/part]}]
    :expect #{[:trace-endpoints :c/t]}}
   {:name "a-target-that-does-not-resolve-is-no-relation" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan]
@@ -40,18 +40,18 @@
    :tests [{:id :c/t :satisfy [:a/r1 :a/nope]} {:id :c/u :satisfy [:a/nope]}]
    :expect #{[:trace-orphan :c/u]}}
   {:name "refines-a-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "## Part\n{#part}\n\n[:req #r1 [:refines @part]]\n    It MUST hold.\n"}
+   :spec {"a" "## Part\n[#part]\n\n[:req #r1 [:refines @part]]\n    It MUST hold.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
    :expect #{[:trace-endpoints :a/r1]}}
   {:name "covered-by-inspection" :satisfy [:workflow/trace-covered]
    :spec {"a" "[:req #r1]\n    It MUST hold.\n"}
    :tests []
-   :inspections {"inspections" "[:inspection #rv [:satisfy [@a/r1]]]\n    Checked by hand.\n"}
+   :inspections {"inspections" "[:inspection #rv [:satisfy @[a/r1]]]\n    Checked by hand.\n"}
    :expect #{}}
   {:name "inspection-satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints]
    :spec {"a" "[:req #r1]\n    It MUST hold.\n\n[:def #d] D\n    A thing.\n"}
    :tests [{:id :c/t :satisfy [:a/r1]}]
-   :inspections {"inspections" "[:inspection #rv [:satisfy [@a/r1 @a/d]]]\n    Checked by hand.\n"}
+   :inspections {"inspections" "[:inspection #rv [:satisfy @[a/r1 a/d]]]\n    Checked by hand.\n"}
    :expect #{[:trace-endpoints :inspections/rv]}}
   {:name "orphan-inspection" :satisfy [:workflow/trace-orphan]
    :spec {"a" "[:req #r1]\n    It MUST hold.\n"}

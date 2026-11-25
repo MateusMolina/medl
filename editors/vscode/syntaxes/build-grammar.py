@@ -9,10 +9,21 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 
 TOK = r'[^\s,;()\[\]{}"]'          # a character of an EDN token
 END = r'(?=[\s,;()\[\]{}"]|$)'      # the end of a token
-ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\[[ \t]*:[A-Za-z]))'
-ATT_INNER = r'((?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*)'
-GLUED = r'(?:(\{)' + ATT_START + ATT_INNER + r'(\}))?'
-REF = r'@[A-Za-z][A-Za-z0-9/_-]*(?:\.[A-Za-z0-9/_-]+)*'
+# an attachment's `[`: its first item a `#name`, a block or an `@` (@parser/attachment)
+ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\[[ \t]*:[A-Za-z]|@))'
+STR = r'"(?:[^"\\]|\\.)*"'
+# what an attachment holds on its line, brackets balanced two deep
+_IN0 = r'(?:[^\[\]"\n]|' + STR + r')*'
+_IN1 = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN0 + r'\])*'
+ATT_BODY = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN1 + r'\])*'
+ATT_INNER = r'(' + ATT_BODY + r')'
+GLUED = r'(?:(\[)' + ATT_START + ATT_INNER + r'(\]))?'
+# a bare reference's name: it ends in no @parser/ref-punctuation (@parser/ref-at)
+REF = r'@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?'
+# a URL after an `@`: to whitespace, `|` or `[`, ending in no
+# @parser/ref-punctuation but a `)` that closes a `(` in it (@parser/ref-url)
+SCHEME = r'(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)'
+URL = r'@' + SCHEME + r'(?:[^\s|\[()]|\([^\s|\[()]*\))*(?:[^\s|\[().,;:!?\]}"\'_*~]|\([^\s|\[()]*\))'
 def display(stop=None):
     """A reference's display selector; in an emphasis span its word stops
     before `stop`, the span's closer, as @parser finds the closer before it
@@ -23,7 +34,7 @@ def display(stop=None):
     return r'(?:\|"(?:[^"\\]|\\.)*"|\|' + word + r'*' + last + r')?'
 
 DISPLAY = display()
-TRAILING_ATTS = r'(?:[ \t]*\{' + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\})*'
+TRAILING_ATTS = r'(?:[ \t]*\[' + ATT_START + ATT_BODY + r'\])*'
 
 MARK = "punctuation.definition.marker.medl"
 # A list item's and a quote's marker, and a quote's text, look as in Markdown:
@@ -37,7 +48,7 @@ QUOTE = "markup.quote.medl"
 # `markup.heading entity.name` recolours what the head holds.
 HEADING = "markup.bold.heading.medl"
 # What writes or adds to a block's structure: the `#` of a heading, the `[` and
-# `]` of a bracketed block, the braces of an attachment. Themes show markup.bold
+# `]` of a bracketed block, the brackets of an attachment. Themes show markup.bold
 # in bold, in the text's colour; classes.json names markup.bold.medl alone, so
 # this scope adds no class: the character keeps its part's class.
 STRUCT = "markup.bold.structure.medl"
@@ -67,7 +78,7 @@ def data(name, begin, end):
     return {"name": name, "begin": begin, "end": end, "patterns": [{"include": "#medn-data"}]}
 
 repo["medn-data"] = {"patterns": [
-    {"include": "#comment"}, {"include": "#string"},
+    {"include": "#comment"}, {"include": "#string"}, {"include": "#refs-medn"},
     data("meta.data.vector.medl", r"\[", r"\]"),
     data("meta.data.map.medl", r"#?\{", r"\}"),
     data("meta.data.list.medl", r"\(", r"\)"),
@@ -102,10 +113,21 @@ def blocks(glued):
 repo["blocks-medn"] = {"patterns": blocks(False)}
 repo["blocks-prose"] = {"patterns": blocks(True)}
 
-def group(glued):
-    r = {"name": "entity.name.reference.group.medl", "begin": r"\[(?=[ \t]*@)", "end": r"\]" + (GLUED if glued else ""),
-         "patterns": [{"include": "#string"}]}
-    if glued: r["endCaptures"] = glued_caps(0)
+def ref_bracket(glued, disp=DISPLAY):
+    """`@[…]` (@parser/ref-bracket): a link when it holds one URL on its line,
+    else references; a display after its `]` is part of it."""
+    end = r"\]" + disp + (GLUED if glued else "")
+    inner = [{"match": r'\|"(?:[^"\\]|\\.)*"'}]
+    rs = [{"name": "meta.link.inline.medl", "begin": r"@\[(?=[ \t]*" + SCHEME + r"[^\s\]]*[ \t]*\])", "end": end,
+           "patterns": inner},
+          {"name": "entity.name.reference.group.medl", "begin": r"@\[", "end": end, "patterns": inner}]
+    if glued:
+        for r in rs: r["endCaptures"] = glued_caps(0)
+    return rs
+
+def url(glued, disp=DISPLAY):
+    r = {"name": "meta.link.inline.medl", "match": URL + disp + (GLUED if glued else "")}
+    if glued: r["captures"] = glued_caps(0)
     return r
 
 def code_span(glued, lead=""):
@@ -124,37 +146,35 @@ def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF, disp=DISPLAY):
     return r
 
 TOKSTART = r"(?<=[\s,\[\]{}()]|^)"
+# what an `@` gives in medn (@parser/medn-content), in a block's items and in data alike
+repo["refs-medn"] = {"patterns": ref_bracket(False) + [url(False), ref(False, lead=TOKSTART)]}
 repo["medn"] = {"patterns": [
     {"include": "#comment"}, {"include": "#string"},
-    {"include": "#blocks-medn"}, group(False),
+    {"include": "#blocks-medn"}, {"include": "#refs-medn"},
     data("meta.data.vector.medl", r"\[", r"\]"),
     data("meta.data.map.medl", r"#?\{", r"\}"),
     data("meta.data.list.medl", r"\(", r"\)"),
     {"name": "entity.other.attribute-name.id.medl",
      "match": TOKSTART + r"#(?!(?:inst|uuid)" + END + r")[A-Za-z][^\s,;()\[\]{}\"/]*" + END},
-    ref(False, lead=TOKSTART),
     code_span(False, lead=TOKSTART), math(False, lead=TOKSTART),
     {"name": "constant.other.medl", "match": TOK + "+"}]}
 
 # --- prose --------------------------------------------------------------------
-def emphasis(name, begin, end, us=None, stop=None):
-    """`us`: in an underscore span, the `_` a reference's name may hold, and
-    `stop`: the span's closer, before which a reference's display ends; so that
-    a reference never runs over the span's closing delimiter, as @parser finds
-    the closer before it reads what the span holds."""
-    nm = REF
-    if us:
-        nm = r"@[A-Za-z](?:[A-Za-z0-9/-]|" + us + r")*(?:\.(?:[A-Za-z0-9/-]|" + us + r")+)*"
+def emphasis(name, begin, end, stop=None):
+    """`stop`: the span's closer, before which a reference's display ends; so
+    that a reference never runs over the span's closing delimiter, as @parser
+    finds the closer before it reads what the span holds. A name and a URL end
+    in no `_`, `*` or `~` (@parser/ref-punctuation), so neither runs over it."""
     disp = display(stop)
-    refs = [ref(True, lead=r"\G", name=nm, disp=disp), ref(True, name=nm, disp=disp)]
+    refs = ref_bracket(True, disp) + [url(True, disp), ref(True, lead=r"\G", disp=disp), ref(True, disp=disp)]
     return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
             "patterns": refs + [{"include": "#inline"}]}
 
-BRACES = {"beginCaptures": {"0": {"name": STRUCT}}, "endCaptures": {"0": {"name": STRUCT}}}
-repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\{" + ATT_START, "end": r"\}",
-                      **BRACES, "patterns": [{"include": "#medn"}]}
-repo["attachment-trailing"] = {"name": "meta.attachment.trailing.medl", "begin": r"\{" + ATT_START, "end": r"\}",
-                               **BRACES, "patterns": [{"include": "#medn"}]}
+BRACKETS = {"beginCaptures": {"0": {"name": STRUCT}}, "endCaptures": {"0": {"name": STRUCT}}}
+repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\[" + ATT_START, "end": r"\]",
+                      **BRACKETS, "patterns": [{"include": "#medn"}]}
+repo["attachment-trailing"] = {"name": "meta.attachment.trailing.medl", "begin": r"\[" + ATT_START, "end": r"\]",
+                               **BRACKETS, "patterns": [{"include": "#medn"}]}
 
 repo["inline"] = {"patterns": [
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
@@ -162,16 +182,15 @@ repo["inline"] = {"patterns": [
     code_span(True), math(True),
     {"name": "meta.embedded.eval.medl", "begin": r"!\(", "end": r"\)" + GLUED, "endCaptures": glued_caps(0),
      "patterns": [{"include": "#clj-list"}, {"match": r'"(?:[^"\\]|\\.)*"'}, {"match": r"\\."}]},
-    {"include": "#blocks-prose"}, group(True),
-    {"name": "meta.link.inline.medl", "begin": r"\[(?=(?:[^\[\]\\\n]|\\.|\[[^\]\n]*\])*\]\()",
-     "end": r"\]\([^)]*\)" + GLUED, "endCaptures": glued_caps(0), "patterns": [{"include": "#inline"}]},
+    {"include": "#blocks-prose"},
     {"include": "#attachment"},
+    *ref_bracket(True), url(True),
     ref(True),
     emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*", stop=r"\*\*"),
-    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", us=r"_(?!_(?!\w))(?=\w)", stop=r"__(?!\w)"),
+    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", stop=r"__(?!\w)"),
     emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~", stop=r"~~"),
     emphasis("markup.italic.medl", r"\*(?![\s*])", r"(?<=\S)(?<!\*)\*(?!\*)", stop=r"\*(?!\*)"),
-    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", us=r"_(?=\w)", stop=r"_(?!\w)"),
+    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", stop=r"_(?!\w)"),
 ]}
 
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
@@ -181,7 +200,7 @@ def head(begin):
 
 # an attached line: an attachment alone on its line, or a whole comment
 # (@parser/attached-line)
-ATT_LINE = r"[ \t]*(?:\{" + ATT_START + r'(?:[^{}"\n]|"(?:[^"\\]|\\.)*"|\{[^{}\n]*\})*\}[ \t]*$|;;)'
+ATT_LINE = r"[ \t]*(?:\[" + ATT_START + ATT_BODY + r'\][ \t]*$|;;)'
 LEAD = r"^[ \t]*"
 
 def holding(rule, blanks):
@@ -211,7 +230,7 @@ def line_rules(a):
     their children (`holding`)."""
     rules = [
         {"name": CODE_BLOCK,
-         "begin": a + r"[ \t]*```[^\s{`]*[ \t]*(\{.*\})?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
+         "begin": a + r"[ \t]*```[^\s\[`]*[ \t]*(\[.*\])?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
          "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
         {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
         {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": STRUCT + " " + MARK}}, "end": "$",

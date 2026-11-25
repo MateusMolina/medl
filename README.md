@@ -5,7 +5,7 @@ plain EDN: every block can carry an id, every `@id` is checked, and the whole
 document is data you can query.
 
 ```medl
-## Session tokens {#token-ttl}
+## Session tokens [#token-ttl]
 
 A token expires after **30 minutes**; see @token-ttl from anywhere.
 ```

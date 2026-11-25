@@ -17,10 +17,10 @@
 
  {:name "reference-in-a-child-block" :satisfy [:parser/medn-content]
   :input "[:x [:satisfy @r]]" :expect [:x [:satisfy [:ref :r]]]}
- {:name "group-in-a-child-block" :satisfy [:parser/ref-group]
-  :input "[:x [:satisfy [@a @b]]]" :expect [:x [:satisfy [:refs [:ref :a] [:ref :b]]]]}
+ {:name "group-in-a-child-block" :satisfy [:parser/ref-bracket]
+  :input "[:x [:satisfy @[a b]]]" :expect [:x [:satisfy [:refs [:ref :a] [:ref :b]]]]}
  {:name "block-in-an-attachment" :satisfy [:parser/attach-enclosing]
-  :input "text {[:by \"m\"]}" :expect [:p "text" [:by "m"]]}
+  :input "text [[:by \"m\"]]" :expect [:p "text" [:by "m"]]}
 
  {:name "symbols" :satisfy [:parser/medn-quote]
   :input "[:x '.sym '$y$]" :expect [:x .sym $y$]}
@@ -31,6 +31,8 @@
 
  {:name "id-in-a-map" :satisfy [:parser/medn-misplaced]
   :input "[:x {#a :k 1}]" :expect [:x [:error [:message _] "#a"]] :diagnostics [{:line 1 :kind :unreadable}]}
+ {:name "id-in-a-vector" :satisfy [:parser/medn-misplaced]
+  :input "[:x [#a 1]]" :expect [:x [[:error [:message _] "#a"] 1]] :diagnostics [{:line 1 :kind :unreadable}]}
  {:name "dotted-symbols-in-a-map" :satisfy [:parser/medn-edn]
   :input "[:x {.a .b}]" :expect [:x {.a .b}] :no-diagnostics true}
  {:name "in-a-vector" :satisfy [:parser/medn-misplaced]
@@ -40,7 +42,7 @@
  {:name "a-dotted-name-is-a-symbol" :satisfy [:parser/medn-edn]
   :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)] :no-diagnostics true}
   {:name "directly-in-a-block-or-attachment-is-not" :satisfy [:parser/medn-misplaced]
-  :input "[:x #a] t {#b}" :expect [:x [:id :a] [:h "t"] [:id :b]] :no-diagnostics true}
+  :input "[:x #a] t [#b]" :expect [:x [:id :a] [:h "t"] [:id :b]] :no-diagnostics true}
 
  {:name "math-and-code" :satisfy [:parser/medn-content]
   :input "[:x $m$ `c`]" :expect [:x [:code [:lang :math] "m"] [:code "c"]]}
@@ -57,7 +59,7 @@
  {:name "reference-child-with-display" :satisfy [:parser/medn-content]
   :input "[:x @a|pl]" :expect [:x [:ref :a [:display :pl]]]}
  {:name "reference-in-an-attachment" :satisfy [:parser/medn-content]
-  :input "para {[:author @b]}" :expect [:p "para" [:author [:ref :b]]]}
+  :input "para [[:author @b]]" :expect [:p "para" [:author [:ref :b]]]}
  {:name "not-at-a-token-start" :satisfy [:parser/medn-content]
   :input "[:x a$b]" :expect [:x a$b]}
 

@@ -9,45 +9,45 @@
   :input "- item [:b \"x\"]" :expect [:item "item " [:b "x"]]}
 
  {:name "on-emphasis" :satisfy [:parser/attach-glued]
-  :input "What happens _here_{#here [:key]}?" :expect [:p "What happens " [:i "here" [:id :here] [:key]] "?"]}
+  :input "What happens _here_[#here [:key]]?" :expect [:p "What happens " [:i "here" [:id :here] [:key]] "?"]}
  {:name "on-a-block" :satisfy [:parser/attach-glued]
-  :input "a [:b \"x\"]{[:k 1]} c" :expect [:p "a " [:b "x" [:k 1]] " c"]}
+  :input "a [:b \"x\"][[:k 1]] c" :expect [:p "a " [:b "x" [:k 1]] " c"]}
  {:name "on-code" :satisfy [:parser/attach-glued]
-  :input "call `f`{#fn} now" :expect [:p "call " [:code "f" [:id :fn]] " now"]}
+  :input "call `f`[#fn] now" :expect [:p "call " [:code "f" [:id :fn]] " now"]}
  {:name "on-a-reference" :satisfy [:parser/attach-glued]
-  :input "@a{[:locator \"S\"]}" :expect [:p [:ref :a [:locator "S"]]]}
+  :input "@a[[:locator \"S\"]]" :expect [:p [:ref :a [:locator "S"]]]}
  {:name "on-a-reference-with-display" :satisfy [:parser/attach-glued :parser/ref-display]
-  :input "@a|pl{[:x]}" :expect [:p [:ref :a [:display :pl] [:x]]]}
+  :input "@a|pl[[:x]]" :expect [:p [:ref :a [:display :pl] [:x]]]}
  {:name "on-an-eval" :satisfy [:parser/attach-glued]
-  :input "!(+ 1 2){#x}" :expect [:p [:eval (+ 1 2) [:id :x]]]}
+  :input "!(+ 1 2)[#x]" :expect [:p [:eval (+ 1 2) [:id :x]]]}
 
- {:name "paragraph" :satisfy [:parser/attach-enclosing]
-  :input "What happens _here_ {#here}?" :expect [:p "What happens " [:i "here"] [:id :here] "?"]}
+ {:name "paragraph" :satisfy [:parser/attach-enclosing :parser/attach-space]
+  :input "What happens _here_ [#here]?" :expect [:p "What happens " [:i "here"] [:id :here] "?"]}
  {:name "item" :satisfy [:parser/attach-enclosing]
-  :input "- abc {#point1}" :expect [:list [:item "abc" [:id :point1]]]}
+  :input "- abc [#point1]" :expect [:list [:item "abc" [:id :point1]]]}
  {:name "heading" :satisfy [:parser/attach-enclosing]
-  :input "## Methods {#methods}" :expect [:sec [:h "Methods"] [:id :methods]]}
+  :input "## Methods [#methods]" :expect [:sec [:h "Methods"] [:id :methods]]}
  {:name "inside-emphasis" :satisfy [:parser/attach-enclosing]
-  :input "**bold {[:k 1]}**" :expect [:b "bold" [:k 1]]}
+  :input "**bold [[:k 1]]**" :expect [:b "bold" [:k 1]]}
  {:name "cell" :satisfy [:parser/attach-enclosing]
-  :input "| a {#c} |" :expect [:cell "a" [:id :c]]}
+  :input "| a [#c] |" :expect [:cell "a" [:id :c]]}
  {:name "opener-head" :satisfy [:parser/attach-enclosing]
-  :input "[:def] Term {[:k 1]}" :expect [:def [:h "Term"] [:k 1]]}
+  :input "[:def] Term [[:k 1]]" :expect [:def [:h "Term"] [:k 1]]}
  {:name "head-attachments-in-order-after-the-head" :satisfy [:parser/attach-enclosing]
-  :input "[:p] t {#a} more {[:b]}" :expect [:p [:h "t more"] [:id :a] [:b]]}
+  :input "[:p] t [#a] more [[:b]]" :expect [:p [:h "t more"] [:id :a] [:b]]}
  {:name "head-attachment-then-attached-line" :satisfy [:parser/attach-enclosing :parser/attached]
-  :input "[:p] t {#a}\n{#b}" :expect [:p [:h "t"] [:id :a] [:id :b]]}
+  :input "[:p] t [#a]\n[#b]" :expect [:p [:h "t"] [:id :a] [:id :b]]}
  {:name "after-the-markers-children" :satisfy [:parser/attach-enclosing :parser/marker-children]
-  :input "[:x [:m]] T {[:n]}" :expect [:x [:m] [:h "T"] [:n]]}
+  :input "[:x [:m]] T [[:n]]" :expect [:x [:m] [:h "T"] [:n]]}
 
  {:name "brackets" :satisfy [:parser/edn-escape]
   :input "a \\[:b\\] c" :expect [:p "a [:b] c"]}
  {:name "braces" :satisfy [:parser/edn-escape]
-  :input "set \\{#x\\} here" :expect [:p "set {#x} here"] :no-diagnostics true}
- {:name "in-link-text" :satisfy [:parser/edn-escape]
-  :input "[x\\]y](u)" :expect [:link [:href "u"] "x]y"]}
+  :input "set \\[#x\\] here" :expect [:p "set [#x] here"] :no-diagnostics true}
+ {:name "escaped-reference" :satisfy [:parser/edn-escape]
+  :input "x \\@a and \\@[b]" :doc [:doc [:p "x @a and @[b]"]]}
  {:name "no-attachment" :satisfy [:parser/edn-escape]
-  :input "x \\{#k\\}" :doc [:doc [:p "x {#k}"]]}
+  :input "x \\[#k\\]" :doc [:doc [:p "x [#k]"]]}
  {:name "any-punctuation" :satisfy [:parser/edn-escape]
   :input "\\*not\\* \\@a \\$5 \\`c\\`" :expect [:p "*not* @a $5 `c`"] :no-diagnostics true}
  {:name "not-punctuation" :satisfy [:parser/edn-escape]
@@ -94,8 +94,35 @@
   :input "a\n\n{x}" :doc [:doc [:p "a"] [:p "{x}"]] :no-diagnostics true}
  {:name "unbalanced" :satisfy [:parser/edn-text]
   :input "a [:b and {:c" :doc [:doc [:p "a [:b and {:c"]]}
+ {:name "brackets-that-start-no-attachment" :satisfy [:parser/edn-text]
+  :input "the interval [$0$, $1$], [x] and [1, 2]"
+  :doc [:doc [:p "the interval [" [:code [:lang :math] "0"] ", " [:code [:lang :math] "1"] "], [x] and [1, 2]"]] :no-diagnostics true}
+ {:name "braces-never-attach" :satisfy [:parser/edn-text]
+  :input "a {#x} and {[:k 1]} b"
+  :doc [:doc [:p "a {#x} and {" [:k 1] "} b"]] :no-diagnostics true}
  {:name "braces-that-start-no-attachment" :satisfy [:parser/edn-text]
   :input "the set {$x$, $y$}, {[1 2]} and {:k: 1}"
   :doc [:doc [:p "the set {" [:code [:lang :math] "x"] ", " [:code [:lang :math] "y"] "}, {[1 2]} and {:k: 1}"]] :no-diagnostics true}
- {:name "an-attachment-starts-with-a-block" :satisfy [:parser/attach-enclosing]
-  :input "a {[:x 1] [:w]} b" :expect [:p "a" [:x 1] [:w] " b"]}]
+ {:name "an-attachment-starts-with-a-block" :satisfy [:parser/attach-enclosing :parser/attach-space]
+  :input "a [[:x 1] [:w]] b" :expect [:p "a" [:x 1] [:w] " b"]}
+
+ ;; @parser/attach-space — the whitespace before an attachment that holds text stays
+ {:name "space-kept-before-a-reference-and-a-string" :satisfy [:parser/attach-space :parser/attach-enclosing]
+  :input "a [@r \"text\"] b" :expect [:p "a " [:ref :r] "text" " b"]}
+ {:name "space-kept-before-a-reference" :satisfy [:parser/attach-space :parser/attach-enclosing]
+  :input "a [@r] b" :expect [:p "a " [:ref :r] " b"]}
+ {:name "space-kept-before-a-string" :satisfy [:parser/attach-space]
+  :input "a [#x \"t\"] b" :expect [:p "a " [:id :x] "t" " b"]}
+ {:name "space-kept-before-math-and-code" :satisfy [:parser/attach-space]
+  :input "a [[:k] $m$] b [#y `c`] d"
+  :expect [:p "a " [:k] [:code [:lang :math] "m"] " b " [:id :y] [:code "c"] " d"]}
+ {:name "space-dropped-before-blocks-and-data" :satisfy [:parser/attach-space]
+  :input "a [#x [:code \"c\"] :k 1] b" :expect [:p "a" [:id :x] [:code "c"] :k 1 " b"]}
+ {:name "space-dropped-when-the-children-leave-a-head" :satisfy [:parser/attach-space :parser/attach-enclosing]
+  :input "## Intro [@r \"t\"] more" :expect [:sec [:h "Intro more"] [:ref :r] "t"]}
+ {:name "space-dropped-before-a-reference-leaving-an-opener-head" :satisfy [:parser/attach-space]
+  :input "[:p] t [@r] more" :expect [:p [:h "t more"] [:ref :r]]}
+ {:name "glued-attachment-of-text" :satisfy [:parser/attach-glued]
+  :input "_x_[@r \"t\"]" :expect [:p [:i "x" [:ref :r] "t"]]}
+ {:name "attached-line-of-a-reference" :satisfy [:parser/attached :parser/attached-place]
+  :input "para\n[@r \"t\"]" :expect [:p "para" [:ref :r] "t"]}]

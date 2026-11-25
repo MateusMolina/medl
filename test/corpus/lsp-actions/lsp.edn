@@ -9,11 +9,11 @@
                      {:edit #{["y.medl" "See @b/block|\"the block\" here.\n"]}}}}]}
  {:name "ambiguous-in-a-group" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"a.medl" "[:def #block] A\n" "b.medl" "[:def #block] B\n"
-          "y.medl" "[:def #c] C\n\nSee [@block @c].\n"}
+          "y.medl" "[:def #c] C\n\nSee @[block c].\n"}
   :steps [{:open "y.medl"}
-          {:request "textDocument/codeAction" :doc "y.medl" :at "@block"
-           :expect #{{:edit #{["y.medl" "[:def #c] C\n\nSee [@a/block @c].\n"]}}
-                     {:edit #{["y.medl" "[:def #c] C\n\nSee [@b/block @c].\n"]}}}}]}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "block c"
+           :expect #{{:edit #{["y.medl" "[:def #c] C\n\nSee @[a/block c].\n"]}}
+                     {:edit #{["y.medl" "[:def #c] C\n\nSee @[b/block c].\n"]}}}}]}
  {:name "ambiguous-a-folder-apart" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"p/doc.medl" "[:def #block] P\n" "q/doc.medl" "[:def #block] Q\n"
           "notes.medl" "See @block.\n"}
@@ -50,12 +50,12 @@
   :files {"x.medl" "[:def #a] A\n\nper-@a.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/codeAction" :doc "x.medl" :at "@a."
-           :expect #{{:edit #{["x.medl" "[:def #a] A\n\nper-[@a].\n"]}}}}]}
+           :expect #{{:edit #{["x.medl" "[:def #a] A\n\nper-@[a].\n"]}}}}]}
  {:name "glued-qualified" :satisfy [:lsp/lsp-fix-glued]
   :files {"x.medl" "[:def #a] A\n" "y.medl" "see-@x/a\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/codeAction" :doc "y.medl" :at "@x"
-           :expect #{{:edit #{["y.medl" "see-[@x/a]\n"]}}}}]}
+           :expect #{{:edit #{["y.medl" "see-@[x/a]\n"]}}}}]}
 
  {:name "ambiguous-in-medn" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"a.medl" "[:def #block] A\n" "b.medl" "[:def #block] B\n" "y.medl" "See [:ref :block].\n"}

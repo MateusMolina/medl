@@ -23,7 +23,7 @@
    :spec {"a" "Every reader MUST see this.\n\n[:req #r1]\n    It SHOULD hold.\n"}
    :expect #{[:req-normative "a" :warning]}}
   {:name "keyword-in-rationale-names-its-section" :satisfy [:workflow/req-normative :workflow/check-report]
-   :spec {"a" "## Intro\n{#intro}\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req #r1]\n    It SHOULD hold.\n"}
+   :spec {"a" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req #r1]\n    It SHOULD hold.\n"}
    :expect #{[:req-normative :a/intro :warning]}}
   {:name "keyword-in-rationale-code" :satisfy [:workflow/req-normative]
    :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req #r1]\n    It MAY hold.\n"}

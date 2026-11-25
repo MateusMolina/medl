@@ -9,8 +9,8 @@
   :doc [:doc [:error [:message _] "[:def #b"] [:p "After."]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-attachment-in-prose" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "text {[:a 1x]} more\n\nnext"
-  :doc [:doc [:p "text " [:error [:message _] "{[:a 1x]}"] " more"] [:p "next"]]
+  :input "text [[:a 1x]] more\n\nnext"
+  :doc [:doc [:p "text " [:error [:message _] "[[:a 1x]]"] " more"] [:p "next"]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-eval" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "x !(f #y) z"
@@ -21,17 +21,17 @@
   :doc [:doc [:error [:message _] "[:a #x"] [:error [:message _] "[:b #y"] [:p "end"]]
   :diagnostics [{:line 1 :col 1 :kind :unreadable} {:line 3 :col 1 :kind :unreadable}]}
  {:name "unreadable-fence-language" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  ;; found by the generative parser test: `:[:x` does not read back as EDN
-  :input "```[:x\nbody\n```"
-  :doc [:doc [:code-block [:error [:message _] "[:x"] "body"]]
+  ;; `::x` does not read back as EDN
+  :input "```:x\nbody\n```"
+  :doc [:doc [:code-block [:error [:message _] ":x"] "body"]]
   :diagnostics [{:line 1 :col 4 :severity :error :kind :unreadable}]}
  {:name "unreadable-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "```clj {[:a 1x]}\nx\n```"
-  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{[:a 1x]}"] "x"]]
+  :input "```clj [[:a 1x]]\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[[:a 1x]]"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
  {:name "unreadable-value-in-a-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "```clj {#a 1x}\nx\n```"
-  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "{#a 1x}"] "x"]]
+  :input "```clj [#a 1x]\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[#a 1x]"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `:a/0` does not read back as EDN
@@ -51,8 +51,8 @@
   :doc [:doc [:p [:error [:message _] "@a|:k"] ": and " [:error [:message _] "@b|)#"] " and " [:ref :c [:display :pl]]]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable} {:line 1 :col 12 :severity :error :kind :unreadable}]}
  {:name "unreadable-display-in-a-group" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "see [@a|:k @b]."
-  :doc [:doc [:p "see " [:error [:message _] "[@a|:k @b]"] "."]]
+  :input "see @[a|:k b]."
+  :doc [:doc [:p "see " [:error [:message _] "@[a|:k b]"] "."]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
  {:name "no-error-no-diagnostic" :satisfy [:parser/error-diagnostic]
   :input "[:def #a] A\n\ntext"
@@ -85,9 +85,17 @@
  {:name "group-bracket" :satisfy [:parser/delim-unclosed]
   :input "see [@a @b" :doc [:doc [:p "see [" [:ref :a] " " [:ref :b]]]
   :diagnostics [{:line 1 :col 5 :severity :error :kind :unclosed :data "["}]}
- {:name "attachment-brace" :satisfy [:parser/delim-unclosed]
-  :input "a {#x .y" :doc [:doc [:p "a {#x .y"]]
-  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "{"}]}
+ {:name "attachment-bracket" :satisfy [:parser/delim-unclosed]
+  :input "a [#x .y" :doc [:doc [:p "a [#x .y"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
+ {:name "attachment-bracket-of-a-reference" :satisfy [:parser/delim-unclosed]
+  :input "a [@x y" :doc [:doc [:p "a [" [:ref :x] " y"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
+ {:name "reference-bracket" :satisfy [:parser/delim-unclosed]
+  :input "a @[b c" :doc [:doc [:p "a @[b c"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "@["}]}
+ {:name "a-brace-is-never-watched" :satisfy [:parser/delim-unclosed :parser/edn-text]
+  :input "a {#x .y" :doc [:doc [:p "a {#x .y"]] :no-diagnostics true}
  {:name "bracket-in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- x [:b" :expect [:item "x [:b"]
   :diagnostics [{:line 1 :col 5 :kind :unclosed :data "["}]}

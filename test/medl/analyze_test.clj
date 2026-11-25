@@ -17,7 +17,7 @@
   (for [f (.listFiles (io/file "spec")) :when (str/ends-with? (.getName f) ".medl")] f))
 
 (deftest ranges-spell-what-they-name
-  (testing "over every spec: a target's range spells `@target` or `:target`, an :id's `#id` or `:id`"
+  (testing "over every spec: a target's range spells `@target`, `target` in `@[…]` or `:target`, an :id's `#id` or `:id`"
     (doseq [f specs
             :let [idx (a/index (str (.toURI f)) (slurp f))]]
       (doseq [{:keys [targets target-ranges]} (:refs idx)
@@ -25,6 +25,7 @@
               :let [s (text-at (:lines idx) r)]
               :when s]                                ; a target split over lines is not checked
         (is (or (= (str "@" (spell t)) s)
+                (= (spell t) s)                         ; an item of @[…]
                 (= (str t) s)                           ; a target written in medn
                 (str/ends-with? s (str "/" (name t))))  ; @path/to/doc/id keeps doc/id
             (str (.getName f) ": target " t " at " r " spells " (pr-str s))))
@@ -35,7 +36,8 @@
 (deftest index-is-total
   (testing "no text makes the index or a request fail"
     (doseq [src ["" "[" "[:b" "{#" "@" "[@" "[@a" "`@a" "# \n## \n" "[:x {:a 1} {:a 2}]"
-                 "```\n@a\n" "> @a\n> {#q}" "- [@a @b]{:x" "{:title}" "@a|" "per-@" "@a/b/c/d"]]
+                 "```\n@a\n" "> @a\n> [#q]" "- [@a @b]{:x" "{:title}" "@a|" "per-@" "@a/b/c/d"
+                 "@[" "@[a" "@[a b" "@[]" "@[ a|" "see @[a]|" "@https://" "@https://x.org|" "[@a \"t\"" "per-@["]]
       (let [idx (a/index "file:///t/x.medl" src)
             ws  {"x" [{:uri "file:///t/x.medl" :index idx}]}
             pos {:line 0 :character 1}]

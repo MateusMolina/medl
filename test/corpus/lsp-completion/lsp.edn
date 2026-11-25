@@ -18,6 +18,23 @@
   :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @al\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @al" 7] :expect-some [{:insertText "alpha"}]}]}
+ {:name "first-item-of-a-bracket-unclosed" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @[al\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @[al" 8] :expect-some [{:insertText "alpha"}]}]}
+ {:name "first-item-of-an-empty-bracket" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @[] now\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @[" 6] :expect-some [{:insertText "alpha"}]}]}
+ {:name "later-item-of-a-closed-bracket" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #alpha] A\n[:def #b] B\n" "y.medl" "See @[b al] now\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @[b al" 10] :expect-some [{:insertText "alpha"}]}]}
+ {:name "not-in-a-plain-bracket" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See [al] and [x al]\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See [al" 7] :expect-none [{:insertText "alpha"}]}
+          {:request "textDocument/completion" :doc "y.medl" :at ["[x al" 5] :expect-none [{:insertText "alpha"}]}]}
  {:name "no-spelling-no-offer" :satisfy [:lsp/lsp-completion]
   :files {"a.b.medl" "[:def #block] X\n" "c.d.medl" "[:def #block] Y\n" "notes.medl" "See @\n"}
   :steps [{:open "notes.medl"}

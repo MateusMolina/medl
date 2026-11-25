@@ -48,6 +48,10 @@
           "named": true
         },
         {
+          "type": "link",
+          "named": true
+        },
+        {
           "type": "math",
           "named": true
         },
@@ -116,6 +120,10 @@
         },
         {
           "type": "id",
+          "named": true
+        },
+        {
+          "type": "link",
           "named": true
         },
         {
@@ -194,6 +202,18 @@
           "named": true
         },
         {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -234,6 +254,18 @@
         },
         {
           "type": "datum",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "reference",
           "named": true
         },
         {
@@ -280,6 +312,18 @@
           "named": true
         },
         {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -320,6 +364,18 @@
         },
         {
           "type": "datum",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "reference",
           "named": true
         },
         {
@@ -563,15 +619,7 @@
           "named": true
         },
         {
-          "type": "group_display",
-          "named": true
-        },
-        {
           "type": "ref_name",
-          "named": true
-        },
-        {
-          "type": "string",
           "named": true
         }
       ]
@@ -811,54 +859,18 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "attachment",
           "named": true
         },
         {
-          "type": "code",
+          "type": "comment",
           "named": true
         },
         {
-          "type": "emphasis",
-          "named": true
-        },
-        {
-          "type": "escape",
-          "named": true
-        },
-        {
-          "type": "eval",
-          "named": true
-        },
-        {
-          "type": "group",
-          "named": true
-        },
-        {
-          "type": "inline_block",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "strikethrough",
-          "named": true
-        },
-        {
-          "type": "strong",
+          "type": "display",
           "named": true
         },
         {
@@ -866,15 +878,7 @@
           "named": true
         },
         {
-          "type": "word",
-          "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
+          "type": "url_item",
           "named": true
         }
       ]
@@ -1401,15 +1405,15 @@
     "named": false
   },
   {
+    "type": "@[",
+    "named": false
+  },
+  {
     "type": "[",
     "named": false
   },
   {
     "type": "]",
-    "named": false
-  },
-  {
-    "type": "](",
     "named": false
   },
   {
@@ -1442,10 +1446,6 @@
   },
   {
     "type": "fence_rest",
-    "named": true
-  },
-  {
-    "type": "group_display",
     "named": true
   },
   {
@@ -1494,6 +1494,10 @@
   },
   {
     "type": "url",
+    "named": true
+  },
+  {
+    "type": "url_item",
     "named": true
   },
   {
