@@ -1,15 +1,30 @@
 # medl — command line
 
-The `medl` command runs the parser (@parser) from a shell.
+The `medl` command runs the parser (@parser) and analysis (@analysis) from a shell, so that a tool written in any language, a renderer or a commit hook, reads documents as medl does.
 This document specifies its command lines and what each writes and returns.
 
 [:component #cli] Command Line
-    [:input] a command line, and the file it names
+    [:input] a command line, and the files it names
     [:output] standard output, standard error and an exit status
     [:behavior]
-        Given `medl parse f`, `f` a file that can be read, runs the parser (@parser) on its content, writing the document to standard output and, when the parser reports a @parser/diagnostic of severity `:warning` or `:error`, a message to standard error (@parse, @diagnostics); any other command line is a usage error (@usage).
+        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @analysis/resolved-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl rename …` or `medl remove …`, the @edit|pl that make that change to the text (@edit-cmd); and a message to standard error for what the parser and analysis report (@diagnostics, @analyze-diagnostics). Any other command line is a usage error (@usage).
 
 Requirements follow @workflow.
+
+## Concepts
+[#concepts]
+
+[:def #written-range] Written Range
+    A @parser/source-range written as `[s e]`: `s` the @lsp/position of its first character and `e` the @lsp/position right after its last, each as `[line character]`, characters counted in UTF-16 code units.
+
+[:def #block-path] Block Path
+    Of one of the @block/blocks-of a @block/document `d`, the vector of indices `ks` that leads from `d` to it, each step to a child in the @block/content of the block before, so that `(get-in d ks)` is that block: `[]` for `d` itself.
+
+[:def #edit] Edit
+    A map with exactly the keys `:path`, `:range` and `:text`: it replaces the characters that the @written-range `:range` spans, in the file whose document carries the path `:path` (@analysis/workspace), with the string `:text`.
+
+[:def #edit-list] Edit List
+    A vector of @edit|pl no two of which span a character in common, ordered by `:path`, compared as strings character by character, and then by the start of `:range`.
 
 ## Parse
 [#parse-cmd]
@@ -20,5 +35,75 @@ Requirements follow @workflow.
 [:req #diagnostics]
     `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the parser (@parser) reports a @parser/diagnostic of severity `:warning` or `:error` for the content of `f`, and nothing otherwise.
 
+## Analyze
+[#analyze-cmd]
+
+[:req #analyze]
+    `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @analysis/resolved-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0; `:ranges` a map from the @block-path of each of its @block/blocks-of whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run: for an `[:id k]` block, the run that writes the block, not the @analysis/id's.
+
+[:req #analyze-diagnostics]
+    `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when @lsp/lsp-diagnostics would give a diagnostic for a document of the @analysis/workspace of `r` were it an @lsp/open-document, and nothing otherwise.
+
+The `[:path …]` child comes from the @analysis/workspace and the marks and reports from analysis, so no characters write them and they have no range.
+Nor has a block whose characters belong to other blocks: the `[:ordered]` of a numbered list, read from the markers of its items, or the `[:lang :math]` of `$x$`, read from the `$`s of its `:code`.
+A block written by a run of its own has one: the `[:status :open]` of `- [ ] task` the run `[ ]`, the `[:display :pl]` of `@ox|pl` the run `|pl`.
+The ranges sit beside the document, so `:document` is the @analysis/resolved-workspace's document as it is, and a @block/backend that has no use for ranges reads it as any other.
+
+```medl
+;; /a.medl
+;;   See @b.
+medl analyze .   → {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:ref :b [:report :error :unresolved]] "."]]
+                              :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}}
+```
+
+## Edits
+[#edit-cmd]
+
+A tool that changes a document through these commands changes only the characters medl names, and leaves the rest of its text, comments and line breaks included, as it was.
+Replacing a block is writing new text over its @written-range from @analyze; the commands below make the changes whose text depends on how medl reads it.
+
+[:req #rename]
+    `medl rename r f l c n`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, `l` and `c` the line and character of a @lsp/position in it, and `n` a name for which @lsp/lsp-rename-refuse does not apply at that @lsp/position, MUST write to standard output nothing but an @edit-list, as EDN, and exit with status 0: one @edit for each @analysis/id and each @analysis/reference-target of the @analysis/workspace of `r` that renaming at that @lsp/position to `n` rewrites (@lsp/lsp-rename), its `:range` the @written-range of the @parser/source-range of that @analysis/id or @analysis/reference-target, and its `:text` the characters that write it after the rename.
+
+[:req #remove]
+    `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-attachment and @remove-line say.
+
+[:req #remove-attachment]
+    When the block at `k` is the only child that an @parser/attachment adds, the `:range` of @remove MUST take in that whole @parser/attachment, its brackets included, and the whitespace before it that @parser/attach-space drops.
+
+[:req #remove-line]
+    When what remains of every @parser/line that the `:range` of @remove, as @remove-attachment extends it, spans holds nothing but whitespace, the `:range` MUST take in those @parser/line|pl, each with the line break that ends it.
+
+[:def #remove-check] Removal Check
+    An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out and the two strings it leaves side by side, if any, joined into one.
+
+```medl
+;; /a.medl, each line ended by a line break
+;;   A sentence _with a span_[[:unverified]] in it.
+;;
+;;   A whole paragraph.
+;;   [[:unverified]]
+medl remove . a.medl [2 2 2]   → [{:path "a.medl" :range [[0 24] [0 39]] :text ""}]   ;; leaves _with a span_ in it.
+medl remove . a.medl [3 2]     → [{:path "a.medl" :range [[3 0] [4 0]] :text ""}]    ;; drops the line [[:unverified]]
+;; /b.medl
+;;   _x_[@r "t"] See @s.
+medl remove . b.medl [2 1 2]   → refused: _x_[ "t"] would read the brackets as text
+medl remove . b.medl [2 3]     → [{:path "b.medl" :range [[0 16] [0 18]] :text ""}]   ;; leaves See .
+```
+
+```medl
+;; /x.medl  [:def #a] A
+;; /y.medl  See @a, @x/a|pl and @[a b].
+medl rename . x.medl 0 6 z     → [{:path "x.medl" :range [[0 6] [0 8]] :text "#z"}
+                                  {:path "y.medl" :range [[0 4] [0 6]] :text "@z"}
+                                  {:path "y.medl" :range [[0 8] [0 12]] :text "@x/z"}
+                                  {:path "y.medl" :range [[0 22] [0 23]] :text "z"}]
+```
+
+## Usage
+[#usage-cmd]
+
 [:req #usage]
-    Every `medl` command line other than `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.
+    Every `medl` command line for which no other requirement of this document says what it writes MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.
+
+So a command line that names no file or folder, a rename that @lsp/lsp-rename-refuse refuses, and a removal of a key with no range or whose @edit fails the @remove-check each get a message and no output.

@@ -52,6 +52,12 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
 [:def #lookup] Lookup
     The @block/block|pl with a given @id inside a given @block/block: those @in-scope of it, or, when none is, those among its @block/blocks-of other than itself.
 
+[:def #used] Used Block
+    Of a @block/block, each block that a @reference resolves to, the @reference standing in the @block/content of a child of @block/tag `:use` of the @block/block, or in that of a @reference-group in such a child.
+
+[:def #lent] Lent Block
+    Of a @used block and an @id, the @used block itself when it carries that @id, and otherwise the @lookup of that @id in it.
+
 A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
 A @reference may stand anywhere in a @block/block but in an `:eval`'s form, in its data too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those in the @block/content of its children build relations (@query/relations).
 A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
@@ -89,16 +95,19 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 ## Resolution
 [#resolution]
 
-A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, the document last, then anywhere in its own document, then in the nearest other document with a block of that @id, and only then for a document of that name.
+A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, each but the document followed by the blocks it uses, the document last; then anywhere in its own document, then in the blocks its document uses, then in the nearest other document with a block of that @id, and only then for a document of that name.
 
 [:req #resolve-enclosing]
-    A simple @reference-target MUST resolve to the @block/block|pl with that @id @in-scope of the nearest @enclosing block of its @reference that has one @in-scope.
+    A simple @reference-target MUST resolve, from the nearest @enclosing block of its @reference that has a @block/block with that @id @in-scope, or that is not its document and one of whose @used blocks has a @lent block of that @id, to those @in-scope of that block when it has one, and otherwise to the @lent blocks of that @id of each of its @used blocks.
 
 [:req #resolve-local]
-    Otherwise, when no @enclosing block of its @reference has a block with that @id @in-scope, it MUST resolve to the @lookup of that @id in its own document.
+    Otherwise, when @resolve-enclosing finds no such @enclosing block, it MUST resolve to the @lookup of that @id in its own document.
+
+[:req #resolve-use-document]
+    Otherwise, when its own document has no @block/block of that @id, it MUST resolve to the @lent blocks of that @id of each @used block of its document.
 
 [:req #resolve-nearest]
-    Otherwise, when its own document has no @block/block of that @id, it MUST resolve to the @lookup of that @id in each other document of the @workspace with a block of that @id at the smallest @folder-distance from its own.
+    Otherwise, when its own document has no @block/block of that @id and no @used block of its document has a @lent block of that @id, it MUST resolve to the @lookup of that @id in each other document of the @workspace with a block of that @id at the smallest @folder-distance from its own.
 
 [:req #resolve-document]
     Otherwise, when no @block/block of the @workspace has that @id, it MUST resolve to each document whose @document-name it is at the smallest @folder-distance from its own.
@@ -120,6 +129,9 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
 
 [:req #resolve-path-prefix]
     When the target `p` of a path `p.id` has more than one candidate, its candidates MUST be the path's (@resolve-ambiguous).
+
+[:req #resolve-use]
+    A @reference standing in the @block/content of a child of @block/tag `:use`, or in that of a @reference-group in one, MUST resolve as it would were no block to have a @used block.
 
 [:req #resolved-mark]
     In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after its other children, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
@@ -154,6 +166,25 @@ Blocks may share an @id when their @scope|pl differ, as the parts of two figures
 @c, outside f1 and f2                    → ambiguous: the c of f1, the c of f2
 @f2.c                                    → the block c of f2: [:resolved "d.medl" :f2 :c]
 @r, in f1                                → ambiguous: the r of c, the r of e
+```
+
+A `[:use …]` child says where a block draws the names it does not define: a paper from its glossary, a figure from the parts of another.
+The blocks it uses come right after the block's own, those @in-scope of it or, for a document, every block in it, so a nearer block still shadows them; and a block sees the blocks its @used blocks use only by using them itself.
+A @used block lends its own @id|pl, and the names inside it otherwise: a document carries no @id, so `[:use @glossary]` lends every term of the glossary, and `[:use @glossary/token @glossary/lease]` lends those two terms.
+
+```medl
+;; /glossary.medl  [:def #token] Token
+;; /notes.medl     [:def #token] A note on tokens
+;; /paper.medl     [[:use @glossary]]
+;;                 See @token.
+@token, in paper                         → the block token of glossary: [:resolved "glossary.medl" :token]
+@token, in paper without its [:use]      → ambiguous: @glossary/token, @notes/token
+@token, in paper using @glossary/token   → the block token of glossary, lent by itself
+;; and /paper.medl holding [:fig #f [:def #token] Local] as well
+@token, in paper outside f               → the block token of f: [:resolved "paper.medl" :token]
+;; /d.medl  [:fig #f1 [:comp #c [:out #r]]]
+;;          [:fig #f2 [:use @f1] [:comp #e [:in #r]] [:conn @c.r @e.r]]
+@c.r, in f2                              → the block r of the c of f1: [:resolved "d.medl" :c :r]
 ```
 
 ## Reporting
