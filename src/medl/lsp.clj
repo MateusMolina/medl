@@ -44,8 +44,9 @@
   reference resolves against documents never opened (@lsp/lsp-workspace)."
   [^java.io.File dir]
   (when (and dir (.isDirectory dir))
-    (into {} (for [f (file-seq dir) :when (doc-file? f)]
-               [(file-uri f) {:index (a/index (file-uri f) (slurp f))}]))))
+    ;; documents index independently, on as many threads as there are cores
+    (into {} (pmap (fn [f] [(file-uri f) {:index (a/index (file-uri f) (slurp f))}])
+                   (filter doc-file? (file-seq dir))))))
 
 (defn- under? [^java.io.File dir ^java.io.File f]
   (and dir f (.startsWith (.toPath (.getCanonicalFile f)) (.toPath (.getCanonicalFile dir)))))

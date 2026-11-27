@@ -136,6 +136,13 @@
      :uses (use-refs blocks)
      :by-id (reduce (fn [m {:keys [n ids]}] (reduce #(update %1 %2 (fnil conj []) n) m (distinct ids))) {} recs)}))
 
+(defn- doc-infos
+  "The `doc-info` of each of `docs`, documents carrying a first child
+  `[:path p]`, in order: each on a thread of its own, as many at once as there
+  are cores."
+  [docs]
+  (vec (pmap #(doc-info (q/path %) %) docs)))
+
 ;; ---------------------------------------------------------------------------
 ;; resolution (@analysis/resolution)
 ;; ---------------------------------------------------------------------------
@@ -377,8 +384,8 @@
   `[:resolved & endpoint]` or a report, and each block its reports
   (@analysis/resolved-only)."
   [docs]
-  (let [infos (mapv #(doc-info (q/path %) %) docs)]
-    (mapv (fn [info doc] (resolve-doc infos info doc)) infos docs)))
+  (let [infos (doc-infos docs)]
+    (vec (pmap (fn [info doc] (resolve-doc infos info doc)) infos docs))))
 
 (defn- before? [a b] (or (< (:line a) (:line b)) (and (= (:line a) (:line b)) (<= (:character a) (:character b)))))
 
@@ -407,14 +414,16 @@
   [diagnostic …]}), those whose name would resolve where it stands, given back
   with the severity `:warning`."
   [docs glued]
-  (let [infos (mapv #(doc-info (q/path %) %) docs)
-        by    (into {} (map (juxt :path identity) infos))]
+  ;; most workspaces have no glued name: then no document is read for one
+  (let [infos (delay (doc-infos docs))
+        by    (delay (into {} (map (juxt :path identity) @infos)))]
     (vec (for [[path ds] glued
-               :let [from (by path)]
+               :when (seq ds)
+               :let [from (@by path)]
                :when from
                d ds
                :let [place {:info from :enc (enclosing-at from {:line (:line d) :character (:col d)})}]
-               :when (= :ok (:status (resolve* infos place (name->kw (:data d)))))]
+               :when (= :ok (:status (resolve* @infos place (name->kw (:data d)))))]
            (assoc d :severity :warning :path path)))))
 
 ;; ---------------------------------------------------------------------------

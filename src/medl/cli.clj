@@ -62,18 +62,27 @@
 
 (defn- folder [r] (let [d (io/file r)] (when (.isDirectory d) d)))
 
+(defn- parallel
+  "`(mapv f xs)`, on as many threads as there are cores: documents parse
+  independently. What `f` throws is thrown as it was, not wrapped."
+  [f xs]
+  (try (vec (pmap f xs))
+       (catch java.util.concurrent.ExecutionException e (throw (or (ex-cause e) e)))))
+
 (defn- workspace
   "The @analysis/workspace of folder `dir`: for each medl file under it, sorted
   by path, {:path :src :diagnostics :doc}, `:doc` the parser's document with a
   first child `[:path p]`, `p` relative to `dir`, carrying the parser's ranges."
   [^java.io.File dir]
-  (vec (for [[rel f] (sort-by first (for [^java.io.File f (file-seq dir)
-                                        :when (and (.isFile f) (str/ends-with? (.getName f) ".medl"))]
-                                    [(-> (.relativize (.toPath dir) (.toPath f)) str (str/replace "\\" "/")) f]))
-             :let [src (slurp f)
-                   {:keys [tree diagnostics]} (p/parse* src)]]
-         {:path rel :src src :diagnostics diagnostics
-          :doc (with-meta (into [:doc [:path rel]] (rest tree)) (meta tree))})))
+  (parallel
+   (fn [[rel f]]
+     (let [src (slurp f)
+           {:keys [tree diagnostics]} (p/parse* src)]
+       {:path rel :src src :diagnostics diagnostics
+        :doc (with-meta (into [:doc [:path rel]] (rest tree)) (meta tree))}))
+   (sort-by first (for [^java.io.File f (file-seq dir)
+                        :when (and (.isFile f) (str/ends-with? (.getName f) ".medl"))]
+                    [(-> (.relativize (.toPath dir) (.toPath f)) str (str/replace "\\" "/")) f]))))
 
 (defn- ranges
   "{block-path range}: each of the blocks of `doc` written by a run of its own
@@ -81,15 +90,17 @@
   and the workspace add carry no range; an `[:id k]` written out gives its own
   run, not its keyword's."
   [doc]
-  (letfn [(walk [b ks]
-            (let [m (meta b)
-                  r (or (::p/block-range m) (::p/range m))]
-              (into (if r {ks r} {})
-                    (for [[i c] (map-indexed vector b)
-                          :when (and (pos? i) (block? c))
-                          e (walk c (conj ks i))]
-                      e))))]
-    (walk doc [])))
+  ;; one map, filled in a single walk: a block before the blocks in it
+  (let [out (volatile! (transient {}))]
+    (letfn [(walk [b ks]
+              (let [m (meta b)]
+                (when-let [r (or (::p/block-range m) (::p/range m))]
+                  (vswap! out assoc! ks r)))
+              (dotimes [i (count b)]
+                (let [c (nth b i)]
+                  (when (and (pos? i) (block? c)) (walk c (conj ks i))))))]
+      (walk doc [])
+      (persistent! @out))))
 
 ;; --- analyze ---------------------------------------------------------------------
 
@@ -115,7 +126,7 @@
         (warn (second (second d)) ": " (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))
       (doseq [{:keys [path data]} glued]
         (warn path ": warning: glued @" data))
-      (prn (into (sorted-map) (for [d res] [(second (second d)) {:document d :ranges (ranges d)}])))
+      (prn (into (sorted-map) (parallel (fn [d] [(second (second d)) {:document d :ranges (ranges d)}]) res)))
       0)
     (fail (str "medl: cannot read the folder " r))))
 

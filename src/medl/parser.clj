@@ -48,7 +48,7 @@
     (let [i (min i (count s))]
       (loop [j 0, l line, c col]
         (cond (>= j i) [l c]
-              (= \newline (.charAt ^String s j)) (recur (inc j) (inc l) 0)
+              (= \newline (nth s j)) (recur (inc j) (inc l) 0)
               :else (recur (inc j) l (inc c)))))))
 
 (defn- shift-pos [pos k] (fn [i] (pos (+ i k))))
@@ -64,14 +64,26 @@
 ;; lexical scanning
 ;; ---------------------------------------------------------------------------
 
-(defn- ws? [c] (or (Character/isWhitespace (char c)) (= c \,)))
+;; Character/isWhitespace and String interop are slow under babashka's
+;; interpreter, and these run for every character: ASCII is decided here.
+(defn- ws? [c]
+  (let [k (int c)]
+    (if (< k 128)
+      (or (<= 9 k 13) (<= 28 k 32) (= k 44))   ; Java whitespace, and `,`
+      (Character/isWhitespace (char c)))))
+
+(defn- starts-at?
+  "Does `s` hold `d` at index `i`?"
+  [s i d]
+  (let [e (+ i (count d))]
+    (and (<= 0 i) (<= e (count s)) (= d (subs s i e)))))
 
 (def ^:private terminators #{\( \) \[ \] \{ \} \" \;})
 
 (defn- token-end [^String s i]
   (let [n (count s)]
     (loop [j i]
-      (if (and (< j n) (let [c (.charAt s j)] (not (or (ws? c) (terminators c)))))
+      (if (and (< j n) (let [c (nth s j)] (not (or (ws? c) (terminators c)))))
         (recur (inc j))
         j))))
 
@@ -81,13 +93,13 @@
   (let [n (count s)]
     (loop [j (inc i)]
       (when (< j n)
-        (case (.charAt s j)
+        (case (nth s j)
           \\ (recur (+ j 2))
           \" (inc j)
           (recur (inc j)))))))
 
 (defn- run-length [^String s i c]
-  (loop [j i] (if (and (< j (count s)) (= c (.charAt s j))) (recur (inc j)) (- j i))))
+  (loop [j i] (if (and (< j (count s)) (= c (nth s j))) (recur (inc j)) (- j i))))
 
 (defn- code-span-end
   "Index after the code span whose backtick run opens at `i`, or nil."
@@ -109,12 +121,12 @@
     raw))
 
 (defn- boundary? [^String s i]
-  (or (>= i (count s)) (let [c (.charAt s i)] (or (ws? c) (terminators c)))))
+  (or (>= i (count s)) (let [c (nth s i)] (or (ws? c) (terminators c)))))
 
 (defn- token-start? [^String s i]
-  (or (zero? i) (let [c (.charAt s (dec i))] (or (ws? c) (#{\( \[ \{} c)))))
+  (or (zero? i) (let [c (nth s (dec i))] (or (ws? c) (#{\( \[ \{} c)))))
 
-(defn- char-at [^String s i] (when (and (>= i 0) (< i (count s))) (.charAt s i)))
+(defn- char-at [^String s i] (when (and (>= i 0) (< i (count s))) (nth s i)))
 
 (defn- ascii-punct? [c] (and c (re-matches #"[!-/:-@\[-`{-~]" (str c))))
 
@@ -135,7 +147,7 @@
    (let [n (count s)]
      (loop [j i, stack ()]
        (when (< j n)
-         (let [c (.charAt s j)]
+         (let [c (nth s j)]
            (cond
              (= c \") (when-let [e (string-end s j)] (recur e stack))
              (= c \\) (recur (+ j 2) stack)
@@ -152,9 +164,9 @@
   (let [n (count s)]
     (loop [j i]
       (cond (>= j n) j
-            (ws? (.charAt s j)) (recur (inc j))
+            (ws? (nth s j)) (recur (inc j))
             ;; a single `;` is an EDN comment; `;;` is a medl comment, an item
-            (and (= \; (.charAt s j)) (not (and (< (inc j) n) (= \; (.charAt s (inc j))))))
+            (and (= \; (nth s j)) (not (and (< (inc j) n) (= \; (nth s (inc j))))))
             (recur (or (str/index-of s "\n" j) n))
             :else j))))
 
@@ -164,16 +176,16 @@
   [^String s i mode]
   (let [n (count s)]
     (when (< i n)
-      (let [c (.charAt s i)]
+      (let [c (nth s i)]
         (cond
           (#{\( \[ \{} c) (balanced-end s i mode)
           (= c \") (string-end s i)
           (= c \\) (token-end s (min n (+ i 2)))
-          (= c \#) (let [d (when (< (inc i) n) (.charAt s (inc i)))]
+          (= c \#) (let [d (when (< (inc i) n) (nth s (inc i)))]
                      (cond (#{\{ \(} d) (balanced-end s (inc i) mode)
                            (= d \") (string-end s (inc i))
                            (#{\_ \' \?} d) (let [j (+ i 2)]
-                                            (if (and (= d \?) (< j n) (= \( (.charAt s j)))
+                                            (if (and (= d \?) (< j n) (= \( (nth s j)))
                                               (balanced-end s j mode)
                                               (form-end s (skip-ws s j) mode)))
                            (= d \#) (token-end s (+ i 2))
@@ -181,7 +193,7 @@
                                    (form-end s (skip-ws s t) mode))))
           (#{\' \@ \^} c) (form-end s (skip-ws s (inc i)) mode)
           (and (= mode :clj) (= c \`)) (form-end s (skip-ws s (inc i)) mode)
-          (and (= mode :clj) (= c \~)) (let [j (if (and (< (inc i) n) (= \@ (.charAt s (inc i)))) (+ i 2) (inc i))]
+          (and (= mode :clj) (= c \~)) (let [j (if (and (< (inc i) n) (= \@ (nth s (inc i)))) (+ i 2) (inc i))]
                                          (form-end s (skip-ws s j) mode))
           :else (let [e (token-end s i)] (when (> e i) e)))))))
 
@@ -200,12 +212,12 @@
   (let [n (count s)]
     (loop [j 0]
       (when (< j n)
-        (let [c (.charAt s j)]
+        (let [c (nth s j)]
           (cond
             (= c \") (recur (or (string-end s j) n))
             (= c \\) (recur (+ j 2))
             (= c \;) (recur (or (str/index-of s "\n" j) n))
-            (and (= c \#) (< (inc j) n) (= \? (.charAt s (inc j)))) true
+            (and (= c \#) (< (inc j) n) (= \? (nth s (inc j)))) true
             :else (recur (inc j))))))))
 
 (defn- read-clj
@@ -245,7 +257,7 @@
   `@[` is read before this is asked (@parser/ref-glued)."
   [^String s i]
   (or (zero? i)
-      (let [p (.charAt s (dec i))]
+      (let [p (nth s (dec i))]
         (not (or (Character/isLetterOrDigit p) (#{\/ \. \_ \-} p))))))
 
 (defn- read-display
@@ -338,12 +350,12 @@
   @parser/ref-bracket-error makes an error block."
   [^String s i pos]
   (let [n (count s)
-        item-end (fn [k] (loop [k k] (if (and (< k n) (let [ch (.charAt s k)]
+        item-end (fn [k] (loop [k k] (if (and (< k n) (let [ch (nth s k)]
                                                         (not (or (Character/isWhitespace ch) (#{\| \]} ch)))))
                                          (recur (inc k)) k)))]
     (loop [j (skip-ws s (+ i 2)), items []]
       (when (>= j n) (throw (ex-info "unclosed @[" {})))
-      (if (= \] (.charAt s j))
+      (if (= \] (nth s j))
         (let [[display e] (read-display s (inc j))
               node (cond (empty? items) (throw (ex-info "@[…] holds no item" {}))
                          (= 1 (count items)) (first items)
@@ -352,7 +364,7 @@
           [(with-meta (with-display node display [(pos (inc j)) (pos e)]) (assoc (meta node) ::range [(pos i) (pos e)])) e])
         (let [te   (item-end j)
               item (subs s j te)
-              _    (when (empty? item) (throw (ex-info (str "unexpected " (.charAt s j) " in @[…]") {})))
+              _    (when (empty? item) (throw (ex-info (str "unexpected " (nth s j) " in @[…]") {})))
               [display e] (read-display s te)
               node (cond
                      (re-find scheme-re item) (link-block item display [(pos j) (pos e)] (pos te))
@@ -402,7 +414,7 @@
   (loop [j (skip-ws s i), items []]
     (cond
       (>= j (count s)) (throw (ex-info (str "unclosed, expected " close) {}))
-      (= close (.charAt s j)) [items (inc j)]
+      (= close (nth s j)) [items (inc j)]
       :else (let [[item e] (read-item s j pos)]
               (recur (skip-ws s e) (conj items (assoc item :at j :src (subs s j e))))))))
 
@@ -430,8 +442,8 @@
   "One medn item at `i`: [{:role :content|:data|:discard, :v value, :short?} end]."
   [^String s i pos]
   (let [n (count s)
-        c (.charAt s i)
-        d (when (< (inc i) n) (.charAt s (inc i)))]
+        c (nth s i)
+        d (when (< (inc i) n) (nth s (inc i)))]
     (cond
       (= c \") (let [e (or (string-end s i) (throw (ex-info "unclosed string" {})))]
                  [{:role :content :v (read-edn (subs s i e))} e])
@@ -492,7 +504,7 @@
   [^String s i j pos]
   (loop [j (skip-ws s j), kids []]
     (when (>= j (count s)) (throw (ex-info "unclosed [:eval" {})))
-    (let [c (.charAt s j)]
+    (let [c (nth s j)]
       (cond
         (= c \]) [{:role :content :v (with-meta (into [:eval] kids) {::range [(pos i) (pos (inc j))]})} (inc j)]
         (= c \()
@@ -555,26 +567,28 @@
   "Index of the `;;` opening a comment on line `s`, or nil: at the line start or
   after whitespace, never in a code span, a `$…$` span or a string in a form."
   [^String s]
-  (let [n (count s)]
-    (loop [i 0, code false, math false, in-str false, depth 0]
-      (when (< (inc i) n)
-        (let [c (.charAt s i)]
-          (cond
-            in-str (cond (= c \\) (recur (+ i 2) code math true depth)
-                         (= c \") (recur (inc i) code math false depth)
-                         :else (recur (inc i) code math true depth))
-            code (recur (inc i) (not= c \`) math false depth)
-            (= c \`) (recur (inc i) true math false depth)
-            (and math (= c \\) (ascii-punct? (.charAt s (inc i)))) (recur (+ i 2) false true false depth)
-            math (recur (inc i) false (not= c \$) false depth)
-            (= c \$) (recur (inc i) false true false depth)
-            (and (= c \") (pos? depth)) (recur (inc i) false false true depth)
-            (#{\[ \{ \(} c) (recur (inc i) false false false (inc depth))
-            (#{\] \} \)} c) (recur (inc i) false false false (max 0 (dec depth)))
-            (and (= c \;) (= (.charAt s (inc i)) \;)
-                 (or (zero? i) (Character/isWhitespace (.charAt s (dec i)))))
-            i
-            :else (recur (inc i) false false false depth)))))))
+  ;; most lines hold no `;;`: they are not scanned
+  (when (str/includes? s ";;")
+    (let [n (count s)]
+      (loop [i 0, code false, math false, in-str false, depth 0]
+        (when (< (inc i) n)
+          (let [c (nth s i)]
+            (cond
+              in-str (cond (= c \\) (recur (+ i 2) code math true depth)
+                           (= c \") (recur (inc i) code math false depth)
+                           :else (recur (inc i) code math true depth))
+              code (recur (inc i) (not= c \`) math false depth)
+              (= c \`) (recur (inc i) true math false depth)
+              (and math (= c \\) (ascii-punct? (nth s (inc i)))) (recur (+ i 2) false true false depth)
+              math (recur (inc i) false (not= c \$) false depth)
+              (= c \$) (recur (inc i) false true false depth)
+              (and (= c \") (pos? depth)) (recur (inc i) false false true depth)
+              (#{\[ \{ \(} c) (recur (inc i) false false false (inc depth))
+              (#{\] \} \)} c) (recur (inc i) false false false (max 0 (dec depth)))
+              (and (= c \;) (= (nth s (inc i)) \;)
+                   (or (zero? i) (Character/isWhitespace (nth s (dec i)))))
+              i
+              :else (recur (inc i) false false false depth))))))))
 
 (defn- split-comment
   "[text comment] of a line: the text before a `;;` comment, right-trimmed, and
@@ -613,12 +627,12 @@
   (let [n (count s), dbl (str d d)]
     (loop [j from]
       (when (< j n)
-        (let [c (.charAt s j)]
+        (let [c (nth s j)]
           (cond
             (= c \\) (recur (+ j 2))
             (= c \`) (recur (or (code-span-end s j) (inc j)))
-            (and (= 1 (count d)) (.startsWith s dbl (int j))) (recur (+ j 2))
-            (and (.startsWith s ^String d (int j)) (closes? s j d)) j
+            (and (= 1 (count d)) (starts-at? s j dbl)) (recur (+ j 2))
+            (and (starts-at? s j d) (closes? s j d)) j
             :else (recur (inc j))))))))
 
 (def ^:private emphasis
@@ -666,6 +680,10 @@
   (vec (mapcat #(if (attached? %) (::attached %) [%]) kids)))
 
 (declare inline)
+
+(def ^:private prose-special
+  "The characters a branch of `inline` other than plain text may start at."
+  #"[\u0001\u0003\\`$*_~\[@!]")
 
 (defn- flush-text [^StringBuilder sb out]
   (if (pos? (.length sb))
@@ -726,11 +744,12 @@
   ([s pos] (inline s pos [] []))
   ([^String s pos comments attachments]
    (let [n  (count s)
-         sb (StringBuilder.)]
+         sb (StringBuilder.)
+         ^java.util.regex.Matcher special (re-matcher prose-special s)]
      (loop [i 0, out [], glue -1]
        (if (>= i n)
          (tidy (flush-text sb out))
-         (let [c (.charAt s i)
+         (let [c (nth s i)
                emit (fn [node e] [(conj (flush-text sb out) (ranged node (pos i) (pos e))) e])]
            (cond
              ;; a comment marker left by the line pass (@parser/comment-place)
@@ -766,7 +785,7 @@
                    (recur (inc i) out glue)))
 
              (#{\* \_ \~} c)
-             (let [[d tag] (some (fn [[d _ :as e]] (when (.startsWith s ^String d (int i)) e)) emphasis)]
+             (let [[d tag] (some (fn [[d _ :as e]] (when (starts-at? s i d) e)) emphasis)]
                (cond
                  (or (nil? d) (not (opens? s i d)))
                  (do (.append sb (if d d c)) (recur (+ i (if d (count d) 1)) out glue))
@@ -855,7 +874,10 @@
                    (.append sb "!(")
                    (recur (+ i 2) out glue)))
 
-             :else (do (.append sb c) (recur (inc i) out glue)))))))))
+             ;; text up to the next character a branch above may take, at once
+             :else (let [e (if (.find special (int (inc i))) (.start special) n)]
+                     (.append sb s (int i) (int e))
+                     (recur e out glue)))))))))
 
 
 ;; ---------------------------------------------------------------------------
@@ -870,7 +892,7 @@
   [^String l]
   (loop [i 0, col 0]
     (if (< i (count l))
-      (case (.charAt l i)
+      (case (nth l i)
         \space (recur (inc i) (inc col))
         \tab   (recur (inc i) (* tab-width (inc (quot col tab-width))))
         [col i])
@@ -895,8 +917,8 @@
     (loop [j 0, out []]
       (cond
         (>= j n) out
-        (and (= \\ (.charAt t j)) (ascii-punct? (char-at t (inc j)))) (recur (+ j 2) out)
-        (= \| (.charAt t j)) (recur (inc j) (conj out j))
+        (and (= \\ (nth t j)) (ascii-punct? (char-at t (inc j)))) (recur (+ j 2) out)
+        (= \| (nth t j)) (recur (inc j) (conj out j))
         :else (recur (inc j) out)))))
 
 (defn- table-row?
