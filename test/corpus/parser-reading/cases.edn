@@ -38,6 +38,11 @@
   :input "@a/0"
   :doc [:doc [:p [:error [:message _] "@a/0"]]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+ {:name "unreadable-link-display" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  ;; found by the generative parser test: the display `|@` gives `:@`, which does not read back as EDN
+  :input "see @https://x.org|@ now"
+  :doc [:doc [:p "see " [:error [:message _] "@https://x.org|@"] " now"]]
+  :diagnostics [{:line 1 :col 5 :severity :error :kind :unreadable :data "the display does not read back as EDN"}]}
  {:name "unreadable-tokens" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; found by the generative parser test: `.f:`, `:k::` and `.a/` are no EDN; `.ok` is a symbol
   :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"

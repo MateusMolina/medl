@@ -334,14 +334,18 @@
 
 (defn- read-url
   "`@scheme://…` or `@mailto:…` and its display at `i` → [link end], or nil
-  (@parser/ref-url): the URL runs to whitespace, `|` or `[`."
+  (@parser/ref-url): the URL runs to whitespace, `|` or `[`. A display that
+  would not read back as EDN cannot be made: an error block stands in its
+  place (@parser/parse-total)."
   [^String s i pos]
   (let [after (subs s (inc i))]
     (when (re-find scheme-re after)
       (let [u (trim-url (re-find #"^[^\s|\[]*" after))
             ue (+ i 1 (count u))
             [display e] (read-display s ue)]
-        [(link-block u display [(pos i) (pos e)] (pos ue)) e]))))
+        (if (and (some? display) (not (edn-value? display)))
+          [(error-block (pos i) "the display does not read back as EDN" (subs s i e)) e]
+          [(link-block u display [(pos i) (pos e)] (pos ue)) e])))))
 
 (defn- read-ref-bracket
   "`@[…]` at `i` (@parser/ref-bracket): [node end]. One item gives the
