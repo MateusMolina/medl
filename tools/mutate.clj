@@ -16,29 +16,37 @@
 
   First, a coverage run per file wraps every form a mutant changes in a probe
   that records the corpus cases reaching it, and changes nothing they compute.
-  Each mutant then runs against the cases that reach its form alone (all of
-  them when the form runs as the file loads), the corpus tests fastest first,
-  and stops at the first failure, or where a test has hung: when it reports
-  nothing for five times the longest it went in the coverage run, plus 5 s.
-  A mutant is
-    :killed     a case it runs fails or errors
-    :timeout    its run did not end, twice, the second time with twice the
-                time; it counts as killed, since a case hangs
+  A form that runs as the file loads, in a private `def`, is reached by the
+  cases that reach the references to that `def`, where every reference can be
+  probed. Each mutant then runs against the cases that reach its form alone
+  (all of them when its form runs at load and no reference names them), the
+  corpus tests fastest first, and stops at the first failure, or where a test
+  has hung: when it reports nothing for five times the longest it went in the
+  coverage run, plus 5 s. A mutant is
+    :killed      a case it runs fails or errors
+    :timeout     its run did not end, twice, the second time with twice the
+                 time; it counts as killed, since a case hangs
+    :invalid     the mutated file does not load
+    :reached     it survived, and the corpus executes the mutated form
+    :unreached   no case executes the mutated form, so it is not run
+    :equivalent  `equivalents` records it as judged equivalent: it is not run,
+                 and the score leaves it out
   A run in which no named case failed (a timeout, a hung test, a failure
   outside any case, or a `bb` that died with none reported, as one now and
   then does on a loaded machine) runs again; a failure the second time is a
-  kill, even outside a case.
-    :invalid    the mutated file does not load
-    :reached    it survived, and the corpus executes the mutated form
-    :unreached  no case executes the mutated form, so it is not run
-  The timeout of a whole run defaults to twice the slowest coverage run, plus
-  10 s. Where the coverage run of a file fails, its mutants run against the
-  whole corpus, and a survivor gets a second run with a probe in place of its
-  form.
+  kill, even outside a case. The timeout of a whole run defaults to twice the
+  slowest coverage run, plus 10 s. Where the coverage run of a file fails, its
+  mutants run against the whole corpus, and a survivor gets a second run with
+  a probe in place of its form.
 
   A mutant that can only change a message is not made: the specification fixes
   no message text, and the corpus compares none (`_`). That is prose in a
   string, and the arguments of `message-args`.
+
+  Each result names its mutant by `:file`, `:fn` (the top-level form), `:desc`
+  (the operator), `:form` (the expression it changes, or for a literal the call
+  around it, whitespace collapsed, cut at 100 characters) and `:nth` (which of the mutants with those four it is, in
+  the order of the file): a key that line numbers do not move.
 
   A report, not a check: it exits 0 unless a file's unmutated run fails."
   (:require [rewrite-clj.zip :as z]
@@ -49,6 +57,12 @@
             [clojure.string :as str]
             [clojure.pprint :as pp]
             [medl.workflow :as wf]))
+
+(def ^:private equivalents
+  "The mutants an audit judged equivalent, each {:file :fn :desc :form :nth
+  :why}, the key a result names its mutant by (the file with `/`), and why the
+  mutant computes what the original does on every input the code can receive."
+  "tools/equivalent-mutants.edn")
 
 ;; --- operators ---------------------------------------------------------------
 
@@ -69,13 +83,22 @@
   standard error, by the 1-based positions of those arguments, or :all."
   '{ex-info #{1}, error-block #{2}, warn :all})
 
+(def ^:private effects
+  "Calls run for what they do, besides those whose name ends in `!`: deleting
+  one asks whether the corpus notices what it does."
+  '#{.append})
+
 (def ^:private probe-form '(medl-probe/hit))
+
+(defn- log [& xs] (binding [*out* *err*] (apply println xs)))
 
 (defn- sexpr [loc] (try (z/sexpr loc) (catch Exception _ ::none)))
 
 (defn- head [loc] (when (= :list (z/tag loc)) (sexpr (z/down loc))))
 
 (defn- index [loc] (dec (count (take-while some? (iterate z/left loc)))))
+
+(defn- children [loc] (take-while some? (iterate z/right (z/down loc))))
 
 (defn- under? [heads loc]
   (some #(contains? heads (head %)) (take-while some? (iterate z/up (z/up loc)))))
@@ -94,55 +117,86 @@
 
 (defn- prose? [s] (boolean (and (re-find #"\s" s) (re-find #"[A-Za-z]{2}" s))))
 
-(defn- drop-cond-pair [cond-loc i]
-  (let [kids (remove n/whitespace-or-comment? (n/children (z/node cond-loc)))
-        kept (keep-indexed (fn [j k] (when-not (#{(+ 1 (* 2 i)) (+ 2 (* 2 i))} j) k)) kids)]
-    (z/replace cond-loc (n/list-node (interpose (n/spaces 1) kept)))))
+(defn- collapse
+  "Source text `s` on one line, whitespace collapsed, cut at 100 characters."
+  [s]
+  (let [s (str/replace (str/trim s) #"\s+" " ")]
+    (if (> (count s) 100) (str (subs s 0 99) "…") s)))
+
+(defn- effect? [h]
+  (and (symbol? h) (or (str/ends-with? (name h) "!") (contains? effects h))))
+
+(defn- drop-pair
+  "The list at `loc` without its children `j` and `j`+1, its head child 0."
+  [loc j]
+  (let [kids (remove n/whitespace-or-comment? (n/children (z/node loc)))
+        kept (keep-indexed (fn [i k] (when-not (#{j (inc j)} i) k)) kids)]
+    (z/replace loc (n/list-node (interpose (n/spaces 1) kept)))))
 
 (defn- mutations-at
-  "[{:desc :mutant :probe :site} …] for the node at `loc`: the mutant replaces
-  the node (or its form), the probe replaces the expression the mutant changes,
-  which is the site."
+  "[{:desc :mutant :probe :site :shown} …] for the node at `loc`: the mutant
+  replaces the node (or its form), the probe replaces the expression the mutant
+  changes, which is the site, and `:shown`, when there, is what a report shows
+  in its place."
   [loc]
-  (let [t (z/tag loc) s (sexpr loc)]
+  (let [t (z/tag loc) s (sexpr loc)
+        at (fn [desc mutant site] {:desc desc :mutant mutant :site site
+                                   :probe (z/replace site (n/coerce probe-form))})
+        ;; a literal is shown in the call around it
+        lit (fn [desc mutant]
+              (assoc (at desc mutant loc)
+                     :shown (or (first (filter #(= :list (z/tag %)) (take-while some? (iterate z/up (z/up loc))))) loc)))]
     (cond
       (or (z/whitespace-or-comment? loc) (under? '#{ns comment} loc) (in-message? loc)) []
 
       (and (= t :token) (symbol? s) (nil? (z/left loc)) (contains? swaps s))
-      [{:desc (str s " -> " (pr-str (swaps s)))
-        :mutant (z/replace loc (n/coerce (swaps s)))
-        :probe (z/replace (z/up loc) (n/coerce probe-form))
-        :site (z/up loc)}]
+      [(at (str s " -> " (pr-str (swaps s))) (z/replace loc (n/coerce (swaps s))) (z/up loc))]
 
       (and (= t :token) (or (boolean? s) (integer? s)) (not (in-vector? loc)))
       (let [v (if (boolean? s) (not s) (inc s))]
-        [{:desc (str s " -> " v) :mutant (z/replace loc (n/coerce v))
-          :probe (z/replace loc (n/coerce probe-form)) :site loc}])
+        [(lit (str s " -> " v) (z/replace loc (n/coerce v)))])
 
       (and (= t :token) (string? s) (seq s) (not (prose? s)) (not (docstring? loc)))
-      [{:desc (str (pr-str s) " -> \"\"") :mutant (z/replace loc (n/coerce ""))
-        :probe (z/replace loc (n/coerce probe-form)) :site loc}]
+      [(lit (str (pr-str s) " -> \"\"") (z/replace loc (n/coerce "")))]
+
+      ;; a character becomes one no text holds
+      (and (= t :token) (char? s) (not= s (char 0)))
+      [(lit (str (z/string loc) " -> \\u0000") (z/replace loc (n/token-node (char 0) "\\u0000")))]
+
+      ;; a regular expression becomes one that matches nothing
+      (= t :regex)
+      [(lit (str (z/string loc) " -> #\"(?!)\"") (z/replace loc (n/regex-node "(?!)")))]
 
       (and (= t :list) (= 'not (head loc)) (= 2 (count (z/child-sexprs loc))))
-      [{:desc "(not x) -> x" :mutant (z/replace loc (z/node (z/right (z/down loc))))
-        :probe (z/replace loc (n/coerce probe-form)) :site loc}]
+      [(at "(not x) -> x" (z/replace loc (z/node (z/right (z/down loc)))) loc)]
+
+      ;; a call run for what it does is deleted
+      (and (= t :list) (effect? (head loc)))
+      [(at (str "(" (head loc) " …) -> nil") (z/replace loc (n/token-node nil)) loc)]
 
       (and (= t :list) (= 'cond (head loc)))
-      (let [tests (take-nth 2 (rest (iterate z/right (z/down loc))))
-            kids (rest (z/child-sexprs loc))]
-        (vec (for [i (range (quot (count kids) 2))
-                   :let [test-loc (nth tests i)]
+      (let [kids (vec (children loc))]
+        (vec (for [j (range 1 (dec (count kids)) 2)
+                   :let [test-loc (kids j)]
                    :when (not= :else (sexpr test-loc))]
-               {:desc (str "drop cond clause " (pr-str (sexpr test-loc)))
-                :mutant (drop-cond-pair loc i)
-                :probe (z/replace test-loc (n/coerce probe-form))
-                :site test-loc})))
+               (at (str "drop cond clause " (collapse (z/string test-loc))) (drop-pair loc j) test-loc))))
+
+      ;; a `case` clause is dropped; it matters only where its result runs
+      (and (= t :list) (= 'case (head loc)))
+      (let [kids (vec (children loc))]
+        (vec (for [j (range 2 (dec (count kids)) 2)]
+               (at (str "drop case clause " (collapse (z/string (kids j)))) (drop-pair loc j) (kids (inc j))))))
 
       :else [])))
 
 ;; --- sites ---------------------------------------------------------------------
 
 (def ^:private threading '#{-> ->> some-> some->> cond-> cond->> as-> doto ..})
+
+(def ^:private binders
+  "Forms whose vector child binds names, so a name there is no reference."
+  '#{let loop for doseq dotimes binding when-let if-let when-some if-some when-first
+     letfn fn fn* defn defn- defmacro with-open with-redefs with-local-vars})
 
 (defn- quoted? [loc]
   (or (contains? #{:quote :syntax-quote} (z/tag loc)) (= 'quote (head loc))))
@@ -152,7 +206,7 @@
   [child parent]
   (and (= 'case (head parent))
        (let [i (index child)
-             n (count (take-while some? (iterate z/right (z/down parent))))]
+             n (count (children parent))]
          (and (>= i 2) (even? i) (not (and (odd? n) (= i (dec n))))))))
 
 (defn- site
@@ -207,25 +261,74 @@
   (when (= :list (z/tag top))
     (let [s (some-> top z/down z/right sexpr)] (when (symbol? s) s))))
 
+(defn- private-def
+  "The name of the private `def` the top-level form `top` is, or nil."
+  [top]
+  (when (= 'def (head top))
+    (let [s (some-> top z/down z/right sexpr)]
+      (when (and (symbol? s) (:private (meta s))) s))))
+
+(defn- locs [top]
+  (let [end (z/right top)]
+    (take-while #(and (not (z/end? %)) (not= % end)) (iterate z/next top))))
+
+(defn- reference?
+  "Is the symbol at `loc` a reference a probe can wrap: evaluated, in no quoted
+  form, and in no binding vector?"
+  [loc]
+  (let [up (z/up loc)]
+    (and up
+         (not (some quoted? (take-while some? (iterate z/up up))))
+         (case (z/tag up)
+           (:list :map :set :fn) true
+           :vector (not (contains? binders (some-> up z/up head)))
+           false))))
+
+(defn def-references
+  "For each private `def` of `src`, the spans of the sites that wrap its
+  references, or :unknown when one of them cannot be probed."
+  [src]
+  (let [starts (line-starts src)
+        tops (vec (top-level-forms src))
+        defs (into {} (keep (fn [t] (when-let [nm (private-def t)] [nm t])) tops))]
+    (into {}
+          (for [[nm own] defs
+                :let [refs (for [t tops :when (not= t own)
+                                 loc (locs t)
+                                 :when (and (= :token (z/tag loc)) (= nm (sexpr loc)))]
+                             loc)]]
+            [nm (if (every? reference? refs)
+                  (vec (distinct (map #(span starts (site %)) refs)))
+                  :unknown)]))))
+
 (defn enumerate
   "Every mutant of `src` whose top-level form overlaps `lines` (a predicate on a
-  1-based line number; nil: every form), each {:line :col :fn :desc :src :probe
-  :span}, the two sources as delays and `:span` its site's (`site`)."
+  1-based line number; nil: every form), each {:line :col :fn :desc :form :nth
+  :src :probe :span :def}: the two sources as delays, `:span` its site's
+  (`site`), and `:def` the private `def` it is in."
   [src lines]
-  (let [starts (line-starts src)]
-    (vec
-     (for [top (top-level-forms src)
-           :let [[[l0] [l1]] (z/position-span top)]
-           :when (or (nil? lines) (some lines (range l0 (inc l1))))
-           :let [end (z/right top)]
-           loc (take-while #(and (not (z/end? %)) (not= % end)) (iterate z/next top))
-           :when (not= :uneval (z/tag loc))
-           m (try (mutations-at loc) (catch Exception _ []))
-           :let [[line col] (z/position loc)]]
-       {:line line :col col :fn (form-name top) :desc (:desc m)
-        :span (span starts (site (:site m)))
-        :src (delay (z/root-string (:mutant m)))
-        :probe (delay (z/root-string (:probe m)))}))))
+  (let [starts (line-starts src)
+        ms (for [top (top-level-forms src)
+                 :let [[[l0] [l1]] (z/position-span top)]
+                 :when (or (nil? lines) (some lines (range l0 (inc l1))))
+                 loc (locs top)
+                 :when (not= :uneval (z/tag loc))
+                 m (try (mutations-at loc) (catch Exception _ []))
+                 :let [[line col] (z/position loc)]]
+             {:line line :col col :fn (form-name top) :desc (:desc m)
+              :form (collapse (z/string (or (:shown m) (:site m))))
+              :def (private-def top)
+              :span (span starts (site (:site m)))
+              :src (delay (z/root-string (:mutant m)))
+              :probe (delay (z/root-string (:probe m)))})]
+    ;; number the mutants that share a key, in the order of the file
+    (first (reduce (fn [[out seen] m]
+                     (let [k [(:fn m) (:desc m) (:form m)]]
+                       [(conj out (assoc m :nth (get seen k 0))) (update seen k (fnil inc 0))]))
+                   [[] {}] ms))))
+
+(defn- key-of [m]
+  [(str/replace (str (:file m)) "\\" "/") (:fn m) (:desc m) (:form m) (:nth m)])
 
 ;; --- running -------------------------------------------------------------------
 
@@ -343,17 +446,25 @@
         failed :killed
         :else :retry))
 
+(defn- cases-of
+  "The cases that reach mutant `m`'s form, from the coverage `c` of its file:
+  where the form runs at load, those that reach the references to its `def`."
+  [m c]
+  (let [cases (get (:cov c) (:site m) #{})
+        refs (get (:def-cases c) (:def m))]
+    (if (and (contains? cases :load) refs) refs cases)))
+
 (defn- classify
-  "Run mutant `m`, its tests in `order`, each stopped past its `limits`. `cov`,
-  from the coverage run of its file, maps its site's id to the cases that reach
-  it; without one, the whole corpus runs and a survivor's probe finds them."
-  [m cov order limits timeout-ms]
-  (let [run (fn [sel] (run-src @(:src m) timeout-ms :sel sel :fail-fast true :order order :limits limits))
+  "Run mutant `m` with the coverage `c` of its file: its tests in `:order`, each
+  stopped past `limits`, against the cases that reach its form. Without a
+  coverage map, the whole corpus runs and a survivor's probe finds them."
+  [m c limits timeout-ms]
+  (let [run (fn [sel] (run-src @(:src m) timeout-ms :sel sel :fail-fast true :order (:order c) :limits limits))
         killed-by (fn [m r] (cond-> (assoc m :run-exit (:exit r))
-                               (:failed r) (assoc :killed-by (:failed r))
-                               (:hung r) (assoc :hung-in (:hung r))))]
-    (if cov
-      (let [cases (get cov (:site m) #{})]
+                              (:failed r) (assoc :killed-by (:failed r))
+                              (:hung r) (assoc :hung-in (:hung r))))]
+    (if (:cov c)
+      (let [cases (cases-of m c)]
         (if (empty? cases)
           (assoc m :outcome :unreached :reached-by #{})
           (let [r (run (when-not (some keyword? cases) cases))]
@@ -382,20 +493,31 @@
 
 (defn- coverage
   "The coverage run of `file` for its mutants `ms`: {:cov {id #{case …}} :ms
-  :ids {span id} :order :limits}, `:order` the corpus tests fastest first, so
-  that a mutant a fast test kills stops before the slow ones run, and `:limits`
-  how long each test may go without reporting: five times the longest it went,
-  plus 5 s. {:fallback true :ms :order :limits} when the instrumented file does
-  not pass, or {:bad true} when the file as it is does not."
+  :ids {span id} :def-cases {def #{case …}} :order :limits}. `:def-cases` holds
+  the cases that reach the references of each private `def` whose references
+  can all be probed; `:order` the corpus tests fastest first, so that a mutant
+  a fast test kills stops before the slow ones run; `:limits` how long each
+  test may go without reporting: five times the longest it went, plus 5 s.
+  {:fallback true :ms :order :limits} when the instrumented file does not pass,
+  or {:bad true} when the file as it is does not."
   [file ms]
   (let [src (slurp file)
-        ids (zipmap (distinct (map :span ms)) (range))
-        ;; each run gets a second try: a loaded machine fails one now and then
-        run (fn [s] (let [r (run-src s 600000)] (if (zero? (:exit r)) r (run-src s 600000))))
+        refs (select-keys (into {} (remove (comp #{:unknown} val)) (def-references src))
+                          (keep :def ms))
+        ids (zipmap (distinct (concat (map :span ms) (mapcat val refs))) (range))
+        ;; three tries: a loaded machine fails a run now and then
+        run (fn [s]
+              (loop [k 1]
+                (let [r (run-src s 600000 :fail-fast true)]
+                  (if (or (zero? (:exit r)) (= 3 k))
+                    r
+                    (do (log (str file ": a run of the corpus failed, at " (pr-str (:failed r)) "; trying again"))
+                        (recur (inc k)))))))
         r (run (instrument src ids))]
     (if (zero? (:exit r))
-      {:ids ids :ms (:ms r) :order (order-of r) :limits (limits-of r)
-       :cov (reduce (fn [m [id c]] (if (integer? id) (update m id (fnil conj #{}) c) m)) {} (:seen r))}
+      (let [cov (reduce (fn [m [id c]] (if (integer? id) (update m id (fnil conj #{}) c) m)) {} (:seen r))]
+        {:ids ids :ms (:ms r) :order (order-of r) :limits (limits-of r) :cov cov
+         :def-cases (update-vals refs (fn [spans] (into #{} (mapcat #(get cov (ids %))) spans)))})
       (let [plain (run src)]
         (if (zero? (:exit plain))
           {:fallback true :ms (:ms plain) :order (order-of plain) :limits (limits-of plain)}
@@ -418,6 +540,11 @@
         id  (fn [ctx] (when (string? ctx) (keyword (first (str/split ctx #" ")))))]
     (into (sorted-set) (comp (keep id) (mapcat sat)) contexts)))
 
+(defn- read-equivalents []
+  (if (fs/exists? equivalents)
+    (into {} (map (fn [e] [((juxt :file :fn :desc :form :nth) e) e])) (edn/read-string (slurp equivalents)))
+    {}))
+
 ;; --- report ------------------------------------------------------------------
 
 (defn- report [results tests]
@@ -427,7 +554,8 @@
     (println (str (count results) " mutants: " k " killed"
                   (when (pos? t) (str " (" t " by a timeout)")) ", "
                   (get freq :reached 0) " reached and survived, "
-                  (get freq :unreached 0) " unreached, " (get freq :invalid 0) " invalid"
+                  (get freq :unreached 0) " unreached, " (get freq :invalid 0) " invalid, "
+                  (get freq :equivalent 0) " judged equivalent"
                   (when (pos? (+ k s)) (format "; %.1f%% killed" (* 100.0 (/ k (+ k s)))))))
     (doseq [[o title] [[:unreached "no corpus case executes the mutated form"]
                        [:reached "the corpus executes the mutated form and does not notice"]]
@@ -439,7 +567,7 @@
         (println (str "  " file " " f))
         (doseq [y (sort-by (juxt :line :col) ys)]
           (let [reqs (requirements-of (:reached-by y) tests)]
-            (println (str "    " (:line y) ":" (:col y) "  " (:desc y)
+            (println (str "    " (:line y) ":" (:col y) "  " (:desc y) "  in " (:form y)
                           (when (= o :reached)
                             (str "   ← " (count (:reached-by y)) " case(s)"
                                  (when (contains? (:reached-by y) :load) ", at load")
@@ -447,8 +575,6 @@
                                  (when (seq reqs)
                                    (str ": " (str/join " " (map #(str "@" (namespace %) "/" (name %)) (take 4 reqs)))
                                         (when (> (count reqs) 4) " …")))))))))))))
-
-(defn- log [& xs] (binding [*out* *err*] (apply println xs)))
 
 (defn -main [& args]
   (let [opts (loop [[a b & more :as as] args, o {:files []}]
@@ -461,11 +587,19 @@
         jobs (or (some-> (:jobs opts) parse-long) (max 1 (dec (.availableProcessors (Runtime/getRuntime)))))
         areas (:areas (edn/read-string (slurp "workflow.edn")))
         tests (wf/corpus-tests "." areas)
-        ms (vec (for [file files
-                      :let [lines (when-let [rev (:since opts)] (changed-lines rev file))]
-                      :when (or (nil? lines) (seq lines))
-                      m (enumerate (slurp file) lines)]
-                  (assoc m :file file)))
+        judged (read-equivalents)
+        all (vec (for [file files
+                       :let [lines (when-let [rev (:since opts)] (changed-lines rev file))]
+                       :when (or (nil? lines) (seq lines))
+                       m (enumerate (slurp file) lines)]
+                   (assoc m :file file)))
+        ;; an entry no mutant of a top-level form this run mutates matches is stale
+        in-scope (set (map (juxt #(str/replace (:file %) "\\" "/") :fn) all))
+        matched (set (keep #(when (judged (key-of %)) (key-of %)) all))
+        stale (remove #(or (matched %) (not (in-scope (subvec % 0 2)))) (keys judged))
+        _ (doseq [s stale] (log "stale in" equivalents ": no mutant" (pr-str s)))
+        equivalent (filterv #(judged (key-of %)) all)
+        ms (filterv #(not (judged (key-of %))) all)
         by-file (group-by :file ms)
         covs (zipmap (keys by-file) (pmap-n jobs (fn [[f fms]] (coverage f fms)) by-file))
         bad (keep (fn [[f c]] (when (:bad c) f)) covs)]
@@ -484,8 +618,9 @@
                                ms))
           ;; the second try gives every limit twice the time
           run (fn [m k] (let [c (covs (:file m))]
-                          (classify m (:cov c) (:order c) (update-vals (:limits c) #(* k %)) (* k timeout))))
-          _ (log (count ms) "mutants," jobs "jobs, a timeout of" (quot timeout 1000) "s")
+                          (classify m c (update-vals (:limits c) #(* k %)) (* k timeout))))
+          _ (log (count ms) "mutants," jobs "jobs, a timeout of" (quot timeout 1000) "s;"
+                 (count equivalent) "judged equivalent, not run")
           done (atom 0)
           first-pass (pmap-n jobs (fn [m]
                                     (let [r (run m 1)]
@@ -503,7 +638,9 @@
                                           (cond-> r (= :retry (:outcome r))
                                             (assoc :outcome (if (#{:timeout 4} (:run-exit r)) :timeout :killed)))))
                                 retry))
-          results (mapv (fn [m] (dissoc (get again (:n m) m) :src :probe :span :site :n :run-exit)) first-pass)]
+          clean #(dissoc % :src :probe :span :site :n :run-exit :def)
+          results (into (mapv (fn [m] (clean (get again (:n m) m))) first-pass)
+                        (map #(clean (assoc % :outcome :equivalent :why (:why (judged (key-of %)))))) equivalent)]
       (when-let [out (:edn opts)] (spit out (with-out-str (pp/pprint results))))
       (report results tests)
       0)))
