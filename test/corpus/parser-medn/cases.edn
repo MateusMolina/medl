@@ -28,6 +28,10 @@
   :input "[:x '{:a .b :c $d$}]" :expect [:x {:a .b :c $d$}]}
  {:name "quoted-set" :satisfy [:parser/medn-quote]
   :input "[:x '#{1}]" :expect [:x #{1}]}
+ {:name "quoted-character-literal" :satisfy [:parser/medn-quote]
+  :input "[:x '\\( 1]" :expect [:x \( 1]}
+ {:name "quoted-symbolic-value" :satisfy [:parser/medn-quote]
+  :input "[:x '##Inf 1]" :expect [:x ##Inf 1]}
 
  {:name "id-in-a-map" :satisfy [:parser/medn-misplaced]
   :input "[:x {#a :k 1}]" :expect [:x [:error [:message _] "#a"]] :diagnostics [{:line 1 :kind :unreadable}]}
@@ -62,6 +66,12 @@
   :input "para [[:author @b]]" :expect [:p "para" [:author [:ref :b]]]}
  {:name "not-at-a-token-start" :satisfy [:parser/medn-content]
   :input "[:x a$b]" :expect [:x a$b]}
+ {:name "not-at-a-token-start-before-a-bracket" :satisfy [:parser/medn-content]
+  :input "see [:x a$] and $b$" :expect [:p "see " [:x a$] " and " [:code [:lang :math] "b"]]}
+ {:name "a-code-span-holding-a-bracket" :satisfy [:parser/medn-content]
+  :input "[:x `a]`]" :expect [:x [:code "a]"]]}
+ {:name "a-math-span-holding-a-bracket" :satisfy [:parser/medn-content]
+  :input "[:x $a]$ [$b]$]]" :expect [:x [:code [:lang :math] "a]"] [[:code [:lang :math] "b]"]]]}
 
  {:name "map-as-a-value" :satisfy [:parser/medn-edn]
   ;; the witness of #9
@@ -84,6 +94,14 @@
   :input "[:x :p \"v\"]" :expect [:x :p "v"]}
  {:name "discard" :satisfy [:parser/medn-edn]
   :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}
+ {:name "discard-of-a-vector" :satisfy [:parser/medn-edn]
+  :input "[:x #_[1] 2]" :expect [:x 2]}
+ {:name "a-character-literal-of-a-bracket" :satisfy [:parser/medn-edn]
+  :input "[:x \\] \\]]" :expect [:x \] \]]}
+ {:name "symbolic-values" :satisfy [:parser/medn-edn]
+  :input "[:x ##Inf ##-Inf]" :expect [:x ##Inf ##-Inf]}
+ {:name "a-comment-in-a-block" :satisfy [:parser/comment-open]
+  :input "[:x 1 ;;cd  \n  2]" :expect [:x 1 [:comment "cd"] 2]}
  {:name "commas-and-tabs-separate" :satisfy [:parser/medn-edn]
   ;; as in EDN, a comma is whitespace, and so is a tab
   :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}

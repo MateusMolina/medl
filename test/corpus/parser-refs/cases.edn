@@ -165,4 +165,6 @@
  {:name "a-path-keeps-its-dots" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "see @c.r. and @doc/f.c.r, then" :expect [:p "see " [:ref :c.r] ". and " [:ref :doc/f.c.r] ", then"]}
  {:name "glued-path" :satisfy [:parser/ref-glued-report]
-  :input "per-@a.b." :glued [{:line 1 :col 5 :name "a.b"}]}]
+  :input "per-@a.b." :glued [{:line 1 :col 5 :name "a.b"}]}
+ {:name "trailing-tilde-stays-text" :satisfy [:parser/ref-punctuation]
+  :input "see @a~ now" :expect [:p "see " [:ref :a] "~ now"]}]

@@ -45,4 +45,12 @@
  {:name "in-a-cell" :satisfy [:parser/comment-place]
   :input "[:cell] a ;; n" :expect [:cell [:h "a" [:comment "n"]]]}
  {:name "after-a-table-row" :satisfy [:parser/comment-open :parser/comment-place]
-  :input "| a | ;; n" :doc [:doc [:table [:row [:cell "a"] [:comment "n"]]]]}]
+  :input "| a | ;; n" :doc [:doc [:table [:row [:cell "a"] [:comment "n"]]]]}
+ {:name "after-a-string-ending-in-an-escaped-backslash" :satisfy [:parser/comment-open]
+  :input "a [:x \"st\\\\\"] ;; c" :expect [:p "a " [:x "st\\"] [:comment "c"]]}
+ {:name "not-in-a-string-after-a-nested-block" :satisfy [:parser/comment-open]
+  :input "a [:x [:y] \"s ;; t\"] b" :expect [:p "a " [:x [:y] "s ;; t"] " b"]}
+ {:name "a-quote-after-a-closed-block-opens-no-string" :satisfy [:parser/comment-open]
+  :input "a [:x] \"b ;; c\"" :expect [:p "a " [:x] " \"b" [:comment "c\""]]}
+ {:name "not-in-a-code-span-on-a-line-ending-in-a-semicolon" :satisfy [:parser/comment-open]
+  :input "`;;` a;" :expect [:p [:code ";;"] " a;"]}]

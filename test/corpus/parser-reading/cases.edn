@@ -12,6 +12,14 @@
   :input "text [[:a 1x]] more\n\nnext"
   :doc [:doc [:p "text " [:error [:message _] "[[:a 1x]]"] " more"] [:p "next"]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
+ {:name "unreadable-block-in-prose" :satisfy [:parser/parse-total :parser/error-diagnostic]
+  :input "a [:x {1}] b [:y 1x] c"
+  :doc [:doc [:p "a " [:error [:message _] "[:x {1}]"] " b " [:error [:message _] "[:y 1x]"] " c"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unreadable} {:line 1 :col 14 :severity :error :kind :unreadable}]}
+ {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/error-diagnostic :parser/medn-content]
+  ;; `a`b` starts no code span, and EDN refuses it
+  :input "[:x a`b]" :doc [:doc [:error [:message _] "[:x a`b]"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
  {:name "unreadable-eval" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "x !(f #y) z"
   :doc [:doc [:p "x " [:error [:message _] "!(f #y)"] " z"]]
@@ -79,6 +87,8 @@
   :input "x !(f" :expect [:p "x !(f"] :diagnostics [{:line 1 :col 3 :kind :unclosed :data "!("}]}
  {:name "in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5 :kind :unclosed :data "*"}]}
+ {:name "backtick-inside-emphasis" :satisfy [:parser/delim-unclosed]
+  :input "*a `b*" :expect [:p [:i "a `b"]] :diagnostics [{:line 1 :col 4 :kind :unclosed :data "`"}]}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
   :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
  {:name "block-bracket-in-prose" :satisfy [:parser/delim-unclosed]
@@ -108,6 +118,12 @@
   :input "a [:b\n\"x\"] c" :doc [:doc [:p "a " [:b "x"] " c"]] :no-diagnostics true}
  {:name "brackets-that-would-open-nothing" :satisfy [:parser/delim-unclosed :parser/edn-text]
   :input "a [b c and {x, y and {} and [1" :doc [:doc [:p "a [b c and {x, y and {} and [1"]] :no-diagnostics true}
+ {:name "block-bracket-closed-by-the-wrong-bracket" :satisfy [:parser/delim-unclosed :parser/edn-text]
+  :input "a [:x (1] 2] b" :doc [:doc [:p "a [:x (1] 2] b"]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
+ {:name "block-bracket-before-math-ending-the-line" :satisfy [:parser/delim-unclosed]
+  :input "a [:x $b$" :doc [:doc [:p "a [:x " [:code [:lang :math] "b"]]]
+  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "["}]}
  {:name "group-bracket-starting-a-line" :satisfy [:parser/delim-unclosed]
   :input "a\n[@a @b" :doc [:doc [:p "a [" [:ref :a] " " [:ref :b]]] :no-diagnostics true}
 

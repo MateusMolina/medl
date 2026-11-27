@@ -129,4 +129,6 @@
  {:name "glued-attachment-of-text" :satisfy [:parser/attach-glued]
   :input "_x_[@r \"t\"]" :expect [:p [:i "x" [:ref :r] "t"]]}
  {:name "attached-line-of-a-reference" :satisfy [:parser/attached :parser/attached-place]
-  :input "para\n[@r \"t\"]" :expect [:p "para" [:ref :r] "t"]}]
+  :input "para\n[@r \"t\"]" :expect [:p "para" [:ref :r] "t"]}
+ {:name "no-comment-after-an-escape-within-math" :satisfy [:parser/math-escape :parser/comment-open]
+  :input "$ab\\$ ;; c$" :doc [:doc [:p [:code [:lang :math] "ab\\$ ;; c"]]] :no-diagnostics true}]

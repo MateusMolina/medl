@@ -53,4 +53,14 @@
   :input "[:eval #c (re-pattern \"a\") (f #\"a\")]"
   :expect [:eval [:id :c] (re-pattern "a") [:error [:message _] "(f #\"a\")"]]}
  {:name "parenthesis-after-a-word-is-text" :satisfy [:parser/inline-pairs]
-  :input "f(x) and !(+ 1)" :expect [:p "f(x) and " [:eval (+ 1)]]}]
+  :input "f(x) and !(+ 1)" :expect [:p "f(x) and " [:eval (+ 1)]]}
+ {:name "escaped-delimiter-before-the-closing-one" :satisfy [:parser/edn-escape :parser/inline-pairs]
+  :input "*a \\**" :expect [:p [:i "a *"]]}
+ {:name "doubled-inside-single" :satisfy [:parser/inline-pairs]
+  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}
+ {:name "a-character-literal-of-a-quote-in-an-eval" :satisfy [:parser/clj-edn]
+  :input "!(str \\\"\"#?\")" :expect [:eval (str \" "#?")]}
+ {:name "a-comment-in-an-eval" :satisfy [:parser/clj-edn]
+  :input "[:eval (str 1 ; #?\n  2)]" :expect [:eval (str 1 2)]}
+ {:name "an-eval-block-in-a-block" :satisfy [:parser/eval-form]
+  :input "[:x [:eval (f 1)] 2]" :expect [:x [:eval (f 1)] 2]}]
