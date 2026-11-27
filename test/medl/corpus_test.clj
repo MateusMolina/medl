@@ -384,9 +384,11 @@
             odir  (doto (io/file base "outside") .mkdirs)
             fileof (fn [f] (if (str/starts-with? f "outside/") (io/file odir (subs f 8)) (io/file dir f)))
             uri   (fn [f] (if (str/starts-with? f "untitled:") f (uri-of (fileof f))))
-            rel   (fn [u] (if (str/starts-with? u "untitled:") u (let [p (str (.toPath (java.io.File. (java.net.URI. u))))]
-                            (cond (str/starts-with? p (str (.toPath dir) "/")) (subs p (inc (count (str (.toPath dir)))))
-                                  (str/starts-with? p (str (.toPath odir) "/")) (str "outside/" (subs p (inc (count (str (.toPath odir))))))
+            slash (fn [x] (str/replace (str x) "\\" "/"))   ; Windows paths use \
+            rel   (fn [u] (if (str/starts-with? u "untitled:") u (let [p (slash (.toPath (java.io.File. (java.net.URI. u))))
+                                                                     d (slash (.toPath dir)), o (slash (.toPath odir))]
+                            (cond (str/starts-with? p (str d "/")) (subs p (inc (count d)))
+                                  (str/starts-with? p (str o "/")) (str "outside/" (subs p (inc (count o))))
                                   :else u))))
             _     (doseq [[f t] files] (let [x (io/file dir f)] (io/make-parents x) (spit x t)))
             _     (doseq [[f t] outside] (let [x (io/file odir f)] (io/make-parents x) (spit x t)))
