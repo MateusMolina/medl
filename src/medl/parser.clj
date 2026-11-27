@@ -65,12 +65,16 @@
 ;; ---------------------------------------------------------------------------
 
 ;; Character/isWhitespace and String interop are slow under babashka's
-;; interpreter, and these run for every character: ASCII is decided here.
+;; interpreter, and these run for every character: ASCII is looked up.
+(def ^:private ascii-ws
+  "For each ASCII character, by its code, whether it separates tokens: Java's
+  whitespace, and `,`."
+  (mapv #(or (Character/isWhitespace (char %)) (= \, (char %))) (range 128)))
+
 (defn- ws? [c]
-  (let [k (int c)]
-    (if (< k 128)
-      (or (<= 9 k 13) (<= 28 k 32) (= k 44))   ; Java whitespace, and `,`
-      (Character/isWhitespace (char c)))))
+  (if-some [w (get ascii-ws (int c))]
+    w
+    (Character/isWhitespace (char c))))
 
 (defn- starts-at?
   "Does `s` hold `d` at index `i`?"

@@ -64,10 +64,9 @@
 
 (defn- parallel
   "`(mapv f xs)`, on as many threads as there are cores: documents parse
-  independently. What `f` throws is thrown as it was, not wrapped."
+  independently."
   [f xs]
-  (try (vec (pmap f xs))
-       (catch java.util.concurrent.ExecutionException e (throw (or (ex-cause e) e)))))
+  (vec (pmap f xs)))
 
 (defn- workspace
   "The @analysis/workspace of folder `dir`: for each medl file under it, sorted
