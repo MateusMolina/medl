@@ -851,22 +851,18 @@
                    (.append sb "@[")
                    (recur (+ i 2) out glue)))
 
-             ;; a link (@parser/ref-url)
-             (and (= c \@) (ref-start? s i) (read-url s i pos))
-             (let [[node e] (read-url s i pos)
-                   [out e] (emit node e)]
-               (recur e out e))
-
-             (and (= c \@) (ref-start? s i) (read-bare-ref s i pos))
-             (let [[node e] (read-bare-ref s i pos)
-                   [out e] (emit node e)]
-               (recur e out e))
-
-             ;; a glued `@name` stays text, and is reported (@parser/ref-glued-report)
-             (and (= c \@) (not (ref-start? s i)) (glued-name s i))
-             (do (diag! (pos i) :info :glued (glued-name s i))
-                 (.append sb c)
-                 (recur (inc i) out glue))
+             ;; a link (@parser/ref-url) or a bare reference (@parser/ref-at), each
+             ;; read once: reading reports what cannot be made
+             (= c \@)
+             (if (ref-start? s i)
+               (if-let [[node e] (or (read-url s i pos) (read-bare-ref s i pos))]
+                 (let [[out e] (emit node e)]
+                   (recur e out e))
+                 (do (.append sb c) (recur (inc i) out glue)))
+               ;; a glued `@name` stays text, and is reported (@parser/ref-glued-report)
+               (do (when-let [nm (glued-name s i)] (diag! (pos i) :info :glued nm))
+                   (.append sb c)
+                   (recur (inc i) out glue)))
 
              (and (= c \!) (= \( (char-at s (inc i))))
              (if-let [e (balanced-end s (inc i) :clj)]
