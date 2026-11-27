@@ -80,4 +80,7 @@
  {:name "a-keyword-is-data" :satisfy [:parser/medn-edn]
   :input "[:x :p \"v\"]" :expect [:x :p "v"]}
  {:name "discard" :satisfy [:parser/medn-edn]
-  :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}]
+  :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}
+ {:name "commas-and-tabs-separate" :satisfy [:parser/medn-edn]
+  ;; as in EDN, a comma is whitespace, and so is a tab
+  :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}]
