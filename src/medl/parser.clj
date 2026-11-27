@@ -178,33 +178,26 @@
             :else j))))
 
 (defn- form-end
-  "Index after the one form starting at `i`, read lexically as EDN or (`mode`
-  :clj) Clojure; nil when it does not end."
-  [^String s i mode]
+  "Index after the one form starting at `i`, read lexically as EDN; nil when it
+  does not end."
+  [^String s i]
   (let [n (count s)]
     (when (< i n)
       (let [c (nth s i)]
         (cond
-          (#{\( \[ \{} c) (balanced-end s i mode)
+          (#{\( \[ \{} c) (balanced-end s i)
           (= c \") (string-end s i)
           (= c \\) (token-end s (min n (+ i 2)))
           (= c \#) (let [d (when (< (inc i) n) (nth s (inc i)))]
-                     (cond (#{\{ \(} d) (balanced-end s (inc i) mode)
-                           (= d \") (string-end s (inc i))
-                           (#{\_ \' \?} d) (let [j (+ i 2)]
-                                            (cond
-                                              (and (= d \?) (< j n) (= \( (nth s j))) (balanced-end s j mode)
-                                              ;; `#_` discards the form after it: the form is the next one
-                                              (= d \_) (when-let [k (form-end s (skip-ws s j) mode)]
-                                                         (form-end s (skip-ws s k) mode))
-                                              :else (form-end s (skip-ws s j) mode)))
-                           (= d \#) (token-end s (+ i 2))
-                           :else (let [t (token-end s (inc i))]   ; #tag form
-                                   (form-end s (skip-ws s t) mode))))
-          (#{\' \@ \^} c) (form-end s (skip-ws s (inc i)) mode)
-          (and (= mode :clj) (= c \`)) (form-end s (skip-ws s (inc i)) mode)
-          (and (= mode :clj) (= c \~)) (let [j (if (and (< (inc i) n) (= \@ (nth s (inc i)))) (+ i 2) (inc i))]
-                                         (form-end s (skip-ws s j) mode))
+                     (cond
+                       ;; `#_` discards the form after it: the form is the next one
+                       (= d \_) (when-let [k (form-end s (skip-ws s (+ i 2)))]
+                                  (form-end s (skip-ws s k)))
+                       (#{\' \?} d) (form-end s (skip-ws s (+ i 2)))
+                       (= d \#) (token-end s (+ i 2))
+                       ;; `#tag form`, and `#{…}`, `#(…)` and `#"…"`, whose tag is empty
+                       :else (form-end s (skip-ws s (token-end s (inc i))))))
+          (#{\' \@ \^} c) (form-end s (skip-ws s (inc i)))
           :else (let [e (token-end s i)] (when (> e i) e)))))))
 
 (defn- read-edn [s]
@@ -486,11 +479,11 @@
             [{:role :content :short true
               :v (with-meta [:id (keyword nm)] {::range [(pos i) (pos t)]})} t]
             (seq nm)
-            (let [e (or (form-end s i :medn) (throw (ex-info (str "#" nm " needs a form") {})))]
+            (let [e (or (form-end s i) (throw (ex-info (str "#" nm " needs a form") {})))]
               [{:role :data :v (read-edn (subs s i e))} e])
             :else (throw (ex-info "unreadable #" {})))))
       (= c \') (let [j (skip-ws s (inc i))
-                     e (or (form-end s j :medn) (throw (ex-info "' needs a form" {})))
+                     e (or (form-end s j) (throw (ex-info "' needs a form" {})))
                      v (read-edn (subs s j e))]
                  [{:role (role-of v) :v v} e])
       (and (= c \$) (math-span-end s i))
@@ -508,7 +501,7 @@
       (let [e (or (str/index-of s "\n" i) n)]
         [{:role :content :v [:comment (str/trim (subs s (+ i 2) e))]} e])
       (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {}))
-      :else (let [e (form-end s i :medn)]
+      :else (let [e (form-end s i)]
               (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {})))
               [{:role :data :v (read-edn (subs s i e))} e]))))
 
