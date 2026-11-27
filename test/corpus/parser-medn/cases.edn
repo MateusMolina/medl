@@ -28,6 +28,8 @@
   :input "[:x '{:a .b :c $d$}]" :expect [:x {:a .b :c $d$}]}
  {:name "quoted-set" :satisfy [:parser/medn-quote]
   :input "[:x '#{1}]" :expect [:x #{1}]}
+ {:name "quoted-list" :satisfy [:parser/medn-quote]
+  :input "[:x '(a $b$) 1]" :expect [:x (a $b$) 1]}
  {:name "quoted-character-literal" :satisfy [:parser/medn-quote]
   :input "[:x '\\( 1]" :expect [:x \( 1]}
  {:name "quoted-symbolic-value" :satisfy [:parser/medn-quote]
