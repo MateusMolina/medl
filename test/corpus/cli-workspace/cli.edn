@@ -1,0 +1,191 @@
+;; @cli — the command lines over a workspace: analyze, rename and remove. Each case runs
+;; `medl` on :args in a fresh directory holding :files. In :args a string names a file or
+;; folder there (`"."` the directory itself); any other value is passed as it prints, so a
+;; file named relative to the root is a symbol (`x.medl`), a block path a vector.
+;; :out is the EDN stdout must hold and nothing more; :out-empty and :err-empty ask for
+;; nothing on that stream, :err-some for something; :exit and :exit-not compare the status.
+[;; @cli/analyze
+ {:name "analyze-writes-the-resolved-workspace" :satisfy [:cli/analyze :cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "See @b."}
+  :expect {:exit 0 :err-some true
+           :out {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:ref :b [:report :error :unresolved]] "."]]
+                           :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}}}}
+ {:name "analyze-resolves-across-folders" :satisfy [:cli/analyze :cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"x.medl" "[:def #a] A\n" "sub/y.medl" "See @a.\n"}
+  :expect {:exit 0 :err-empty true
+           :out {"sub/y.medl" {:document [:doc [:path "sub/y.medl"] [:p "See " [:ref :a [:resolved "x.medl" :a]] "."]]
+                               :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}
+                 "x.medl" {:document [:doc [:path "x.medl"] [:def [:id :a] [:h "A"]]]
+                           :ranges {[] [[0 0] [0 11]], [2] [[0 0] [0 11]], [2 1] [[0 6] [0 8]], [2 2] [[0 10] [0 11]]}}}}}
+ {:name "analyze-gives-no-range-to-a-block-no-run-of-its-own-writes" :satisfy [:cli/analyze]
+  :args ["analyze" "."]
+  :files {"r.medl" "1. a\n2. b\n" "m.medl" "a $x$ b\n"}
+  :expect {:exit 0
+           :out {"m.medl" {:document [:doc [:path "m.medl"] [:p "a " [:code [:lang :math] "x"] " b"]]
+                           :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 2] [0 5]]}}
+                 "r.medl" {:document [:doc [:path "r.medl"] [:list [:ordered] [:item "a"] [:item "b"]]]
+                           :ranges {[] [[0 0] [1 4]], [2] [[0 0] [1 4]], [2 2] [[0 0] [0 4]], [2 3] [[1 0] [1 4]]}}}}}
+ {:name "analyze-ranges-a-task-box-and-a-display" :satisfy [:cli/analyze]
+  :args ["analyze" "."]
+  :files {"t.medl" "- [ ] task\n\nsee @ox|pl.\n"}
+  :expect {:exit 0
+           :out {"t.medl" {:document [:doc [:path "t.medl"] [:list [:item [:status :open] "task"]]
+                                      [:p "see " [:ref :ox [:display :pl] [:report :error :unresolved]] "."]]
+                           :ranges {[] [[0 0] [2 11]], [2] [[0 0] [0 10]], [2 1] [[0 0] [0 10]], [2 1 1] [[0 2] [0 5]],
+                                    [3] [[2 0] [2 11]], [3 2] [[2 4] [2 10]], [3 2 2] [[2 7] [2 10]]}}}}}
+ {:name "analyze-ranges-an-id-written-out-by-its-whole-run" :satisfy [:cli/analyze]
+  :args ["analyze" "."]
+  :files {"i.medl" "[:x [:id :a] \"t\"]\n" "k.medl" "[:def [:id :a]] A\n"}
+  :expect {:exit 0
+           :out {"i.medl" {:document [:doc [:path "i.medl"] [:x [:id :a] "t"]]
+                           :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 4] [0 12]]}}
+                 "k.medl" {:document [:doc [:path "k.medl"] [:def [:id :a] [:h "A"]]]
+                           :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 6] [0 14]], [2 2] [[0 16] [0 17]]}}}}}
+ {:name "analyze-ranges-a-fence-language-and-a-table-header" :satisfy [:cli/analyze]
+  :args ["analyze" "."]
+  :files {"f.medl" "```clj\n(+ 1 2)\n```\n\n| A |\n|---|\n| 1 |\n"}
+  :expect {:exit 0
+           :out {"f.medl" {:document [:doc [:path "f.medl"] [:code-block [:lang :clj] "(+ 1 2)"]
+                                      [:table [:row [:header] [:cell "A"]] [:row [:cell "1"]]]]
+                           :ranges {[] [[0 0] [6 5]], [2] [[0 0] [2 3]], [2 1] [[0 3] [0 6]],
+                                    [3] [[4 0] [6 5]], [3 1] [[4 0] [5 5]], [3 1 1] [[5 0] [5 5]], [3 1 2] [[4 2] [4 3]],
+                                    [3 2] [[6 0] [6 5]], [3 2 1] [[6 2] [6 3]]}}}}}
+ {:name "analyze-an-empty-folder" :satisfy [:cli/analyze :cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :expect {:exit 0 :out {} :err-empty true}}
+
+ ;; @cli/analyze-diagnostics
+ {:name "analyze-reports-a-glued-name-that-would-resolve" :satisfy [:cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "per-@a\n\n[:def #a] A\n"}
+  :expect {:exit 0 :err-some true}}
+ {:name "analyze-reports-what-the-parser-reports" :satisfy [:cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "a *b\n"}
+  :expect {:exit 0 :err-some true}}
+
+ ;; @cli/rename
+ {:name "rename-gives-one-edit-per-id-and-target" :satisfy [:cli/rename]
+  :args ["rename" "." x.medl 0 6 z]
+  :files {"x.medl" "[:def #a] A\n" "y.medl" "See @a, @x/a|pl and @[a b].\n"}
+  :expect {:exit 0 :err-empty true
+           :out [{:path "x.medl" :range [[0 6] [0 8]] :text "#z"}
+                 {:path "y.medl" :range [[0 4] [0 6]] :text "@z"}
+                 {:path "y.medl" :range [[0 8] [0 12]] :text "@x/z"}
+                 {:path "y.medl" :range [[0 22] [0 23]] :text "z"}]}}
+ {:name "rename-from-a-reference" :satisfy [:cli/rename]
+  :args ["rename" "." y.medl 0 5 z]
+  :files {"x.medl" "[:def #a] A\n" "y.medl" "See @a.\n"}
+  :expect {:exit 0
+           :out [{:path "x.medl" :range [[0 6] [0 8]] :text "#z"}
+                 {:path "y.medl" :range [[0 4] [0 6]] :text "@z"}]}}
+ {:name "rename-to-the-same-name-rewrites-nothing" :satisfy [:cli/rename]
+  :args ["rename" "." x.medl 0 6 a]
+  :files {"x.medl" "[:def #a] A\n" "y.medl" "See @a.\n"}
+  :expect {:exit 0 :out []}}
+ {:name "rename-keeps-a-target-resolving" :satisfy [:cli/rename]
+  :args ["rename" "." x.medl 0 6 b]
+  :files {"x.medl" "[:def #a] A\n" "y.medl" "See @a.\n" "z.medl" "[:def #b] B\n"}
+  :expect {:exit 0
+           :out [{:path "x.medl" :range [[0 6] [0 8]] :text "#b"}
+                 {:path "y.medl" :range [[0 4] [0 6]] :text "@x/b"}]}}
+
+ ;; @cli/remove, @cli/remove-attachment, @cli/remove-line
+ {:name "remove-a-reference-from-running-text" :satisfy [:cli/remove]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "See @token.\n"}
+  :expect {:exit 0 :err-empty true :out [{:path "a.medl" :range [[0 4] [0 10]] :text ""}]}}
+ {:name "remove-leaves-the-strings-on-either-side-to-join" :satisfy [:cli/remove]
+  :args ["remove" "." b.medl [2 3]]
+  :files {"b.medl" "_x_[@r \"t\"] See @s.\n"}
+  :expect {:exit 0 :out [{:path "b.medl" :range [[0 16] [0 18]] :text ""}]}}
+ {:name "remove-joins-only-the-strings-it-brings-together" :satisfy [:cli/remove]
+  :args ["remove" "." a.medl [2 5]]
+  :files {"a.medl" "a [@r \"text\"] b @s.\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 16] [0 18]] :text ""}]}}
+ {:name "remove-a-glued-attachment-whole" :satisfy [:cli/remove :cli/remove-attachment]
+  :args ["remove" "." a.medl [2 2 2]]
+  :files {"a.medl" "A sentence _with a span_[[:unverified]] in it.\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 24] [0 39]] :text ""}]}}
+ {:name "remove-an-attachment-keeps-the-space-attach-space-keeps" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "a [@r] b\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 2] [0 6]] :text ""}]}}
+ {:name "remove-an-attachment-takes-the-space-attach-space-drops" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "a [[:u]] b\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 1] [0 8]] :text ""}]}}
+ {:name "remove-an-attachment-in-a-head-takes-the-space" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." a.medl [3]]
+  :files {"a.medl" "# T [[:u]]\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 3] [0 10]] :text ""}]}}
+ {:name "remove-a-reference-attached-in-a-head-takes-the-space" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." a.medl [3]]
+  :files {"a.medl" "# T [@r]\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 3] [0 8]] :text ""}]}}
+ {:name "remove-an-id-attachment" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "Text [#t] here.\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 4] [0 9]] :text ""}]}}
+ {:name "remove-an-attached-line" :satisfy [:cli/remove-attachment :cli/remove-line]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "A whole paragraph.\n[[:unverified]]\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[1 0] [2 0]] :text ""}]}}
+ {:name "remove-a-paragraph-takes-its-line" :satisfy [:cli/remove :cli/remove-line]
+  :args ["remove" "." a.medl [3]]
+  :files {"a.medl" "# T\n\nA para.\n\nB para.\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[2 0] [3 0]] :text ""}]}}
+ {:name "remove-the-last-line-with-no-line-break" :satisfy [:cli/remove-line]
+  :args ["remove" "." a.medl [3]]
+  :files {"a.medl" "One.\n\nTwo."}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[2 0] [2 4]] :text ""}]}}
+
+ ;; @cli/usage: refusals and command lines no other requirement covers
+ {:name "analyze-without-a-folder" :satisfy [:cli/usage]
+  :args ["analyze"]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "analyze-a-file" :satisfy [:cli/usage]
+  :args ["analyze" "a.medl"]
+  :files {"a.medl" "x\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "analyze-a-missing-folder" :satisfy [:cli/usage]
+  :args ["analyze" "nowhere"]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "rename-refused" :satisfy [:cli/usage]
+  :args ["rename" "." x.medl 0 6 a.b]
+  :files {"x.medl" "[:def #a] A\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "rename-on-no-symbol" :satisfy [:cli/usage]
+  :args ["rename" "." x.medl 0 0 z]
+  :files {"x.medl" "See @a.\n[:def #a] A\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "rename-a-file-outside-the-workspace" :satisfy [:cli/usage]
+  :args ["rename" "." w.medl 0 6 z]
+  :files {"x.medl" "[:def #a] A\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-failing-the-check" :satisfy [:cli/usage]
+  :args ["remove" "." b.medl [2 1 2]]
+  :files {"b.medl" "_x_[@r \"t\"] See @s.\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-failing-the-check-on-a-trimmed-end" :satisfy [:cli/usage]
+  :args ["remove" "." a.medl [2 2]]
+  :files {"a.medl" "See @token\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-a-block-no-run-writes" :satisfy [:cli/usage]
+  :args ["remove" "." a.medl [2 1]]
+  :files {"a.medl" "1. a\n2. b\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-the-document" :satisfy [:cli/usage]
+  :args ["remove" "." a.medl []]
+  :files {"a.medl" "x\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-a-path-to-nothing" :satisfy [:cli/usage]
+  :args ["remove" "." a.medl [9]]
+  :files {"a.medl" "x\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "remove-a-key-that-is-no-path" :satisfy [:cli/usage]
+  :args ["remove" "." a.medl x]
+  :files {"a.medl" "x\n"}
+  :expect {:exit-not 0 :out-empty true :err-some true}}]

@@ -1,0 +1,21 @@
+;; @analysis/resolve-enclosing — a block's [:use …] lends its used blocks' names right after
+;; the block's own in-scope blocks: a figure draws the parts of another, and a used block
+;; with the id lends itself before what is inside it. The references in a [:use] resolve as
+;; though nothing used anything (@analysis/resolve-use), but not one in data there; and uses
+;; are not transitive.
+{"d.medl"  {:marks {:f1  [[:resolved "d.medl" :f1]]
+                    :c.r [[:resolved "d.medl" :f1 :c :r]]
+                    :e.r [[:resolved "d.medl" :e :r]]
+                    :g1  [[:resolved "d.medl" :g1]]}}
+ "u1.medl" {:marks {:a [[:resolved "u1.medl" :a]]
+                    :b [[:resolved "u1.medl" :b]]}}
+ "u2.medl" {:marks {:f1 [[:resolved "u2.medl" :f1]]
+                    :c  [[:resolved "u2.medl" :f1 :c]]}}
+ "u3.medl" {:marks {:h1 [[:resolved "u3.medl" :h1]]
+                    :h2 [[:resolved "u3.medl" :h2]]
+                    :k  [[:report :warning :ambiguous ["u3.medl" :h1 :k] ["u3.medl" :h4 :k]]]}}
+ "u4.medl" {:doc [:doc [:path "u4.medl"]
+                  [:fig [:id :f1] [:comp [:id :c]]]
+                  [:fig [:id :f3] [:comp [:id :c]]]
+                  [:fig [:id :f2] [:use [:ref :f1 [:resolved "u4.medl" :f1]]
+                                        {:k [:ref :c [:resolved "u4.medl" :f1 :c]]}]]]}}

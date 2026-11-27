@@ -32,7 +32,9 @@
 ;; Where a block was read from rides on the document as metadata, which leaves
 ;; its value unchanged: `::range` [[line col] [line col]], its
 ;; @parser/source-range, on every block, and on an `[:id k]` child (the token
-;; that names it); a reference's `::targets`, the range of its target.
+;; that names it); a reference's `::targets`, the range of its target; and a
+;; block written in brackets `::block-range`, its own run, which differs from
+;; `::range` for an `[:id k]` written out.
 
 (defn- diag!
   "Report a @parser/diagnostic at `[line col]`."
@@ -264,15 +266,16 @@
 (defn- with-display
   "Block `b` with `[:display d]` added, when there is a display; throws when it
   does not read back as EDN."
-  [b display]
-  (when (and (some? display) (not (edn-value? display)))
-    (throw (ex-info "the display does not read back as EDN" {})))
-  (cond-> b (some? display) (conj [:display display])))
+  ([b display] (with-display b display nil))
+  ([b display drange]
+   (when (and (some? display) (not (edn-value? display)))
+     (throw (ex-info "the display does not read back as EDN" {})))
+   (cond-> b (some? display) (conj (cond-> [:display display] drange (with-meta {::range drange}))))))
 
 (defn- ref-block
   "`[:ref target]`, with its display, carrying where it was read from."
   [target display rng trng]
-  (with-meta (with-display [:ref target] display) {::range rng ::targets [trng]}))
+  (with-meta (with-display [:ref target] display [(second trng) (second rng)]) {::range rng ::targets [trng]}))
 
 (defn- bare-name
   "The name of a bare `@name` at `i`: the characters a name takes, without a
@@ -314,8 +317,8 @@
 
 (defn- link-block
   "`[:link [:href u] u]` with its display, carrying where it was read from."
-  [u display rng]
-  (with-meta (with-display [:link [:href u] u] display) {::range rng}))
+  [u display rng dstart]
+  (with-meta (with-display [:link [:href u] u] display [dstart (second rng)]) {::range rng}))
 
 (defn- read-url
   "`@scheme://…` or `@mailto:…` and its display at `i` → [link end], or nil
@@ -326,7 +329,7 @@
       (let [u (trim-url (re-find #"^[^\s|\[]*" after))
             ue (+ i 1 (count u))
             [display e] (read-display s ue)]
-        [(link-block u display [(pos i) (pos e)]) e]))))
+        [(link-block u display [(pos i) (pos e)] (pos ue)) e]))))
 
 (defn- read-ref-bracket
   "`@[…]` at `i` (@parser/ref-bracket): [node end]. One item gives the
@@ -346,13 +349,13 @@
                          (= 1 (count items)) (first items)
                          (some #(= :link (first %)) items) (throw (ex-info "a URL stands beside another item in @[…]" {}))
                          :else (into [:refs] items))]
-          [(with-meta (with-display node display) (assoc (meta node) ::range [(pos i) (pos e)])) e])
+          [(with-meta (with-display node display [(pos (inc j)) (pos e)]) (assoc (meta node) ::range [(pos i) (pos e)])) e])
         (let [te   (item-end j)
               item (subs s j te)
               _    (when (empty? item) (throw (ex-info (str "unexpected " (.charAt s j) " in @[…]") {})))
               [display e] (read-display s te)
               node (cond
-                     (re-find scheme-re item) (link-block item display [(pos j) (pos e)])
+                     (re-find scheme-re item) (link-block item display [(pos j) (pos e)] (pos te))
                      (re-matches #"[A-Za-z][A-Za-z0-9/_.:*-]*" item)
                      (let [t (name->kw item)]
                        (when-not (edn-value? t) (throw (ex-info "the target does not read back as EDN" {})))
@@ -513,11 +516,12 @@
         (if (and head (= :data (:role head)) (keyword? (:v head)))
           [{:role :content
             :v (with-meta (into [(:v head)] (children-of more))
-                 (cond-> {::range (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
-                                                                 (keyword? (:v (first more))) (first more))]
-                                    ;; an id written out: the keyword that names it (@parser/source-range)
-                                    [(pos at) (pos (+ at (count src)))]
-                                    [(pos i) (pos e)])}
+                 (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
+                                                        (keyword? (:v (first more))) (first more))]
+                           ;; an id written out: the keyword that names it (@parser/source-range),
+                           ;; and the run that writes the block (@cli/analyze)
+                           {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
+                           {::range [(pos i) (pos e)]})
                    ;; a reference written in medn: its target is its keyword
                    (= :ref (:v head))
                    (assoc ::targets (vec (for [{:keys [role v at src]} more
@@ -934,6 +938,7 @@
                   body  (str/join "\n" (map strip (subvec lines (inc i) (min close n))))]
               (recur (inc close)
                      (conj out (assoc rec :kind :fence :lang (when (seq lang) (keyword lang))
+                                      :lang-src (when-not math? lang) :lang-off (when-not math? (- (count (subs t 3)) (count (str/triml (subs t 3)))))
                                       :info (when brace (subs info brace)) :info-col (when brace (+ c0 3 (str/index-of (subs t 3) "[")))
                                       :body body :last close))))
 
@@ -998,6 +1003,7 @@
               (recur (inc i) (conj out (assoc rec :kind :item :ordered (some? num)
                                               :start (some-> num parse-long)
                                               :status (when box (if (= box " ") :open :closed))
+                                              :box-col (when box (+ c0 lead))
                                               :text text
                                               :text-col (+ c0 lead (if box (- (count body) (count text)) 0))
                                               :comment note))))
@@ -1125,19 +1131,24 @@
 
 (defn- item-block [rec]
   (let [kids   (splice (inline (:text rec) (line-pos rec (:text-col rec))))
-        marker (if (:status rec) [[:status (:status rec)]] [])
+        marker (if (:status rec)
+                 (let [p (line-pos rec (:box-col rec))] [(ranged [:status (:status rec)] (p 0) (p 3))])
+                 [])
         kids   (cond-> kids (:comment rec) (conj [:comment (:comment rec)]))]
     (ranged (finish :item marker kids (build-kids (:kids rec) {:tag :item}))
             (first (node-range rec)) (second (node-range rec)))))
 
-(defn- row-block [rec header?]
+(defn- row-block
+  "A table row; `sep`, the separator row after it when it is a header, writes
+  its `[:header]`, so the row's range runs to the end of that line."
+  [rec sep]
   (let [cells (for [[k text] (:cells rec)
                     :let [t   (str/trim text)
                           pos (line-pos rec (+ (:col rec) k (- (count text) (count (str/triml text)))))]]
                 (ranged (into [:cell] (splice (inline t pos))) (pos 0) (pos (count t))))]
-    (ranged (finish :row (if header? [[:header]] []) (cond-> (vec cells) (:comment rec) (conj [:comment (:comment rec)]))
+    (ranged (finish :row (if sep [(apply ranged [:header] (node-range sep))] []) (cond-> (vec cells) (:comment rec) (conj [:comment (:comment rec)]))
                     (build-kids (:kids rec) {:tag :row}))
-            (first (node-range rec)) (second (node-range rec)))))
+            (first (node-range rec)) (second (node-range (or sep rec))))))
 
 (defn- prose-joined
   "The text of a run of prose lines, joined with a space, comments and attached
@@ -1191,9 +1202,9 @@
                         ;; the row before a separator row is a header (@parser/table-rows)
                         (if-let [r (first rs)]
                           (cond
-                            (= :sep r) (recur (rest rs) out)
-                            (and (map? r) (= :sep (second rs))) (recur (rest rs) (conj out (row-block (:rec r) true)))
-                            (map? r) (recur (rest rs) (conj out (row-block (:rec r) false)))
+                            (and (map? r) (:sep r)) (recur (rest rs) out)
+                            (and (map? r) (:sep (second rs))) (recur (rest rs) (conj out (row-block (:rec r) (:sep (second rs)))))
+                            (map? r) (recur (rest rs) (conj out (row-block (:rec r) nil)))
                             :else (recur (rest rs) (into out r)))
                           out))]
              (if (:into g)
@@ -1263,7 +1274,10 @@
                          (into [:code-block]
                                (concat (when-let [k (:lang nd)]
                                          [(if (edn-value? k)
-                                            [:lang k]
+                                            (if-let [src (:lang-src nd)]
+                                              (let [p (line-pos nd (+ (:col nd) 3 (:lang-off nd)))]
+                                                (ranged [:lang k] (p 0) (p (count src))))
+                                              [:lang k])
                                             (error-block (at (:line nd) (+ (:col nd) 3)) "the language does not read back as EDN" (name k)))])
                                        info [(:body nd)] kids))
                          start end)]
@@ -1339,7 +1353,7 @@
                              (recur (next nodes) out nil :block (into given a)))
                            (recur (next nodes) out g :group given)))
                 :item  (recur (next nodes) out (update g :items conj (item-block nd)) :group given)
-                :row   (recur (next nodes) out (update g :rows conj (if (:sep nd) :sep {:rec nd})) :group given)))
+                :row   (recur (next nodes) out (update g :rows conj (if (:sep nd) {:sep nd} {:rec nd})) :group given)))
 
             (let [[out a] (close out g)
                   given (into given a)]

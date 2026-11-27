@@ -67,6 +67,13 @@
 
 (defn- target-of [r] (first (filter keyword? (rest r))))
 
+(defn- in-data
+  "The places, nearest first, of a reference that stands in data rather than in
+  @block/content, marked as such: it stands in the content of no `:use`
+  (@analysis/resolve-use)."
+  [enc]
+  (vary-meta enc assoc ::in-data true))
+
 (defn- scan
   "The blocks of `doc` (@block/blocks-of), numbered in order, each with the
   numbers of the blocks enclosing it, outermost first (@analysis/enclosing);
@@ -79,7 +86,7 @@
     (letfn [(data [x anc eval?]
               (cond
                 (and eval? (seq? x)) nil                ; a form read in Clojure
-                (block? x) (do (when (reference? x) (vswap! refs conj {:b x :place (vec (rseq anc))}))
+                (block? x) (do (when (reference? x) (vswap! refs conj {:b x :place (in-data (vec (rseq anc)))}))
                                (doseq [c (rest x)] (when (coll? c) (data c anc (= :eval (first x))))))
                 (map? x) (doseq [[k v] x] (data k anc false) (data v anc false))
                 (coll? x) (doseq [c x] (data c anc false))))
@@ -93,6 +100,21 @@
                           (coll? c) (data c anc' (= :eval (first b))))))))]
       (content doc [])
       {:blocks @blocks :refs @refs})))
+
+(defn- use-refs
+  "{n [{:target :enc} …]}: the references each block's `:use` children hold in
+  their content, or in that of a reference group there, with the numbers of the
+  blocks enclosing each, nearest first (@analysis/used)."
+  [blocks]
+  (let [tag (fn [n] (first (:b (nth blocks n))))]
+    (reduce (fn [m {:keys [b anc]}]
+              (let [[p g o] (rseq anc)
+                    owner (cond (and p (= :use (tag p))) g
+                                (and p g (= :refs (tag p)) (= :use (tag g))) o)]
+                (if (and owner (reference? b))
+                  (update m owner (fnil conj []) {:target (target-of b) :enc (vec (rseq anc))})
+                  m)))
+            {} blocks)))
 
 (defn doc-info
   "What resolution needs of one document: its path, folders and name, and each
@@ -111,6 +133,7 @@
                      blocks ids eps)]
     {:path path :segs segs :base (last segs) :folder (vec (butlast segs))
      :blocks recs
+     :uses (use-refs blocks)
      :by-id (reduce (fn [m {:keys [n ids]}] (reduce #(update %1 %2 (fnil conj []) n) m (distinct ids))) {} recs)}))
 
 ;; ---------------------------------------------------------------------------
@@ -150,6 +173,33 @@
   [info k]
   (or (lookup info 0 k)
       (when (contains? (set (:ids (rec info 0))) k) [0])))
+
+(defn- use-place?
+  "Does a reference whose enclosing blocks, nearest first, are `enc` stand in a
+  `:use` child, or in a reference group there? It then resolves as though no
+  block used another (@analysis/resolve-use)."
+  [info [p g :as enc]]
+  (let [tag #(:tag (rec info %))]
+    (boolean (and (not (::in-data (meta enc)))
+                  (or (and p (= :use (tag p))) (and p g (= :refs (tag p)) (= :use (tag g))))))))
+
+(declare resolve*)
+
+(defn- used
+  "The @analysis/used blocks of block `n` of `info`, as candidates `[info m]`."
+  [infos info n]
+  (for [{:keys [target enc]} (get (:uses info) n)
+        :let [r (resolve* infos {:info info :enc enc} target)]
+        :when (= :ok (:status r))]
+    (first (:candidates r))))
+
+(defn- lent
+  "The @analysis/lent blocks of id `k` of a used block `[info m]`: the block
+  itself when it carries `k`, and otherwise the @analysis/lookup of `k` in it."
+  [[info m] k]
+  (if (some #{k} (:ids (rec info m)))
+    [[info m]]
+    (map (fn [x] [info x]) (lookup info m k))))
 
 (defn- answer
   ([cands] (answer cands nil))
@@ -215,13 +265,17 @@
                     (for [[d] (nearest from (map vector docs docs))] [d 0])))))
 
       :else
-      (let [k target]
+      (let [k      target
+            uses?  (not (use-place? from enc))
+            lent-k (fn [of] (when uses? (seq (distinct (mapcat #(lent % k) (used infos from of))))))]
         (or (some (fn [of]                                                 ; @analysis/resolve-enclosing
-                    (when-let [ns (seq (filter #(in-scope? from % of) (get (:by-id from) k)))]
-                      (answer (map (fn [n] [from n]) ns))))
+                    (if-let [ns (seq (filter #(in-scope? from % of) (get (:by-id from) k)))]
+                      (answer (map (fn [n] [from n]) ns))
+                      (when (pos? of) (some-> (lent-k of) answer))))
                   enc)
             (when-let [ns (doc-lookup from k)]                             ; @analysis/resolve-local
               (answer (map (fn [n] [from n]) ns)))
+            (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
             (let [found (nearest from (for [d infos                         ; @analysis/resolve-nearest
                                             :when (not= (:path d) (:path from))
                                             :let [ns (doc-lookup d k)] :when ns]
@@ -298,7 +352,7 @@
               (cond
                 (and eval? (seq? x)) x
                 (block? x) (let [kids (mapv #(if (coll? %) (data % enc (= :eval (first x))) %) (rest x))]
-                             (with x kids (when (reference? x) (ref-mark infos {:info info :enc enc} x))))
+                             (with x kids (when (reference? x) (ref-mark infos {:info info :enc (in-data enc)} x))))
                 (map? x) (with-meta (into {} (map (fn [[k v]] [(data k enc false) (data v enc false)]) x)) (meta x))
                 (set? x) (with-meta (set (map #(data % enc false) x)) (meta x))
                 (seq? x) (with-meta (apply list (map #(data % enc false) x)) (meta x))

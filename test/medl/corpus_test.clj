@@ -218,8 +218,10 @@
   (doseq [{:keys [name args files expect]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir  (.toFile (java.nio.file.Files/createTempDirectory "medl-cli" (make-array java.nio.file.attribute.FileAttribute 0)))
-            args (concat (take 1 args) (map #(.getPath (io/file dir %)) (rest args)))
-            _    (doseq [[f s] files] (spit (io/file dir f) s))
+            ;; a string names a file or folder in `dir`; any other value is an
+            ;; argument as it prints: `x.medl` (a symbol), `0`, `[2 2]`
+            args (concat (take 1 args) (map #(if (string? %) (.getPath (io/file dir %)) (pr-str %)) (rest args)))
+            _    (doseq [[f s] files] (let [x (io/file dir f)] (io/make-parents x) (spit x s)))
             err  (java.io.StringWriter.)
             out  (java.io.StringWriter.)
             code (binding [*err* err *out* out] (apply cli/run args))

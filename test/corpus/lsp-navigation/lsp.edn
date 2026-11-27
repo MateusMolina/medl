@@ -9,6 +9,11 @@
   :steps [{:open "y.medl"}
           {:request "textDocument/definition" :doc "y.medl" :at "@block"
            :expect #{{:uri "a.medl" :range [0 6 0 12]} {:uri "b.medl" :range [0 6 0 12]}}}]}
+ {:name "definition-through-a-use" :satisfy [:lsp/lsp-definition :analysis/resolve-use-document]
+  :files {"glossary.medl" "[:def #token] Token\n" "notes.medl" "[:def #token] A note\n"
+          "paper.medl" "[[:use @glossary]]\n\nSee @token.\n"}
+  :steps [{:open "paper.medl"}
+          {:request "textDocument/definition" :doc "paper.medl" :at "@token" :expect [{:uri "glossary.medl" :range [0 6 0 12]}]}]}
  {:name "definition-document" :satisfy [:lsp/lsp-definition]
   :files {"x.medl" "text\n\nmore\n" "y.medl" "See @x.\n"}
   :steps [{:open "y.medl"}
