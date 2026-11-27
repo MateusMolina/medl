@@ -96,6 +96,8 @@
   :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}
  {:name "discard-of-a-vector" :satisfy [:parser/medn-edn]
   :input "[:x #_[1] 2]" :expect [:x 2]}
+ {:name "discard-ending-a-block" :satisfy [:parser/medn-edn]
+  :input "[:x 1 #_ a]" :expect [:x 1]}
  {:name "a-character-literal-of-a-bracket" :satisfy [:parser/medn-edn]
   :input "[:x \\] \\]]" :expect [:x \] \]]}
  {:name "symbolic-values" :satisfy [:parser/medn-edn]
