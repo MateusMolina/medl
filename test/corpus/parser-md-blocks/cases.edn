@@ -82,6 +82,8 @@
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "```"}]}
  {:name "only-the-three-backticks-close" :satisfy [:parser/code-fence]
   :input "```\nx\n```medl\ny\n```" :doc [:doc [:code-block "x\n```medl\ny"]]}
+ {:name "a-language-that-ends-in-dollars-is-no-math-block" :satisfy [:parser/code-fence]
+  :input "```$$\nx\n```" :doc [:doc [:code-block [:lang :$$] "x"]]}
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
  {:name "attachment-on-the-opening-line" :satisfy [:parser/code-fence]

@@ -29,6 +29,8 @@
   :input "[:eval (a .b) :k (c $d$)]" :expect [:eval (a .b) :k (c $d$)]}
  {:name "dollar-in-a-symbol" :satisfy [:parser/eval-form]
   :input "[:eval (str a$b)]" :expect [:eval (str a$b)]}
+ {:name "no-children" :satisfy [:parser/edn-block]
+  :input "[:eval]" :doc [:doc [:eval]]}
 
  {:name "syntax-quote-in-user" :satisfy [:parser/clj-edn]
   :input "!(f `a)" :expect [:eval (f (quote user/a))]}

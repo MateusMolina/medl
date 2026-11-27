@@ -170,4 +170,27 @@
   :files {"x.medl" "[:def #a] A\n\n[:x {:k @a}] and !(f [:ref :a])\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/definition" :doc "x.medl" :at ["@a}" 1] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
-          {:request "textDocument/definition" :doc "x.medl" :at [":a])" 1] :expect none}]}]
+          {:request "textDocument/definition" :doc "x.medl" :at [":a])" 1] :expect none}]}
+ ;; a reference after a heading's, an opener's, a task's or a quote's marker, and before
+ ;; space that ends its line, is on the characters that write it
+ {:name "reading-a-reference-after-a-marker" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"d.medl" "[:def #a] A\n" "h.medl" "# See @a  \n" "o.medl" "[:x] See @a  \n"
+          "t.medl" "- [ ] see @a\n" "q.medl" "> see @a\n> more\n"}
+  :steps [{:open "h.medl"} {:open "o.medl"} {:open "t.medl"} {:open "q.medl"}
+          {:request "textDocument/definition" :doc "h.medl" :at ["@a" 1] :expect [{:uri "d.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "o.medl" :at ["@a" 1] :expect [{:uri "d.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "t.medl" :at ["@a" 1] :expect [{:uri "d.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "q.medl" :at ["@a" 1] :expect [{:uri "d.medl" :range [0 6 0 8]}]}]}
+ ;; a reference lies in data wherever data holds it; only an :eval's list children are Clojure
+ {:name "reading-references-in-data-of-every-kind" :satisfy [:lsp/lsp-reading :lsp/lsp-definition]
+  :files {"x.medl" "[:def #a] A\n\n[:x {:k [@a]}]\n[:x {:k (@a)}]\n[:x {(@a) 1}]\n[:x [(@a)]]\n[:x [:y (@a)]]\n[:x [:w (@a) :eval]]\n[:x {:k [:y @a]}]\n[:x {:k [:y (@a)]}]\n[:x {:k [:w (@a) :eval]}]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[@a]}" 2] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["(@a)}" 2] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["(@a) 1" 2] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[(@a)]]" 3] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[:x [:y (@a)" 10] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[:x [:w (@a)" 10] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[:y @a]}" 5] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[:y (@a)]}" 6] :expect [{:uri "x.medl" :range [0 6 0 8]}]}
+          {:request "textDocument/definition" :doc "x.medl" :at ["[:w (@a) :eval]}" 6] :expect [{:uri "x.medl" :range [0 6 0 8]}]}]}]

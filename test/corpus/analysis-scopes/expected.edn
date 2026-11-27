@@ -1,8 +1,9 @@
 ;; @analysis/resolution — ids scoped to the block that holds them: a reference looks among
 ;; the blocks in scope of the blocks enclosing it, nearest first, then anywhere in its
 ;; document; a path names a block inside another, its ambiguous prefix passing on its
-;; candidates; endpoints take as many enclosing ids as make them unique; references in data
-;; resolve, those in an :eval form do not; duplicates share an id in one scope.
+;; candidates, and a path with an empty segment resolves to nothing; endpoints take as
+;; many enclosing ids as make them unique; references in data resolve, those in an :eval
+;; form do not; duplicates share an id in one scope.
 {"d.medl"
  {:doc
   [:doc
@@ -107,4 +108,5 @@
       ["w.medl" :f3 :k]
       ["w.medl" :f4 :k]
       ["w.medl" :y]]]
-    "."]]}}
+    "."]
+   [:p "See " [:ref :k..y [:report :error :unresolved]] "."]]}}

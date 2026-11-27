@@ -1,0 +1,20 @@
+;; @analysis/resolved-mark — a reference that lies in data is marked wherever it lies: in a
+;; list, a map's key or value, a set, a list in a list, a vector of lists, and a block in data
+;; with the reference among its children or in a list there, even when the block ends in
+;; the keyword :eval, since only an :eval's list children are read in Clojure.
+{"d.medl"
+ {:doc
+  [:doc
+   [:path "d.medl"]
+   [:def [:id :a] [:h "A"]]
+   [:x
+    ([:ref :a [:resolved "d.medl" :a]])
+    {:k ([:ref :a [:resolved "d.medl" :a]])}
+    {([:ref :a [:resolved "d.medl" :a]]) 1}
+    #{[:ref :a [:resolved "d.medl" :a]]}
+    #{([:ref :a [:resolved "d.medl" :a]])}
+    (([:ref :a [:resolved "d.medl" :a]]))
+    [([:ref :a [:resolved "d.medl" :a]])]
+    {:m [:y [:ref :a [:resolved "d.medl" :a]]]}
+    {:n [:y ([:ref :a [:resolved "d.medl" :a]])]}
+    {:o [:y ([:ref :a [:resolved "d.medl" :a]]) :eval]}]]}}

@@ -111,4 +111,16 @@
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#b" :params {:newName "a"}
            :expect #{["x.medl" "[:fig #f1 [:comp #a]]\n[:fig #f2 [:comp #a]]\n"]}}
-          {:request "textDocument/rename" :doc "x.medl" :at "#f2" :params {:newName "f1"} :expect none}]}]
+          {:request "textDocument/rename" :doc "x.medl" :at "#f2" :params {:newName "f1"} :expect none}]}
+ {:name "rename-beside-an-id-in-a-nested-scope-is-free" :satisfy [:lsp/lsp-rename-refuse :lsp/lsp-rename]
+  ;; the comp's scope is the figure, the def's the document
+  :files {"x.medl" "[:fig #f [:comp #a]]\n[:def #b] B\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#b" :params {:newName "a"}
+           :expect #{["x.medl" "[:fig #f [:comp #a]]\n[:def #a] B\n"]}}]}
+ {:name "rename-a-medn-target-after-data" :satisfy [:lsp/lsp-rename]
+  ;; the target of [:ref {:k 1} :a] is its keyword, not the map before it
+  :files {"x.medl" "[:def #a] A\n\nSee [:ref {:k 1} :a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def #z] A\n\nSee [:ref {:k 1} :z].\n"]}}]}]

@@ -1,6 +1,8 @@
 ;; @parser/comments — `;;` comments, and where they land.
 [{:name "line-start" :satisfy [:parser/comment-open]
   :input ";; a note" :doc [:doc [:comment "a note"]]}
+ {:name "line-start-with-no-space" :satisfy [:parser/comment-open]
+  :input ";;note" :doc [:doc [:comment "note"]]}
  {:name "after-whitespace" :satisfy [:parser/comment-open]
   :input "text ;; note" :expect [:p "text" [:comment "note"]]}
  {:name "not-after-a-word" :satisfy [:parser/comment-open]
@@ -41,4 +43,6 @@
  {:name "in-an-item" :satisfy [:parser/comment-place]
   :input "- a ;; n" :expect [:item "a" [:comment "n"]]}
  {:name "in-a-cell" :satisfy [:parser/comment-place]
-  :input "[:cell] a ;; n" :expect [:cell [:h "a" [:comment "n"]]]}]
+  :input "[:cell] a ;; n" :expect [:cell [:h "a" [:comment "n"]]]}
+ {:name "after-a-table-row" :satisfy [:parser/comment-open :parser/comment-place]
+  :input "| a | ;; n" :doc [:doc [:table [:row [:cell "a"] [:comment "n"]]]]}]

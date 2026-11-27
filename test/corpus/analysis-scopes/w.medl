@@ -7,3 +7,5 @@ See @f.c and @g.c.
 [:sec #z [:def #y [:id :k]]]
 
 See @k.
+
+See [:ref :k..y].
