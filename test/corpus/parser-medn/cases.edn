@@ -83,4 +83,7 @@
   :input "[:x #_ :gone \"kept\"]" :expect [:x "kept"]}
  {:name "commas-and-tabs-separate" :satisfy [:parser/medn-edn]
   ;; as in EDN, a comma is whitespace, and so is a tab
-  :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}]
+  :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}
+ {:name "a-discard-in-a-tagged-literal" :satisfy [:parser/medn-edn]
+  ;; found by bb mutate: the tag's form is the one after the discarded one
+  :input "[:x #ns/t #_a b #ns/u #_ [1] c]" :expect [:x #ns/t b #ns/u c]}]

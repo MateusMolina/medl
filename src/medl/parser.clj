@@ -189,9 +189,12 @@
                      (cond (#{\{ \(} d) (balanced-end s (inc i) mode)
                            (= d \") (string-end s (inc i))
                            (#{\_ \' \?} d) (let [j (+ i 2)]
-                                            (if (and (= d \?) (< j n) (= \( (nth s j)))
-                                              (balanced-end s j mode)
-                                              (form-end s (skip-ws s j) mode)))
+                                            (cond
+                                              (and (= d \?) (< j n) (= \( (nth s j))) (balanced-end s j mode)
+                                              ;; `#_` discards the form after it: the form is the next one
+                                              (= d \_) (when-let [k (form-end s (skip-ws s j) mode)]
+                                                         (form-end s (skip-ws s k) mode))
+                                              :else (form-end s (skip-ws s j) mode)))
                            (= d \#) (token-end s (+ i 2))
                            :else (let [t (token-end s (inc i))]   ; #tag form
                                    (form-end s (skip-ws s t) mode))))
