@@ -169,8 +169,11 @@
     (loop [j i]
       (cond (>= j n) j
             (ws? (nth s j)) (recur (inc j))
-            ;; a single `;` is an EDN comment; `;;` is a medl comment, an item
-            (and (= \; (nth s j)) (not (and (< (inc j) n) (= \; (nth s (inc j))))))
+            ;; `;;` at the start or after whitespace is a medl comment, an item
+            ;; (@parser/comment-open); any other `;` is an EDN comment
+            (and (= \; (nth s j))
+                 (not (and (< (inc j) n) (= \; (nth s (inc j)))
+                           (or (zero? j) (Character/isWhitespace (char (nth s (dec j))))))))
             (recur (or (str/index-of s "\n" j) n))
             :else j))))
 
