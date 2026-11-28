@@ -1,11 +1,12 @@
-;; @analysis/lookup in a document — a document is named by an id it carries when no
-;; other block of it carries that id: from its own text (`@t` in x.medl), from another
-;; document (`@t`), in a namespace (`@x/t`) and through a path whose prefix names the
-;; document (`@x.t`). A block inside the document that carries the id comes first
-;; (`@u`), and a block that is not a document is not named by a path to itself (`@p.p`).
+;; @analysis/own-lookup in a document — a document is named by an id it carries when no
+;; block in its scope carries that id: from its own text (`@t` in x.medl), from another
+;; document (`@t`) and in a namespace (`@x/t`), even when a block nested in another scope
+;; carries it too (`@u` in z.medl, the u of f stays reached by `@f.u`). A path names only a
+;; block inside its prefix, never the prefix itself (`@x.t`, and `@p.p` for a figure).
 {"x.medl" {:marks {:t [[:resolved "x.medl"]]}}
  "y.medl" {:marks {:t   [[:resolved "x.medl"]]
                    :x/t [[:resolved "x.medl"]]
-                   :x.t [[:resolved "x.medl"]]}}
- "z.medl" {:marks {:u [[:resolved "z.medl" :f :u]]}}
+                   :x.t [[:report :error :unresolved]]}}
+ "z.medl" {:marks {:u   [[:resolved "z.medl"]]
+                   :f.u [[:resolved "z.medl" :f :u]]}}
  "p.medl" {:marks {:p.p [[:report :error :unresolved]]}}}

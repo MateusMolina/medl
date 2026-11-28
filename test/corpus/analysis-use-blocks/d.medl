@@ -7,3 +7,7 @@
 [:fig #g1 [:comp #g1]]
 
 [:fig #g2 [:p @g1] [:use @g1]]
+
+[:fig #h1 [:comp #x [:part #h1]]]
+
+[:fig #h2 [:p @h1] [:use @h1]]

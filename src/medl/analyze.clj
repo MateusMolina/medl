@@ -167,13 +167,21 @@
 
 (defn- lookup
   "@analysis/lookup of `k` in block `of`: the blocks with that id in scope of
-  it, or else every block with that id inside it, or else, when `of` is the
-  document and carries `k`, the document itself."
+  it, or else every block with that id inside it."
   [info of k]
   (let [ns (get (:by-id info) k)]
     (or (seq (filter #(in-scope? info % of) ns))
-        (seq (filter #(inside? info % of) ns))
-        (when (and (zero? of) (some #{k} (:ids (rec info 0)))) [0]))))
+        (seq (filter #(inside? info % of) ns)))))
+
+(defn- own-lookup
+  "@analysis/own-lookup of `k` in block `of`: the block itself when it carries
+  `k` and no block in scope of it does, and otherwise the @analysis/lookup of
+  `k` in it."
+  [info of k]
+  (if (and (some #{k} (:ids (rec info of)))
+           (not-any? #(in-scope? info % of) (get (:by-id info) k)))
+    [of]
+    (lookup info of k)))
 
 (defn- use-place?
   "Does a reference whose enclosing blocks, nearest first, are `enc` stand in a
@@ -193,14 +201,6 @@
         :let [r (resolve* infos {:info info :enc enc} target)]
         :when (= :ok (:status r))]
     (first (:candidates r))))
-
-(defn- lent
-  "The @analysis/lent blocks of id `k` of a used block `[info m]`: the block
-  itself when it carries `k`, and otherwise the @analysis/lookup of `k` in it."
-  [[info m] k]
-  (if (some #{k} (:ids (rec info m)))
-    [[info m]]
-    (map (fn [x] [info x]) (lookup info m k))))
 
 (defn- answer
   ([cands] (answer cands nil))
@@ -259,7 +259,7 @@
       ns*                                                                  ; @analysis/resolve-qualified
       (let [k     (keyword nm)
             docs  (named-docs infos ns*)
-            found (nearest from (for [d docs :let [ns (lookup d 0 k)] :when ns] [d ns]))]
+            found (nearest from (for [d docs :let [ns (own-lookup d 0 k)] :when ns] [d ns]))]
         (if (seq found)
           (answer (for [[d ns] found, n ns] [d n]))
           (answer (when (= nm (last (str/split ns* #"\.")))               ; @analysis/resolve-qualified-document
@@ -268,18 +268,19 @@
       :else
       (let [k      target
             uses?  (not (use-place? from enc))
-            lent-k (fn [of] (when uses? (seq (distinct (mapcat #(lent % k) (used infos from of))))))]
+            lent-k (fn [of] (when uses? (seq (distinct (mapcat (fn [[i m]] (map (fn [x] [i x]) (own-lookup i m k)))
+                                                                (used infos from of))))))]
         (or (some (fn [of]                                                 ; @analysis/resolve-enclosing
                     (if-let [ns (seq (filter #(in-scope? from % of) (get (:by-id from) k)))]
                       (answer (map (fn [n] [from n]) ns))
                       (when (pos? of) (some-> (lent-k of) answer))))
                   enc)
-            (when-let [ns (lookup from 0 k)]                             ; @analysis/resolve-local
+            (when-let [ns (own-lookup from 0 k)]                             ; @analysis/resolve-local
               (answer (map (fn [n] [from n]) ns)))
             (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
             (let [found (nearest from (for [d infos                         ; @analysis/resolve-nearest
                                             :when (not= (:path d) (:path from))
-                                            :let [ns (lookup d 0 k)] :when ns]
+                                            :let [ns (own-lookup d 0 k)] :when ns]
                                         [d ns]))]
               (when (seq found) (answer (for [[d ns] found, n ns] [d n]))))
             (answer (for [[d] (nearest from (for [d infos :when (= nm (:base d))] [d d]))]  ; @analysis/resolve-document

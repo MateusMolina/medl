@@ -1,0 +1,26 @@
+;; @analysis/own-lookup — scope by scope: a lookup that may name the block itself finds the
+;; blocks in its scope, then the block itself by an id it carries, then the blocks nested
+;; deeper. The document g carries gl, and so does a note nested in the figure f: `@gl` names
+;; the document from g's top level, from another document, in a namespace and through a use
+;; of g, and the note from inside f, through f (`@g/f.gl`) or by a path (`@g.gl`), which never
+;; names its own prefix. A used figure c lends its part c before itself; the figure stays
+;; named by `@g/c`.
+{"g.medl" {:doc [:doc [:path "g.medl"] [:id :gl]
+                 [:def [:id :term] [:h "Term"]]
+                 [:p "See " [:ref :gl [:resolved "g.medl"]] "."]
+                 [:fig [:id :f] [:h "A figure"]
+                  [:def [:id :term] [:h "A term of the figure"]]
+                  [:def [:id :gl] [:h "A note of the figure"]]
+                  [:p "Inside the figure, see " [:ref :gl [:resolved "g.medl" :f :gl]] "."]]
+                 [:fig [:id :c] [:h "A figure named c"]
+                  [:part [:id :c] [:h "A part named c"]]]]}
+ "p.medl" {:marks {:gl     [[:resolved "g.medl"]]
+                   :g/gl   [[:resolved "g.medl"]]
+                   :g/f.gl [[:resolved "g.medl" :f :gl]]
+                   :g.gl   [[:resolved "g.medl" :f :gl]]
+                   :term   [[:resolved "g.medl" :gl :term]]
+                   :g      [[:resolved "g.medl"]]}}
+ "u.medl" {:marks {:term [[:resolved "g.medl" :gl :term]]
+                   :gl   [[:resolved "g.medl"]]}}
+ "v.medl" {:marks {:g/c [[:resolved "g.medl" :gl :c]]
+                   :c   [[:resolved "g.medl" :c :c]]}}}

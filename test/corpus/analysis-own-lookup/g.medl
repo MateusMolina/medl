@@ -1,0 +1,13 @@
+[#gl]
+
+[:def #term] Term
+
+See @gl.
+
+[:fig #f] A figure
+    [:def #term] A term of the figure
+    [:def #gl] A note of the figure
+    Inside the figure, see @gl.
+
+[:fig #c] A figure named c
+    [:part #c] A part named c

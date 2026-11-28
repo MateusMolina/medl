@@ -1,12 +1,14 @@
 ;; @analysis/resolve-enclosing — a block's [:use …] lends its used blocks' names right after
-;; the block's own in-scope blocks: a figure draws the parts of another, and a used block
-;; with the id lends itself before what is inside it. The references in a [:use] resolve as
+;; the block's own in-scope blocks: a figure draws the parts of another; a used block lends
+;; what is in its scope with the id before itself, and itself before what is nested deeper
+;; (@analysis/own-lookup). The references in a [:use] resolve as
 ;; though nothing used anything (@analysis/resolve-use), but not one in data there; and uses
 ;; are not transitive.
 {"d.medl"  {:marks {:f1  [[:resolved "d.medl" :f1]]
                     :c.r [[:resolved "d.medl" :f1 :c :r]]
                     :e.r [[:resolved "d.medl" :e :r]]
-                    :g1  [[:resolved "d.medl" :g1]]}}
+                    :g1  [[:resolved "d.medl" :g1 :g1]]
+                    :h1  [[:resolved "d.medl" :h1]]}}
  "u1.medl" {:marks {:a [[:resolved "u1.medl" :a]]
                     :b [[:resolved "u1.medl" :b]]}}
  "u2.medl" {:marks {:f1 [[:resolved "u2.medl" :f1]]
