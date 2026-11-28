@@ -31,7 +31,7 @@ Requirements follow @workflow.
     It is ordinary @block/content, so a block's name, caption or term is text like any other, and it plays its role by its @block/tag wherever it stands among the @block/children.
 
 [:def #error] Error Block
-    A @block/block `[:error [:message m] source]` standing for a part that could not be made: `m` says why, and `source` is the text or the form it was made from.
+    A @block/block `[:error [:message m] source]` standing for a part that could not be made: `m` says why, and `source` is the text it was made from.
 
 [:def #line] Line
     One line of the source text; its indentation is the column of its first character that is not a space or a tab.
@@ -65,7 +65,7 @@ Requirements follow @workflow.
     A @line that is neither a @block-line nor an @attached-line.
 
 [:def #environment] Environment
-    The rules a span of text is read under: @prose, @medn or @clj.
+    The rules a span of text is read under: @prose or @medn.
 
 [:def #prose] Prose
     The @environment of running text: the markdown notations of @inline-notations, the blocks of @edn-block, the @attachment|pl and the `@`s of @refs are read, and every other character is text (@edn-text).
@@ -75,9 +75,6 @@ Requirements follow @workflow.
 
 [:def #medn] Medn
     The @environment inside a bracketed block and an @attachment: plain EDN plus the shorthands of @medn-rules, and no other markdown.
-
-[:def #clj] Clojure
-    The @environment of the form of an `:eval`: Clojure, handed on unevaluated, with no medl shorthand.
 
 [:def #inline-block] Inline Block
     A block read from @prose: a block of @inline-notations, a block of @edn-block, or what an `@` of @refs gives.
@@ -299,17 +296,9 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
       [:gives] `[:code "…"]`, verbatim
   [:notation] `$…$`
       [:gives] `[:code [:lang :math] "…"]`, verbatim
-  [:notation] `!(…)`
-      [:gives] `[:eval (…)]`
 
 [:req #underscore-intraword]
     An underscore between two letters or digits MUST be literal text, so `snake_case` is never emphasis.
-
-[:req #eval-form]
-    Every list child of an `:eval`, written `!(…)` or in `[:eval …]`, MUST be read in @clj.
-
-[:req #clj-edn]
-    A form read in @clj MUST become the value Clojure 1.12's reader gives for it in the namespace `user`, with no read-time evaluation, no reader conditionals and only Clojure's default data readers, two readings that differ only in the names the reader generates counting as the same; it MUST become an @error block when that value is no @block/edn-value, as a regular expression's is, or when the reader refuses it, as it does `#=(…)` and `#?(…)`.
 
 ## EDN in prose
 [#edn-in-prose]

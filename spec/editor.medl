@@ -38,7 +38,7 @@ Requirements follow @workflow.
     An @editor MUST let its user set each initialization option the @lsp/lsp reads.
 
 [:req #editor-answers]
-    An @editor MUST take from the @lsp/lsp each answer its program can take from a language server, and give none of its own for those requests.
+    An @editor MUST take from the @lsp/lsp each answer its program can take from a language server, and give an answer of its own to such a request only where the @lsp/lsp answers it with `null` or an empty result.
 
 [:req #editor-preview]
     An @editor SHOULD show, where its program can, a rendering of each part @highlight/classes gives the class `:math` when its user points at it.

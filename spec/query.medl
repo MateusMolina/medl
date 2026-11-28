@@ -1,14 +1,13 @@
-# medl — relations and queries
+# medl — relations
 
-A @block/document is plain EDN, so what it states about its blocks is data that a form can read.
-This document specifies the relations a document states (@relations) and the helpers an `:eval` reads a document with (@queries).
+A @block/document is plain EDN, so what it states about its blocks is data that any tool can read.
+This document specifies the relations a document states (@relations).
 
-[:component #query] Queries
+[:component #query] Relations
     [:input] a @block/document of an @analysis/resolved-workspace
-    [:output] its blocks, all or of one @block/tag (@query-blocks, @query-blocks-tag)
-    [:output] its relation graph, as a set of @edge|pl (@query-edges)
+    [:output] its relation graph, as a set of @edge|pl (@relations)
     [:behavior]
-        Reads the relations a @block/document states (@relations), linking the blocks its @analysis/reference|pl resolve to, and gives them and its blocks to an `:eval` as plain EDN.
+        Reads the relations a @block/document states (@relations), linking the blocks its @analysis/reference|pl resolve to.
 
 Requirements follow @workflow.
 
@@ -49,17 +48,3 @@ Resolution names a block by any of its @analysis/id|pl (@analysis/resolution).
 
 An @edge links the blocks analysis resolves its references to (@analysis/resolution): in `a.medl`, `[:x #a [:rel @doc/b]]` links `["a.medl" :a]` to `["doc.medl" :b]`.
 A reference that does not resolve, as an ambiguous one, links nothing.
-
-## Queries
-[#queries]
-
-The @eval/default-context gives a form two helpers over a document: one selects its blocks, the other gives its relation graph.
-
-[:req #query-blocks]
-    In the @eval/default-context, `(q/blocks t)`, `t` a @block/block, MUST give the @block/blocks-of `t`, each before the blocks in its own @block/content, siblings in order.
-
-[:req #query-blocks-tag]
-    In the @eval/default-context, `(q/blocks t k)`, `k` a keyword, MUST give the blocks of `(q/blocks t)` whose @block/tag is `k`, in the same order.
-
-[:req #query-edges]
-    In the @eval/default-context, `(q/edges t)`, `t` a @block/document of an @analysis/resolved-workspace, MUST give the set of maps with exactly the keys `:from`, `:to` and `:type`, holding the @analysis/endpoint|pl and the type of each @edge of `t`, one for each @edge.

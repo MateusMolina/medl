@@ -49,8 +49,6 @@ Requirements follow @workflow.
       [:class] `:code`
   [:part] a `:link` block
       [:class] `:link`
-  [:part] an `:eval` block
-      [:class] `:eval`
   [:part] a `:comment` block
       [:class] `:comment`
   [:part] an @analysis/reference or an @analysis/reference-group
@@ -67,10 +65,11 @@ Requirements follow @workflow.
       [:class] `:escape`
 
 [:req #highlight-class]
-    On an @error-free text, a highlighter MUST give each character other than a space, a tab or a line break the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
+    On an @error-free text, a highlighter MUST give each character other than a space, a tab, a line break, or the `@[` of a @parser/ref-bracket whose first item starts on a later line, the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
 
 A part is classed by what @parser reads, not by how it was written: `**x**` and `[:b "x"]` are both a `:b` block, and inside the second its @block/tag and its string are classed too, as the @innermost parts there.
 Spaces, tabs and line breaks take no part in the check, so a @highlighter may end a span before or after them.
+Whether an `@[` opens a `:link` or an @analysis/reference depends on its first item (@parser/ref-bracket), so where that item starts on a later line, a @highlighter that reads one line at a time cannot tell yet, and @highlight-class leaves the `@[` to each @highlighter.
 
 ```medl
 ## Methods **now**      → :marker "##", :heading "Methods", :strong "**now**"

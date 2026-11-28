@@ -23,7 +23,7 @@ Requirements follow @workflow.
     The basename, without its extension, of the path `p` in the first child `[:path p]` of a @block/document of the @workspace: `"spec/block.medl"` is the document `block`.
 
 [:def #reference] Reference
-    A @block/block of @block/tag `:ref`, holding exactly one keyword child, its @reference-target, that @block/lies-in a @block/document and is not inside a form read in @parser/clj (@parser/eval-form).
+    A @block/block of @block/tag `:ref`, holding exactly one keyword child, its @reference-target, that @block/lies-in a @block/document.
 
 [:def #reference-group] Reference Group
     A @block/block of @block/tag `:refs` holding @reference|pl, which point together.
@@ -50,7 +50,7 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
     The @block/block|pl among the @block/blocks-of a given block, other than itself, whose @scope is that block or one of its @enclosing blocks: those not inside a block with an @id inside it.
 
 [:def #lookup] Lookup
-    The @block/block|pl with a given @id inside a given @block/block: those @in-scope of it, or, when none is, those among its @block/blocks-of other than itself.
+    The @block/block|pl with a given @id that a given @block/block holds: those @in-scope of it, or, when none is, those among its @block/blocks-of other than itself, or, when none of those is and the given block is a @block/document, the document itself when it carries that @id.
 
 [:def #used] Used Block
     Of a @block/block, each block that a @reference resolves to, the @reference standing in the @block/content of a child of @block/tag `:use` of the @block/block, or in that of a @reference-group in such a child.
@@ -59,7 +59,7 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
     Of a @used block and an @id, the @used block itself when it carries that @id, and otherwise the @lookup of that @id in it.
 
 A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
-A @reference may stand anywhere in a @block/block but in an `:eval`'s form, in its data too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those in the @block/content of its children build relations (@query/relations).
+A @reference may stand anywhere in a @block/block, in its data too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those in the @block/content of its children build relations (@query/relations).
 A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
 
 [:def #workspace] Workspace
@@ -170,7 +170,7 @@ Blocks may share an @id when their @scope|pl differ, as the parts of two figures
 
 A `[:use …]` child says where a block draws the names it does not define: a paper from its glossary, a figure from the parts of another.
 The blocks it uses come right after the block's own, those @in-scope of it or, for a document, every block in it, so a nearer block still shadows them; and a block sees the blocks its @used blocks use only by using them itself.
-A @used block lends its own @id|pl, and the names inside it otherwise: a document carries no @id, so `[:use @glossary]` lends every term of the glossary, and `[:use @glossary/token @glossary/lease]` lends those two terms.
+A @used block lends its own @id|pl, and the names inside it otherwise: `[:use @glossary]` lends every term of the glossary, and `[:use @glossary/token @glossary/lease]` lends those two terms.
 
 ```medl
 ;; /glossary.medl  [:def #token] Token
