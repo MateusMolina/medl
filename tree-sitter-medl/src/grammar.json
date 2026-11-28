@@ -799,10 +799,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "eval"
-        },
-        {
-          "type": "SYMBOL",
           "name": "inline_block"
         },
         {
@@ -933,10 +929,6 @@
         {
           "type": "SYMBOL",
           "name": "math"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "eval"
         },
         {
           "type": "SYMBOL",
@@ -1088,10 +1080,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "eval"
-        },
-        {
-          "type": "SYMBOL",
           "name": "inline_block"
         },
         {
@@ -1237,10 +1225,6 @@
         {
           "type": "SYMBOL",
           "name": "math"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "eval"
         },
         {
           "type": "SYMBOL",
@@ -1554,96 +1538,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "eval": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "SEQ",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "!("
-            },
-            {
-              "type": "REPEAT",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_clj"
-              }
-            },
-            {
-              "type": "STRING",
-              "value": ")"
-            }
-          ]
-        },
-        {
-          "type": "PREC_DYNAMIC",
-          "value": 3,
-          "content": {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "!("
-              },
-              {
-                "type": "REPEAT",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_clj"
-                }
-              },
-              {
-                "type": "STRING",
-                "value": ")"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "attachment"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "_clj": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "PATTERN",
-          "value": "[^()\"\\\\]+"
-        },
-        {
-          "type": "PATTERN",
-          "value": "\\\\."
-        },
-        {
-          "type": "PATTERN",
-          "value": "\"([^\"\\\\]|\\\\.)*\""
-        },
-        {
-          "type": "SEQ",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "("
-            },
-            {
-              "type": "REPEAT",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_clj"
-              }
-            },
-            {
-              "type": "STRING",
-              "value": ")"
-            }
-          ]
         }
       ]
     },
@@ -4213,44 +4107,6 @@
       ]
     },
     "block": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "SYMBOL",
-          "name": "_eval_block"
-        },
-        {
-          "type": "SEQ",
-          "members": [
-            {
-              "type": "STRING",
-              "value": "["
-            },
-            {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "_mws"
-                },
-                {
-                  "type": "BLANK"
-                }
-              ]
-            },
-            {
-              "type": "SYMBOL",
-              "name": "tag"
-            },
-            {
-              "type": "SYMBOL",
-              "name": "_block_rest"
-            }
-          ]
-        }
-      ]
-    },
-    "_eval_block": {
       "type": "SEQ",
       "members": [
         {
@@ -4270,45 +4126,12 @@
           ]
         },
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "eval_tag"
-          },
-          "named": true,
-          "value": "tag"
+          "type": "SYMBOL",
+          "name": "tag"
         },
         {
-          "type": "REPEAT",
-          "content": {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "_medn_item"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "clj_list"
-              }
-            ]
-          }
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SYMBOL",
-              "name": "_mws"
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "STRING",
-          "value": "]"
+          "type": "SYMBOL",
+          "name": "_block_rest"
         }
       ]
     },
@@ -4359,37 +4182,6 @@
           "value": ":[A-Za-z][^\\s,;()\\[\\]{}\"]*"
         }
       }
-    },
-    "eval_tag": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PREC",
-        "value": 1,
-        "content": {
-          "type": "STRING",
-          "value": ":eval"
-        }
-      }
-    },
-    "clj_list": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "("
-        },
-        {
-          "type": "REPEAT",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_clj"
-          }
-        },
-        {
-          "type": "STRING",
-          "value": ")"
-        }
-      ]
     },
     "_mws": {
       "type": "REPEAT1",
@@ -4699,8 +4491,7 @@
     [
       "_atom",
       "attachment",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_data"
@@ -4733,9 +4524,6 @@
     ],
     [
       "_soft_nl"
-    ],
-    [
-      "eval"
     ],
     [
       "inline_block"
@@ -4781,31 +4569,23 @@
       "_medn_item"
     ],
     [
-      "_eval_block",
-      "_medn_item"
-    ],
-    [
       "_atom",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_atom_us",
       "attachment",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_atom_star",
       "attachment",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_atom_tilde",
       "attachment",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_group_us"
@@ -4893,18 +4673,15 @@
     ],
     [
       "_atom_us",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_atom_star",
-      "block",
-      "_eval_block"
+      "block"
     ],
     [
       "_atom_tilde",
-      "block",
-      "_eval_block"
+      "block"
     ]
   ],
   "precedences": [],

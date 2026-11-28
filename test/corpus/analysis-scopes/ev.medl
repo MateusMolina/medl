@@ -1,6 +1,6 @@
 [#me]
 
-See @me, and !(count [:ref :nowhere]).
+See @me, and [:eval (count @me)].
 
 [:proof {:for @me} [@me]]
 

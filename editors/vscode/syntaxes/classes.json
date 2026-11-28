@@ -8,7 +8,6 @@
   "markup.raw": "code",
   "markup.inline.raw": "code",
   "meta.link.inline": "link",
-  "meta.embedded.eval": "eval",
   "comment": "comment",
   "entity.name.reference": "reference",
   "entity.other.attribute-name.id": "id",

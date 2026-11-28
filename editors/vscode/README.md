@@ -75,7 +75,7 @@ pulling. The manifest's version stays `0.1.0`, as VS Code needs a fixed semver.
 A TextMate grammar (`syntaxes/medl.tmLanguage.json`) ships with the extension
 and is what VS Code uses to highlight `.medl` files. It is a highlighter as
 `spec/highlight.medl` specifies: each character takes the class of the part the
-parser reads it as (markers, heads, emphasis, code, math, links, evals,
+parser reads it as (markers, heads, emphasis, code, math, links,
 comments, references, ids, tags, properties, strings, EDN data, escapes), and
 `syntaxes/classes.json` maps its scopes to those classes. The grammar is built
 by `syntaxes/build-grammar.py`: edit the rules there and run it. The

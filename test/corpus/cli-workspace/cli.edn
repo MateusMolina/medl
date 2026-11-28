@@ -27,7 +27,7 @@
                            :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 2] [0 5]]}}
                  "r.medl" {:document [:doc [:path "r.medl"] [:list [:ordered] [:item "a"] [:item "b"]]]
                            :ranges {[] [[0 0] [1 4]], [2] [[0 0] [1 4]], [2 2] [[0 0] [0 4]], [2 3] [[1 0] [1 4]]}}}}}
- {:name "analyze-ranges-an-eval-block-in-a-block" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-a-block-holding-a-list-in-a-block" :satisfy [:cli/analyze]
   :args ["analyze" "."]
   :files {"e.medl" "[:x [:eval (f 1)] 2]\n"}
   :expect {:exit 0

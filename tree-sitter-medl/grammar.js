@@ -56,7 +56,7 @@ const display = (no, keep) => () => token.immediate(prec(2, choice(QUOTED, displ
 // what a span holds, its references' and links' displays stopping before its closer
 const atoms = ($, ref, link, group) => choice(
   $.word, $.word_us, $.word_us2, $._punct, $.escape,
-  $.code, $.math, $.eval, $.inline_block, group, link, ref,
+  $.code, $.math, $.inline_block, group, link, ref,
   $.strong, $.emphasis, $.strikethrough,
   // a delimiter that opens nothing stays text
   '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ',');
@@ -74,7 +74,7 @@ const group = ($, disp) => prec.dynamic(2, glued($, '@[', optional($._mws), sep1
 const glued = ($, ...items) => choice(seq(...items), prec.dynamic(3, seq(...items, $.attachment)));
 
 const conflicts = $ => [
-    [$._atom, $.attachment, $.block, $._eval_block],
+    [$._atom, $.attachment, $.block],
     [$._data],
     [$.block, $._data],
     [$.attachment, $._medn_item],
@@ -85,7 +85,6 @@ const conflicts = $ => [
     [$.strong],
     [$.emphasis],
     [$._soft_nl],
-    [$.eval],
     [$.inline_block],
     [$.opener_line, $.inline_block],
     [$.math],
@@ -94,8 +93,7 @@ const conflicts = $ => [
     [$._atom, $.attachment], [$._atom, $.table_row],
     [$._inner], [$.reference],
     [$._block_rest, $._medn_item],
-    [$._eval_block, $._medn_item],
-    [$._atom, $.block, $._eval_block],
+    [$._atom, $.block],
 ];
 
 module.exports = grammar({
@@ -202,9 +200,6 @@ module.exports = grammar({
       token(prec(2, /```[^`\n]([^`\n]|`[^`\n]|``[^`\n])*```/)))),
     math: $ => glued($, token(prec(2, /\$([^$\\]|\\.)*\$/))),
 
-    eval: $ => glued($, '!(', repeat($._clj), ')'),
-    _clj: $ => choice(/[^()"\\]+/, /\\./, /"([^"\\]|\\.)*"/, seq('(', repeat($._clj), ')')),
-
     // content of a span: starts and ends with something that is not whitespace
     _inner: $ => inner($, $._atom),
     _inner_us: $ => inner($, $._atom_us),
@@ -253,12 +248,9 @@ module.exports = grammar({
     inline_block: $ => glued($, $.block),
 
     // --- medn: inside a bracketed block and an attachment ------------------------
-    block: $ => choice($._eval_block, seq('[', optional($._mws), $.tag, $._block_rest)),
-    _eval_block: $ => seq('[', optional($._mws), alias($.eval_tag, $.tag), repeat(choice($._medn_item, $.clj_list)), optional($._mws), ']'),
+    block: $ => seq('[', optional($._mws), $.tag, $._block_rest),
     _block_rest: $ => seq(repeat(choice($._medn_item, $.data_list)), optional($._mws), ']'),
     tag: () => token(prec(1, new RegExp(':[A-Za-z]' + TOK + '*'))),
-    eval_tag: () => token(prec(1, ':eval')),
-    clj_list: $ => seq('(', repeat($._clj), ')'),
 
     _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl)),
     _medn: $ => choice($._medn_item, $.data_list),

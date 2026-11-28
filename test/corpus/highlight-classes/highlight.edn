@@ -91,8 +91,14 @@
   :input "see @[https://x.org/a_]|\"x\" now" :spans [[:link "@[https://x.org/a_]|\"x\""]]}
  {:name "markdown-link-is-text" :satisfy [:highlight/highlight-class]
   :input "see [this now](u)" :spans []}
- {:name "eval" :satisfy [:highlight/highlight-class]
-  :input "x !(+ 1 \"s\") y" :spans [[:eval "!(+ 1 \"s\")"]]}
+ {:name "a-bang-and-parentheses-are-text" :satisfy [:highlight/highlight-class]
+  :input "x !(+ 1 \"s\") y" :spans []}
+ {:name "a-bracketed-link-whose-url-starts-on-a-later-line" :satisfy [:highlight/highlight-class]
+  :input "see @[\nhttps://x.org] y" :ignore ["@["] :spans [[:link "https://x.org]"]]}
+ {:name "a-bracketed-link-on-a-later-line-with-a-display" :satisfy [:highlight/highlight-class]
+  :input "see @[\nhttps://x.org]|\"x\" y" :ignore ["@["] :spans [[:link "https://x.org]|\"x\""]]}
+ {:name "a-bracketed-reference-whose-first-item-starts-on-a-later-line" :satisfy [:highlight/highlight-class]
+  :input "see @[\na b]." :ignore ["@["] :spans [[:reference "a b]"]]}
  {:name "brackets-and-braces-that-stay-text" :satisfy [:highlight/highlight-class]
   :input "the set {x, y} and [tag & children], a :k b" :spans []}
 
@@ -205,8 +211,8 @@
   :input "[:p [:id :x] \"t\"]" :spans [[:tag ":p"] [:tag ":id"] [:id ":x"] [:string "\"t\""]]}
  {:name "comment-in-a-block" :satisfy [:highlight/highlight-class]
   :input "[:x 1 ;; c\n 2]" :spans [[:tag ":x"] [:data "1"] [:comment ";; c"] [:data "2"]]}
- {:name "eval-block" :satisfy [:highlight/highlight-class]
-  :input "[:eval (+ 1 2)]" :spans [[:eval "["] [:tag ":eval"] [:eval "(+ 1 2)]"]]}
+ {:name "an-eval-tag-is-a-tag-like-any-other" :satisfy [:highlight/highlight-class]
+  :input "[:eval (+ 1 2)]" :spans [[:tag ":eval"] [:data "(+ 1 2)"]]}
  {:name "math-block-written-out" :satisfy [:highlight/highlight-class]
   :input "[:code [:lang :math] \"x^2\"]"
   :spans [[:math "["] [:tag ":code"] [:math "["] [:tag ":lang"] [:data ":math"] [:math "]"] [:string "\"x^2\""] [:math "]"]]}]

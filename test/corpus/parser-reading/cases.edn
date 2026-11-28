@@ -20,10 +20,6 @@
   ;; `a`b` starts no code span, and EDN refuses it
   :input "[:x a`b]" :doc [:doc [:error [:message _] "[:x a`b]"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
- {:name "unreadable-eval" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "x !(f #y) z"
-  :doc [:doc [:p "x " [:error [:message _] "!(f #y)"] " z"]]
-  :diagnostics [{:line 1 :col 3 :severity :error :kind :unreadable :data _}]}
  {:name "reads-on-after-each" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "[:a #x\n\n[:b #y\n\nend"
   :doc [:doc [:error [:message _] "[:a #x"] [:error [:message _] "[:b #y"] [:p "end"]]
@@ -83,8 +79,8 @@
   :input "a __b" :expect [:p "a __b"] :diagnostics [{:line 1 :col 3 :kind :unclosed :data "__"}]}
  {:name "tildes" :satisfy [:parser/delim-unclosed]
   :input "a ~~b" :expect [:p "a ~~b"] :diagnostics [{:line 1 :col 3 :kind :unclosed :data "~~"}]}
- {:name "eval" :satisfy [:parser/delim-unclosed]
-  :input "x !(f" :expect [:p "x !(f"] :diagnostics [{:line 1 :col 3 :kind :unclosed :data "!("}]}
+ {:name "a-parenthesis-is-no-delimiter" :satisfy [:parser/delim-unclosed]
+  :input "x !(f" :expect [:p "x !(f"] :no-diagnostics true}
  {:name "in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5 :kind :unclosed :data "*"}]}
  {:name "backtick-inside-emphasis" :satisfy [:parser/delim-unclosed]

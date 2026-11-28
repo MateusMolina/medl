@@ -22,7 +22,7 @@
    :expect #{[:ws [:d/r5]]}}
   {:name "every-case-file-holds-one-test-per-case" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}
-   :files {"test/golden/a/eval.edn"     "[{:name \"x\" :satisfy [:d/a]} {:name \"y\" :satisfy [:d/a]}]"
+   :files {"test/golden/a/open.edn"     "[{:name \"x\" :satisfy [:d/a]} {:name \"y\" :satisfy [:d/a]}]"
            "test/golden/b/lsp.edn"      "[{:name \"x\" :satisfy [:d/b]}]"
            "test/golden/c/commits.edn"  "[{:name \"x\" :satisfy [:d/c]}]"
            "test/golden/d/trace.edn"    "[{:name \"x\" :satisfy [:d/d]}]"

@@ -57,6 +57,6 @@
   :input "[:x #a [:rel :r]]\n[:r #r]" :edges #{}}
  {:name "references-in-prose-link-nothing" :satisfy [:query/edge-only]
   :input "See @a and [@b @c].\n\n[:a #a]" :edges #{}}
- {:name "from-blocks-sharing-an-id-in-two-scopes" :satisfy [:query/edge-child :query/query-edges]
+ {:name "from-blocks-sharing-an-id-in-two-scopes" :satisfy [:query/edge-child]
   :input "[:fig #f1 [:comp #c [:satisfy @r]]]\n[:fig #f2 [:comp #c [:satisfy @r]]]\n[:req #r]"
   :edges #{[["a.medl" :f1 :c] ["a.medl" :r] :satisfy] [["a.medl" :f2 :c] ["a.medl" :r] :satisfy]}}]

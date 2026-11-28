@@ -11,7 +11,7 @@
   adjacent sibling lines (@parser/join), adds attached lines to their block
   (@parser/attached), makes a line's text its block's head or content
   (@parser/line-marker) and reads text in its environment: prose for running
-  text, medn inside brackets and attachments, Clojure in an `:eval` form.
+  text, and medn inside brackets and attachments.
 
   A block is `[tag & children]`: ids, flags and properties are children
   (`[:id :x]`, `[:wide]`, `[:src \"x\"]`), in the order written.
@@ -144,25 +144,24 @@
 
 (defn- balanced-end
   "Index after the bracket that closes the one at `i`, honouring strings,
-  character literals and `;` comments, and in medn code and math spans; nil when
-  it never closes or closes with the wrong bracket."
-  ([s i] (balanced-end s i :medn))
-  ([^String s i mode]
-   (let [n (count s)]
-     (loop [j i, stack ()]
-       (when (< j n)
-         (let [c (nth s j)]
-           (cond
-             (= c \") (when-let [e (string-end s j)] (recur e stack))
-             (= c \\) (recur (+ j 2) stack)
-             (= c \;) (recur (or (str/index-of s "\n" j) n) stack)
-             (and (= mode :medn) (= c \`)) (recur (or (code-span-end s j) (inc j)) stack)
-             (and (= mode :medn) (= c \$) (token-start? s j)) (recur (or (math-span-end s j) (inc j)) stack)
-             (#{\( \[ \{} c) (recur (inc j) (conj stack ({\( \) \[ \] \{ \}} c)))
-             (#{\) \] \}} c) (cond (not= c (first stack)) nil
-                                   (= 1 (count stack)) (inc j)
-                                   :else (recur (inc j) (rest stack)))
-             :else (recur (inc j) stack))))))))
+  character literals, `;` comments, and code and math spans; nil when it never
+  closes or closes with the wrong bracket."
+  [^String s i]
+  (let [n (count s)]
+    (loop [j i, stack ()]
+      (when (< j n)
+        (let [c (nth s j)]
+          (cond
+            (= c \") (when-let [e (string-end s j)] (recur e stack))
+            (= c \\) (recur (+ j 2) stack)
+            (= c \;) (recur (or (str/index-of s "\n" j) n) stack)
+            (= c \`) (recur (or (code-span-end s j) (inc j)) stack)
+            (and (= c \$) (token-start? s j)) (recur (or (math-span-end s j) (inc j)) stack)
+            (#{\( \[ \{} c) (recur (inc j) (conj stack ({\( \) \[ \] \{ \}} c)))
+            (#{\) \] \}} c) (cond (not= c (first stack)) nil
+                                  (= 1 (count stack)) (inc j)
+                                  :else (recur (inc j) (rest stack)))
+            :else (recur (inc j) stack)))))))
 
 (defn- skip-ws [^String s i]
   (let [n (count s)]
@@ -207,37 +206,6 @@
   "Does `v` print as EDN and read back as an equal value (@block/edn-value)?"
   [v]
   (= v (try (read-edn (pr-str v)) (catch Exception _ ::unreadable))))
-
-(defn- reader-conditional?
-  "Does Clojure source `s` hold a reader conditional `#?` outside strings,
-  character literals and comments?"
-  [^String s]
-  (let [n (count s)]
-    (loop [j 0]
-      (when (< j n)
-        (let [c (nth s j)]
-          (cond
-            (= c \") (recur (or (string-end s j) n))
-            (= c \\) (recur (+ j 2))
-            (= c \;) (recur (or (str/index-of s "\n" j) n))
-            (and (= c \#) (< (inc j) n) (= \? (nth s (inc j)))) true
-            :else (recur (inc j))))))))
-
-(defn- read-clj
-  "A form of an `:eval`, read by Clojure's reader in `user` with no read-time
-  evaluation, no reader conditionals and only the default data readers, and
-  handed on unevaluated (@parser/clj-edn). Throws when the reader refuses it or
-  its value is no @block/edn-value."
-  [s]
-  (when (reader-conditional? s)
-    (throw (ex-info "reader conditionals are not read" {})))
-  (let [v (binding [*read-eval* false
-                    *data-readers* {}
-                    *ns* (create-ns 'user)]
-            (read-string s))]
-    (when-not (edn-value? v)
-      (throw (ex-info "the form does not read back as EDN" {})))
-    v))
 
 ;; ---------------------------------------------------------------------------
 ;; references (@parser/refs)
@@ -505,49 +473,25 @@
               (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {})))
               [{:role :data :v (read-edn (subs s i e))} e]))))
 
-(defn- read-eval-block
-  "`[:eval …]`: its list children read in Clojure (@parser/eval-form), every
-  other item in medn."
-  [^String s i j pos]
-  (loop [j (skip-ws s j), kids []]
-    (when (>= j (count s)) (throw (ex-info "unclosed [:eval" {})))
-    (let [c (nth s j)]
-      (cond
-        (= c \]) [{:role :content :v (with-meta (into [:eval] kids) {::range [(pos i) (pos (inc j))]})} (inc j)]
-        (= c \()
-        (let [e (or (balanced-end s j :clj) (throw (ex-info "unreadable :eval form" {})))
-              v (try (read-clj (subs s j e))
-                     (catch Exception ex (error-block (pos j) (or (ex-message ex) (str ex)) (subs s j e))))]
-          (recur (skip-ws s e) (conj kids v)))
-        :else
-        (let [[{:keys [role v]} e] (read-item s j pos)]
-          (recur (skip-ws s e) (if (= role :discard) kids (conj kids v))))))))
-
 (defn- read-block-or-vector [^String s i pos]
-  (let [j (skip-ws s (inc i))]
-    (cond
-      (re-find #"^:eval[\s\]]" (subs s j (min (count s) (+ j 6))))
-      (read-eval-block s i (+ j 5) pos)
-
-      :else
-      (let [[items e] (read-items s (inc i) \] pos)
-            [head & more] items]
-        (if (and head (= :data (:role head)) (keyword? (:v head)))
-          [{:role :content
-            :v (with-meta (into [(:v head)] (children-of more))
-                 (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
-                                                        (keyword? (:v (first more))) (first more))]
-                           ;; an id written out: the keyword that names it (@parser/source-range),
-                           ;; and the run that writes the block (@cli/analyze)
-                           {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
-                           {::range [(pos i) (pos e)]})
-                   ;; a reference written in medn: its target is its keyword
-                   (= :ref (:v head))
-                   (assoc ::targets (vec (for [{:keys [role v at src]} more
-                                               :when (and (= :data role) (keyword? v))]
-                                           [(pos at) (pos (+ at (count src)))])))))}
-           e]
-          [{:role :data :v (elements items pos)} e])))))
+  (let [[items e] (read-items s (inc i) \] pos)
+        [head & more] items]
+    (if (and head (= :data (:role head)) (keyword? (:v head)))
+      [{:role :content
+        :v (with-meta (into [(:v head)] (children-of more))
+             (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
+                                                    (keyword? (:v (first more))) (first more))]
+                       ;; an id written out: the keyword that names it (@parser/source-range),
+                       ;; and the run that writes the block (@cli/analyze)
+                       {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
+                       {::range [(pos i) (pos e)]})
+               ;; a reference written in medn: its target is its keyword
+               (= :ref (:v head))
+               (assoc ::targets (vec (for [{:keys [role v at src]} more
+                                           :when (and (= :data role) (keyword? v))]
+                                       [(pos at) (pos (+ at (count src)))])))))}
+       e]
+      [{:role :data :v (elements items pos)} e])))
 
 (defn- read-medn
   "Read the medn form at `i` of `s`: [value role end]; throws ex-info on a form
@@ -690,7 +634,7 @@
 
 (def ^:private prose-special
   "The characters a branch of `inline` other than plain text may start at."
-  #"[\u0001\u0003\\`$*_~\[@!]")
+  #"[\u0001\u0003\\`$*_~\[@]")
 
 (defn- flush-text [^StringBuilder sb out]
   (if (pos? (.length sb))
@@ -867,16 +811,6 @@
                    (.append sb c)
                    (recur (inc i) out glue)))
 
-             (and (= c \!) (= \( (char-at s (inc i))))
-             (if-let [e (balanced-end s (inc i) :clj)]
-               (let [node (try [:eval (read-clj (subs s (inc i) e))]
-                               (catch Exception ex (error-block (pos i) (error-message ex) (subs s i e))))
-                     [out e] (emit node e)]
-                 (recur e out e))
-               (do (unclosed! (pos i) "!(")
-                   (.append sb "!(")
-                   (recur (+ i 2) out glue)))
-
              ;; text up to the next character a branch above may take, at once
              :else (let [e (if (.find special (int (inc i))) (.start special) n)]
                      (.append sb s (int i) (int e))
@@ -904,10 +838,10 @@
 (defn- extend-form
   "Join lines from `i` until the bracket opening at column `c0` of line `i`
   closes: [text end-index last-line], or nil when it never closes."
-  [lines i c0 mode]
+  [lines i c0]
   (let [n (count lines)]
     (loop [j i, text (subs (nth lines i) c0)]
-      (if-let [e (balanced-end text 0 mode)]
+      (if-let [e (balanced-end text 0)]
         [text e j]
         (when (< (inc j) n)
           (recur (inc j) (str text "\n" (nth lines (inc j)))))))))
@@ -978,10 +912,10 @@
             (recur (inc i) (conj out (assoc rec :kind :comment :text (str/trim (subs t 2)))))
 
             ;; a balanced attachment alone is an attached line (@parser/attached-line)
-            (and (str/starts-with? t "[") (attachment-start? t 0) (extend-form lines i c0 :medn)
-                 (let [[text e] (extend-form lines i c0 :medn)]
+            (and (str/starts-with? t "[") (attachment-start? t 0) (extend-form lines i c0)
+                 (let [[text e] (extend-form lines i c0)]
                    (str/blank? (first (split-comment (subs text e))))))
-            (let [[text e j] (extend-form lines i c0 :medn)
+            (let [[text e j] (extend-form lines i c0)
                   pos (text-pos text [i c0])
                   res (try {:kids (first (read-attachment text 0 pos))}
                            (catch Exception ex {:error (error-message ex)}))
@@ -995,7 +929,7 @@
 
             ;; a bracketed block: alone on its line(s), or an opener
             (re-find #"^\[\s*:[A-Za-z]" t)
-            (if-let [[text e j] (extend-form lines i c0 :medn)]
+            (if-let [[text e j] (extend-form lines i c0)]
               (let [[trail note] (split-comment (subs text e))
                     pos  (text-pos text [i c0])
                     read (try {:v (first (read-medn text 0 pos))}

@@ -21,9 +21,6 @@
 ((opener_line (block (tag) @_t)) @markup.link.url (#match? @_t "^:link$"))
 ((inline_block (block (tag) @_t)) @markup.link.url (#match? @_t "^:link$"))
 ((block (tag) @_t) @markup.link.url (#match? @_t "^:link$"))
-((opener_line (block (tag) @_t)) @function.macro (#match? @_t "^:eval$"))
-((inline_block (block (tag) @_t)) @function.macro (#match? @_t "^:eval$"))
-((block (tag) @_t) @function.macro (#match? @_t "^:eval$"))
 ((opener_line (block (tag) @_t)) @comment (#match? @_t "^:comment$"))
 ((inline_block (block (tag) @_t)) @comment (#match? @_t "^:comment$"))
 ((block (tag) @_t) @comment (#match? @_t "^:comment$"))
@@ -49,7 +46,6 @@
 ((held_block (opener_line (block (tag) @_t))) @markup.strikethrough (#match? @_t "^:s$"))
 ((held_block (opener_line (block (tag) @_t))) @markup.raw (#match? @_t "^:code(-block)?$"))
 ((held_block (opener_line (block (tag) @_t))) @markup.link.url (#match? @_t "^:link$"))
-((held_block (opener_line (block (tag) @_t))) @function.macro (#match? @_t "^:eval$"))
 ((held_block (opener_line (block (tag) @_t))) @comment (#match? @_t "^:comment$"))
 ((held_block (opener_line (block (tag) @_t))) @markup.heading (#match? @_t "^:h$"))
 ((held_block (opener_line (block (tag) @_t))) @markup.link (#match? @_t "^:refs?$"))
@@ -64,7 +60,6 @@
 (math) @markup.math
 (math_fence) @markup.math
 (link) @markup.link.url
-(eval) @function.macro
 (reference) @markup.link
 (group) @markup.link
 (comment) @comment
@@ -82,7 +77,6 @@
 (data_set) @constant
 (datum) @constant
 (tagged) @constant
-((block (tag) @_t (data_list) @function.macro) (#eq? @_t ":eval"))
 ((block (tag) @_t (datum) @label) (#eq? @_t ":id"))
 (tag) @tag
 (id) @label

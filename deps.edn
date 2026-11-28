@@ -1,8 +1,7 @@
 {:paths ["src"]
- ;; medl.parser needs nothing; medl.eval needs SCI, medl.lsp needs cheshire.
- ;; Both are built-in under babashka, so this file is for the JVM `clojure` path.
- :deps {org.babashka/sci   {:mvn/version "0.9.44"}
-        cheshire/cheshire  {:mvn/version "5.13.0"}}
+ ;; medl.parser needs nothing; medl.lsp needs cheshire, which is built-in
+ ;; under babashka, so this file is for the JVM `clojure` path.
+ :deps {cheshire/cheshire {:mvn/version "5.13.0"}}
  :aliases
  {:test {:extra-paths ["test"]
          :extra-deps {io.github.cognitect-labs/test-runner

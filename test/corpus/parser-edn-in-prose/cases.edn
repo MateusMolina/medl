@@ -18,8 +18,8 @@
   :input "@a[[:locator \"S\"]]" :expect [:p [:ref :a [:locator "S"]]]}
  {:name "on-a-reference-with-display" :satisfy [:parser/attach-glued :parser/ref-display]
   :input "@a|pl[[:x]]" :expect [:p [:ref :a [:display :pl] [:x]]]}
- {:name "on-an-eval" :satisfy [:parser/attach-glued]
-  :input "!(+ 1 2)[#x]" :expect [:p [:eval (+ 1 2) [:id :x]]]}
+ {:name "glued-to-text-it-adds-to-the-paragraph" :satisfy [:parser/attach-glued :parser/attach-enclosing]
+  :input "!(+ 1 2)[#x]" :expect [:p "!(+ 1 2)" [:id :x]]}
 
  {:name "paragraph" :satisfy [:parser/attach-enclosing :parser/attach-space]
   :input "What happens _here_ [#here]?" :expect [:p "What happens " [:i "here"] [:id :here] "?"]}

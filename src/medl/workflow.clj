@@ -453,7 +453,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "eval.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
+(def ^:private per-case-files #{"cases.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
   "The @workflow/indexer: every test of the conformance corpus under `root`'s

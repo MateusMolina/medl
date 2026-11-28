@@ -71,8 +71,6 @@ repo["string"] = {"name": "string.quoted.double.medl", "begin": '"', "end": '"',
                   "patterns": [{"match": r"\\."}]}
 repo["comment"] = {"name": "comment.line.double-semicolon.medl",
                    "match": r"(?:^|(?<=[ \t,]));;.*$"}
-repo["clj-list"] = {"begin": r"\(", "end": r"\)",
-                    "patterns": [{"include": "#clj-list"}, {"match": r'"(?:[^"\\]|\\.)*"'}, {"match": r"\\."}]}
 
 def data(name, begin, end):
     return {"name": name, "begin": begin, "end": end, "patterns": [{"include": "#medn-data"}]}
@@ -102,7 +100,6 @@ def blocks(glued):
         block("i", "markup.italic.medl", glued),
         block("s", "markup.strikethrough.medl", glued),
         block("link", "meta.link.inline.medl", glued),
-        block("eval", "meta.embedded.eval.medl", glued, extra=[{"include": "#clj-list"}]),
         block("comment", "comment.block.medl", glued),
         block("h", HEADING, glued),
         block("refs?", "entity.name.reference.medl", glued),
@@ -123,7 +120,18 @@ def ref_bracket(glued, disp=DISPLAY):
           {"name": "entity.name.reference.group.medl", "begin": r"@\[", "end": end, "patterns": inner}]
     if glued:
         for r in rs: r["endCaptures"] = glued_caps(0)
-    return rs
+    # an `@[` that ends its line: what it opens shows only at its first item, on
+    # a later line, so the `@[` takes no class (@highlight/highlight-class) and
+    # the item decides: a URL and the `]` after it end it as a link, names and
+    # their `]` as references
+    g = GLUED if glued else ""
+    late_end = (r"(?:(" + SCHEME + r"[^\s\]]*[ \t]*\]" + disp + r")" + g + r")"
+                + r"|(?:(\]" + disp + r")" + g + r")")
+    late_caps = {"1": {"name": "meta.link.inline.medl"}, ("5" if glued else "2"): {"name": "entity.name.reference.group.medl"}}
+    if glued: late_caps.update({**glued_caps(1), **glued_caps(5)})
+    late = {"begin": r"@\[(?=[ \t]*$)", "end": late_end, "endCaptures": late_caps,
+            "patterns": [{"name": "entity.name.reference.group.medl", "match": r'(?:[^\s\]"]|"(?:[^"\\]|\\.)*")+'}]}
+    return [late] + rs
 
 def url(glued, disp=DISPLAY):
     r = {"name": "meta.link.inline.medl", "match": URL + disp + (GLUED if glued else "")}
@@ -180,8 +188,6 @@ repo["inline"] = {"patterns": [
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
     {"include": "#comment"},
     code_span(True), math(True),
-    {"name": "meta.embedded.eval.medl", "begin": r"!\(", "end": r"\)" + GLUED, "endCaptures": glued_caps(0),
-     "patterns": [{"include": "#clj-list"}, {"match": r'"(?:[^"\\]|\\.)*"'}, {"match": r"\\."}]},
     {"include": "#blocks-prose"},
     {"include": "#attachment"},
     *ref_bracket(True), url(True),
@@ -258,7 +264,7 @@ MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
 OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
            ("code(?:-block)?" + END, CODE_BLOCK), ("b" + END, "markup.bold.medl"),
            ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
-           ("link" + END, "meta.link.inline.medl"), ("eval" + END, "meta.embedded.eval.medl"),
+           ("link" + END, "meta.link.inline.medl"),
            ("comment" + END, "comment.block.medl"), ("h" + END, HEADING),
            ("refs?" + END, "entity.name.reference.medl"), ("[A-Za-z]", None)]
 
@@ -282,6 +288,6 @@ grammar = {
     "patterns": line_rules("^") + [{"include": "#inline"}],
     "repository": repo,
 }
-with open(OUT, "w") as f:
+with open(OUT, "w", newline="\n") as f:
     json.dump(grammar, f, indent=2)
     f.write("\n")

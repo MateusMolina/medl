@@ -77,19 +77,18 @@
 (defn- scan
   "The blocks of `doc` (@block/blocks-of), numbered in order, each with the
   numbers of the blocks enclosing it, outermost first (@analysis/enclosing);
-  and every @analysis/reference that @block/lies-in it outside a form read in
-  @parser/clj, with the numbers of its enclosing blocks, nearest first:
+  and every @analysis/reference that @block/lies-in it, with the numbers of its
+  enclosing blocks, nearest first:
   {:blocks [{:n :b :anc}] :refs [{:b :place}]}, both in the order a walk of the
   document meets them."
   [doc]
   (let [blocks (volatile! []) refs (volatile! [])]
-    (letfn [(data [x anc eval?]
+    (letfn [(data [x anc]
               (cond
-                (and eval? (seq? x)) nil                ; a form read in Clojure
                 (block? x) (do (when (reference? x) (vswap! refs conj {:b x :place (in-data (vec (rseq anc)))}))
-                               (doseq [c (rest x)] (when (coll? c) (data c anc (= :eval (first x))))))
-                (map? x) (doseq [[k v] x] (data k anc false) (data v anc false))
-                (coll? x) (doseq [c x] (data c anc false))))
+                               (doseq [c (rest x)] (when (coll? c) (data c anc))))
+                (map? x) (doseq [[k v] x] (data k anc) (data v anc))
+                (coll? x) (doseq [c x] (data c anc))))
             (content [b anc]
               (let [n (count @blocks)]
                 (vswap! blocks conj {:n n :b b :anc anc})
@@ -97,7 +96,7 @@
                 (let [anc' (conj anc n)]
                   (doseq [c (rest b)]
                     (cond (block? c) (content c anc')
-                          (coll? c) (data c anc' (= :eval (first b))))))))]
+                          (coll? c) (data c anc'))))))]
       (content doc [])
       {:blocks @blocks :refs @refs})))
 
@@ -168,18 +167,13 @@
 
 (defn- lookup
   "@analysis/lookup of `k` in block `of`: the blocks with that id in scope of
-  it, or else every block with that id inside it."
+  it, or else every block with that id inside it, or else, when `of` is the
+  document and carries `k`, the document itself."
   [info of k]
   (let [ns (get (:by-id info) k)]
     (or (seq (filter #(in-scope? info % of) ns))
-        (seq (filter #(inside? info % of) ns)))))
-
-(defn- doc-lookup
-  "The @analysis/lookup of `k` in the document, or the document itself when it
-  alone carries that id (a reading the escalation of this deflate records)."
-  [info k]
-  (or (lookup info 0 k)
-      (when (contains? (set (:ids (rec info 0))) k) [0])))
+        (seq (filter #(inside? info % of) ns))
+        (when (and (zero? of) (some #{k} (:ids (rec info 0)))) [0]))))
 
 (defn- use-place?
   "Does a reference whose enclosing blocks, nearest first, are `enc` stand in a
@@ -265,7 +259,7 @@
       ns*                                                                  ; @analysis/resolve-qualified
       (let [k     (keyword nm)
             docs  (named-docs infos ns*)
-            found (nearest from (for [d docs :let [ns (doc-lookup d k)] :when ns] [d ns]))]
+            found (nearest from (for [d docs :let [ns (lookup d 0 k)] :when ns] [d ns]))]
         (if (seq found)
           (answer (for [[d ns] found, n ns] [d n]))
           (answer (when (= nm (last (str/split ns* #"\.")))               ; @analysis/resolve-qualified-document
@@ -280,12 +274,12 @@
                       (answer (map (fn [n] [from n]) ns))
                       (when (pos? of) (some-> (lent-k of) answer))))
                   enc)
-            (when-let [ns (doc-lookup from k)]                             ; @analysis/resolve-local
+            (when-let [ns (lookup from 0 k)]                             ; @analysis/resolve-local
               (answer (map (fn [n] [from n]) ns)))
             (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
             (let [found (nearest from (for [d infos                         ; @analysis/resolve-nearest
                                             :when (not= (:path d) (:path from))
-                                            :let [ns (doc-lookup d k)] :when ns]
+                                            :let [ns (lookup d 0 k)] :when ns]
                                         [d ns]))]
               (when (seq found) (answer (for [[d ns] found, n ns] [d n]))))
             (answer (for [[d] (nearest from (for [d infos :when (= nm (:base d))] [d d]))]  ; @analysis/resolve-document
@@ -355,15 +349,14 @@
   (let [dups (duplicates info)
         cnt  (volatile! 0)]
     (letfn [(with [b kids extra] (with-meta (into (into [(first b)] kids) extra) (meta b)))
-            (data [x enc eval?]
+            (data [x enc]
               (cond
-                (and eval? (seq? x)) x
-                (block? x) (let [kids (mapv #(if (coll? %) (data % enc (= :eval (first x))) %) (rest x))]
+                (block? x) (let [kids (mapv #(if (coll? %) (data % enc) %) (rest x))]
                              (with x kids (when (reference? x) (ref-mark infos {:info info :enc (in-data enc)} x))))
-                (map? x) (with-meta (into {} (map (fn [[k v]] [(data k enc false) (data v enc false)]) x)) (meta x))
-                (set? x) (with-meta (set (map #(data % enc false) x)) (meta x))
-                (seq? x) (with-meta (apply list (map #(data % enc false) x)) (meta x))
-                (vector? x) (with-meta (mapv #(data % enc false) x) (meta x))
+                (map? x) (with-meta (into {} (map (fn [[k v]] [(data k enc) (data v enc)]) x)) (meta x))
+                (set? x) (with-meta (set (map #(data % enc) x)) (meta x))
+                (seq? x) (with-meta (apply list (map #(data % enc) x)) (meta x))
+                (vector? x) (with-meta (mapv #(data % enc) x) (meta x))
                 :else x))
             (content [b anc]
               (let [n    @cnt
@@ -371,7 +364,7 @@
                     anc' (conj anc n)
                     enc  (vec (rseq anc'))
                     kids (mapv #(cond (block? %) (content % anc')
-                                      (coll? %) (data % enc (= :eval (first b)))
+                                      (coll? %) (data % enc)
                                       :else %)
                                (rest b))]
                 (with b kids (concat (when (reference? b) (ref-mark infos {:info info :enc (vec (rseq anc))} b))

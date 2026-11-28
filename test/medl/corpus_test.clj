@@ -23,9 +23,6 @@
                                 :no-diagnostics  no diagnostic at all
                                 :glued     exactly these glued names reported,
                                            [{:line :col :name} …]
-    eval.edn                    an *eval* vector: per case, the evaluation pass
-                                (@eval) over :input, a document or medl text;
-                                :expect-kids, patterns for its children
     *.medl + expected.edn       a *workspace* case: every `.medl` under the case,
                                 at its path from there, resolved together
                                 (@analysis/resolved-workspace); expected.edn maps
@@ -62,8 +59,7 @@
                                 and for each needle vector of :lines, some line
                                 it prints holds them all
 
-  In a pattern, `_` matches any value, and the names Clojure's reader generates
-  (`p1__12#`, `%1`) match each other in order of appearance (@parser/clj-edn).
+  In a pattern, `_` matches any value.
   Positions in the corpus are 1-based, as an editor shows them; this parser
   reports them 0-based."
   (:require [clojure.test :as t :refer [deftest testing is]]
@@ -72,11 +68,9 @@
             [clojure.string :as str]
             [clojure.java.shell :as sh]
             [cheshire.core :as json]
-            [clojure.walk :as walk]
             [medl.parser :as p]
             [medl.query :as q]
             [medl.analyze :as a]
-            [medl.eval :as e]
             [medl.lsp :as lsp]
             [medl.workflow :as wf]
             [medl.cli :as cli]))
@@ -121,24 +115,6 @@
 
 ;; --- patterns ----------------------------------------------------------------
 
-(defn- generated-name?
-  "Does `s` look like a name Clojure's reader generates (@parser/clj-edn)?
-  Readers differ: one reads the `%` of `#(* 2 %)` as `p1__1#`, babashka from
-  1.13 as `%1#`."
-  [s]
-  (and (symbol? s) (nil? (namespace s))
-       (boolean (re-matches #"(?:p\d+__\d+#|%\d*#?|%&#?|rest__\d+#|.+__\d+__auto__)" (name s)))))
-
-(defn- gen-names
-  "`x` with each generated name replaced by `G1`, `G2`, … in order of first
-  appearance, so two readings that differ only in those names are equal."
-  [x]
-  (let [seen (atom {})]
-    (walk/prewalk (fn [y] (if (generated-name? y)
-                            (or (@seen y) ((swap! seen assoc y (symbol (str "G" (inc (count @seen))))) y))
-                            y))
-                  x)))
-
 (defn- matches?
   "Does `v` match pattern `pat`? `_` matches anything; vectors (blocks
   included) match element by element; maps on the same keys."
@@ -154,7 +130,6 @@
     (and (= (count pat) (count v)) (every? true? (map matches? pat v)))
     :else (= pat v)))
 
-(defn- matches-gen? [pat v] (matches? (gen-names pat) (gen-names v)))
 
 (defn- all-blocks [tree] (q/blocks tree))
 
@@ -176,12 +151,12 @@
       (let [{:keys [tree] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
         (when expect
-          (is (matches-gen? (p/normalize expect) (first (q/blocks tree (first expect))))
+          (is (matches? (p/normalize expect) (first (q/blocks tree (first expect))))
               (str "expect, got " (pr-str (first (q/blocks tree (first expect)))))))
         (when doc
-          (is (matches-gen? (p/normalize doc) tree) (str "doc, got " (pr-str tree))))
+          (is (matches? (p/normalize doc) tree) (str "doc, got " (pr-str tree))))
         (when contains
-          (is (some #(matches-gen? (p/normalize contains) %) (all-blocks tree))
+          (is (some #(matches? (p/normalize contains) %) (all-blocks tree))
               (str "contains, got " (pr-str tree))))
         (when (contains? c :edges)
           (let [got (set (map (juxt :from :to :type) (q/edges (resolved-alone tree))))]
@@ -194,15 +169,6 @@
           (let [got (set (for [{:keys [line col kind data]} ds :when (= :glued kind)]
                            {:line (inc line) :col (inc col) :name data}))]
             (is (= (set (:glued c)) got) (str "glued, got " (pr-str got)))))))))
-
-;; --- eval case -------------------------------------------------------------
-
-(defn- run-eval [file]
-  (doseq [{:keys [name input expect-kids]} (read-cases file)]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [doc (e/eval-doc (if (string? input) (p/parse input) input))]
-        (is (matches? (vec expect-kids) (vec (rest doc)))
-            (str "children, got " (pr-str (vec (rest doc)))))))))
 
 ;; --- cli case ----------------------------------------------------------------
 
@@ -671,7 +637,6 @@
             dir-case? (fn [] (for-component? (read-edn (io/file dir "satisfy.edn"))))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
-          (contains? files "eval.edn")      (run-eval (io/file dir "eval.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))

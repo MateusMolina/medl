@@ -1,8 +1,8 @@
 ;; @parser/inlines — inline notations in prose.
 [{:name "each-notation" :satisfy [:parser/inline-pairs]
-  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$ !(f 1)"
+  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$"
   :expect [:p [:b "b"] " " [:b "b"] " " [:i "i"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
-           [:code [:lang :math] "m"] " " [:eval (f 1)]]}
+           [:code [:lang :math] "m"]]}
  {:name "nested" :satisfy [:parser/inline-pairs]
   :input "**a *b* c**" :expect [:p [:b "a " [:i "b"] " c"]]}
  {:name "code-is-verbatim" :satisfy [:parser/inline-pairs]
@@ -21,46 +21,22 @@
  {:name "emphasis-around-words" :satisfy [:parser/underscore-intraword]
   :input "_a_ and __b__" :expect [:p [:i "a"] " and " [:b "b"]]}
 
- {:name "shorthand" :satisfy [:parser/eval-form]
-  :input "!(f .x $y$ 'z @w)" :expect [:eval (f .x $y$ (quote z) (clojure.core/deref w))]}
- {:name "bracketed" :satisfy [:parser/eval-form]
-  :input "[:eval #c (f #{1} @w)]" :expect [:eval [:id :c] (f #{1} (clojure.core/deref w))]}
- {:name "every-list-child" :satisfy [:parser/eval-form]
-  :input "[:eval (a .b) :k (c $d$)]" :expect [:eval (a .b) :k (c $d$)]}
- {:name "dollar-in-a-symbol" :satisfy [:parser/eval-form]
-  :input "[:eval (str a$b)]" :expect [:eval (str a$b)]}
  {:name "no-children" :satisfy [:parser/edn-block]
   :input "[:eval]" :doc [:doc [:eval]]}
+ {:name "an-eval-tag-is-a-tag-like-any-other" :satisfy [:parser/edn-block :parser/medn-content]
+  :input "[:eval #c (f #{1} @w)]" :doc [:doc [:eval [:id :c] (f #{1} [:ref :w])]]}
+ {:name "a-list-in-a-block-reads-the-shorthands" :satisfy [:parser/edn-block :parser/medn-content]
+  :input "[:eval (f @x)]" :doc [:doc [:eval (f [:ref :x])]]}
+ {:name "a-dollar-inside-a-token-of-a-list-stays-in-the-token" :satisfy [:parser/medn-content]
+  :input "[:eval (c $d$) (str a$b)]" :doc [:doc [:eval (c [:code [:lang :math] "d"]) (str a$b)]]}
+ {:name "an-eval-block-in-a-block" :satisfy [:parser/edn-block]
+  :input "[:x [:eval (f 1)] 2]" :expect [:x [:eval (f 1)] 2]}
 
- {:name "syntax-quote-in-user" :satisfy [:parser/clj-edn]
-  :input "!(f `a)" :expect [:eval (f (quote user/a))]}
- {:name "generated-names-count-as-the-same" :satisfy [:parser/clj-edn]
-  :input "!(map #(* 2 %) [1 2])" :expect [:eval (map (fn* [p1__1#] (* 2 p1__1#)) [1 2])]}
- {:name "default-data-reader" :satisfy [:parser/clj-edn]
-  :input "!(f #inst \"2020-01-01\")" :expect [:eval (f #inst "2020-01-01T00:00:00.000-00:00")]}
- {:name "regular-expression-is-no-edn-value" :satisfy [:parser/clj-edn]
-  :input "!(re-find #\"a\" \"a\")" :expect [:p [:error [:message _] "!(re-find #\"a\" \"a\")"]]
-  :diagnostics [{:line 1 :col 1 :kind :unreadable}]}
- {:name "no-read-time-evaluation" :satisfy [:parser/clj-edn]
-  :input "!(f #=(+ 1 2))" :expect [:p [:error [:message _] "!(f #=(+ 1 2))"]]}
- {:name "no-reader-conditionals" :satisfy [:parser/clj-edn]
-  :input "!(f #?(:clj 1 :cljs 2))" :expect [:p [:error [:message _] "!(f #?(:clj 1 :cljs 2))"]]}
- {:name "no-other-data-readers" :satisfy [:parser/clj-edn]
-  :input "!(f #geo/point [1 2])" :expect [:p [:error [:message _] "!(f #geo/point [1 2])"]]}
- {:name "a-string-holding-the-marks-is-read" :satisfy [:parser/clj-edn]
-  :input "!(str \"#?(x)\")" :expect [:eval (str "#?(x)")]}
- {:name "in-a-bracketed-eval" :satisfy [:parser/clj-edn]
-  :input "[:eval #c (re-pattern \"a\") (f #\"a\")]"
-  :expect [:eval [:id :c] (re-pattern "a") [:error [:message _] "(f #\"a\")"]]}
  {:name "parenthesis-after-a-word-is-text" :satisfy [:parser/inline-pairs]
-  :input "f(x) and !(+ 1)" :expect [:p "f(x) and " [:eval (+ 1)]]}
+  :input "f(x) and (y)" :expect [:p "f(x) and (y)"] :no-diagnostics true}
+ {:name "a-bang-before-a-parenthesis-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
+  :input "see !(+ 1 2)" :expect [:p "see !(+ 1 2)"] :no-diagnostics true}
  {:name "escaped-delimiter-before-the-closing-one" :satisfy [:parser/edn-escape :parser/inline-pairs]
   :input "*a \\**" :expect [:p [:i "a *"]]}
  {:name "doubled-inside-single" :satisfy [:parser/inline-pairs]
-  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}
- {:name "a-character-literal-of-a-quote-in-an-eval" :satisfy [:parser/clj-edn]
-  :input "!(str \\\"\"#?\")" :expect [:eval (str \" "#?")]}
- {:name "a-comment-in-an-eval" :satisfy [:parser/clj-edn]
-  :input "[:eval (str 1 ; #?\n  2)]" :expect [:eval (str 1 2)]}
- {:name "an-eval-block-in-a-block" :satisfy [:parser/eval-form]
-  :input "[:x [:eval (f 1)] 2]" :expect [:x [:eval (f 1)] 2]}]
+  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}]

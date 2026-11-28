@@ -2,8 +2,9 @@
 ;; the blocks in scope of the blocks enclosing it, nearest first, then anywhere in its
 ;; document; a path names a block inside another, its ambiguous prefix passing on its
 ;; candidates, and a path with an empty segment resolves to nothing; endpoints take as
-;; many enclosing ids as make them unique; references in data resolve, those in an :eval
-;; form do not; duplicates share an id in one scope.
+;; many enclosing ids as make them unique; references in data resolve, in a list too; a
+;; document named by an id it carries alone resolves to itself; duplicates share an id in
+;; one scope.
 {"d.medl"
  {:doc
   [:doc
@@ -62,7 +63,7 @@
     "See "
     [:ref :me [:resolved "ev.medl"]]
     ", and "
-    [:eval (count [:ref :nowhere])]
+    [:eval (count [:ref :me [:resolved "ev.medl"]])]
     "."]
    [:proof
     {:for [:ref :me [:resolved "ev.medl"]]}

@@ -83,10 +83,6 @@
           "named": true
         },
         {
-          "type": "clj_list",
-          "named": true
-        },
-        {
           "type": "code",
           "named": true
         },
@@ -148,11 +144,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "clj_list",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "code",
@@ -419,10 +410,6 @@
           "named": true
         },
         {
-          "type": "eval",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
@@ -514,10 +501,6 @@
           "named": true
         },
         {
-          "type": "eval",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
@@ -555,21 +538,6 @@
         },
         {
           "type": "word_us2",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "eval",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "attachment",
           "named": true
         }
       ]
@@ -647,10 +615,6 @@
         },
         {
           "type": "escape",
-          "named": true
-        },
-        {
-          "type": "eval",
           "named": true
         },
         {
@@ -749,10 +713,6 @@
         },
         {
           "type": "escape",
-          "named": true
-        },
-        {
-          "type": "eval",
           "named": true
         },
         {
@@ -913,10 +873,6 @@
           "named": true
         },
         {
-          "type": "eval",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
@@ -1035,10 +991,6 @@
         },
         {
           "type": "escape",
-          "named": true
-        },
-        {
-          "type": "eval",
           "named": true
         },
         {
@@ -1168,10 +1120,6 @@
           "named": true
         },
         {
-          "type": "eval",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
@@ -1236,10 +1184,6 @@
         },
         {
           "type": "escape",
-          "named": true
-        },
-        {
-          "type": "eval",
           "named": true
         },
         {
@@ -1310,10 +1254,6 @@
           "named": true
         },
         {
-          "type": "eval",
-          "named": true
-        },
-        {
           "type": "group",
           "named": true
         },
@@ -1358,10 +1298,6 @@
   },
   {
     "type": "!",
-    "named": false
-  },
-  {
-    "type": "!(",
     "named": false
   },
   {
