@@ -70,9 +70,30 @@
   :input "**a [:k *b**] c**" :expect [:p [:b "a " [:k *b**] " c"]] :no-diagnostics true}
  {:name "a-code-span-closes-after-a-backslash" :satisfy [:parser/inline-pairs]
   :input "`a\\` b" :expect [:p [:code "a\\"] " b"] :no-diagnostics true}
+ ;; nothing between a run of backticks or a `$` and its closing partner opens
  {:name "a-math-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs]
-  ;; the reading followed while the escalation of this unfold stands
   :input "$[:x$ 1]" :expect [:p [:code [:lang :math] "[:x"] " 1]"] :no-diagnostics true}
- {:name "a-code-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs]
-  ;; the reading followed while the escalation of this unfold stands
-  :input "`a $b` c$" :expect [:p [:code "a $b"] " c$"]}]
+ {:name "a-code-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "`a $b` c$" :expect [:p [:code "a $b"] " c$"]
+  :diagnostics [{:line 1 :col 9 :severity :error :kind :unclosed :data "$"}] :no-other-diagnostics true}
+ {:name "a-math-span-runs-over-a-backtick" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "$a `b$ c`" :expect [:p [:code [:lang :math] "a `b"] " c`"]
+  :diagnostics [{:line 1 :col 9 :severity :error :kind :unclosed :data "`"}] :no-other-diagnostics true}
+ {:name "a-double-backtick-span-runs-over-a-dollar" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "``a ` $b`` c$" :expect [:p [:code "a ` $b"] " c$"]
+  :diagnostics [{:line 1 :col 13 :severity :error :kind :unclosed :data "$"}] :no-other-diagnostics true}
+ {:name "a-dollar-in-code-takes-no-math-from-the-text-after" :satisfy [:parser/inline-pairs]
+  :input "`cost: $` and $x$" :expect [:p [:code "cost: $"] " and " [:code [:lang :math] "x"]] :no-diagnostics true}
+ {:name "a-ref-bracket-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "`@[a` b]" :expect [:p [:code "@[a"] " b]"] :no-diagnostics true}
+ {:name "a-block-bracket-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "`a [:b` c]" :expect [:p [:code "a [:b"] " c]"] :no-diagnostics true}
+ {:name "an-attachment-bracket-in-math-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "$a [#b$ c]" :expect [:p [:code [:lang :math] "a [#b"] " c]"] :no-diagnostics true}
+ {:name "a-delimiter-run-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed]
+  :input "`*a` b*" :expect [:p [:code "*a"] " b*"] :no-diagnostics true}
+ ;; the closing partner of a delimiter run or a bracket lies inside no span opened after it
+ {:name "a-code-span-shields-a-delimiter-run" :satisfy [:parser/inline-pairs]
+  :input "*a `b*` c*" :expect [:p [:i "a " [:code "b*"] " c"]] :no-diagnostics true}
+ {:name "a-code-span-shields-a-block-bracket" :satisfy [:parser/inline-pairs :parser/edn-block]
+  :input "[:k `]`] x" :expect [:k [:code "]"] [:h "x"]] :no-diagnostics true}]

@@ -157,6 +157,14 @@
  {:name "a-dollar-in-a-medn-string-is-no-partner" :satisfy [:parser/delim-unclosed :parser/medn-content]
   :input "[:x $set \"a$\"]" :doc [:doc [:x $set "a$"]]
   :diagnostics [{:line 1 :col 5 :kind :unclosed :data "$"}] :no-other-diagnostics true}
+ {:name "a-medn-string-in-a-math-span-hides-a-dollar" :satisfy [:parser/delim-unclosed :parser/medn-content]
+  :input "[:x $a \"b$ c\" d$]" :doc [:doc [:x [:code [:lang :math] "a \"b$ c\" d"]]] :no-diagnostics true}
+ {:name "a-medn-math-span-shields-a-bracket" :satisfy [:parser/delim-unclosed :parser/medn-content]
+  :input "[:x $a]b$]" :doc [:doc [:x [:code [:lang :math] "a]b"]]] :no-diagnostics true}
+ {:name "a-medn-string-hides-no-backtick" :satisfy [:parser/delim-unclosed :parser/parse-total]
+  ;; the code span ends at the backtick in the string, and the string after it never closes
+  :input "[:x `a \"b` c\"]" :doc [:doc [:error [:message _] "[:x `a \"b` c\"]"]]
+  :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
  {:name "a-later-dollar-in-medn-is-the-partner" :satisfy [:parser/delim-unclosed :parser/medn-content]
   :input "[:x $a b $c]" :doc [:doc [:x [:code [:lang :math] "a b "] c]] :no-diagnostics true}
  {:name "an-unclosed-backtick-in-medn-is-no-edn" :satisfy [:parser/delim-unclosed :parser/parse-total]
