@@ -10,14 +10,13 @@
  * starts with a block, holds the lines below it that write its children
  * (held_block), as the external scanner (src/scanner.c) decides.
  *
- * The external scanner decides held blocks and where a head ends; otherwise
- * whitespace and line breaks are tokens, so a marker is
- * only valid at the start of a line and an emphasis span can neither start nor
- * end with whitespace; a word swallows its intraword underscores and a glued
- * `@`, and a word followed by `_` is its own token, so an underscore that
- * follows a letter can close a span and never open one. Where a delimiter could
- * open a span or stay text, both are tried (conflicts) and the span wins
- * (dynamic precedence), as the parser opens a span whenever it can close it.
+ * The external scanner decides held blocks, where a head ends, and how each
+ * delimiter run pairs (@parser/closing-partner): it reads each character of a
+ * run as the first or second character of an opening or closing delimiter, or
+ * as text, so a span opens and closes where the parser's does. Otherwise
+ * whitespace and line breaks are tokens, so a marker is only valid at the
+ * start of a line and a span's content can neither start nor end with
+ * whitespace, and a word swallows its intraword underscores and a glued `@`.
  *
  * Validate with `tree-sitter generate`; the conformance corpus runs it
  * (test/corpus/highlight-*, bb test).
@@ -55,11 +54,11 @@ const display = (no, keep) => () => token.immediate(prec(2, choice(QUOTED, displ
 
 // what a span holds, its references' and links' displays stopping before its closer
 const atoms = ($, ref, link, group) => choice(
-  $.word, $.word_us, $.word_us2, $._punct, $.escape,
+  $.word, $._punct, $.escape,
   $.code, $.math, $.inline_block, group, link, ref,
   $.strong, $.emphasis, $.strikethrough,
   // a delimiter that opens nothing stays text
-  '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ',');
+  $._delim_text, '*', '**', '_', '__', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '>', '#', '-', ',');
 const inner = ($, atom) => seq(atom, repeat(seq(repeat(choice($._ws, $._soft_nl, $.attachment)), atom)));
 const ref = ($, disp) => glued($, $.ref_name, optional(alias(disp, $.display)));
 const link = ($, disp) => choice(
@@ -89,7 +88,6 @@ const conflicts = $ => [
     [$.opener_line, $.inline_block],
     [$.math],
     [$.code],
-    [$._atom, $.strong], [$._atom, $.emphasis], [$._atom, $.strikethrough],
     [$._atom, $.attachment], [$._atom, $.table_row],
     [$._inner], [$.reference],
     [$._block_rest, $._medn_item],
@@ -102,13 +100,16 @@ module.exports = grammar({
   extras: () => [],
 
   // the line structure of held blocks, decided by src/scanner.c
-  externals: $ => [$._held_start, $._held_line, $._held_end, $._head_end, $._error_sentinel],
+  externals: $ => [$._held_start, $._held_line, $._held_end, $._head_end,
+                   $._star_o1, $._star_o2a, $._star_o2b, $._star_c1, $._star_c2a, $._star_c2b,
+                   $._us_o1, $._us_o2a, $._us_o2b, $._us_c1, $._us_c2a, $._us_c2b,
+                   $._tilde_o2a, $._tilde_o2b, $._tilde_c2a, $._tilde_c2b,
+                   $._delim_text, $._error_sentinel],
 
-  // each span's atoms, inner and reference conflict as the plain ones do
+  // each span's atoms and references conflict as the plain ones do
   conflicts: $ => {
     const base = conflicts($);
     const variants = [['_atom', ['_atom_us', '_atom_star', '_atom_tilde']],
-                      ['_inner', ['_inner_us', '_inner_star', '_inner_tilde']],
                       ['reference', ['_reference_us', '_reference_star', '_reference_tilde']],
                       ['link', ['_link_us', '_link_star', '_link_tilde']],
                       ['group', ['_group_us', '_group_star', '_group_tilde']]];
@@ -184,8 +185,6 @@ module.exports = grammar({
 
 
     word: () => token(new RegExp(WORD)),
-    word_us: () => token(new RegExp(WORD + '_')),
-    word_us2: () => token(new RegExp(WORD + '__')),
     _punct: () => token(prec(-1, /[^\s\p{L}\p{N}]/)),
     escape: () => token(prec(3, /\\[!-\/:-@\[-`{-~]/)),
     comment: () => token(prec(3, /;;[^\n]*/)),
@@ -207,13 +206,14 @@ module.exports = grammar({
     _inner_tilde: $ => inner($, $._atom_tilde),
     _soft_nl: $ => seq(optional($._held_line), $._nl, optional($._ws)),
 
-    strong: $ => prec.dynamic(2, choice(
-      glued($, '**', $._inner_star, '**'),
-      glued($, '__', choice(seq($._inner_us, choice('__', $.word_us2)), $.word_us2)))),
-    emphasis: $ => prec.dynamic(2, choice(
-      glued($, '*', $._inner_star, '*'),
-      glued($, '_', choice(seq($._inner_us, choice('_', $.word_us)), $.word_us)))),
-    strikethrough: $ => prec.dynamic(2, glued($, '~~', $._inner_tilde, '~~')),
+    // each delimiter character a token of the scanner's
+    strong: $ => choice(
+      glued($, $._star_o2a, $._star_o2b, $._inner_star, $._star_c2a, $._star_c2b),
+      glued($, $._us_o2a, $._us_o2b, $._inner_us, $._us_c2a, $._us_c2b)),
+    emphasis: $ => choice(
+      glued($, $._star_o1, $._inner_star, $._star_c1),
+      glued($, $._us_o1, $._inner_us, $._us_c1)),
+    strikethrough: $ => glued($, $._tilde_o2a, $._tilde_o2b, $._inner_tilde, $._tilde_c2a, $._tilde_c2b),
 
     // a link (@parser/ref-url), bare or in `@[…]`
     link: $ => link($, $.display),

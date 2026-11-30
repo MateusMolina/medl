@@ -464,14 +464,6 @@
         {
           "type": "word",
           "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
-          "named": true
         }
       ]
     }
@@ -530,14 +522,6 @@
         },
         {
           "type": "word",
-          "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
           "named": true
         }
       ]
@@ -647,14 +631,6 @@
         },
         {
           "type": "word",
-          "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
           "named": true
         }
       ]
@@ -782,14 +758,6 @@
         {
           "type": "word",
           "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
-          "named": true
         }
       ]
     }
@@ -910,14 +878,6 @@
         },
         {
           "type": "word",
-          "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
           "named": true
         }
       ]
@@ -1060,14 +1020,6 @@
         {
           "type": "word",
           "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
-          "named": true
         }
       ]
     }
@@ -1150,14 +1102,6 @@
         {
           "type": "word",
           "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
-          "named": true
         }
       ]
     }
@@ -1217,14 +1161,6 @@
         {
           "type": "word",
           "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
-          "named": true
         }
       ]
     }
@@ -1283,14 +1219,6 @@
         },
         {
           "type": "word",
-          "named": true
-        },
-        {
-          "type": "word_us",
-          "named": true
-        },
-        {
-          "type": "word_us2",
           "named": true
         }
       ]
@@ -1438,14 +1366,6 @@
   },
   {
     "type": "word",
-    "named": true
-  },
-  {
-    "type": "word_us",
-    "named": true
-  },
-  {
-    "type": "word_us2",
     "named": true
   },
   {

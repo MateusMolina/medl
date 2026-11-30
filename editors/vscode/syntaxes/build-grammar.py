@@ -178,6 +178,24 @@ def emphasis(name, begin, end, stop=None):
     return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
             "patterns": refs + [{"include": "#inline"}]}
 
+# A span's closer is the first character of a run that can close: the
+# innermost span ends first, as runs pair from the inside out
+# (@parser/closing-partner). A run can close when the character before it,
+# not before the closer within it, is not whitespace; a run of `_` that goes on
+# into a letter or digit is between two of them, and neither opens nor closes.
+def after_text(d):
+    return r"(?<=[^\s" + d + r"]|[^\s" + d + r"]" + d + r"|[^\s" + d + r"]" + d + d + r")"
+US_FREE = r"(?!_*[\p{L}\p{N}])"
+NOT_IN_WORD = r"(?<![\p{L}\p{N}])"
+STAR_END = after_text(r"\*") + r"\*"
+US_END = after_text("_") + r"_" + US_FREE
+
+def first_closer(d):
+    """Lookahead from after a run of three `d` to the first run of `d` that can
+    close on the line: past code and math spans, escapes and the runs that
+    follow whitespace, which open; what comes next is that closer."""
+    return r"(?:[^" + d + r"\\`$\n]|\\.|`[^`\n]*`|\$[^$\n]*\$|(?<=\s)" + d + r"+)*?(?<=\S)"
+
 BRACKETS = {"beginCaptures": {"0": {"name": STRUCT}}, "endCaptures": {"0": {"name": STRUCT}}}
 repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\[" + ATT_START, "end": r"\]",
                       **BRACKETS, "patterns": [{"include": "#medn"}]}
@@ -192,11 +210,19 @@ repo["inline"] = {"patterns": [
     {"include": "#attachment"},
     *ref_bracket(True), url(True),
     ref(True),
-    emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*", stop=r"\*\*"),
-    emphasis("markup.bold.medl", r"(?<!\w)__(?=\S)", r"(?<=\S)__(?!\w)", stop=r"__(?!\w)"),
-    emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~", stop=r"~~"),
-    emphasis("markup.italic.medl", r"\*(?![\s*])", r"(?<=\S)(?<!\*)\*(?!\*)", stop=r"\*(?!\*)"),
-    emphasis("markup.italic.medl", r"(?<!\w)_(?![\s_])", r"(?<=\S)(?<!_)_(?!\w)", stop=r"_(?!\w)"),
+    # a run of three whose first closer on the line is two wide opens emphasis
+    # first, the strong inside it pairing first, and so does a run of two whose
+    # first closer is one wide, the emphasis inside it pairing first
+    # (@parser/closing-partner)
+    emphasis("markup.italic.medl", r"\*(?=\*\*[^\s*]" + first_closer(r"\*") + r"\*\*)", STAR_END, stop=r"\*"),
+    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?=__[^\s_]" + first_closer("_") + r"__)", US_END, stop=US_END),
+    emphasis("markup.italic.medl", r"\*(?=\*[^\s*]" + first_closer(r"\*") + r"\*(?!\*))", STAR_END, stop=r"\*"),
+    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?=_[^\s_]" + first_closer("_") + r"_(?!_))", US_END, stop=US_END),
+    emphasis("markup.bold.medl", r"\*\*(?=\S)", after_text(r"\*") + r"\*\*", stop=r"\*\*"),
+    emphasis("markup.bold.medl", NOT_IN_WORD + r"__(?=\S)", after_text("_") + r"__" + US_FREE, stop=r"__" + US_FREE),
+    emphasis("markup.strikethrough.medl", r"~~(?=[^\s~])", after_text("~") + r"~~", stop=r"~~"),
+    emphasis("markup.italic.medl", r"\*(?![\s*])", STAR_END, stop=r"\*"),
+    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?![\s_])", US_END, stop=US_END),
 ]}
 
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"

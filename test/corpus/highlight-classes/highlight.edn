@@ -63,6 +63,29 @@
   :input "snake_case_name and a_b_" :spans []}
  {:name "stars-around-spaces-are-text" :satisfy [:highlight/highlight-class]
   :input "a * b * c and 2*3*4" :spans [[:emphasis "*3*"]]}
+ ;; a run pairs from the inside out, longest delimiter first (@parser/closing-partner)
+ {:name "run-of-three-opens-and-closes-two-parts" :satisfy [:highlight/highlight-class]
+  :input "***a*** and ___b___"
+  :spans [[:emphasis "*"] [:strong "**a**"] [:emphasis "*"] [:emphasis "_"] [:strong "__b__"] [:emphasis "_"]]}
+ {:name "run-of-three-opening-strong-inside" :satisfy [:highlight/highlight-class]
+  :input "***a** b*" :spans [[:emphasis "*"] [:strong "**a**"] [:emphasis "b*"]]}
+ {:name "run-of-three-opening-emphasis-inside" :satisfy [:highlight/highlight-class]
+  :input "***a* b**" :spans [[:strong "**"] [:emphasis "*a*"] [:strong "b**"]]}
+ {:name "run-of-three-closing-emphasis-first" :satisfy [:highlight/highlight-class]
+  :input "**a *b*** and __c _d___"
+  :spans [[:strong "**a"] [:emphasis "*b*"] [:strong "**"] [:strong "__c"] [:emphasis "_d_"] [:strong "__"]]}
+ {:name "run-of-two-opening-two-emphases-and-a-tilde-left-as-text" :satisfy [:highlight/highlight-class]
+  :input "**a* b* and ~~~c~~" :spans [[:emphasis "**a* b*"] [:strikethrough "~~c~~"]]}
+ {:name "run-closing-emphasis-across-a-line" :satisfy [:highlight/highlight-class]
+  :input "**a\n*b***" :spans [[:strong "**a"] [:emphasis "*b*"] [:strong "**"]]}
+ {:name "glued-closer-then-text" :satisfy [:highlight/highlight-class]
+  :input "*a*b*" :spans [[:emphasis "*a*"]]}
+ {:name "glued-run-closes-then-opens" :satisfy [:highlight/highlight-class]
+  :input "*a**b* and **a**b**c**"
+  :spans [[:emphasis "*a**b*"] [:strong "**a**"] [:strong "**c**"]]}
+ {:name "a-delimiter-nests-in-itself" :satisfy [:highlight/highlight-class]
+  :input "*a *b* c* and ~~d ~~e~~ f~~"
+  :spans [[:emphasis "*a *b* c*"] [:strikethrough "~~d ~~e~~ f~~"]]}
  {:name "reference-opening-an-emphasis" :satisfy [:highlight/highlight-class]
   :input "_@a_ and (_a_)"
   :spans [[:emphasis "_"] [:reference "@a"] [:emphasis "_"] [:emphasis "_a_"]]}
