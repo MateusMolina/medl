@@ -38,6 +38,18 @@
                     "--initialize-at-build-time=com.fasterxml.jackson"
                     "-H:+ReportExceptionStackTraces" "-o" "target/medl" "medl.cli")))}
 
+  test-command
+  {:doc "Run the cli and lsp corpus against the command MEDL_COMMAND names, such as target/medl: bb test-command"
+   :task (shell "bb" "-e"
+                "(require '[clojure.test :as t] 'medl.corpus-test)
+                 (when-not (System/getenv \"MEDL_COMMAND\")
+                   (binding [*out* *err*] (println \"test-command: set MEDL_COMMAND to the command to test\"))
+                   (System/exit 2))
+                 (binding [t/*report-counters* (ref t/*initial-report-counters*)]
+                   (t/test-vars [#'medl.corpus-test/conformance-cli #'medl.corpus-test/conformance-lsp])
+                   (let [{:keys [fail error]} @t/*report-counters*]
+                     (System/exit (min 1 (+ fail error)))))")}
+
   lsp
   {:doc "Start the medl language server on stdio"
    :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}

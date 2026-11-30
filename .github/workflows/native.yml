@@ -1,0 +1,73 @@
+name: Native
+
+# Builds the native `medl` command (bb native) on each platform and runs the cli
+# and lsp corpus against it (bb test-command), so a difference the native image
+# makes fails here and not for a user. It runs when what goes into the binary
+# changes, and for each release (release.yml calls it).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "deps.edn"
+      - "bb.edn"
+      - "test/medl/corpus_test.clj"
+      - "test/corpus/cli-*/**"
+      - "test/corpus/lsp-*/**"
+      - ".github/workflows/native.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "deps.edn"
+      - "bb.edn"
+      - "test/medl/corpus_test.clj"
+      - "test/corpus/cli-*/**"
+      - "test/corpus/lsp-*/**"
+      - ".github/workflows/native.yml"
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux-amd64 }
+          - { os: macos-latest, platform: macos-arm64 }
+          - { os: macos-15-intel, platform: macos-amd64 }
+          - { os: windows-latest, platform: windows-amd64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      - name: Build the native command
+        run: bb native
+      - name: Run the cli and lsp corpus against it
+        shell: bash
+        run: |
+          exe=target/medl
+          if [ -f target/medl.exe ]; then exe=target/medl.exe; fi
+          MEDL_COMMAND="$exe" bb test-command
+      # an archive keeps the executable bit, which an artifact alone loses
+      - name: Package it
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ -f target/medl.exe ]; then
+            7z a "dist/medl-${{ matrix.platform }}.zip" ./target/medl.exe
+          else
+            tar czf "dist/medl-${{ matrix.platform }}.tar.gz" -C target medl
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medl-${{ matrix.platform }}
+          path: dist/*
