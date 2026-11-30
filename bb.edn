@@ -14,6 +14,13 @@
                              medl.query-test medl.corpus-test medl.parser-gen-test medl.workflow-test]
                        r (mapv t/run-tests nss)]
                    (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
+  test-cljs
+  {:doc "Run the conformance corpus's inputs through the ClojureScript build of the parser and analysis, on node, against this one (test/medl/cljs_corpus.cljc); needs the clojure CLI and node"
+   :task (do (require 'medl.cljs-corpus)
+             ((resolve 'medl.cljs-corpus/-main) "test/corpus" "target/cljs/host.edn")
+             (shell "clojure" "-M:cljs" "-m" "cljs.main" "-t" "node" "-o" "target/cljs/corpus.js" "-d" "target/cljs/out" "-c" "medl.cljs-corpus")
+             (shell "node" "target/cljs/corpus.js" "target/cljs/host.edn"))}
+
   lsp
   {:doc "Start the medl language server on stdio"
    :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}

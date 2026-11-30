@@ -3,7 +3,11 @@
  ;; under babashka, so this file is for the JVM `clojure` path.
  :deps {cheshire/cheshire {:mvn/version "5.13.0"}}
  :aliases
- {:test {:extra-paths ["test"]
+ {;; the ClojureScript build of medl.parser, medl.query and medl.analyze,
+  ;; checked on node by `bb test-cljs`
+  :cljs {:extra-paths ["test"]
+         :extra-deps {org.clojure/clojurescript {:mvn/version "1.11.132"}}}
+  :test {:extra-paths ["test"]
          :extra-deps {io.github.cognitect-labs/test-runner
                       {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
          :main-opts ["-m" "cognitect.test-runner" "-d" "test"]}}}

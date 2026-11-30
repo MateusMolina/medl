@@ -18,8 +18,9 @@
 
   `parse` returns the document; `parse*` returns {:tree :diagnostics}, each
   diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions."
-  (:require [clojure.edn :as edn]
-            [clojure.string :as str]))
+  (:require #?(:clj [clojure.edn :as edn] :cljs [cljs.reader :as edn])
+            [clojure.string :as str])
+  #?(:cljs (:import [goog.string StringBuffer])))
 
 ;; ---------------------------------------------------------------------------
 ;; diagnostics and positions
@@ -69,17 +70,41 @@
 ;; lexical scanning
 ;; ---------------------------------------------------------------------------
 
+;; The host's character classes. A character is a char on the JVM and a string
+;; of one UTF-16 code unit in JavaScript; both answer as Java does.
+
+(defn- code
+  "The UTF-16 code of character `c`."
+  [c]
+  #?(:clj (int c) :cljs (.charCodeAt c 0)))
+
+(defn- whitespace?
+  "Is character `c` whitespace as Java's Character/isWhitespace says?"
+  [c]
+  #?(:clj (Character/isWhitespace (char c))
+     :cljs (boolean (and (re-matches #"[\s\u001C-\u001F]" c)
+                         (not (#{"\u00A0" "\u2007" "\u202F" "\uFEFF"} c))))))
+
+#?(:cljs (def ^:private letter-or-digit-re (js/RegExp. "^[\\p{L}\\p{Nd}]$" "u")))
+
+(defn- letter-or-digit?
+  "Is character `c` a letter or a digit as Java's Character/isLetterOrDigit
+  says?"
+  [c]
+  #?(:clj (Character/isLetterOrDigit (char c))
+     :cljs (.test letter-or-digit-re c)))
+
 ;; Character/isWhitespace and String interop are slow under babashka's
 ;; interpreter, and these run for every character: ASCII is looked up.
 (def ^:private ascii-ws
   "For each ASCII character, by its code, whether it separates tokens: Java's
   whitespace, and `,`."
-  (mapv #(or (Character/isWhitespace (char %)) (= \, (char %))) (range 128)))
+  (mapv #(or (whitespace? (char %)) (= \, (char %))) (range 128)))
 
 (defn- ws? [c]
-  (if-some [w (get ascii-ws (int c))]
+  (if-some [w (get ascii-ws (code c))]
     w
-    (Character/isWhitespace (char c))))
+    (whitespace? c)))
 
 (defn- starts-at?
   "Does `s` hold `d` at index `i`?"
@@ -181,7 +206,7 @@
             ;; (@parser/comment-open); any other `;` is an EDN comment
             (and (= \; (nth s j))
                  (not (and (< (inc j) n) (= \; (nth s (inc j)))
-                           (or (zero? j) (Character/isWhitespace (char (nth s (dec j))))))))
+                           (or (zero? j) (whitespace? (nth s (dec j)))))))
             (recur (or (str/index-of s "\n" j) n))
             :else j))))
 
@@ -214,7 +239,7 @@
 (defn- edn-value?
   "Does `v` print as EDN and read back as an equal value (@block/edn-value)?"
   [v]
-  (= v (try (read-edn (pr-str v)) (catch Exception _ ::unreadable))))
+  (= v (try (read-edn (pr-str v)) (catch #?(:clj Exception :cljs :default) _ ::unreadable))))
 
 ;; ---------------------------------------------------------------------------
 ;; references (@parser/refs)
@@ -238,7 +263,7 @@
   [^String s i]
   (or (zero? i)
       (let [p (nth s (dec i))]
-        (not (or (Character/isLetterOrDigit p) (#{\/ \. \_ \-} p))))))
+        (not (or (letter-or-digit? p) (#{\/ \. \_ \-} p))))))
 
 (defn- read-display
   "The display selector at `i`, right after what it displays
@@ -335,7 +360,7 @@
   [^String s i pos]
   (let [n (count s)
         item-end (fn [k] (loop [k k] (if (and (< k n) (let [ch (nth s k)]
-                                                        (not (or (Character/isWhitespace ch) (#{\| \]} ch)))))
+                                                        (not (or (whitespace? ch) (#{\| \]} ch)))))
                                          (recur (inc k)) k)))]
     (loop [j (skip-ws s (+ i 2)), items []]
       (when (>= j n) (throw (ex-info "unclosed @[" {})))
@@ -389,7 +414,7 @@
   [^String s i pos]
   (let [e (or (balanced-end s (inc i)) (throw (ex-info "unclosed @[" {})))]
     (try (read-ref-bracket s i pos)
-         (catch clojure.lang.ExceptionInfo ex
+         (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
            [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
 
 (defn- read-items
@@ -553,7 +578,7 @@
               (#{\[ \{ \(} c) (recur (inc i) false false false (inc depth))
               (#{\] \} \)} c) (recur (inc i) false false false (max 0 (dec depth)))
               (and (= c \;) (= (nth s (inc i)) \;)
-                   (or (zero? i) (Character/isWhitespace (nth s (dec i)))))
+                   (or (zero? i) (whitespace? (nth s (dec i)))))
               i
               :else (recur (inc i) false false false depth))))))))
 
@@ -601,7 +626,7 @@
   included, as `inline` reads it but without making it; nil when it writes
   none."
   [^String s i]
-  (let [after-display (fn [k] (try (second (read-display s k)) (catch Exception _ k)))]
+  (let [after-display (fn [k] (try (second (read-display s k)) (catch #?(:clj Exception :cljs :default) _ k)))]
     (cond
       (= \[ (char-at s (inc i))) (some-> (balanced-end s (inc i)) after-display)
       (not (ref-start? s i)) nil
@@ -644,11 +669,11 @@
   [^String s i len]
   (let [prv (char-at s (dec i))
         nxt (char-at s (+ i len))
-        word? #(and % (Character/isLetterOrDigit (char %)))]
+        word? #(and % (letter-or-digit? %))]
     (if (and (= \_ (nth s i)) (word? prv) (word? nxt))
       [false false]
-      [(boolean (and nxt (not (Character/isWhitespace (char nxt)))))
-       (boolean (and prv (not (Character/isWhitespace (char prv)))))])))
+      [(boolean (and nxt (not (whitespace? nxt))))
+       (boolean (and prv (not (whitespace? prv))))])))
 
 (defn- delimiter-pairs
   "How the delimiter runs of prose `s` pair (@parser/closing-partner):
@@ -697,7 +722,9 @@
   "Does line text `t` open a fence (@parser/fence): three backticks, a language
   holding no space, backtick or bracket, and an optional attachment, alone?"
   [^String t]
-  (when-let [[_ _ r] (re-matches #"```([^\s`\[]*)[ \t]*(.*?)[ \t]*" t)]
+  ;; anchored: ClojureScript's re-matches takes the first match and checks that
+  ;; it spans `t`, which the lazy group alone would not make it do
+  (when-let [[_ _ r] (re-matches #"^```([^\s`\[]*)[ \t]*(.*?)[ \t]*$" t)]
     ;; an attachment is balanced from its `[` (balanced-end) and opens like one
     (or (empty? r) (and (attachment-start? r 0) (= (count r) (balanced-end r 0))))))
 
@@ -722,16 +749,19 @@
   "The characters a branch of `inline` other than plain text may start at."
   #"[\u0001\u0003\\`$*_~\[@]")
 
-(defn- flush-text [^StringBuilder sb out]
-  (if (pos? (.length sb))
-    (let [t (.toString sb)] (.setLength sb 0) (conj out t))
+(defn- sb-length [sb]
+  #?(:clj (.length ^StringBuilder sb) :cljs (.getLength ^StringBuffer sb)))
+
+(defn- flush-text [sb out]
+  (if (pos? (sb-length sb))
+    (let [t (.toString sb)] #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb)) (conj out t))
     out))
 
 (defn- drop-trailing-space
   "Before an attachment is taken out, the whitespace that led to it goes too."
-  [^StringBuilder sb out]
-  (if (pos? (.length sb))
-    (let [t (str/trimr (.toString sb))] (.setLength sb 0) (.append sb t) out)
+  [sb out]
+  (if (pos? (sb-length sb))
+    (let [t (str/trimr (.toString sb))] #?(:clj (doto ^StringBuilder sb (.setLength 0) (.append t)) :cljs (.set ^StringBuffer sb t)) out)
     (if (string? (peek out)) (conj (pop out) (str/trimr (peek out))) out)))
 
 (defn- tidy
@@ -780,8 +810,9 @@
   ;; `pairs` and `unclosed` are those of the prose `s` is part of, at offset `off`
   ([^String s pos comments attachments pairs unclosed off]
    (let [n  (count s)
-         sb (StringBuilder.)
-         ^java.util.regex.Matcher special (re-matcher prose-special s)]
+         sb #?(:clj (StringBuilder.) :cljs (StringBuffer.))
+         #?(:clj ^java.util.regex.Matcher special :cljs special)
+         #?(:clj (re-matcher prose-special s) :cljs (js/RegExp. (.-source prose-special) "g"))]
      (loop [i 0, out [], glue -1]
        (if (>= i n)
          (tidy (flush-text sb out))
@@ -840,9 +871,9 @@
                (block-bracket? s i)
                (if-let [e (balanced-end s i)]
                  (let [node (try (first (read-medn s i pos))
-                                 (catch clojure.lang.ExceptionInfo ex
+                                 (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
                                    (error-block (pos i) (error-message ex) (subs s i e)))
-                                 (catch Exception ex
+                                 (catch #?(:clj Exception :cljs :default) ex
                                    (error-block (pos i) (error-message ex) (subs s i e))))
                        [out e] (emit node e)]
                    (recur e out e))
@@ -853,7 +884,7 @@
                (attachment-start? s i)
                (if-let [e (balanced-end s i)]
                  (let [res (try (let [[kids _ text?] (read-attachment s i pos)] {:kids kids :text? text?})
-                                (catch Exception ex {:error (error-message ex)}))]
+                                (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))]
                    (cond
                      (:error res)
                      (let [[out e'] (emit (error-block (pos i) (:error res) (subs s i e)) e)]
@@ -895,8 +926,10 @@
                    (recur (inc i) out glue)))
 
              ;; text up to the next character a branch above may take, at once
-             :else (let [e (if (.find special (int (inc i))) (.start special) n)]
-                     (.append sb s (int i) (int e))
+             :else (let [e #?(:clj (if (.find special (int (inc i))) (.start special) n)
+                              :cljs (do (set! (.-lastIndex special) (inc i))
+                                        (if-let [m (.exec special s)] (.-index m) n)))]
+                     #?(:clj (.append ^StringBuilder sb s (int i) (int e)) :cljs (.append sb (subs s i e)))
                      (recur e out glue)))))))))
 
 
@@ -1001,7 +1034,7 @@
             (let [[text e j] (extend-form lines i c0)
                   pos (text-pos text [i c0])
                   res (try {:kids (first (read-attachment text 0 pos))}
-                           (catch Exception ex {:error (error-message ex)}))
+                           (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))
                   note (second (split-comment (subs text e)))]
               (recur (inc j)
                      (cond-> (conj out (if (:kids res)
@@ -1016,7 +1049,7 @@
               (let [[trail note] (split-comment (subs text e))
                     pos  (text-pos text [i c0])
                     read (try {:v (first (read-medn text 0 pos))}
-                              (catch Exception ex {:error (error-message ex)}))]
+                              (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))]
                 (cond
                   (:error read)
                   (recur (inc j) (conj out (assoc rec :kind :error :message (:error read) :source (subs text 0 e)
@@ -1196,16 +1229,16 @@
   "The text of a run of prose lines, joined with a space, comments and attached
   lines as markers: [text pos comments attachments]."
   [segs]
-  (loop [segs segs, sb (StringBuilder.), spans [], comments [], atts []]
+  (loop [segs segs, sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans [], comments [], atts []]
     (if-let [{:keys [text rec comment attach]} (first segs)]
       (cond
         comment (do (.append sb (str "\u0001" (count comments) "\u0002"))
                     (recur (rest segs) sb spans (conj comments comment) atts))
         attach  (do (.append sb (str "\u0003" (count atts) "\u0004"))
                     (recur (rest segs) sb spans comments (conj atts attach)))
-        :else   (do (when (pos? (.length sb)) (.append sb " "))
-                    (let [start (.length sb)]
-                      (.append sb ^String text)
+        :else   (do (when (pos? (sb-length sb)) (.append sb " "))
+                    (let [start (sb-length sb)]
+                      (.append sb text)
                       (recur (rest segs) sb (conj spans [start rec]) comments atts))))
       [(.toString sb)
        (fn [i]
@@ -1303,9 +1336,9 @@
     :fence   (let [info (when-let [info (:info nd)]
                           (let [pos (fn [i] (at (:line nd) (+ (:info-col nd) i)))]
                             (try (first (read-attachment info 0 pos))
-                                 (catch clojure.lang.ExceptionInfo ex
+                                 (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
                                    [(error-block (pos 0) (error-message ex) info)])
-                                 (catch Exception ex [(error-block (pos 0) (error-message ex) info)]))))]
+                                 (catch #?(:clj Exception :cljs :default) ex [(error-block (pos 0) (error-message ex) info)]))))]
                ;; its child lines are its children (@parser/nest-parent), except
                ;; that a comment follows it as its sibling (@parser/attached)
                (let [{notes true owned false} (group-by #(= :comment (:kind %)) (:kids nd))

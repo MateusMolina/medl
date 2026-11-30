@@ -9,10 +9,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install babashka
+      # the ClojureScript build is compiled with the clojure CLI (bb test-cljs)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install babashka and the clojure CLI
         uses: DeLaGuardo/setup-clojure@13.0
         with:
           bb: latest
+          cli: latest
       # the highlighting corpus runs both editor grammars (spec/highlight.medl)
       - uses: actions/setup-node@v4
         with:
@@ -23,3 +29,5 @@ jobs:
           npm install -g tree-sitter-cli@0.27.0
       - name: Run tests
         run: bb test
+      - name: Run the ClojureScript build against the corpus
+        run: bb test-cljs

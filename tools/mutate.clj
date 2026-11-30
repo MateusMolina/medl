@@ -5,7 +5,7 @@
   "Mutation testing of the implementation against the conformance corpus:
   bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out.edn] [file …]
 
-  Files default to every `src/**.clj`. With `--since`, only the top-level forms
+  Files default to every `src/**.clj` and `src/**.cljc`. With `--since`, only the top-level forms
   that `git diff <rev>` touches (the working tree included, line endings
   ignored) are mutated.
 
@@ -419,7 +419,7 @@
   …} :times {test ms} :gaps {test ms}}, and `:failed`, the case that failed
   first, where that stopped it."
   [src timeout-ms & {:keys [sel fail-fast order limits]}]
-  (let [tmp (str (fs/create-temp-file {:prefix "mutant" :suffix ".clj"}))
+  (let [tmp (str (fs/create-temp-file {:prefix "mutant" :suffix ".cljc"}))
         opts (str (fs/create-temp-file {:prefix "mutant" :suffix ".edn"}))
         t0 (System/currentTimeMillis)]
     (spit tmp src)
@@ -583,7 +583,7 @@
                      :else (recur (rest as) (update o :files conj a))))
         files (if (seq (:files opts))
                 (:files opts)
-                (sort (map str (fs/glob "src" "**.clj"))))
+                (sort (map str (fs/glob "src" "**.{clj,cljc}"))))
         jobs (or (some-> (:jobs opts) parse-long) (max 1 (dec (.availableProcessors (Runtime/getRuntime)))))
         areas (:areas (edn/read-string (slurp "workflow.edn")))
         tests (wf/corpus-tests "." areas)

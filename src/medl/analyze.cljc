@@ -140,7 +140,7 @@
   `[:path p]`, in order: each on a thread of its own, as many at once as there
   are cores."
   [docs]
-  (vec (pmap #(doc-info (q/path %) %) docs)))
+  (vec (#?(:clj pmap :cljs map) #(doc-info (q/path %) %) docs)))
 
 ;; ---------------------------------------------------------------------------
 ;; resolution (@analysis/resolution)
@@ -159,7 +159,7 @@
   with an id inside it?"
   [info n of]
   (let [anc (:anc (rec info n))
-        i   (.indexOf ^java.util.List anc of)]
+        i   #?(:clj (.indexOf ^java.util.List anc of) :cljs (.indexOf anc of))]
     (and (not= n of) (<= 0 i)
          (every? #(empty? (:ids (rec info %))) (subvec anc (inc i))))))
 
@@ -379,7 +379,7 @@
   (@analysis/resolved-only)."
   [docs]
   (let [infos (doc-infos docs)]
-    (vec (pmap (fn [info doc] (resolve-doc infos info doc)) infos docs))))
+    (vec (#?(:clj pmap :cljs map) (fn [info doc] (resolve-doc infos info doc)) infos docs))))
 
 (defn- before? [a b] (or (< (:line a) (:line b)) (and (= (:line a) (:line b)) (<= (:character a) (:character b)))))
 
@@ -504,7 +504,7 @@
   parser's diagnostics, and its `doc-info` for resolution."
   [uri src]
   (let [{:keys [tree diagnostics]}
-        (try (p/parse* src) (catch Exception _ {:tree [:doc] :diagnostics []}))
+        (try (p/parse* src) (catch #?(:clj Exception :cljs :default) _ {:tree [:doc] :diagnostics []}))
         lines    (vec (str/split-lines src))
         info     (doc-info uri tree)
         refs     (vec (by-start

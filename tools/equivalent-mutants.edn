@@ -6,67 +6,67 @@
 ;; the throw into the same :unreadable error block: only its message differs,
 ;; which no requirement fixes and the corpus never compares.
 [;; --- parser: bounds the code never reaches -----------------------------------
- {:file "src/medl/parser.clj" :fn skip-ws :desc "drop cond clause (>= j n)" :form "(>= j n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn skip-ws :desc "drop cond clause (>= j n)" :form "(>= j n)" :nth 0
   :why "at the end of the text, nth throws where skip-ws returned the end: the reader that called it throws either way"}
- {:file "src/medl/parser.clj" :fn skip-ws :desc ">= -> >" :form "(>= j n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn skip-ws :desc ">= -> >" :form "(>= j n)" :nth 0
   :why "as dropping the clause: at the end of the text, error either way"}
- {:file "src/medl/parser.clj" :fn skip-ws :desc "< -> <=" :form "(< (inc j) n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn skip-ws :desc "< -> <=" :form "(< (inc j) n)" :nth 0
   :why "differs only for a `;` that ends the text, where nth throws: a block or a reference group always closes after it, else error either way"}
- {:file "src/medl/parser.clj" :fn skip-ws :desc "inc -> dec" :form "(inc j)" :nth 1
+ {:file "src/medl/parser.cljc" :fn skip-ws :desc "inc -> dec" :form "(inc j)" :nth 1
   :why "the bound check then always holds, and differs only for a `;` that ends the text: error either way"}
- {:file "src/medl/parser.clj" :fn form-end :desc "< -> <=" :form "(< i n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "< -> <=" :form "(< i n)" :nth 0
   :why "i reaches n only past the end of the text, where nth throws and form-end returned nil: error either way"}
- {:file "src/medl/parser.clj" :fn form-end :desc "< -> <=" :form "(< (inc i) n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "< -> <=" :form "(< (inc i) n)" :nth 0
   :why "differs only for a `#` that ends the text, which a block never does"}
- {:file "src/medl/parser.clj" :fn form-end :desc "inc -> dec" :form "(inc i)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "inc -> dec" :form "(inc i)" :nth 0
   :why "the bound check then always holds, and differs only for a `#` that ends the text, which a block never does"}
- {:file "src/medl/parser.clj" :fn form-end :desc "> -> >=" :form "(> e i)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "> -> >=" :form "(> e i)" :nth 0
   :why "an empty form reads as nothing: read-edn throws on \"\" as the caller did on nil, error either way"}
- {:file "src/medl/parser.clj" :fn read-item :desc "< -> <=" :form "(< (inc i) n)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "< -> <=" :form "(< (inc i) n)" :nth 0
   :why "differs only for an item that ends the text, which an item in a closed block never does"}
- {:file "src/medl/parser.clj" :fn read-item :desc "inc -> dec" :form "(inc i)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "inc -> dec" :form "(inc i)" :nth 0
   :why "the bound check then always holds, and differs only for an item that ends the text"}
- {:file "src/medl/parser.clj" :fn read-item :desc "or -> and" :form "(or (nil? e) (= e i))" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "or -> and" :form "(or (nil? e) (= e i))" :nth 0
   :why "read-edn then throws on the empty or missing form instead: error either way"}
 
  ;; --- parser: forms that are no EDN, read by form-end ---------------------------
- {:file "src/medl/parser.clj" :fn form-end :desc "drop cond clause (#{\\' \\@ \\^} c)" :form "(#{\\' \\@ \\^} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "drop cond clause (#{\\' \\@ \\^} c)" :form "(#{\\' \\@ \\^} c)" :nth 0
   :why "a form starting `'`, `@` or `^` is no EDN: read-edn refuses it however form-end ends it, error either way"}
- {:file "src/medl/parser.clj" :fn form-end :desc "\\' -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "\\' -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
   :why "as dropping the clause: `'` there starts no EDN form"}
- {:file "src/medl/parser.clj" :fn form-end :desc "\\@ -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "\\@ -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
   :why "as dropping the clause: `@` there starts no EDN form"}
- {:file "src/medl/parser.clj" :fn form-end :desc "\\^ -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "\\^ -> \\u0000" :form "(#{\\' \\@ \\^} c)" :nth 0
   :why "as dropping the clause: `^` there starts no EDN form"}
- {:file "src/medl/parser.clj" :fn form-end :desc "inc -> dec" :form "(inc i)" :nth 3
+ {:file "src/medl/parser.cljc" :fn form-end :desc "inc -> dec" :form "(inc i)" :nth 3
   :why "in the branch for `'`, `@` and `^`, which start no EDN form"}
- {:file "src/medl/parser.clj" :fn form-end :desc "drop cond clause (#{\\' \\?} d)" :form "(#{\\' \\?} d)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "drop cond clause (#{\\' \\?} d)" :form "(#{\\' \\?} d)" :nth 0
   :why "`#'` and `#?` are no EDN: read-edn refuses them however form-end ends them, error either way"}
- {:file "src/medl/parser.clj" :fn form-end :desc "\\' -> \\u0000" :form "(#{\\' \\?} d)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "\\' -> \\u0000" :form "(#{\\' \\?} d)" :nth 0
   :why "as dropping the clause: `#'` is no EDN"}
- {:file "src/medl/parser.clj" :fn form-end :desc "\\? -> \\u0000" :form "(#{\\' \\?} d)" :nth 0
+ {:file "src/medl/parser.cljc" :fn form-end :desc "\\? -> \\u0000" :form "(#{\\' \\?} d)" :nth 0
   :why "as dropping the clause: `#?` is no EDN"}
- {:file "src/medl/parser.clj" :fn form-end :desc "+ -> -" :form "(+ i 2)" :nth 2
+ {:file "src/medl/parser.cljc" :fn form-end :desc "+ -> -" :form "(+ i 2)" :nth 2
   :why "in the branch for `#'` and `#?`, which are no EDN"}
- {:file "src/medl/parser.clj" :fn form-end :desc "2 -> 3" :form "(+ i 2)" :nth 2
+ {:file "src/medl/parser.cljc" :fn form-end :desc "2 -> 3" :form "(+ i 2)" :nth 2
   :why "in the branch for `#'` and `#?`, which are no EDN"}
- {:file "src/medl/parser.clj" :fn form-end :desc "2 -> 3" :form "(+ i 2)" :nth 3
+ {:file "src/medl/parser.cljc" :fn form-end :desc "2 -> 3" :form "(+ i 2)" :nth 3
   :why "token-end scans to the end of `##Inf` from its third character as from its second"}
 
  ;; --- parser: read-item branches another branch does alike ----------------------
- {:file "src/medl/parser.clj" :fn read-item :desc "drop cond clause (= c \\\")" :form "(= c \\\")" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "drop cond clause (= c \\\")" :form "(= c \\\")" :nth 0
   :why "a string then falls to form-end, which ends it at string-end, and read-edn gives the same string; its role, :data for :content, matters only for a block's head, which a string never is"}
- {:file "src/medl/parser.clj" :fn read-item :desc "\\\" -> \\u0000" :form "(= c \\\")" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "\\\" -> \\u0000" :form "(= c \\\")" :nth 0
   :why "as dropping the clause"}
- {:file "src/medl/parser.clj" :fn read-item :desc "drop cond clause (#{\\) \\] \\}} c)" :form "(#{\\) \\] \\}} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "drop cond clause (#{\\) \\] \\}} c)" :form "(#{\\) \\] \\}} c)" :nth 0
   :why "a stray closer then falls to form-end, whose token ends where it starts, and read-item throws: error either way"}
- {:file "src/medl/parser.clj" :fn read-item :desc "\\) -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "\\) -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
   :why "as dropping the clause"}
- {:file "src/medl/parser.clj" :fn read-item :desc "\\] -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "\\] -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
   :why "as dropping the clause"}
- {:file "src/medl/parser.clj" :fn read-item :desc "\\} -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "\\} -> \\u0000" :form "(#{\\) \\] \\}} c)" :nth 0
   :why "as dropping the clause"}
- {:file "src/medl/parser.clj" :fn read-item :desc "drop cond clause (= d \\#)" :form "(= d \\#)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "drop cond clause (= d \\#)" :form "(= d \\#)" :nth 0
   :why "`##Inf` then reaches the `#name` branch, whose name `#Inf` is no id, so form-end reads it from its `##` branch: same end, same value"}
- {:file "src/medl/parser.clj" :fn read-item :desc "\\# -> \\u0000" :form "(= d \\#)" :nth 0
+ {:file "src/medl/parser.cljc" :fn read-item :desc "\\# -> \\u0000" :form "(= d \\#)" :nth 0
   :why "as dropping the clause"}]
