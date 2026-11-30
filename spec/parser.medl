@@ -79,6 +79,22 @@ Requirements follow @workflow.
 [:def #inline-block] Inline Block
     A block read from @prose: a block of @inline-notations, a block of @edn-block, or what an `@` of @refs gives.
 
+[:def #delimiter-run] Delimiter Run
+    A run of one of the characters `*`, `_` and `~`, none of them part of an @escape, in @prose, as long as it goes.
+    It can open when a character other than whitespace follows it, and can close when one precedes it; a run of `_` between two letters or digits does neither.
+
+[:def #opening-delimiter] Opening Delimiter
+    In @prose: the characters a @delimiter-run opens with (@closing-partner), as far as they write delimiters of @inline-notations; a run of backticks; a `$`; the `@[` of @ref-bracket; and a `[` that does not start a @line and would open a block of @edn-block or an @attachment were it closed.
+    In @medn: a `$` or a run of backticks that starts a token (@medn-content).
+
+[:def #closing-partner] Closing Partner
+    The delimiter that ends what an @opening-delimiter begins.
+    For a run of backticks it is the next run of as many backticks, for a `$` the next `$`, and for a `[` or an `@[` the `]` that balances it.
+    For a @delimiter-run it is a later @delimiter-run that can close.
+    A @delimiter-run that can close pairs while a run of its character is open: with the innermost one, from the inside out, each time by the longest delimiter of @inline-notations both still hold, and with what it has left, on with the next open run outward; what it has left after that, or all of it when no run of its character is open, it opens with if it can open.
+    No closing partner other than a run of backticks lies inside an @escape, and none lies inside a string read in @medn, or inside a `` `…` `` or `$…$` span or a balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
+    A @delimiter-run that opens between an @opening-delimiter and its @closing-partner has its own @closing-partner before that one, or none.
+
 [:def #attachment] Attachment
     A balanced `[…]` in @prose, within a @line's text or alone on a @line, or after a @fence's language, whose first item is a `#name` of @medn-id, a block of @edn-block or an `@` of @refs; its items, read in @medn, are @block/children it adds to a block already begun.
 
@@ -92,7 +108,7 @@ Requirements follow @workflow.
     Every @error block the parser puts in place of what it could not read or make MUST come with an `:error` @diagnostic of kind `:unreadable` at the line and column where that part starts, its data the block's message.
 
 [:req #delim-unclosed]
-    The opening delimiter of a notation of @inline-notations, the `@[` of @ref-bracket, and a `[` that does not start a @line and would open a block of @edn-block or an @attachment were it closed, with no closing partner MUST be read as literal text, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter.
+    An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter; the characters one @delimiter-run is left with are reported once, at the first of them.
 
 ## Document
 [#document]
@@ -283,7 +299,7 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
 [#inlines]
 
 [:req #inline-pairs]
-    In @prose, the text between a delimiter and its closing partner MUST produce the block @inline-notations gives it.
+    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner MUST produce the block that notation gives.
 
 [:notations #inline-notations]
   [:notation] `**…**`, `__…__`
@@ -297,8 +313,19 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
   [:notation] `$…$`
       [:gives] `[:code [:lang :math] "…"]`, verbatim
 
-[:req #underscore-intraword]
-    An underscore between two letters or digits MUST be literal text, so `snake_case` is never emphasis.
+A run that opens stays whole until a run closes it, so `***` pairs by what closes it, and nested emphasis of one character nests.
+A run that can neither open nor close, as `**` between spaces or the `_` of `snake_case`, is text.
+
+```medl
+***a***         → [:p [:i [:b "a"]]]
+***a** b*       → [:p [:i [:b "a"] " b"]]
+***a* b**       → [:p [:b [:i "a"] " b"]]
+*a *b* c*       → [:p [:i "a " [:i "b"] " c"]]
+**a*            → [:p "*" [:i "a"]], and :unclosed for the first *
+*a ** b*        → [:p [:i "a ** b"]]
+*a $*$ b*       → [:p [:i "a " [:code [:lang :math] "*"] " b"]]
+snake_case      → [:p "snake_case"]
+```
 
 ## EDN in prose
 [#edn-in-prose]
@@ -328,7 +355,7 @@ _x_[@r "t"]                        → [:p [:i "x" [:ref :r] "t"]]
     In @prose outside a `` `…` `` or `$…$` span of @inline-notations, an @escape MUST produce its character alone, as text.
 
 [:req #math-escape]
-    In a `$…$` span of @inline-notations, an @escape MUST be kept as written and MUST NOT close the span.
+    In a `$…$` span of @inline-notations, an @escape MUST be kept as written.
 
 A @table-row's bars are found before its cells are read, so an escaped `|` never splits a row, and inside a `` `…` `` span it is kept as written.
 Apart from that, a `` `…` `` span reads `\` as a character like any other.
@@ -390,6 +417,8 @@ A map is data too.
 
 A tagged literal's tag has a namespace (EDN reserves the others), and an id never does (@analysis/id), so `#ns/tag` is always a tagged literal and `#name` an id; `inst` and `uuid`, EDN's own tags, are the two names `#name` cannot write.
 `#{…}`, `#_` and `##Inf` stay EDN, and any form that clashes with a shorthand is quoted, so medn loses no EDN.
+A token such as `$set` starts a `$…$` span, so with no @closing-partner it reads as the symbol it is and is reported as unclosed (@delim-unclosed); `'$set` writes the symbol plainly.
+A backtick is no EDN, so a block holding one with no @closing-partner is an @error block (@parse-total).
 Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, as Lisp does.
 
 ## References

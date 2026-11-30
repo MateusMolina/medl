@@ -80,4 +80,4 @@ a \*b\* c               → :escape "\*", :escape "\*"
 ```
 
 Where @parser reports an `:error`, how far a delimiter reaches can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
-On @error-free text every delimiter @parser/delim-unclosed watches has its closing partner, so a @highlighter can tell where each part ends.
+On @error-free text every @parser/opening-delimiter has its @parser/closing-partner, so a @highlighter can tell where each part ends.
