@@ -21,6 +21,23 @@
              (shell "clojure" "-M:cljs" "-m" "cljs.main" "-t" "node" "-o" "target/cljs/corpus.js" "-d" "target/cljs/out" "-c" "medl.cljs-corpus")
              (shell "node" "target/cljs/corpus.js" "target/cljs/host.edn"))}
 
+  native
+  {:doc "Build the native medl command, target/medl, with GraalVM's native-image (from GRAALVM_HOME, else PATH): bb native"
+   :requires ([babashka.fs :as fs] [clojure.string :as str])
+   :task (let [win?  (str/starts-with? (System/getProperty "os.name") "Windows")
+               graal (System/getenv "GRAALVM_HOME")
+               ni    (str (when graal (str graal "/bin/")) "native-image" (when win? ".cmd"))]
+           (fs/delete-tree "target/classes")
+           (fs/create-dirs "target/classes")
+           (clojure "-J-Dclojure.compiler.direct-linking=true" "-M:native"
+                    "-e" "(binding [*compile-path* \"target/classes\"] (compile 'medl.cli))")
+           (let [cp (str/trim (with-out-str (clojure "-Spath" "-M:native")))]
+             (shell ni "-cp" cp "-march=compatibility"
+                    "--features=clj_easy.graal_build_time.InitClojureClasses"
+                    ;; cheshire builds its JSON factories when it loads
+                    "--initialize-at-build-time=com.fasterxml.jackson"
+                    "-H:+ReportExceptionStackTraces" "-o" "target/medl" "medl.cli")))}
+
   lsp
   {:doc "Start the medl language server on stdio"
    :task (do (require 'medl.lsp) ((resolve 'medl.lsp/-main)))}

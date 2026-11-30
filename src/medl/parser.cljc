@@ -754,14 +754,14 @@
 
 (defn- flush-text [sb out]
   (if (pos? (sb-length sb))
-    (let [t (.toString sb)] #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb)) (conj out t))
+    (let [t #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb))] #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb)) (conj out t))
     out))
 
 (defn- drop-trailing-space
   "Before an attachment is taken out, the whitespace that led to it goes too."
   [sb out]
   (if (pos? (sb-length sb))
-    (let [t (str/trimr (.toString sb))] #?(:clj (doto ^StringBuilder sb (.setLength 0) (.append t)) :cljs (.set ^StringBuffer sb t)) out)
+    (let [t (str/trimr #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb)))] #?(:clj (doto ^StringBuilder sb (.setLength 0) (.append t)) :cljs (.set ^StringBuffer sb t)) out)
     (if (string? (peek out)) (conj (pop out) (str/trimr (peek out))) out)))
 
 (defn- tidy

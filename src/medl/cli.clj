@@ -26,7 +26,8 @@
             [clojure.string :as str]
             [medl.analyze :as a]
             [medl.lsp :as lsp]
-            [medl.parser :as p]))
+            [medl.parser :as p])
+  (:gen-class))
 
 (def ^:private usage
   (str "usage: medl parse <file>\n"
@@ -281,7 +282,12 @@
       ["lsp" 1]     (if (= "--stdio" (first more)) (lsp/serve System/in System/out) (fail usage))
       (fail usage))))
 
-(defn -main [& args]
+(defn -main
+  "Run the command line and exit with its status, once what it wrote is out:
+  the threads `parallel` leaves would otherwise keep a JVM or a native image
+  alive."
+  [& args]
   (let [code (apply run args)]
-    (when (pos? code)
-      (System/exit code))))
+    (flush)
+    (binding [*out* *err*] (flush))
+    (System/exit code)))

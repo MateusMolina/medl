@@ -3,7 +3,11 @@
  ;; under babashka, so this file is for the JVM `clojure` path.
  :deps {cheshire/cheshire {:mvn/version "5.13.0"}}
  :aliases
- {;; the ClojureScript build of medl.parser, medl.query and medl.analyze,
+ {;; the native `medl` command (bb native): medl.cli compiled ahead of time
+  ;; into target/classes, which native-image reads with this classpath
+  :native {:extra-paths ["target/classes"]
+           :extra-deps {com.github.clj-easy/graal-build-time {:mvn/version "1.0.5"}}}
+  ;; the ClojureScript build of medl.parser, medl.query and medl.analyze,
   ;; checked on node by `bb test-cljs`
   :cljs {:extra-paths ["test"]
          :extra-deps {org.clojure/clojurescript {:mvn/version "1.11.132"}}}

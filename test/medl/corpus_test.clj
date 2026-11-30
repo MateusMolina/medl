@@ -67,6 +67,11 @@
                                 and for each needle vector of :lines, some line
                                 it prints holds them all
 
+  With the environment variable MEDL_COMMAND set (`target/medl`, the native
+  command `bb native` builds, or `bb medl`), the cli and lsp cases run that
+  command, `lsp` added for a server, in place of this implementation in
+  process.
+
   In a pattern, `_` matches any value.
   Positions in the corpus are 1-based, as an editor shows them; this parser
   reports them 0-based."
@@ -190,6 +195,34 @@
         one (edn/read {:eof eof :default tagged-literal} r)]
     (if (and (not= eof one) (= eof (edn/read {:eof eof :default tagged-literal} r))) one ::not-one)))
 
+(defn- external-command
+  "The command line, as a vector, that the cli and lsp cases run in place of
+  this implementation in process: the environment variable MEDL_COMMAND split
+  at whitespace (`target/medl`, `bb medl`), or nil when it is unset."
+  []
+  (some-> (System/getenv "MEDL_COMMAND") str/trim not-empty (str/split #"\s+")))
+
+(defn- start
+  "Start `cmd` with `args` in this directory: the java.lang.Process."
+  ^Process [cmd args]
+  (.start (ProcessBuilder. ^java.util.List (vec (concat cmd (map str args))))))
+
+(defn- run-external
+  "Run `cmd` with `args`, `in` on standard input: [exit status, the bytes of
+  standard output, standard error as a string]."
+  [cmd args ^bytes in]
+  (let [p   (start cmd args)
+        out (future (.readAllBytes (.getInputStream p)))
+        err (future (slurp (.getErrorStream p)))]
+    (with-open [w (.getOutputStream p)] (.write w in))
+    [(.waitFor p) @out @err]))
+
+(defn- json-key
+  "A JSON key as the server's own maps hold it: a keyword, but a uri (a key of
+  a workspace edit's :changes) stays a string."
+  [k]
+  (if (re-find #"[:/]" k) k (keyword k)))
+
 (defn- frame
   "LSP messages framed as the base protocol says: a Content-Length header,
   counting UTF-8 bytes, before each JSON body."
@@ -212,7 +245,7 @@
               n    (some-> head second parse-long)
               j    (when n (+ i (count (.getBytes ^String (first head) "UTF-8")) n))]
           (if (and j (<= j (alength bs)))
-            (recur j (conj out (json/parse-string (String. bs (- j n) n "UTF-8") true)))
+            (recur j (conj out (json/parse-string (String. bs (- j n) n "UTF-8") json-key)))
             ::unframed))))))
 
 (defn- with-stdio
@@ -236,7 +269,11 @@
             _    (doseq [[f s] files] (let [x (io/file dir f)] (io/make-parents x) (spit x s)))
             err  (java.io.StringWriter.)
             out  (java.io.StringWriter.)
-            [code bytes] (with-stdio (frame stdin) #(binding [*err* err *out* out] (apply cli/run args)))
+            [code bytes] (if-let [cmd (external-command)]
+                           (let [[code bytes e] (run-external cmd args (frame stdin))]
+                             (.write err ^String e)
+                             [code bytes])
+                           (with-stdio (frame stdin) #(binding [*err* err *out* out] (apply cli/run args))))
             _    (.write out (String. ^bytes bytes "UTF-8"))
             ctx  (str "stdout " (pr-str (str out)) ", stderr " (pr-str (str err)))]
         (when (contains? expect :messages)
@@ -394,6 +431,57 @@
   (doseq [s includes]
     (is (str/includes? (pr-str got) s) (str "result includes " s ", got " (pr-str got)))))
 
+(defn- read-frame
+  "The next LSP message framed on `in`, keys as keywords; nil at its end."
+  [^java.io.InputStream in]
+  (let [line (fn [] (loop [sb (StringBuilder.)]
+                      (let [c (.read in)]
+                        (cond (= c -1) nil
+                              (= c 10) (str/trimr (str sb))
+                              :else (recur (.append sb (char c)))))))]
+    (loop [n nil]
+      (when-let [l (line)]
+        (if (str/blank? l)
+          (let [buf (.readNBytes in (int n))] (json/parse-string (String. buf "UTF-8") json-key))
+          (recur (if-let [[_ k] (re-find #"(?i)^content-length:\s*(\d+)" l)] (parse-long k) n)))))))
+
+(defn- in-process-server
+  "A server in this process: {:send f :stop f}, `f` taking a message and giving
+  the messages the server writes for it."
+  []
+  (let [state (atom {:docs {}})]
+    {:send (fn [msg] (let [[st outs] (lsp/process @state msg)] (reset! state st) (remove nil? outs)))
+     :stop (fn [])}))
+
+(defn- external-server
+  "A server run as `cmd lsp`: {:send f :stop f} as `in-process-server`. After a
+  notification, a request of a method no requirement names marks where its
+  messages end: the server answers every request, in order."
+  [cmd]
+  (let [p   (start cmd ["lsp"])
+        w   (.getOutputStream p)
+        r   (.getInputStream p)
+        ids (atom 0)
+        put (fn [m] (.write w ^bytes (frame [(assoc m :jsonrpc "2.0")])) (.flush w))
+        upto (fn [id] (loop [acc []]
+                        (let [m (read-frame r)]
+                          (cond (nil? m) acc
+                                (and (= id (:id m)) (not (contains? m :method))) (conj acc m)
+                                :else (recur (conj acc m))))))]
+    {:send (fn [msg]
+             (put msg)
+             (if (contains? msg :id)
+               (upto (:id msg))
+               (let [id (str "sync-" (swap! ids inc))]
+                 (put {:id id :method "medl-corpus/sync"})
+                 (vec (butlast (upto id))))))
+     :stop (fn []
+             (put {:id "stop" :method "shutdown"})
+             (upto "stop")
+             (put {:method "exit"})
+             (.close w)
+             (is (zero? (.waitFor p)) "the server exits with status 0 after shutdown and exit"))}))
+
 (defn- run-lsp [file]
   (doseq [{:keys [name files outside init root steps capabilities triggers]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
@@ -410,13 +498,12 @@
                                   :else u))))
             _     (doseq [[f t] files] (let [x (io/file dir f)] (io/make-parents x) (spit x t)))
             _     (doseq [[f t] outside] (let [x (io/file odir f)] (io/make-parents x) (spit x t)))
-            state (atom {:docs {}})
+            server (if-let [cmd (external-command)] (external-server cmd) (in-process-server))
             open  (atom {})                    ; path -> editor text
             diags (atom {})                    ; path -> last published
             text-of (fn [f] (or (get @open f) (let [x (fileof f)] (when (.exists x) (slurp x)))))
             send! (fn [msg]
-                    (let [[st outs] (lsp/process @state msg)]
-                      (reset! state st)
+                    (let [outs ((:send server) msg)]
                       (doseq [o outs :when (= "textDocument/publishDiagnostics" (:method o))]
                         (swap! diags assoc (rel (get-in o [:params :uri])) (get-in o [:params :diagnostics])))
                       (some #(when (and (contains? % :id) (= (:id msg) (:id %))) (:result %)) outs)))
@@ -480,7 +567,8 @@
                                                                           (<= (compare [(:line pos) (:character pos)]
                                                                                        [(-> range :end :line) (-> range :end :character)]) 0)))
                                                                    (get @diags doc)))}))]
-              (check-result step (seen (send! {:id (swap! ids inc) :method request :params ps}) rel text-of)))))))))
+              (check-result step (seen (send! {:id (swap! ids inc) :method request :params ps}) rel text-of)))))
+        ((:stop server))))))
 
 ;; --- workflow cases --------------------------------------------------------
 
