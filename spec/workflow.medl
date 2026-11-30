@@ -46,7 +46,7 @@ They are @rationale, not @requirement|pl.
     The author of the @change that added it is the inspector.
 
 [:def #indexer] Indexer
-    A tool that reads a project's conformance corpus and emits a medl document with one `:test` block per @test and that test's @satisfy relations, its @analysis/reference-target|pl namespaced (@analysis/resolve-qualified).
+    A command the project declares that reads its conformance corpus and prints medl text whose @block/document holds one `:test` block per @test with that test's @satisfy relations, its @analysis/reference-target|pl namespaced (@analysis/resolve-qualified).
 
 [:def #relation-graph] Relation Graph
     The set of the @query/edge|pl of every document of the @analysis/resolved-workspace of the project's root folder, the @indexer's document among them at the path the project declares for it.
@@ -61,9 +61,9 @@ They are @rationale, not @requirement|pl.
     A @requirement is covered when it is the block the `:to` @analysis/endpoint of a @satisfy relation names, or the block the `:to` @analysis/endpoint of at least one @refines relation names and every @requirement refining it is covered.
 
 [:def #open] Open
-    A @requirement is open when it differs from its version at the last @deflate: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
-    It is also open when the last @deflate named it as escalated (@deflate-names), until a @deflate names it as deflated.
-    Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path, and compared as compiled @block/block|pl; a referenced block whose version at the last @deflate has no match counts as changed.
+    A @requirement is open when it differs from its version at the last @unfold: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
+    It is also open when the last @unfold named it as escalated (@unfold-names).
+    Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path, and compared as compiled @block/block|pl; a referenced block whose version at the last @unfold has no match counts as changed.
 
 [:def #area] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of @path-pattern|pl.
@@ -77,7 +77,8 @@ They are @rationale, not @requirement|pl.
     One unit of a project's history, such as a commit.
 
 [:def #change-kind] Change Kind
-    One of `spec`, `inspect`, `deflate`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+    One of `spec`, `inspect`, `unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+    A project may declare other names a change kind went by before; a @change that declared one of them is of that kind, and a name listed here always names its own kind.
 
 [:def #witness] Witness
     A concrete input that demonstrates a problem in the @specification.
@@ -134,7 +135,8 @@ They guard what no @test can reach, such as protocol plumbing, file and history 
 [:req #impl-test-reach]
     A @change that adds implementation no @test can reach SHOULD add an @impl-test for it.
 
-The project declares the command that runs each part's @impl-test|pl, as it declares its @area|pl, so these rules hold whatever language each part is written in; a part with no @impl-test|pl yet declares none, and a @change that touches it says what went untested.
+What these rules cannot know about a project, the project declares where the rules name it, such as its @area|pl, its @indexer and the command that runs each part's @impl-test|pl, so the rules hold whatever language each part is written in.
+A part with no @impl-test|pl yet declares none, and a @change that touches it says what went untested.
 
 ## Approval and tracking
 [#tracking]
@@ -159,17 +161,17 @@ Committing a `spec` @change is the approval: the person who makes it takes respo
 Nothing about approval is stored in the @specification, so nothing in it can go stale, and the history answers who approved what.
 An @inspection works the same way: committing it is the person's verdict.
 Because a @change that opens a @requirement withdraws its @inspection|pl (@inspection-withdraw), an @inspection always refers to the text its inspector read.
-An escalated @requirement stays @open, so the next @deflate takes it up again, even when the @change that resolves the escalation leaves its text as it was.
+An escalated @requirement stays @open, so the next @unfold takes it up again, even when the @change that resolves the escalation leaves its text as it was.
 
 A changed block opens only the @requirement|pl that reference it directly, not the @requirement|pl that reference those.
 A block is referenced as a whole, so a change anywhere in a section, a table or a document opens every @requirement that references it.
-Deeper effects are left to the @test|pl: every @deflate runs the whole suite (@deflate-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
+Deeper effects are left to the @test|pl: every @unfold runs the whole suite (@unfold-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
 
 ## Change kinds
 [#kinds]
 
 Each @change-kind touches a fixed set of @area|pl.
-A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
+A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
 
 [:kinds #kinds-table]
   [:kind] `spec`
@@ -180,7 +182,7 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `re
       [:touches] inspection
       [:never-touches] spec, test, impl
       [:complete-when] a person has made it
-  [:kind] `deflate`
+  [:kind] `unfold`
       [:touches] test, impl
       [:never-touches] spec, inspection
       [:complete-when] no requirement is open, all tests pass
@@ -206,7 +208,7 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `re
       [:complete-when] nothing in an area changed but names
 
 [:req #kind-declared]
-    Every @change MUST declare exactly one @change-kind.
+    Every @change MUST declare exactly one @change-kind, by a name @change-kind lists when the @change is made.
 
 [:req #kind-spec]
     A `spec` @change adds, rewrites or removes @requirement|pl or @rationale, and withdraws the @inspection|pl that this makes stale.
@@ -216,8 +218,8 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `re
     An `inspect` @change adds, rewrites or removes @inspection|pl.
     It MUST touch only the `inspection` @area.
 
-[:req #kind-deflate]
-    A `deflate` @change brings @test|pl and implementation into line with the @specification.
+[:req #kind-unfold]
+    A `unfold` @change brings @test|pl and implementation into line with the @specification.
     It MUST NOT touch the `spec` or `inspection` @area.
 
 [:req #kind-fix]
@@ -243,57 +245,57 @@ A person makes `spec` and `inspect` @change|pl; `deflate`, `fix`, `test` and `re
 Because @impl-test|pl belong to the `impl` @area, a `refactor` may rewrite them along with the code; only the @test|pl must hold still.
 
 A `fix` names a @requirement because a defect that no @requirement covers is not a defect of the implementation: it is a missing @requirement.
-It is corrected by a `spec` @change and the @deflate that follows it.
+It is corrected by a `spec` @change and the @unfold that follows it.
 
-## Deflate
-[#deflate]
+## Unfold
+[#unfold]
 
-A deflate turns the @open @requirement|pl into @test|pl and implementation.
+An unfold turns the @open @requirement|pl into @test|pl and implementation.
 It is the step after every `spec` @change.
-Every @requirement in the @specification has been committed by a person (@spec-human), so a deflate never waits for approval.
+Every @requirement in the @specification has been committed by a person (@spec-human), so an unfold never waits for approval.
 
-[:req #deflate-names]
-    A deflate MUST name every @open @requirement, each as deflated or as escalated (@escalation).
+[:req #unfold-names]
+    An unfold MUST name every @open @requirement, each as unfolded or as escalated (@escalation).
 
-[:req #deflate-complete]
-    Every @requirement a deflate names as deflated MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
-    Every @test MUST pass in the @change of the deflate.
+[:req #unfold-complete]
+    Every @requirement an unfold names as unfolded MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
+    Every @test MUST pass in the @change of the unfold.
 
-[:req #deflate-remove]
-    For every @satisfy relation to a @requirement removed from the @specification, a deflate MUST point it at the @requirement|pl that now ask what its @test checks, or drop it when none does.
+[:req #unfold-remove]
+    For every @satisfy relation to a @requirement removed from the @specification, an unfold MUST point it at the @requirement|pl that now ask what its @test checks, or drop it when none does.
     It MUST remove every @test left with no @satisfy relation, and SHOULD remove implementation that only those @test|pl needed.
 
-[:req #deflate-test-wrong]
-    A deflate that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and the @requirement in its @change.
+[:req #unfold-test-wrong]
+    An unfold that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and the @requirement in its @change.
 
 A @requirement that is renamed, merged or split keeps its @test|pl this way, and a @test is never kept to defend a reading its @requirement does not state.
 
 ## Escalation
 [#escalation]
 
-A @deflate hands the problem back to people when the @specification, not the implementation, is at fault.
+An @unfold hands the problem back to people when the @specification, not the implementation, is at fault.
 It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
 
 [:req #esc-underspecified]
-    When a @deflate finds a @requirement underspecified, it MUST escalate with a @witness, and MAY carry on under one of the readings the @witness separates, naming it.
+    When an @unfold finds a @requirement underspecified, it MUST escalate with a @witness, and MAY carry on under one of the readings the @witness separates, naming it.
 
-An underspecified @requirement need not stop the @deflate: it carries on under one reading and leaves the choice to people, who settle it with a `spec` @change.
+An underspecified @requirement need not stop the @unfold: it carries on under one reading and leaves the choice to people, who settle it with a `spec` @change.
 The @requirement stays @open meanwhile, so its @test|pl are a proposal, not an approval.
-A conflict between @requirement|pl and an exhausted budget still stop the @deflate, since no reading satisfies both @requirement|pl and no further round is allowed.
+A conflict between @requirement|pl and an exhausted budget still stop the @unfold, since no reading satisfies both @requirement|pl and no further round is allowed.
 
 [:req #esc-inconsistent]
-    When a @test satisfying a @requirement outside the @deflate fails, the @deflate MUST treat the failure as an implementation defect, unless the @test contradicts that @requirement (@deflate-test-wrong) or the @deflate can produce a @witness that the two @requirement|pl conflict.
+    When a @test satisfying a @requirement outside the @unfold fails, the @unfold MUST treat the failure as an implementation defect, unless the @test contradicts that @requirement (@unfold-test-wrong) or the @unfold can produce a @witness that the two @requirement|pl conflict.
     With a @witness, it MUST stop and escalate.
 
 [:req #esc-budget]
-    A @deflate MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
+    An @unfold MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
 
 [:req #esc-record]
-    An escalation MUST be recorded in the @change of the @deflate that makes it, naming the @requirement|pl involved, its @witness when it has one, and the reading the @deflate followed, if any.
+    An escalation MUST be recorded in the @change of the @unfold that makes it, naming the @requirement|pl involved, its @witness when it has one, and the reading the @unfold followed, if any.
 
 [:req #esc-resolve]
     An escalation MUST be resolved by a `spec` @change.
-    When the escalation has a @witness, the @deflate that follows MUST leave a @test built on it that expects the result the resolving @change settles.
+    When the escalation has a @witness, the @unfold that follows MUST leave a @test built on it that expects the result the resolving @change settles.
 
 The history is the record: an escalated @requirement stays @open, so every later session finds it, with its @witness, in the @change that escalated it.
 An issue in the project's discussion log is optional; it makes an escalation visible to people outside the session that made it.
