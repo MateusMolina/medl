@@ -90,9 +90,10 @@ Requirements follow @workflow.
 [:def #closing-partner] Closing Partner
     The delimiter that ends what an @opening-delimiter begins.
     For a run of backticks it is the next run of as many backticks, for a `$` the next `$`, and for a `[` or an `@[` the `]` that balances it.
+    No character between a run of backticks or a `$` and its @closing-partner is an @opening-delimiter.
     For a @delimiter-run it is a later @delimiter-run that can close.
     A @delimiter-run that can close pairs while a run of its character is open: with the innermost one, from the inside out, each time by the longest delimiter of @inline-notations both still hold, and with what it has left, on with the next open run outward; what it has left after that, or all of it when no run of its character is open, it opens with if it can open.
-    No closing partner other than a run of backticks lies inside an @escape, and none lies inside a string read in @medn, or inside a `` `…` `` or `$…$` span or a balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
+    No closing partner other than a run of backticks lies inside an @escape or a string read in @medn, and that of a `[`, an `@[` or a @delimiter-run lies inside no `` `…` `` or `$…$` span or balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
     A @delimiter-run that opens between an @opening-delimiter and its @closing-partner has its own @closing-partner before that one, or none.
 
 [:def #attachment] Attachment
@@ -315,6 +316,7 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
 
 A run that opens stays whole until a run closes it, so `***` pairs by what closes it, and nested emphasis of one character nests.
 A run that can neither open nor close, as `**` between spaces or the `_` of `snake_case`, is text.
+Code and math are verbatim, so a `` `…` `` or `$…$` span runs to its own @closing-partner whatever it holds, while the text of a bracket or an emphasis is read, so the spans and brackets in it hide its partner.
 
 ```medl
 ***a***         → [:p [:i [:b "a"]]]
@@ -324,6 +326,8 @@ A run that can neither open nor close, as `**` between spaces or the `_` of `sna
 **a*            → [:p "*" [:i "a"]], and :unclosed for the first *
 *a ** b*        → [:p [:i "a ** b"]]
 *a $*$ b*       → [:p [:i "a " [:code [:lang :math] "*"] " b"]]
+`a $b` c$       → [:p [:code "a $b"] " c$"], and :unclosed for the $
+$[:x$ 1]        → [:p [:code [:lang :math] "[:x"] " 1]"]
 snake_case      → [:p "snake_case"]
 ```
 
