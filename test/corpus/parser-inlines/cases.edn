@@ -12,13 +12,13 @@
  {:name "markdown-link-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
   :input "[a **b**](http://x.y/z?q=1)" :expect [:p "[a " [:b "b"] "](http://x.y/z?q=1)"]}
 
- {:name "snake-case" :satisfy [:parser/underscore-intraword]
+ {:name "snake-case" :satisfy [:parser/inline-pairs]
   :input "snake_case and a_b_c" :expect [:p "snake_case and a_b_c"] :no-diagnostics true}
- {:name "double-intraword" :satisfy [:parser/underscore-intraword]
+ {:name "double-intraword" :satisfy [:parser/inline-pairs]
   :input "x__init__y" :expect [:p "x__init__y"] :no-diagnostics true}
- {:name "digits" :satisfy [:parser/underscore-intraword]
+ {:name "digits" :satisfy [:parser/inline-pairs]
   :input "1_000_000" :expect [:p "1_000_000"] :no-diagnostics true}
- {:name "emphasis-around-words" :satisfy [:parser/underscore-intraword]
+ {:name "emphasis-around-words" :satisfy [:parser/inline-pairs]
   :input "_a_ and __b__" :expect [:p [:i "a"] " and " [:b "b"]]}
 
  {:name "no-children" :satisfy [:parser/edn-block]
@@ -39,4 +39,40 @@
  {:name "escaped-delimiter-before-the-closing-one" :satisfy [:parser/edn-escape :parser/inline-pairs]
   :input "*a \\**" :expect [:p [:i "a *"]]}
  {:name "doubled-inside-single" :satisfy [:parser/inline-pairs]
-  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}]
+  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}
+
+ ;; a delimiter run stays whole until a run closes it, and pairs from the inside
+ ;; out, longest delimiter first (@parser/closing-partner)
+ {:name "a-run-pairs-from-the-inside-out" :satisfy [:parser/inline-pairs]
+  :input "***a***" :expect [:p [:i [:b "a"]]] :no-diagnostics true}
+ {:name "the-closer-decides-how-a-run-splits" :satisfy [:parser/inline-pairs]
+  :input "***a** b*" :expect [:p [:i [:b "a"] " b"]] :no-diagnostics true}
+ {:name "the-closer-decides-how-a-run-splits-the-other-way" :satisfy [:parser/inline-pairs]
+  :input "***a* b**" :expect [:p [:b [:i "a"] " b"]] :no-diagnostics true}
+ {:name "a-delimiter-nests-in-itself" :satisfy [:parser/inline-pairs]
+  :input "*a *b* c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
+ {:name "what-a-closer-has-left-pairs-on-outward" :satisfy [:parser/inline-pairs]
+  :input "**a *b***" :expect [:p [:b "a " [:i "b"]]] :no-diagnostics true}
+ {:name "a-run-that-can-both-closes-what-is-open" :satisfy [:parser/inline-pairs]
+  :input "*a*b*" :expect [:p [:i "a"] "b*"] :no-diagnostics true}
+ {:name "runs-of-two-characters-nest" :satisfy [:parser/inline-pairs]
+  :input "*_a_*" :expect [:p [:i [:i "a"]]] :no-diagnostics true}
+ {:name "what-a-closer-has-left-opens" :satisfy [:parser/inline-pairs]
+  :input "*a**b*" :expect [:p [:i "a"] [:i "b"]] :no-diagnostics true}
+ {:name "a-run-that-can-neither-is-text" :satisfy [:parser/inline-pairs]
+  :input "a ** b and x_y" :expect [:p "a ** b and x_y"] :no-diagnostics true}
+ {:name "an-escaped-character-is-no-part-of-a-run" :satisfy [:parser/inline-pairs :parser/edn-escape]
+  :input "\\**a**" :expect [:p "*" [:i "a"] "*"] :no-diagnostics true}
+ {:name "a-math-span-shields-the-delimiters-in-it" :satisfy [:parser/inline-pairs]
+  :input "*a $*$ b*" :expect [:p [:i "a " [:code [:lang :math] "*"] " b"]] :no-diagnostics true}
+ {:name "a-block-shields-the-delimiters-in-it" :satisfy [:parser/inline-pairs]
+  ;; medn reads no emphasis: *b** is a symbol
+  :input "**a [:k *b**] c**" :expect [:p [:b "a " [:k *b**] " c"]] :no-diagnostics true}
+ {:name "a-code-span-closes-after-a-backslash" :satisfy [:parser/inline-pairs]
+  :input "`a\\` b" :expect [:p [:code "a\\"] " b"] :no-diagnostics true}
+ {:name "a-math-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs]
+  ;; the reading followed while the escalation of this unfold stands
+  :input "$[:x$ 1]" :expect [:p [:code [:lang :math] "[:x"] " 1]"] :no-diagnostics true}
+ {:name "a-code-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs]
+  ;; the reading followed while the escalation of this unfold stands
+  :input "`a $b` c$" :expect [:p [:code "a $b"] " c$"]}]

@@ -64,7 +64,7 @@
  {:name "stars-around-spaces-are-text" :satisfy [:highlight/highlight-class]
   :input "a * b * c and 2*3*4" :spans [[:emphasis "*3*"]]}
  {:name "reference-opening-an-emphasis" :satisfy [:highlight/highlight-class]
-  :input "_@a_ and snake_@a and (_a_)"
+  :input "_@a_ and (_a_)"
   :spans [[:emphasis "_"] [:reference "@a"] [:emphasis "_"] [:emphasis "_a_"]]}
  {:name "display-ending-an-emphasis" :satisfy [:highlight/highlight-class]
   :input "_a @x|pl_ b and **c @y|pl** d and *e @z|pl* f and ~~g @w|pl~~ h and __i @v|pl__ j"

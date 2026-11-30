@@ -21,6 +21,8 @@
                                                  {:line :col :severity :kind :data}
                                                  on the keys it lists
                                 :no-diagnostics  no diagnostic at all
+                                :no-other-diagnostics  no diagnostic beyond
+                                                 those :diagnostics lists
                                 :glued     exactly these glued names reported,
                                            [{:line :col :name} …]
     *.medl + expected.edn       a *workspace* case: every `.medl` under the case,
@@ -149,7 +151,7 @@
   (first (a/resolve-workspace [(into [:doc [:path "a.medl"]] (rest doc))])))
 
 (defn- run-cases [file]
-  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics] :as c} (read-cases file)]
+  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics no-other-diagnostics] :as c} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [{:keys [tree] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
@@ -168,6 +170,8 @@
           (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
         (when no-diagnostics
           (is (empty? ds) (str "no diagnostic, got " (pr-str ds))))
+        (when no-other-diagnostics
+          (is (= (count diagnostics) (count ds)) (str "only the diagnostics listed, got " (pr-str ds))))
         (when (contains? c :glued)
           (let [got (set (for [{:keys [line col kind data]} ds :when (= :glued kind)]
                            {:line (inc line) :col (inc col) :name data}))]
