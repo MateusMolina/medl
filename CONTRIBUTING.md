@@ -16,11 +16,11 @@ bb test                                 # the whole suite, one test per componen
 Every commit declares one kind, which fixes the files it may touch:
 
 - `spec`, `inspect` — a person writes and commits them; committing is the approval.
-- `deflate` — brings the corpus and the implementation into line with the specification.
+- `unfold` — brings the corpus and the implementation into line with the specification.
 - `fix` — restores a requirement, with a case that failed before.
 - `test`, `refactor`, `tool`, `chore` — cases only, implementation only, tooling, renames.
 
-`bb open` lists the requirements waiting for a deflate, `bb trace` those no case
+`bb open` lists the requirements waiting for an unfold, `bb trace` those no case
 covers, and `bb mutate` what the corpus misses. Questions and escalations are
 GitHub issues.
 

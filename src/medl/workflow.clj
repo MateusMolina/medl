@@ -12,7 +12,9 @@
   commit-msg hook and in tests:
 
     {:areas {:spec [\"spec/*.medl\"] :test [\"test/corpus/**\"] :impl [\"src/**\"]}
-     :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
+     :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"
+     :former-names {\"deflate\" \"unfold\"}
+     :indexer \"bb corpus-index\"}"
   (:require [clojure.string :as str]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -27,7 +29,7 @@
 (def footprints
   {"spec"     #{:spec :inspection}
    "inspect"  #{:inspection}
-   "deflate"  #{:test :impl}
+   "unfold"   #{:test :impl}
    "fix"      #{:test :impl}
    "test"     #{:test}
    "refactor" #{:impl}
@@ -36,8 +38,22 @@
 
 (def human-kinds #{"spec" "inspect"})
 
-(def ^:private header-re
-  (re-pattern (str "^(" (str/join "|" (keys footprints)) ")(\\([^)]+\\))?: \\S")))
+(def ^:private header-re #"^([A-Za-z]+)(\([^)]+\))?: \S")
+
+(defn- declared-name
+  "The kind name the first line of `message` declares, listed or not, or nil."
+  [message]
+  (second (re-find header-re (first (str/split-lines (str message))))))
+
+(defn kind-of
+  "The change kind a commit `message` in history is of (@workflow/change-kind):
+  the name it declares when @workflow/kinds lists it, else the kind that name
+  is a former name of in `former-names` ({former kind}), else nil. A listed
+  name always names its own kind."
+  [message former-names]
+  (let [n (declared-name message)]
+    (cond (contains? footprints n) n
+          (contains? footprints (get former-names n)) (get former-names n))))
 
 ;; --- areas -----------------------------------------------------------------
 
@@ -103,16 +119,24 @@
   `commit` is {:message str, :files [{:status s :path p :from p?} …], :reqs
   #{\"doc/id\" …}, :open [\"doc/id\" …]}; a file's :status is git's letter
   (A M D R …), and :from is the old path of a rename. A rename with unchanged
-  content has :status \"R100\". :open lists the open requirements a deflate must
-  name (@workflow/deflate-names); :stale-inspections the inspections the commit leaves
+  content has :status \"R100\". :open lists the open requirements an unfold must
+  name (@workflow/unfold-names); :stale-inspections the inspections the commit leaves
   in place although it opens what they satisfy (@workflow/inspection-withdraw).
   `config` is the project's workflow config
-  ({:areas … :agent-pattern …})."
-  [{:keys [message files reqs open stale-inspections]} {:keys [areas agent-pattern]}]
+  ({:areas … :agent-pattern … :former-names …}). The commit is being made, so
+  it must declare a listed name (@workflow/kind-declared); a former name is
+  named as such."
+  [{:keys [message files reqs open stale-inspections]} {:keys [areas agent-pattern former-names]}]
   (let [header (first (str/split-lines (str message)))
-        kind   (second (re-find header-re (str header)))]
+        named  (declared-name message)
+        kind   (when (contains? footprints named) named)]
     (cond
       (str/starts-with? (str header) "Merge ") []
+
+      (and (nil? kind) (contains? footprints (get former-names named)))
+      [(violation :kind-declared
+                  (str "`" named "` is a former name of `" (get former-names named) "`; declare `"
+                       (get former-names named) "`"))]
 
       (nil? kind)
       [(violation :kind-declared
@@ -154,9 +178,9 @@
                          files))
           (conj (violation :kind-fix "a fix must add or strengthen a test"))
 
-          (and (= kind "deflate") (seq (remove #(named? refs %) open)))
-          (conj (violation :deflate-names
-                           (str "a deflate must name every open requirement, as deflated or escalated; missing: "
+          (and (= kind "unfold") (seq (remove #(named? refs %) open)))
+          (conj (violation :unfold-names
+                           (str "an unfold must name every open requirement, as unfolded or escalated; missing: "
                                 (str/join " " (map #(str "@" %) (remove #(named? refs %) open)))))))))))
 
 ;; --- the specification and the corpus as one graph -------------------------
@@ -246,49 +270,52 @@
   "A corpus test's id as an @analysis/id: `dir/name` becomes `dir+name`, as an
   id holds no `.` (@analysis/report-dotted-id)."
   [k]
-  (keyword (if (namespace k) (str (namespace k) "+" (name k)) (name k))))
+  (if (namespace k) (str (namespace k) "+" (name k)) (name k)))
 
-(defn index-doc
-  "The @workflow/indexer's document for `tests` ([{:id doc/id :satisfy [doc/id …]}]):
-  one `:test` per test, with its @workflow/satisfy relations, at `path`."
-  [tests path]
-  (with-meta
-    (into [:doc [:path path]]
-          (for [{:keys [id satisfy]} tests]
-            (into [:test [:id (local-id id)]] (for [r satisfy] [:satisfy [:ref r]]))))
-    {::test-ids (into {} (for [{:keys [id]} tests] [(local-id id) id]))}))
+(defn index-text
+  "What medl's own @workflow/indexer prints for `tests` ([{:id kw :satisfy
+  [doc/id …]} …]): medl text with one `:test` block per test and its
+  @workflow/satisfy relations, each target document-qualified."
+  [tests]
+  (apply str (for [{:keys [id satisfy]} tests]
+               (str "[:test #" (local-id id)
+                    (apply str (for [r satisfy] (str " [:satisfy @" (namespace r) "/" (name r) "]")))
+                    "]\n"))))
 
 (defn graph
   "The documents of the @workflow/relation-graph: those of `docs` (the
   specification, {doc-name medl-source}) at `spec/<doc>.medl`, those of
-  `inspections` at `test/<doc>.medl`, and the indexer's document of `tests`
-  at `index-path`, resolved together (@analysis/resolved-workspace)."
-  ([docs tests] (graph docs tests {}))
-  ([docs tests inspections] (graph docs tests inspections default-index-path))
-  ([docs tests inspections index-path]
-   (let [at (fn [dir [doc src]] (into [:doc [:path (str dir "/" doc ".medl")]] (rest (p/parse src))))]
+  `inspections` at `test/<doc>.medl`, and the document the @parser compiles
+  from `index` (the medl text the indexer printed, or nil for none) at
+  `index-path`, resolved together (@analysis/resolved-workspace)."
+  ([docs index] (graph docs index {}))
+  ([docs index inspections] (graph docs index inspections default-index-path))
+  ([docs index inspections index-path]
+   (let [compile (fn [path src] (into [:doc [:path path]] (rest (p/parse src))))
+         at      (fn [dir [doc src]] (compile (str dir "/" doc ".medl") src))]
      (a/resolve-workspace
       (vec (concat (map #(at "spec" %) (sort-by key docs))
                    (map #(at "test" %) (sort-by key inspections))
-                   [(index-doc tests index-path)]))))))
+                   (when index [(compile index-path index)])))))))
 
 (defn- display-id
-  "The id an endpoint is reported by: `doc/id`, `doc/a.id` for a longer one, or
-  a corpus test's own id."
-  [test-ids [p & ks]]
-  (or (when (= 1 (count ks)) (get test-ids [p (first ks)]))
-      (let [doc (a/basename p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
+  "The id an endpoint is reported by: a test's own id, as its indexer wrote it,
+  else `doc/id`, or `doc/a.id` for a longer one."
+  [test? [p & ks :as e]]
+  (if (and (test? e) (= 1 (count ks)))
+    (first ks)
+    (let [doc (a/basename p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
 
 (defn trace
   "Violations of @workflow/traceability in the documents `g` of the
-  @workflow/relation-graph, each {:req :id :message}, every id
-  document-qualified."
+  @workflow/relation-graph, each {:req :id :message}: a test by its own id,
+  every other id document-qualified."
   [g]
-  (let [test-ids  (into {} (for [d g, [k id] (::test-ids (meta d))] [[(q/path d) k] id]))
-        shown     #(display-id test-ids %)
-        eps-of    (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
+  (let [eps-of    (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
                                           :when (and (some #{(q/tag b)} tags) (q/id b))]
                                       e)))
+        test-eps  (eps-of :test)
+        shown     #(display-id test-eps %)
         reqs      (eps-of :req)
         tests     (eps-of :test :inspection)
         es        (mapcat q/edges g)
@@ -397,30 +424,36 @@
                      :when (= block (:block (get rb id)))]
                  id)))))
 
-(def ^:private label-re #"(?i)^\s*(deflated|escalated|to inspect)\s*:")
+;; the labels of an unfold's message: `unfolded:`, `escalated:`, `to inspect:`,
+;; and the labels history wrote under a former name, as `deflated:`
+(def ^:private label-re #"(?i)^\s*([a-z]+ed|to inspect)\s*:")
 
 (defn escalated-in
-  "The requirements a deflate's commit `message` names as escalated
-  (@workflow/deflate-names), as the strings its `@…` references give (\"doc/id\"
+  "The requirements an unfold's commit `message` names as escalated
+  (@workflow/unfold-names), as the strings its `@…` references give (\"doc/id\"
   or a bare \"id\"): every reference from an `escalated:` label up to the next
-  label or blank line."
-  [message]
-  (loop [lines (str/split-lines (str message)), label nil, out []]
-    (if-let [l (first lines)]
-      (let [m      (re-find label-re l)
-            label' (cond m (str/lower-case (second m))
-                         (str/blank? l) nil
-                         :else label)]
-        (recur (rest lines) label'
-               (if (= "escalated" label') (into out (message-refs (if m (subs l (count (first m))) l))) out)))
-      (vec (distinct out)))))
+  label or blank line. [] when `message` is not of kind `unfold` (`kind-of`,
+  with the project's `former-names`)."
+  ([message] (escalated-in message {}))
+  ([message former-names]
+   (if (not= "unfold" (kind-of message former-names))
+     []
+     (loop [lines (str/split-lines (str message)), label nil, out []]
+       (if-let [l (first lines)]
+         (let [m      (re-find label-re l)
+               label' (cond m (str/lower-case (second m))
+                            (str/blank? l) nil
+                            :else label)]
+           (recur (rest lines) label'
+                  (if (= "escalated" label') (into out (message-refs (if m (subs l (count (first m))) l))) out)))
+         (vec (distinct out)))))))
 
 (defn open-reqs
   "The open requirements (@workflow/open) going from `before` to `after`, both
   {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:ref|:escalated
   :via key?} …], sorted by id: `:ref` for one opened by a changed block it
   references, which `:via` names. `escalated` lists the references the last
-  deflate named as escalated (`escalated-in`); each requirement of `after` they
+  unfold named as escalated (`escalated-in`); each requirement of `after` they
   name is open, unless it is open for another reason already."
   ([before after] (open-reqs before after []))
   ([before after escalated]
@@ -429,7 +462,7 @@
         req? (fn [m id] (= :req (:tag (get m id))))
         ;; every block that changed or went, documents included (@workflow/open)
         changed (into (set (for [[id x] b :when (not= (:block x) (:block (get a id)))] id))
-                      ;; a referenced block whose version at the last deflate has no match
+                      ;; a referenced block whose version at the last unfold has no match
                       (remove #(contains? b %) (keys a)))
         direct (concat
                 (for [id (keys a) :when (and (req? a id) (not (req? b id)))] {:id id :status :added})
@@ -456,7 +489,8 @@
 (def ^:private per-case-files #{"cases.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
-  "The @workflow/indexer: every test of the conformance corpus under `root`'s
+  "medl's own corpus, as its @workflow/indexer reads it (`index-text` prints
+  it): every test of the conformance corpus under `root`'s
   `:test` area, as [{:id kw :satisfy [doc/id …]} …]. A case file
   (cases.edn, cli.edn, commits.edn, …) holds one test per case, each with its own
   `:satisfy`; any other case directory is one test, its `:satisfy` read from an
@@ -533,18 +567,23 @@
 (defn- head-rev []
   (try (str/trim (git "rev-parse" "--verify" "-q" "HEAD")) (catch Exception _ nil)))
 
-(defn last-deflate
-  "The newest commit whose kind is `deflate`, or nil."
-  []
-  (let [h (str/trim (git "log" "-1" "--format=%H" "-E" "--grep=^deflate(\\(|:)"))]
+(defn last-unfold
+  "The newest commit of kind `unfold` (`kind-of`, with the project's
+  `former-names`), or nil."
+  [former-names]
+  (let [names (cons "unfold" (for [[n k] former-names
+                                   :when (and (= "unfold" k) (not (contains? footprints n))
+                                              (re-matches #"[A-Za-z]+" n))]
+                               n))
+        h     (str/trim (git "log" "-1" "--format=%H" "-E"
+                             (str "--grep=^(" (str/join "|" names) ")(\\(|:)")))]
     (when (seq h) h)))
 
 (defn- escalated-at
-  "The references the deflate commit `rev` names as escalated; [] when `rev` is
-  nil or not a deflate."
-  [rev]
-  (let [msg (when rev (git "log" "-1" "--format=%B" rev))]
-    (if (and msg (re-find #"^deflate(\(|:)" msg)) (escalated-in msg) [])))
+  "The references the unfold commit `rev` names as escalated; [] when `rev` is
+  nil or not an unfold."
+  [rev former-names]
+  (if rev (escalated-in (git "log" "-1" "--format=%B" rev) former-names) []))
 
 (defn- req-strings [docs]
   (set (for [[id {:keys [tag]}] (spec-blocks docs) :when (= tag :req)]
@@ -567,13 +606,14 @@
             message (strip-comments (slurp msg-file))
             staged  (docs-at ":" areas :spec)
             head    (head-rev)
-            deflate? (re-find #"^deflate(\(|:)" message)
+            former  (:former-names config)
+            unfold? (= "unfold" (declared-name message))
             vs      (check {:message message
                             :files   (staged-files)
                             :reqs    (req-strings staged)
-                            :open    (when deflate?
-                                       (for [{:keys [id]} (let [rev (last-deflate)]
-                                                            (open-reqs (docs-at rev areas :spec) staged (escalated-at rev)))]
+                            :open    (when unfold?
+                                       (for [{:keys [id]} (let [rev (last-unfold former)]
+                                                            (open-reqs (docs-at rev areas :spec) staged (escalated-at rev former)))]
                                          (str (namespace id) "/" (name id))))
                             :stale-inspections (stale-inspections (docs-at head areas :spec) staged
                                                           (docs-at head areas :inspection) (docs-at ":" areas :inspection))}
@@ -599,14 +639,37 @@
   (let [root   (str/trim (git "rev-parse" "--show-toplevel"))
         config (or (read-config root)
                    (throw (ex-info "no workflow.edn at the repository root" {})))]
-    {:root root :areas (:areas config) :index (or (:index config) default-index-path)}))
+    (assoc config :root root :index (or (:index config) default-index-path))))
 
+(defn- run-indexer
+  "The medl text the project's declared @workflow/indexer prints, run from
+  `root` through the shell; nil when the project declares none. A command that
+  fails stops the tool with what it printed on stderr."
+  [{:keys [root indexer]}]
+  (when indexer
+    (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir root)]
+      (when-not (zero? exit)
+        (throw (ex-info (str "the indexer `" indexer "` exited with " exit ": " (str/trim err)) {})))
+      out)))
+
+(defn- project-graph
+  "The @workflow/relation-graph of the project in the working tree."
+  [{:keys [root areas index] :as proj}]
+  (graph (docs-now root areas :spec) (run-indexer proj) (docs-now root areas :inspection) index))
 
 (defn index-cmd
   "Print the relation graph of the specification and the corpus as EDN."
   [& _]
-  (let [{:keys [root areas index]} (project)]
-    (prn (graph (docs-now root areas :spec) (corpus-tests root areas) (docs-now root areas :inspection) index))
+  (prn (project-graph (project)))
+  0)
+
+(defn corpus-index-cmd
+  "medl's own @workflow/indexer: print, as medl text, the tests of the corpus
+  in the working tree's `test` area (`index-text`)."
+  [& _]
+  (let [{:keys [root areas]} (project)]
+    (print (index-text (corpus-tests root areas)))
+    (flush)
     0))
 
 (defn trace-cmd
@@ -615,10 +678,9 @@
   there is an error.
   `--edn` prints them as data."
   [& args]
-  (let [{:keys [root areas index]} (project)
-        spec (docs-now root areas :spec)
-        vs   (trace (graph spec (corpus-tests root areas) (docs-now root areas :inspection) index))
-        lint (spec-lint spec)
+  (let [{:keys [root areas] :as proj} (project)
+        vs   (trace (project-graph proj))
+        lint (spec-lint (docs-now root areas :spec))
         all  (into (mapv (fn [{:keys [id] :as v}] (assoc v :where id :severity :error)) vs) lint)]
     (if (some #{"--edn"} args)
       (prn all)
@@ -650,12 +712,12 @@
 
 (defn open-cmd
   "List the open requirements (@workflow/open-report): the working tree against
-  the last deflate, or against `--since <rev>`. `--edn` prints them as data."
+  the last unfold, or against `--since <rev>`. `--edn` prints them as data."
   [& args]
-  (let [{:keys [root areas]} (project)
+  (let [{:keys [root areas former-names]} (project)
         since (second (drop-while #(not= "--since" %) args))
-        rev   (or since (last-deflate))
-        open  (open-reqs (docs-at rev areas :spec) (docs-now root areas :spec) (escalated-at rev))]
+        rev   (or since (last-unfold former-names))
+        open  (open-reqs (docs-at rev areas :spec) (docs-now root areas :spec) (escalated-at rev former-names))]
     (if (some #{"--edn"} args)
       (prn open)
       (do (println (str "open since " (if rev (subs rev 0 (min 7 (count rev))) "the beginning")

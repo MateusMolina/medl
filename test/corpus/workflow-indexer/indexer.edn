@@ -1,6 +1,8 @@
-;; @workflow/indexer — the corpus under :files, written to a fresh directory, as
-;; [test-id satisfy] pairs: a case file holds one test per case, any other case
-;; directory is one test whose relations come from its satisfy.edn.
+;; @workflow/indexer — medl's indexer over the corpus under :files, written to a
+;; fresh directory: the :test blocks of the medl text it prints, as [id satisfy]
+;; pairs, a test `dir/name` written `#dir+name`. A case file holds one test per
+;; case, any other case directory is one test whose relations come from its
+;; satisfy.edn.
 {:cases
  [{:name "relations-from-the-cases" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}
@@ -11,7 +13,7 @@
            "test/golden/doc/satisfy.edn" "[:d/r4]"
            "test/golden/bare/input.medl" "y"
            "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"}
-   :expect #{[:p/one [:d/r1]] [:p/two [:d/r1 :d/r2]] [:w/o [:d/r3]] [:doc [:d/r4]] [:bare []]}}
+   :expect #{[:p+one [:d/r1]] [:p+two [:d/r1 :d/r2]] [:w+o [:d/r3]] [:doc [:d/r4]] [:bare []]}}
   {:name "a-case-directory-holds-its-subdirectories" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}
    :files {"test/golden/ws/satisfy.edn" "[:d/r5]"
@@ -32,5 +34,5 @@
            "test/golden/h/report.edn"   "[{:name \"x\" :satisfy [:d/h]}]"
            "test/golden/i/cli.edn"      "[{:name \"x\" :satisfy [:d/i]} {:name \"y\" :satisfy [:d/i]}]"
            "test/golden/j/highlight.edn" "[{:name \"x\" :satisfy [:d/j]}]"}
-   :expect #{[:a/x [:d/a]] [:a/y [:d/a]] [:b/x [:d/b]] [:c/x [:d/c]] [:d/x [:d/d]]
-             [:e/x [:d/e]] [:f/x [:d/f]] [:g/x [:d/g]] [:h/x [:d/h]] [:i/x [:d/i]] [:i/y [:d/i]] [:j/x [:d/j]]}}]}
+   :expect #{[:a+x [:d/a]] [:a+y [:d/a]] [:b+x [:d/b]] [:c+x [:d/c]] [:d+x [:d/d]]
+             [:e+x [:d/e]] [:f+x [:d/f]] [:g+x [:d/g]] [:h+x [:d/h]] [:i+x [:d/i]] [:i+y [:d/i]] [:j+x [:d/j]]}}]}

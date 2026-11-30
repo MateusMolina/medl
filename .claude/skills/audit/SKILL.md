@@ -44,6 +44,6 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
 ## Do not
 
-- treat the score as a target: a corpus that kills every mutant by checking what no requirement asks for defends readings the specification does not state (`@workflow/deflate-test-wrong`);
+- treat the score as a target: a corpus that kills every mutant by checking what no requirement asks for defends readings the specification does not state (`@workflow/unfold-test-wrong`);
 - write a case without a requirement that demands its output;
 - edit the specification, tests or implementation during the audit.

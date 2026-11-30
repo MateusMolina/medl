@@ -12,7 +12,7 @@
   {:name "unknown-kind" :satisfy [:workflow/kind-declared]
    :message "feat: x" :files [] :expect #{:kind-declared}}
   {:name "scoped-header" :satisfy [:workflow/kind-declared]
-   :message "deflate(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+   :message "unfold(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
   {:name "merge" :satisfy [:workflow/kind-declared]
    :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
 
@@ -29,11 +29,11 @@
    :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
    :files [{:status "M" :path "spec/a.medl"}] :expect #{:spec-human}}
 
-  {:name "deflate-test-impl" :satisfy [:workflow/kind-deflate]
-   :message "deflate: x" :files [{:status "A" :path "test/golden/c/cases.edn"} {:status "M" :path "src/a.clj"}]
+  {:name "unfold-test-impl" :satisfy [:workflow/kind-unfold]
+   :message "unfold: x" :files [{:status "A" :path "test/golden/c/cases.edn"} {:status "M" :path "src/a.clj"}]
    :expect #{}}
-  {:name "deflate-touches-spec" :satisfy [:workflow/kind-deflate]
-   :message "deflate: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-deflate}}
+  {:name "unfold-touches-spec" :satisfy [:workflow/kind-unfold]
+   :message "unfold: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-unfold}}
 
   {:name "test-kind-declared" :satisfy [:workflow/kind-declared]
    :message "test(parser): x" :files [{:status "A" :path "test/golden/c/cases.edn"}] :expect #{}}
@@ -87,21 +87,21 @@
    :message "chore: x" :files [{:status "M" :path "README.md"} {:status "M" :path "test/medl/a_test.clj"}]
    :expect #{:kind-chore}}
 
-  {:name "deflate-names-every-open" :satisfy [:workflow/deflate-names]
-   :message "deflate: x
+  {:name "unfold-names-every-open" :satisfy [:workflow/unfold-names]
+   :message "unfold: x
 
-deflated: @workflow/kind-fix
+unfolded: @workflow/kind-fix
 escalated: @esc-budget"
    :open ["workflow/kind-fix" "workflow/esc-budget"]
    :files [{:status "M" :path "src/a.clj"}] :expect #{}}
-  {:name "deflate-misses-an-open" :satisfy [:workflow/deflate-names]
-   :message "deflate: x
+  {:name "unfold-misses-an-open" :satisfy [:workflow/unfold-names]
+   :message "unfold: x
 
-deflated: @workflow/kind-fix"
+unfolded: @workflow/kind-fix"
    :open ["workflow/kind-fix" "workflow/esc-budget"]
-   :files [{:status "M" :path "src/a.clj"}] :expect #{:deflate-names}}
-  {:name "deflate-nothing-open" :satisfy [:workflow/deflate-names]
-   :message "deflate: tidy" :open []
+   :files [{:status "M" :path "src/a.clj"}] :expect #{:unfold-names}}
+  {:name "unfold-nothing-open" :satisfy [:workflow/unfold-names]
+   :message "unfold: tidy" :open []
    :files [{:status "M" :path "src/a.clj"}] :expect #{}}
 
   {:name "inspection-by-person" :satisfy [:workflow/kind-inspect :workflow/spec-human]
@@ -115,11 +115,24 @@ deflated: @workflow/kind-fix"
   {:name "spec-withdraws-inspection" :satisfy [:workflow/kind-spec]
    :message "spec: x" :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/inspections.medl"}]
    :expect #{}}
-  {:name "deflate-touches-inspection" :satisfy [:workflow/kind-deflate]
-   :message "deflate: x" :files [{:status "M" :path "test/inspections.medl"}] :expect #{:kind-deflate}}
+  {:name "unfold-touches-inspection" :satisfy [:workflow/kind-unfold]
+   :message "unfold: x" :files [{:status "M" :path "test/inspections.medl"}] :expect #{:kind-unfold}}
   {:name "fix-touches-inspection" :satisfy [:workflow/kind-fix]
    :message "fix: x @workflow/kind-fix"
    :files [{:status "M" :path "test/inspections.medl"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
   {:name "stale-inspection-left" :satisfy [:workflow/inspection-withdraw]
    :message "spec: x" :stale-inspections [:inspections/r1]
-   :files [{:status "M" :path "spec/a.medl"}] :expect #{:inspection-withdraw}}]}
+   :files [{:status "M" :path "spec/a.medl"}] :expect #{:inspection-withdraw}}
+
+  ;; a change being made declares a name @workflow/kinds lists; a former name
+  ;; counts only for changes already in history (@workflow/change-kind)
+  {:name "a-former-name-is-no-name-for-a-new-change" :satisfy [:workflow/kind-declared]
+   :config {:former-names {"deflate" "unfold"}}
+   :message "deflate(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "former-names-leave-the-listed-names-alone" :satisfy [:workflow/kind-declared]
+   :config {:former-names {"deflate" "unfold"}}
+   :message "unfold(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "a-listed-name-names-its-own-kind" :satisfy [:workflow/kind-declared :workflow/kind-test]
+   ;; as an unfold, src/ would be allowed; as a test change it is not
+   :config {:former-names {"test" "unfold"}}
+   :message "test: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-test}}]}

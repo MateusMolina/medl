@@ -71,31 +71,56 @@
    :before {"a.b" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
    :after {"a.b" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
    :expect #{[:a.b/r1 :ref :a.b/d]}}
-  {:name "escalated-stays-open" :satisfy [:workflow/open-report :workflow/deflate-names]
+  {:name "escalated-stays-open" :satisfy [:workflow/open-report :workflow/unfold-names]
    :before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
-   :last-deflate "deflate(a): r2\n\ndeflated: @a/r2\nescalated: @a/r1 (underspecified; followed reading 1)\n"
+   :last-unfold "unfold(a): r2\n\nunfolded: @a/r2\nescalated: @a/r1 (underspecified; followed reading 1)\n"
    :expect #{[:a/r1 :escalated]}}
   {:name "escalated-across-lines" :satisfy [:workflow/open-report]
    :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
    :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
-   :last-deflate "deflate(a): x\n\nescalated: @a/r1\n  @a/r2 (#3)\nto inspect: @a/r3 (check it)\n"
+   :last-unfold "unfold(a): x\n\nescalated: @a/r1\n  @a/r2 (#3)\nto inspect: @a/r3 (check it)\n"
    :expect #{[:a/r1 :escalated] [:a/r2 :escalated]}}
   {:name "changed-wins-over-escalated" :satisfy [:workflow/open-report]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold, settled.\n"}
-   :last-deflate "deflate(a): x\n\nescalated: @a/r1\n"
+   :last-unfold "unfold(a): x\n\nescalated: @a/r1\n"
    :expect #{[:a/r1 :changed]}}
   {:name "escalated-then-removed" :satisfy [:workflow/open-report]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "Gone.\n"}
-   :last-deflate "deflate(a): x\n\nescalated: @a/r1\n"
+   :last-unfold "unfold(a): x\n\nescalated: @a/r1\n"
    :expect #{[:a/r1 :removed]}}
-  {:name "deflated-is-not-escalated" :satisfy [:workflow/open-report]
+  {:name "unfolded-is-not-escalated" :satisfy [:workflow/open-report]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n"}
-   :last-deflate "deflate(a): x\n\ndeflated: @a/r1\n"
+   :last-unfold "unfold(a): x\n\nunfolded: @a/r1\n"
    :expect #{}}
+  ;; a change of history that declared a former name of `unfold` is an unfold
+  ;; (@workflow/change-kind); a listed name always names its own kind
+  {:name "a-former-name-in-history-is-an-unfold" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :former-names {"deflate" "unfold"}
+   :last-unfold "deflate(a): x\n\nescalated: @a/r1\n"
+   :expect #{[:a/r1 :escalated]}}
+  {:name "an-undeclared-name-is-no-unfold" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :last-unfold "deflate(a): x\n\nescalated: @a/r1\n"
+   :expect #{}}
+  {:name "a-listed-name-is-never-a-former-one" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :after {"a" "[:req #r1]\n    It MUST hold.\n"}
+   :former-names {"test" "unfold"}
+   :last-unfold "test(a): x\n\nescalated: @a/r1\n"
+   :expect #{}}
+  {:name "a-label-history-wrote-ends-the-escalated-ones" :satisfy [:workflow/open-report]
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
+   :former-names {"deflate" "unfold"}
+   :last-unfold "deflate(a): x\n\nescalated: @a/r1\ndeflated: @a/r2\n"
+   :expect #{[:a/r1 :escalated]}}
  {:name "a-requirement-moved-to-another-section" :satisfy [:workflow/open-report :workflow/open-compare]
    :before {"a" "## A\n[#sa]\n\n[:req #x]\n    It MUST hold.\n\n## B\n[#sb]\n"}
    :after {"a" "## A\n[#sa]\n\n## B\n[#sb]\n\n[:req #x]\n    It MUST hold.\n"}

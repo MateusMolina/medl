@@ -47,11 +47,14 @@
                                 which must be error-free; compare :spans, the
                                 runs of one class (see `spans`), the characters
                                 of :ignore left out
-    commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks,
-    open.edn, withdraw.edn,     traceability, open requirements (with the message
-    lint.edn, indexer.edn       of the last deflate, :last-deflate), stale
-                                inspections, a requirement's text, and the
-                                corpus indexer over :files written to a fresh
+    commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks
+    open.edn, withdraw.edn,     (a case's :config merged over the file's),
+    lint.edn, indexer.edn       traceability (over the medl text an indexer
+                                prints, :index), open requirements (with the
+                                message of the last unfold, :last-unfold, and
+                                the project's :former-names), stale inspections,
+                                a requirement's text, and the document medl's
+                                indexer prints for :files written to a fresh
                                 directory
     report.edn                  a workflow *tool* run in a fresh git repository
                                 holding :files: `trace`, or `check-commit` on
@@ -436,26 +439,27 @@
 
 (defn- run-commits [file]
   (let [{:keys [config reqs cases]} (read-cases file)]
-    (doseq [{:keys [name message files open stale-inspections expect]} cases]
+    (doseq [{:keys [name message files open stale-inspections expect] :as c} cases]
       (testing (str (.. file getParentFile getName) "/" name)
         (let [got (set (map :req (wf/check {:message message :files files :reqs reqs :open open
-                                            :stale-inspections stale-inspections} config)))]
+                                            :stale-inspections stale-inspections}
+                                           (merge config (:config c)))))]
           (is (= expect got) (str "commit case " name)))))))
 
 (defn- run-trace [file]
-  (doseq [{:keys [name spec tests inspections expect holds]} (:cases (read-cases file))]
+  (doseq [{:keys [name spec index inspections expect holds]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [g   (wf/graph spec tests (or inspections {}))
+      (let [g   (wf/graph spec index (or inspections {}))
             got (set (map (juxt :req :id) (wf/trace g)))]
         (is (= expect got) (str "trace case " name ", got " (pr-str got)))
         (when holds
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
 (defn- run-open [file]
-  (doseq [{:keys [name before after last-deflate expect]} (:cases (read-cases file))]
+  (doseq [{:keys [name before after last-unfold former-names expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
-                          (wf/open-reqs before after (wf/escalated-in last-deflate))))]
+                          (wf/open-reqs before after (wf/escalated-in last-unfold (or former-names {})))))]
         (is (= expect got) (str "open case " name))))))
 
 (defn- run-lint [file]
@@ -470,7 +474,11 @@
       (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-index" (make-array java.nio.file.attribute.FileAttribute 0)))]
         (doseq [[path text] files]
           (let [f (io/file dir path)] (io/make-parents f) (spit f text)))
-        (let [got (set (map (juxt :id :satisfy) (wf/corpus-tests (.getPath dir) areas)))]
+        (let [doc (p/parse (wf/index-text (wf/corpus-tests (.getPath dir) areas)))
+              got (set (for [t (q/blocks doc :test)]
+                         [(q/id t) (vec (for [s (q/child-blocks t) :when (= :satisfy (q/tag s))
+                                              r (q/child-blocks s) :when (= :ref (q/tag r))]
+                                          (second r)))]))]
           (is (= expect got) (str "indexer case " name)))))))
 
 (defn- run-report [file]

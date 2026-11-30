@@ -1,14 +1,14 @@
 ---
 name: exhaust
-description: Run every change an agent can make in a medl project without a person, until none is left - deflate the open requirements, fix what breaks a requirement, add the cases bb mutate finds missing, and refactor away code that changes nothing - each as its own commit, round after round; then report what only a person can take on (spec changes, inspections, escalations, decisions). Use when the user says /exhaust, or asks to run all possible deflates, fixes, tests and refactors.
+description: Run every change an agent can make in a medl project without a person, until none is left - unfold the open requirements, fix what breaks a requirement, add the cases bb mutate finds missing, and refactor away code that changes nothing - each as its own commit, round after round; then report what only a person can take on (spec changes, inspections, escalations, decisions). Use when the user says /exhaust, or asks to run all possible unfolds, fixes, tests and refactors.
 argument-hint: [--since <rev>]
 ---
 
 # /exhaust: every change that needs no person
 
-The workflow's change kinds (`spec/workflow.medl`, Change kinds) split into those a person makes (`spec`, `inspect`) and those where automation does the work (`deflate`, `fix`, `test`, `refactor`). Exhaust runs the second group until a round makes no commit, then hands the person everything that waits on them. It is `/deflate`, `/fix` and the action half of `/audit`, in a loop.
+The workflow's change kinds (`spec/workflow.medl`, Change kinds) split into those a person makes (`spec`, `inspect`) and those where automation does the work (`unfold`, `fix`, `test`, `refactor`). Exhaust runs the second group until a round makes no commit, then hands the person everything that waits on them. It is `/unfold`, `/fix` and the action half of `/audit`, in a loop.
 
-Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kinds, Deflate, Escalation), `workflow.edn`, and the skills it drives: `.claude/skills/deflate/SKILL.md`, `.claude/skills/fix/SKILL.md`, `.claude/skills/audit/SKILL.md`. Each change follows its own skill exactly; this one only decides the order and when to stop.
+Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the skills it drives: `.claude/skills/unfold/SKILL.md`, `.claude/skills/fix/SKILL.md`, `.claude/skills/audit/SKILL.md`. Each change follows its own skill exactly; this one only decides the order and when to stop.
 
 ## 0. Preconditions
 
@@ -21,9 +21,9 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
 Do these in order, each to the end before the next; every step that changes something ends in one commit of its own kind.
 
-1. **Deflate.** `bb open --edn`. If anything other than escalated requirements is open, run `/deflate` on it. Escalated requirements alone are not work: they wait for a `spec` change.
+1. **Unfold.** `bb open --edn`. If anything other than escalated requirements is open, run `/unfold` on it. Escalated requirements alone are not work: they wait for a `spec` change.
 2. **Fix.** Collect the violations the work so far has shown, each with the requirement it breaks:
-   - the known defects the last deflates and fixes recorded as not fixed in their commits;
+   - the known defects the last unfolds and fixes recorded as not fixed in their commits;
    - failures of the generative tests and of any check the project runs beside the corpus, such as every highlighter classing the documents of `spec/` alike (`@highlight/highlight-class`);
    - what you noticed while working: a parser reading that contradicts a requirement, a case that should exist.
 
@@ -35,14 +35,14 @@ After each commit, `bb test` and `bb trace` must pass as they did before it. The
 
 ## 2. Budget
 
-- An item that resists 5 implement-and-test rounds stops (`@workflow/esc-budget`): in a deflate, escalate it; otherwise drop it from the round and report what you tried.
+- An item that resists 5 implement-and-test rounds stops (`@workflow/esc-budget`): in an unfold, escalate it; otherwise drop it from the round and report what you tried.
 - A change that needs a design decision the person has not taken (a new dependency, an external tool, reversing what a README or a principle states) is not made: report it with the options, each shown on a concrete input with what it gives.
 
 ## 3. Report to the person
 
 Short, in this order:
 
-- the commits made, as a table: kind, short hash, and the requirement each deflated, restored or covered;
+- the commits made, as a table: kind, short hash, and the requirement each unfolded, restored or covered;
 - what waits on the person:
   - escalations, each with its witness and the reading followed;
   - witnesses and missing requirements, ready for `/spec`;
@@ -57,5 +57,5 @@ Offer to file the escalations and witnesses as issues; file them only on agreeme
 
 - commit a `spec` or `inspection` change, start `/spec`, or write an inspection: a person makes those (`@workflow/spec-human`);
 - bypass the hook with `--no-verify`, push, or close, comment on or file issues without the person's agreement;
-- fold one change kind into another's commit: a fix found during a deflate is its own `fix`, a case for a gap is its own `test`;
+- fold one change kind into another's commit: a fix found during an unfold is its own `fix`, a case for a gap is its own `test`;
 - keep going past a round that changed nothing.

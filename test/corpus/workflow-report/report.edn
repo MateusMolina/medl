@@ -10,22 +10,41 @@
    :expect {:exit 1 :lines [["error" "@workflow/trace-covered" "@a/r1"]]}}
   {:name "requirement-without-keyword-is-an-error" :satisfy [:workflow/check-report]
    :tool "trace"
-   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
            "spec/a.medl" "[:req #r1]\n    It holds.\n"
-           "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
+           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
    :expect {:exit 1 :lines [["error" "@workflow/req-normative" "@a/r1"]]}}
   {:name "keyword-in-rationale-is-only-a-warning" :satisfy [:workflow/check-report]
    :tool "trace"
-   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
            "spec/a.medl" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n[:req #r1]\n    It MUST hold.\n"
-           "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
+           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
    :expect {:exit 0 :lines [["warning" "@workflow/req-normative" "@a/intro"]]}}
   {:name "conforming-specification" :satisfy [:workflow/check-report]
+   :tool "trace"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
+           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"
+           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
+   :expect {:exit 0}}
+  ;; the tests are those the declared indexer prints as medl text (@workflow/indexer)
+  {:name "the-declared-indexer-gives-the-tests" :satisfy [:workflow/trace-indexer :workflow/trace-covered]
+   :tool "trace"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"cat index.txt\"}"
+           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"
+           "index.txt" "[:test #t [:satisfy @d/r1]]\n"}
+   :expect {:exit 0}}
+  {:name "with-no-indexer-declared-no-test-is-read" :satisfy [:workflow/trace-indexer :workflow/trace-covered]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
            "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"
            "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
-   :expect {:exit 0}}
+   :expect {:exit 1 :lines [["error" "@workflow/trace-covered" "@a/r1"]]}}
+  {:name "a-printed-test-with-no-relation-is-an-orphan" :satisfy [:workflow/trace-indexer :workflow/trace-orphan]
+   :tool "trace"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"cat index.txt\"}"
+           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"
+           "index.txt" "[:test #t [:satisfy @d/r1]]\n[:test #t2]\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/trace-orphan" "@t2"]]}}
   {:name "commit-violation-is-an-error" :satisfy [:workflow/check-report]
    :tool "check-commit"
    :message "fix: x"
