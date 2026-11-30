@@ -1,13 +1,13 @@
 # medl — command line
 
-The `medl` command runs the parser (@parser) and analysis (@analysis) from a shell, so that a tool written in any language, a renderer or a commit hook, reads documents as medl does.
+The `medl` command runs the parser (@parser), analysis (@analysis) and the language server (@lsp/lsp) from a shell, so that a tool written in any language, a renderer, a commit hook or an @editor/editor, reads documents as medl does.
 This document specifies its command lines and what each writes and returns.
 
 [:component #cli] Command Line
-    [:input] a command line, and the files it names
+    [:input] a command line, the files it names, and standard input
     [:output] standard output, standard error and an exit status
     [:behavior]
-        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @analysis/resolved-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl rename …` or `medl remove …`, the @edit|pl that make that change to the text (@edit-cmd); and a message to standard error for what the parser and analysis report (@diagnostics, @analyze-diagnostics). Any other command line is a usage error (@usage).
+        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @analysis/resolved-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl rename …` or `medl remove …`, the @edit|pl that make that change to the text (@edit-cmd); given `medl lsp`, runs the @lsp/lsp (@lsp-cmd); and a message to standard error for what the parser and analysis report (@diagnostics, @analyze-diagnostics). Any other command line is a usage error (@usage).
 
 Requirements follow @workflow.
 
@@ -99,6 +99,17 @@ medl rename . x.medl 0 6 z     → [{:path "x.medl" :range [[0 6] [0 8]] :text "
                                   {:path "y.medl" :range [[0 8] [0 12]] :text "@x/z"}
                                   {:path "y.medl" :range [[0 22] [0 23]] :text "z"}]
 ```
+
+## Language server
+[#lsp-cmd]
+
+[:req #lsp-run]
+    `medl lsp` and `medl lsp --stdio` MUST write to standard output nothing but the answers and notifications the @lsp/lsp gives for the messages they read on standard input.
+
+[:req #lsp-exit]
+    `medl lsp` and `medl lsp --stdio` MUST exit when they read the `exit` notification or standard input ends, with status 0 when a `shutdown` request came before and 1 otherwise.
+
+An editor's language client may add `--stdio` to the command line it starts a server with, as VS Code's does.
 
 ## Usage
 [#usage-cmd]
