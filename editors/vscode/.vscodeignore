@@ -1,0 +1,4 @@
+# not shipped in the package
+prepublish.js
+.gitignore
+syntaxes/build*

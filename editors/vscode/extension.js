@@ -1,8 +1,9 @@
-// medl VS Code client: spawns the medl language server by running `bb`
-// (babashka) directly over stdio — no shell wrapper, so it works the same on
-// Windows, macOS, and Linux. Requires `bb` on PATH (see README); the server
-// source is resolved from the bundled `src/` (in the VSIX) or, when running
-// from the repo during development, from `../../src`.
+// medl VS Code client: starts the medl language server over stdio, spawning
+// the executable directly (no shell wrapper), so it works the same on Windows,
+// macOS and Linux. The server is `medl lsp`: the native command bundled in a
+// platform's package (bin/medl), or `medl` on PATH; running from the repository
+// during development, it is babashka on the live `../../src` (see
+// `serverCommand`).
 //
 // The client also adds one purely-editor feature the bb server cannot: an
 // equation preview on hover for `$...$` and `$$...$$` spans, rendered to SVG
@@ -145,18 +146,29 @@ function mathHoverProvider() {
   };
 }
 
-function serverSrc(context, cfg) {
-  const configured = cfg.get("server.classpath");
-  if (configured) return configured;
-  // Prefer the live repo `src/` when running from the repo (the Extension
-  // Development Host, `extensionPath` = editors/vscode). The bundled `src/` is a
-  // `copy-src.js` build artifact that goes stale, so it must NOT shadow the repo
-  // source during development. In a real VSIX install `../../src` does not exist
-  // (the extension lives under ~/.vscode/extensions), so we fall back to the
-  // bundled copy there.
+// The server to start, {command, args, label}, the first of:
+//  1. `medl.server.path`, a medl command: `<path> lsp`;
+//  2. babashka on the server source, when `medl.server.bb` or
+//     `medl.server.classpath` is set or the extension runs from the repository
+//     (`../../src` exists), so development runs the live source;
+//  3. the native command a platform's package bundles, `bin/medl lsp`;
+//  4. `medl lsp`, `medl` on PATH.
+// The client adds `--stdio` to the arguments, which `medl lsp` accepts.
+function serverCommand(context, cfg) {
+  const win = process.platform === "win32";
+  const configured = cfg.get("server.path");
+  if (configured) return { command: configured, args: ["lsp"], label: configured };
   const repoSrc = path.join(context.extensionPath, "..", "..", "src");
-  if (fs.existsSync(repoSrc)) return repoSrc;
-  return path.join(context.extensionPath, "src"); // packaged VSIX
+  const src = cfg.get("server.classpath") || (fs.existsSync(repoSrc) ? repoSrc : "");
+  if (src || cfg.get("server.bb")) {
+    // `bb.exe` is what the babashka installer puts on PATH on Windows
+    const bb = cfg.get("server.bb") || (win ? "bb.exe" : "bb");
+    return { command: bb, args: ["--classpath", src || repoSrc, "-m", "medl.lsp"], label: `${bb} on ${src || repoSrc}` };
+  }
+  const bundled = path.join(context.extensionPath, "bin", win ? "medl.exe" : "medl");
+  if (fs.existsSync(bundled)) return { command: bundled, args: ["lsp"], label: "the bundled medl" };
+  const onPath = win ? "medl.exe" : "medl";
+  return { command: onPath, args: ["lsp"], label: `${onPath} on PATH` };
 }
 
 // The commit this extension runs: the one packaging wrote to build.json, or,
@@ -178,11 +190,11 @@ function buildInfo(context, src) {
   }
 }
 
-function showVersion(context, src) {
-  const info = buildInfo(context, src);
+function showVersion(context, server) {
+  const info = buildInfo(context, path.join(context.extensionPath, "..", "..", "src"));
   const item = window.createStatusBarItem(StatusBarAlignment.Right, 0);
   item.text = `medl ${info.commit}`;
-  item.tooltip = `medl extension at ${info.commit}, from ${info.from}; server source ${src}`;
+  item.tooltip = `medl extension at ${info.commit}, from ${info.from}; server ${server.label}`;
   item.command = "medl.showVersion";
   item.show();
   context.subscriptions.push(item, commands.registerCommand("medl.showVersion", () =>
@@ -191,11 +203,8 @@ function showVersion(context, src) {
 
 function activate(context) {
   const cfg = workspace.getConfiguration("medl");
-  // `bb` on PATH by default; `bb.exe` is what the babashka installer puts there
-  // on Windows. Spawning the executable directly avoids the .bat/.ps1/shell
-  // pitfalls that block the connection on Windows.
-  const command = cfg.get("server.bb") || (process.platform === "win32" ? "bb.exe" : "bb");
-  const args = ["--classpath", serverSrc(context, cfg), "-m", "medl.lsp"];
+  const server = serverCommand(context, cfg);
+  const { command, args } = server;
 
   const serverOptions = {
     run: { command, args, transport: TransportKind.stdio },
@@ -221,7 +230,7 @@ function activate(context) {
     clientOptions
   );
   client.start();
-  showVersion(context, serverSrc(context, cfg));
+  showVersion(context, server);
 
   // equation preview on hover — client-side, alongside the server's own hovers
   context.subscriptions.push(

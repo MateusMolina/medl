@@ -4,6 +4,8 @@
   "description": "Language support for medl (.medl): goto definition, references, hover, equation preview, document symbols, completion, diagnostics, and rename.",
   "version": "0.1.0",
   "publisher": "medl",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/MateusMolina/medl" },
   "engines": { "vscode": "^1.82.0" },
   "categories": ["Programming Languages"],
   "activationEvents": ["onLanguage:medl"],
@@ -30,15 +32,20 @@
     "configuration": {
       "title": "medl",
       "properties": {
+        "medl.server.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a `medl` command, started as `medl lsp`. Empty = the command bundled in the extension, else `medl` on PATH."
+        },
         "medl.server.bb": {
           "type": "string",
           "default": "",
-          "description": "Path to the babashka executable. Empty = `bb` (`bb.exe` on Windows) on PATH."
+          "description": "For development: run the server with this babashka executable on the server source. Empty = `bb` (`bb.exe` on Windows) on PATH, used only when running from the repository or when `medl.server.classpath` is set."
         },
         "medl.server.classpath": {
           "type": "string",
           "default": "",
-          "description": "Path to the medl server source (the repo's `src/`). Empty = the `src/` bundled in the extension, falling back to `../../src` when running from the repo."
+          "description": "For development: path to the medl server source (the repo's `src/`), run with babashka. Empty = `../../src` when running from the repository."
         },
         "medl.completion.refStyle": {
           "type": "string",
@@ -50,7 +57,7 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "node ./copy-src.js"
+    "vscode:prepublish": "node ./prepublish.js"
   },
   "dependencies": {
     "mathjax": "^3.2.2",

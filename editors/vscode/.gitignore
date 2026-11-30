@@ -1,4 +1,6 @@
 node_modules
-src
+bin
 *.vsix
 build.json
+LICENSE
+NOTICE

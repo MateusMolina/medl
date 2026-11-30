@@ -2,8 +2,10 @@ name: Native
 
 # Builds the native `medl` command (bb native) on each platform and runs the cli
 # and lsp corpus against it (bb test-command), so a difference the native image
-# makes fails here and not for a user. It runs when what goes into the binary
-# changes, and for each release (release.yml calls it).
+# makes fails here and not for a user; then packages the VS Code extension for
+# that platform with the command in it (editors/vscode/bin). It runs when what
+# goes into either changes, by hand, and for each release (release.yml calls
+# it): macOS minutes count tenfold on a private repository.
 on:
   push:
     branches: [main]
@@ -14,6 +16,7 @@ on:
       - "test/medl/corpus_test.clj"
       - "test/corpus/cli-*/**"
       - "test/corpus/lsp-*/**"
+      - "editors/vscode/**"
       - ".github/workflows/native.yml"
   pull_request:
     paths:
@@ -23,6 +26,7 @@ on:
       - "test/medl/corpus_test.clj"
       - "test/corpus/cli-*/**"
       - "test/corpus/lsp-*/**"
+      - "editors/vscode/**"
       - ".github/workflows/native.yml"
   workflow_dispatch:
   workflow_call:
@@ -33,10 +37,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, platform: linux-amd64 }
-          - { os: macos-latest, platform: macos-arm64 }
-          - { os: macos-15-intel, platform: macos-amd64 }
-          - { os: windows-latest, platform: windows-amd64 }
+          - { os: ubuntu-latest, platform: linux-amd64, vscode: linux-x64 }
+          - { os: macos-latest, platform: macos-arm64, vscode: darwin-arm64 }
+          - { os: macos-15-intel, platform: macos-amd64, vscode: darwin-x64 }
+          - { os: windows-latest, platform: windows-amd64, vscode: win32-x64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +71,17 @@ jobs:
           else
             tar czf "dist/medl-${{ matrix.platform }}.tar.gz" -C target medl
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package the VS Code extension with it
+        shell: bash
+        working-directory: editors/vscode
+        run: |
+          mkdir -p bin
+          if [ -f ../../target/medl.exe ]; then cp ../../target/medl.exe bin/; else cp ../../target/medl bin/; fi
+          npm ci
+          npx --yes @vscode/vsce@3 package --target ${{ matrix.vscode }} -o "../../dist/medl-vscode-${{ matrix.platform }}.vsix"
       - uses: actions/upload-artifact@v4
         with:
           name: medl-${{ matrix.platform }}

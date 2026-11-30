@@ -1,8 +1,8 @@
 name: Release
 
 # A tag v* builds the native command on every platform, runs the corpus
-# against each (native.yml), and publishes them as the tag's GitHub Release,
-# with their SHA-256 checksums.
+# against each, packages the VS Code extension for each (native.yml), and
+# publishes them all as the tag's GitHub Release, with their SHA-256 checksums.
 on:
   push:
     tags: ["v*"]

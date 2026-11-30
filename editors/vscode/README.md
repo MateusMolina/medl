@@ -7,15 +7,26 @@ including across documents.
 The client also renders an **equation preview on hover**: hovering a `$...$`
 inline span or a `$$...$$` display block shows the typeset formula. Rendering
 happens locally in the extension host (MathJax → SVG, theme-aware) — no
-network, no webview; the babashka server is not involved.
+network, no webview; the language server is not involved.
 
-## Prerequisites
+## Install
 
-- [babashka](https://babashka.org) (`bb`) on `PATH`.
-- Node.js + npm (to fetch the client dependency).
-- VS Code 1.82+.
+Each release has one package per platform, `medl-vscode-<platform>.vsix`
+(Linux x64, macOS arm64 and x64, Windows x64), with the native `medl` command
+inside: install it and open a `.medl` file, nothing else is needed.
 
-## Run it
+```sh
+code --install-extension medl-vscode-macos-arm64.vsix
+```
+
+The extension starts the server as `medl lsp`, the first of: the command
+`medl.server.path` names; the one bundled in the package (`bin/medl`); `medl`
+on `PATH`.
+
+## Develop it
+
+Needs [babashka](https://babashka.org) (`bb`) on `PATH`, Node.js + npm, and
+VS Code 1.82+.
 
 ```sh
 cd editors/vscode
@@ -26,13 +37,10 @@ code .                # open this folder in VS Code, then press F5 (Run Extensio
 `F5` launches an Extension Development Host. Open a `.medl` file there and the
 server starts.
 
-The client runs `bb` directly — `bb --classpath <src> -m medl.lsp` over stdio
-— so there is no shell wrapper, and it behaves the same on Windows, macOS and
-Linux.
-
-When running from the repo, the server source is found automatically at
-`../../src`. Two optional settings (Settings → search "medl", or
-`settings.json`):
+Running from the repo, the client runs the live server source with babashka
+— `bb --classpath ../../src -m medl.lsp` over stdio, no shell wrapper — so a
+change to `src/` takes effect on a window reload. Two optional settings
+(Settings → search "medl", or `settings.json`):
 
 ```json
 {
@@ -42,25 +50,28 @@ When running from the repo, the server source is found automatically at
 ```
 
 - `medl.server.bb` — path to babashka; empty means `bb` (`bb.exe` on Windows) on `PATH`.
-- `medl.server.classpath` — path to the server `src/`; empty means the bundled `src/`, falling back to `../../src` in the repo.
+- `medl.server.classpath` — path to the server `src/`; empty means `../../src` in the repo.
 
-### Windows
+Either setting makes an installed extension run babashka too.
+
+### Developing on Windows
 
 Install babashka so `bb.exe` is on `PATH` (`scoop install babashka` or
 `winget install babashka.babashka`), then reload VS Code. No wrapper script and
 no `medl.server.*` settings are needed if `bb.exe` is on `PATH` and you opened
 the repo folder.
 
-## Package & install permanently (optional)
+## Package it
+
+The Native workflow packages one VSIX per platform. By hand, put the native
+command (`bb native` builds `target/medl`) in `bin/` and name the platform:
 
 ```sh
-npm install -g @vscode/vsce
-vsce package                       # runs copy-src.js to bundle ../../src, then builds medl-0.1.0.vsix
-code --install-extension medl-0.1.0.vsix
+mkdir -p bin && cp ../../target/medl bin/
+npx @vscode/vsce package --target darwin-arm64   # runs prepublish.js: LICENSE, NOTICE, build.json
 ```
 
-A packaged VSIX bundles the server `src/`, so an installed extension needs only
-`bb` on `PATH` — no repo clone.
+Without `bin/` and `--target`, the package starts `medl` from `PATH`.
 
 ## Which version runs
 
