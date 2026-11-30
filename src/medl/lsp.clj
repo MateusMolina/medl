@@ -3,10 +3,11 @@
 
 (ns medl.lsp
   "A medl language server: JSON-RPC over stdio (LSP). `process` is a pure
-  state transition so handlers are testable without real IO; `-main` wires it
-  to stdin/stdout with Content-Length framing.
+  state transition so handlers are testable without real IO; `serve` wires it
+  to a pair of streams with Content-Length framing, as `medl lsp` runs it on
+  stdin and stdout (@cli/lsp-run).
 
-  Run: bb -m medl.lsp"
+  Run: bb medl lsp, or bb -m medl.lsp"
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -105,7 +106,7 @@
          [(resp id {:capabilities server-capabilities
                     :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
 
-      ("initialized" "exit") [state []]
+      "initialized" [state []]
       "shutdown" [state [(resp id nil)]]
 
       ("textDocument/didOpen" "textDocument/didChange")
@@ -175,13 +176,18 @@
     (.write out b)
     (.flush out)))
 
+(defn serve
+  "Answer the messages read from `in` on `out` until the `exit` notification or
+  the end of `in`, writing nothing else; the exit status, 0 when a `shutdown`
+  request came before and 1 otherwise (@cli/lsp-run, @cli/lsp-exit)."
+  [in out]
+  (loop [state {:docs {}}, shut? false]
+    (let [msg (read-message in)]
+      (if (or (nil? msg) (= "exit" (:method msg)))
+        (if shut? 0 1)
+        (let [[st outs] (process state msg)]
+          (doseq [o outs :when o] (write-message out o))
+          (recur st (or shut? (= "shutdown" (:method msg)))))))))
+
 (defn -main [& _]
-  (let [in  System/in
-        out System/out
-        state (atom {:docs {}})]
-    (loop []
-      (when-let [msg (read-message in)]
-        (let [[st outs] (process @state msg)]
-          (reset! state st)
-          (doseq [o outs :when o] (write-message out o)))
-        (when-not (= "exit" (:method msg)) (recur))))))
+  (System/exit (serve System/in System/out)))

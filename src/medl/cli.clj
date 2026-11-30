@@ -10,6 +10,7 @@
     medl rename <root> <f> <l> <c> <name>
                                      print the edits that rename the symbol at line l, character c of f
     medl remove <root> <f> <path>    print the edit that removes the block at <path> (EDN) of f
+    medl lsp [--stdio]               run the language server on stdin and stdout
 
   Positions and ranges are [line character], from 0, characters counted in
   UTF-16 code units (@cli/written-range); a range ends right after its last
@@ -24,13 +25,15 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [medl.analyze :as a]
+            [medl.lsp :as lsp]
             [medl.parser :as p]))
 
 (def ^:private usage
   (str "usage: medl parse <file>\n"
        "       medl analyze <root>\n"
        "       medl rename <root> <file> <line> <character> <name>\n"
-       "       medl remove <root> <file> <block-path>"))
+       "       medl remove <root> <file> <block-path>\n"
+       "       medl lsp [--stdio]"))
 
 (defn- fail
   "Write `msg` to stderr and give the usage-error status (@cli/usage)."
@@ -273,6 +276,9 @@
       ["analyze" 1] (analyze-cmd (first more))
       ["rename" 5]  (apply rename-cmd more)
       ["remove" 3]  (apply remove-cmd more)
+      ;; an editor's language client may add --stdio (@cli/lsp-run)
+      ["lsp" 0]     (lsp/serve System/in System/out)
+      ["lsp" 1]     (if (= "--stdio" (first more)) (lsp/serve System/in System/out) (fail usage))
       (fail usage))))
 
 (defn -main [& args]

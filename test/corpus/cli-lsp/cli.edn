@@ -1,0 +1,73 @@
+;; @cli/lsp-run, @cli/lsp-exit — `medl lsp` runs the language server on standard
+;; input and output. :stdin holds the LSP messages framed on standard input;
+;; :messages the ones standard output must frame, and nothing else.
+[{:name "answers-on-standard-output" :satisfy [:cli/lsp-run :cli/lsp-exit]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :method "initialized" :params {}}
+          {:jsonrpc "2.0" :id 2 :method "shutdown"}
+          {:jsonrpc "2.0" :method "exit"}]
+  :expect {:exit 0
+           :messages [{:jsonrpc "2.0" :id 1 :result {:capabilities _ :serverInfo _}}
+                      {:jsonrpc "2.0" :id 2 :result nil}]}}
+ {:name "with-stdio-as-a-client-adds-it" :satisfy [:cli/lsp-run :cli/lsp-exit]
+  :args ["lsp" --stdio]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :id 2 :method "shutdown"}
+          {:jsonrpc "2.0" :method "exit"}]
+  :expect {:exit 0
+           :messages [{:jsonrpc "2.0" :id 1 :result {:capabilities _ :serverInfo _}}
+                      {:jsonrpc "2.0" :id 2 :result nil}]}}
+ {:name "notifications-on-standard-output" :satisfy [:cli/lsp-run]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :method "textDocument/didOpen"
+           :params {:textDocument {:uri "untitled:a" :languageId "medl" :version 1 :text "a *b"}}}
+          {:jsonrpc "2.0" :id 2 :method "shutdown"}
+          {:jsonrpc "2.0" :method "exit"}]
+  :expect {:exit 0
+           :messages [{:jsonrpc "2.0" :id 1 :result _}
+                      {:jsonrpc "2.0" :method "textDocument/publishDiagnostics"
+                       :params {:uri "untitled:a" :diagnostics [_]}}
+                      {:jsonrpc "2.0" :id 2 :result nil}]}}
+ {:name "nothing-is-read-after-exit" :satisfy [:cli/lsp-run :cli/lsp-exit]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :id 2 :method "shutdown"}
+          {:jsonrpc "2.0" :method "exit"}
+          {:jsonrpc "2.0" :id 3 :method "initialize" :params {}}]
+  :expect {:exit 0
+           :messages [{:jsonrpc "2.0" :id 1 :result _}
+                      {:jsonrpc "2.0" :id 2 :result nil}]}}
+ {:name "exit-without-shutdown" :satisfy [:cli/lsp-exit]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :method "exit"}]
+  :expect {:exit 1 :messages [{:jsonrpc "2.0" :id 1 :result _}]}}
+ {:name "input-ends-after-shutdown" :satisfy [:cli/lsp-exit]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
+          {:jsonrpc "2.0" :id 2 :method "shutdown"}]
+  :expect {:exit 0
+           :messages [{:jsonrpc "2.0" :id 1 :result _}
+                      {:jsonrpc "2.0" :id 2 :result nil}]}}
+ {:name "input-ends-without-shutdown" :satisfy [:cli/lsp-exit]
+  :args ["lsp"]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}]
+  :expect {:exit 1 :messages [{:jsonrpc "2.0" :id 1 :result _}]}}
+ {:name "empty-input" :satisfy [:cli/lsp-exit]
+  :args ["lsp"]
+  :stdin []
+  :expect {:exit 1 :messages []}}
+ {:name "exit-alone" :satisfy [:cli/lsp-exit]
+  :args ["lsp" --stdio]
+  :stdin [{:jsonrpc "2.0" :method "exit"}]
+  :expect {:exit 1 :messages []}}
+ {:name "another-argument" :satisfy [:cli/usage]
+  :args ["lsp" --foo]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "stdio-and-another-argument" :satisfy [:cli/usage]
+  :args ["lsp" --stdio x]
+  :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}]
+  :expect {:exit-not 0 :out-empty true :err-some true}}]

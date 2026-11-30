@@ -37,7 +37,10 @@
                                 each after the first a path in a fresh directory
                                 holding :files; compare :exit/:exit-not, the one
                                 EDN form stdout holds (:out), and which stream
-                                is empty (:out-empty, :err-empty) or not (:err-some)
+                                is empty (:out-empty, :err-empty) or not (:err-some);
+                                with :stdin, LSP messages framed on standard
+                                input, and :messages, the LSP messages standard
+                                output must frame and nothing else
     lsp.edn                     an *lsp* vector: per case, a server started on
                                 a fresh root folder holding :files, driven by
                                 :steps of LSP messages (see `run-lsp`); with
@@ -187,8 +190,44 @@
         one (edn/read {:eof eof :default tagged-literal} r)]
     (if (and (not= eof one) (= eof (edn/read {:eof eof :default tagged-literal} r))) one ::not-one)))
 
+(defn- frame
+  "LSP messages framed as the base protocol says: a Content-Length header,
+  counting UTF-8 bytes, before each JSON body."
+  [msgs]
+  (let [o (java.io.ByteArrayOutputStream.)]
+    (doseq [m msgs :let [b (.getBytes (json/generate-string m) "UTF-8")]]
+      (.write o (.getBytes (str "Content-Length: " (alength b) "\r\n\r\n") "UTF-8"))
+      (.write o b))
+    (.toByteArray o)))
+
+(defn- unframe
+  "The LSP messages that the bytes `bs` frame, keys as keywords; ::unframed
+  when they hold anything else."
+  [^bytes bs]
+  (let [s (String. bs "UTF-8")]
+    (loop [i 0, out []]
+      (if (= i (alength bs))
+        out
+        (let [head (re-find #"^Content-Length: (\d+)\r\n\r\n" (String. bs i (- (alength bs) i) "UTF-8"))
+              n    (some-> head second parse-long)
+              j    (when n (+ i (count (.getBytes ^String (first head) "UTF-8")) n))]
+          (if (and j (<= j (alength bs)))
+            (recur j (conj out (json/parse-string (String. bs (- j n) n "UTF-8") true)))
+            ::unframed))))))
+
+(defn- with-stdio
+  "Call `f` with standard input holding the bytes `in`; [its result, the bytes
+  it wrote to standard output]."
+  [^bytes in f]
+  (let [old-in System/in, old-out System/out
+        o (java.io.ByteArrayOutputStream.)]
+    (try (System/setIn (java.io.ByteArrayInputStream. in))
+         (System/setOut (java.io.PrintStream. o true "UTF-8"))
+         [(f) (.toByteArray o)]
+         (finally (System/setIn old-in) (System/setOut old-out)))))
+
 (defn- run-cli [file]
-  (doseq [{:keys [name args files expect]} (read-cases file)]
+  (doseq [{:keys [name args files expect stdin]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir  (.toFile (java.nio.file.Files/createTempDirectory "medl-cli" (make-array java.nio.file.attribute.FileAttribute 0)))
             ;; a string names a file or folder in `dir`; any other value is an
@@ -197,8 +236,12 @@
             _    (doseq [[f s] files] (let [x (io/file dir f)] (io/make-parents x) (spit x s)))
             err  (java.io.StringWriter.)
             out  (java.io.StringWriter.)
-            code (binding [*err* err *out* out] (apply cli/run args))
+            [code bytes] (with-stdio (frame stdin) #(binding [*err* err *out* out] (apply cli/run args)))
+            _    (.write out (String. ^bytes bytes "UTF-8"))
             ctx  (str "stdout " (pr-str (str out)) ", stderr " (pr-str (str err)))]
+        (when (contains? expect :messages)
+          (let [got (unframe bytes)]
+            (is (matches? (:messages expect) got) (str "messages, got " (pr-str got) "; " ctx))))
         (when (contains? expect :exit) (is (= (:exit expect) code) (str "exit; " ctx)))
         (when (contains? expect :exit-not) (is (not= (:exit-not expect) code) (str "exit; " ctx)))
         (when (contains? expect :out) (is (= (:out expect) (only-form (str out))) (str "stdout; " ctx)))
