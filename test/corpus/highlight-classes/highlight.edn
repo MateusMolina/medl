@@ -238,4 +238,15 @@
   :input "[:eval (+ 1 2)]" :spans [[:tag ":eval"] [:data "(+ 1 2)"]]}
  {:name "math-block-written-out" :satisfy [:highlight/highlight-class]
   :input "[:code [:lang :math] \"x^2\"]"
-  :spans [[:math "["] [:tag ":code"] [:math "["] [:tag ":lang"] [:data ":math"] [:math "]"] [:string "\"x^2\""] [:math "]"]]}]
+  :spans [[:math "["] [:tag ":code"] [:math "["] [:tag ":lang"] [:data ":math"] [:math "]"] [:string "\"x^2\""] [:math "]"]]}
+ ;; a heading or quote marker may end its line (@parser/markers)
+ {:name "a-heading-marker-alone" :satisfy [:highlight/highlight-class]
+  :input "##" :spans [[:marker "##"]]}
+ {:name "a-heading-marker-alone-before-a-line" :satisfy [:highlight/highlight-class]
+  :input "##\ntext" :spans [[:marker "##"]]}
+ {:name "a-quote-marker-alone" :satisfy [:highlight/highlight-class]
+  :input ">" :spans [[:marker ">"]]}
+ {:name "a-quote-marker-alone-between-quote-lines" :satisfy [:highlight/highlight-class]
+  :input "> a\n>\n> b" :spans [[:marker ">"] [:marker ">\n>"]]}
+ {:name "hashes-glued-to-a-word-are-no-marker" :satisfy [:highlight/highlight-class]
+  :input "#hello" :spans []}]

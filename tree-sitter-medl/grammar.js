@@ -104,7 +104,7 @@ module.exports = grammar({
                    $._star_o1, $._star_o2a, $._star_o2b, $._star_c1, $._star_c2a, $._star_c2b,
                    $._us_o1, $._us_o2a, $._us_o2b, $._us_c1, $._us_c2a, $._us_c2b,
                    $._tilde_o2a, $._tilde_o2b, $._tilde_c2a, $._tilde_c2b,
-                   $._delim_text, $._error_sentinel],
+                   $._delim_text, $._heading_alone, $._quote_alone, $._error_sentinel],
 
   // each span's atoms and references conflict as the plain ones do
   conflicts: $ => {
@@ -135,7 +135,9 @@ module.exports = grammar({
     _line_body: $ => choice(
       $.heading_line, $.list_item_line, $.quote_line, $.table_row, $.separator_row, $._prose),
 
-    heading_line: $ => seq($.heading_marker, optional($.head), optional($._trailing)),
+    // a marker may end its line (@parser/markers): the scanner sees that end
+    heading_line: $ => choice(seq($.heading_marker, optional($.head), optional($._trailing)),
+                              alias($._heading_alone, $.heading_marker)),
     heading_marker: () => token(prec(5, /#+[ \t]+/)),
 
     // what follows a head on its line, outside it: attachments and a comment.
@@ -149,7 +151,8 @@ module.exports = grammar({
     list_marker: () => token(prec(5, /([-*]|[0-9]+\.)[ \t]+/)),
     task_box: () => token(prec(5, /\[[ xX]\]/)),
 
-    quote_line: $ => seq($.quote_marker, optional(choice($._line_body, $.fence, $.math_fence, $.opener_line))),
+    quote_line: $ => choice(seq($.quote_marker, optional(choice($._line_body, $.fence, $.math_fence, $.opener_line))),
+                            alias($._quote_alone, $.quote_marker)),
     quote_marker: () => token(prec(5, '> ')),
 
     table_row: $ => prec.dynamic(1, seq('|', repeat1(seq(repeat(choice($._atom, $._ws, $.attachment)), '|')), optional($._ws))),

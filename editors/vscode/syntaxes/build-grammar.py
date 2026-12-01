@@ -270,7 +270,7 @@ def line_rules(a):
         {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
         {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}}, "end": "$",
          "patterns": [head(r"\G[ \t]+(?=\S)", SECTION), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
-        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= )", "beginCaptures": {"1": {"name": QUOTE_MARK}}, "end": "$",
+        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= |[ \t]*$)", "beginCaptures": {"1": {"name": QUOTE_MARK}}, "end": "$",
          "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
         {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
         # a table row, whose last bar is not part of an escape (@parser/table-row)

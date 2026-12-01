@@ -19,6 +19,10 @@
 //
 //   HEAD_END    where a head's line goes on with only attachments, spaces and
 //               a comment, which follow the head outside it (@parser/head)
+//   HEADING_ALONE, QUOTE_ALONE
+//               a heading's `#` characters or a quote's `>` with nothing but
+//               spaces after them on their line (@parser/markers): a marker may
+//               end its line, which no token of the grammar can look ahead to
 //
 // The tokens are zero-width so that the grammar's own tokens read the line
 // breaks and the indentation. Indentation counts columns, a tab advancing to
@@ -49,6 +53,7 @@ enum TokenType {
   US_O1, US_O2A, US_O2B, US_C1, US_C2A, US_C2B,
   TILDE_O2A, TILDE_O2B, TILDE_C2A, TILDE_C2B,
   DELIM_TEXT,
+  HEADING_ALONE, QUOTE_ALONE,
   ERROR_SENTINEL
 };
 
@@ -638,6 +643,17 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
 
   if (delimiter_valid(valid_symbols, lexer->lookahead)) {
     return scan_delimiter(s, lexer, valid_symbols, lexer->lookahead);
+  }
+
+  if ((valid_symbols[HEADING_ALONE] && lexer->lookahead == '#') ||
+      (valid_symbols[QUOTE_ALONE] && lexer->lookahead == '>')) {
+    bool heading = lexer->lookahead == '#';
+    do lexer->advance(lexer, false); while (heading && lexer->lookahead == '#');
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') lexer->advance(lexer, false);
+    if (!at_eol(lexer)) return false;
+    lexer->mark_end(lexer);
+    lexer->result_symbol = heading ? HEADING_ALONE : QUOTE_ALONE;
+    return true;
   }
 
   if ((valid_symbols[HELD_LINE] || valid_symbols[HELD_END]) && s->depth > 0 && at_eol(lexer)) {

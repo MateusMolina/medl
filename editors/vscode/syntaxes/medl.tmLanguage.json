@@ -76,7 +76,7 @@
     },
     {
       "name": "markup.quote.medl",
-      "begin": "^[ \\t]*(>)(?= )",
+      "begin": "^[ \\t]*(>)(?= |[ \\t]*$)",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.quote.begin.markdown punctuation.definition.marker.medl"
@@ -3229,7 +3229,7 @@
         },
         {
           "name": "markup.quote.medl",
-          "begin": "\\G[ \\t]*(>)(?= )",
+          "begin": "\\G[ \\t]*(>)(?= |[ \\t]*$)",
           "beginCaptures": {
             "1": {
               "name": "punctuation.definition.quote.begin.markdown punctuation.definition.marker.medl"
