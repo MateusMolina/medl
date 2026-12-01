@@ -98,24 +98,24 @@
    :expect #{}}
   ;; a change of history that declared a former name of `unfold` is an unfold
   ;; (@workflow/change-kind); a listed name always names its own kind
-  {:name "a-former-name-in-history-is-an-unfold" :satisfy [:workflow/open-report]
+  {:name "a-former-name-in-history-is-an-unfold" :satisfy [:workflow/open-report :workflow/kind-former]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :former-names {"deflate" "unfold"}
    :last-unfold "deflate(a): x\n\nescalated: @a/r1\n"
    :expect #{[:a/r1 :escalated]}}
-  {:name "an-undeclared-name-is-no-unfold" :satisfy [:workflow/open-report]
+  {:name "an-undeclared-name-is-no-unfold" :satisfy [:workflow/open-report :workflow/kind-former]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :last-unfold "deflate(a): x\n\nescalated: @a/r1\n"
    :expect #{}}
-  {:name "a-listed-name-is-never-a-former-one" :satisfy [:workflow/open-report]
+  {:name "a-listed-name-is-never-a-former-one" :satisfy [:workflow/open-report :workflow/kind-former]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold.\n"}
    :former-names {"test" "unfold"}
    :last-unfold "test(a): x\n\nescalated: @a/r1\n"
    :expect #{}}
-  {:name "a-label-history-wrote-ends-the-escalated-ones" :satisfy [:workflow/open-report]
+  {:name "a-label-history-wrote-ends-the-escalated-ones" :satisfy [:workflow/open-report :workflow/kind-former]
    :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
    :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
    :former-names {"deflate" "unfold"}

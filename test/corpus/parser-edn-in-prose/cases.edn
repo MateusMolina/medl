@@ -71,7 +71,7 @@
   :input "$a\\$ ;; b$" :doc [:doc [:p [:code [:lang :math] "a\\$ ;; b"]]] :no-diagnostics true}
  {:name "comment-after-a-math-span-with-an-escape" :satisfy [:parser/math-escape :parser/comment-open]
   :input "$a\\$$ ;; c" :doc [:doc [:p [:code [:lang :math] "a\\$"] [:comment "c"]]] :no-diagnostics true}
- {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed]
+ {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed :parser/partner-escaped]
   :input "$a\\$" :doc [:doc [:p "$a$"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "$"}]}
 
@@ -131,4 +131,9 @@
  {:name "attached-line-of-a-reference" :satisfy [:parser/attached :parser/attached-place]
   :input "para\n[@r \"t\"]" :expect [:p "para" [:ref :r] "t"]}
  {:name "no-comment-after-an-escape-within-math" :satisfy [:parser/math-escape :parser/comment-open]
-  :input "$ab\\$ ;; c$" :doc [:doc [:p [:code [:lang :math] "ab\\$ ;; c"]]] :no-diagnostics true}]
+  :input "$ab\\$ ;; c$" :doc [:doc [:p [:code [:lang :math] "ab\\$ ;; c"]]] :no-diagnostics true}
+
+ {:name "any-character-no-requirement-reads-is-text" :satisfy [:parser/edn-text]
+  :input "a < b & c" :expect [:p "a < b & c"] :no-diagnostics true}
+ {:name "an-escape-and-a-comment-are-read-not-text" :satisfy [:parser/edn-text :parser/edn-escape :parser/comment-open]
+  :input "a \\*b ;; c" :expect [:p "a *b" [:comment "c"]] :no-diagnostics true}]]

@@ -83,7 +83,7 @@
   :input "x !(f" :expect [:p "x !(f"] :no-diagnostics true}
  {:name "in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- a *b" :expect [:item "a *b"] :diagnostics [{:line 1 :col 5 :kind :unclosed :data "*"}]}
- {:name "backtick-inside-emphasis" :satisfy [:parser/delim-unclosed]
+ {:name "backtick-inside-emphasis" :satisfy [:parser/delim-unclosed :parser/partner-delimiters]
   :input "*a `b*" :expect [:p [:i "a `b"]] :diagnostics [{:line 1 :col 4 :kind :unclosed :data "`"}]}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
   :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
@@ -110,7 +110,7 @@
  {:name "bracket-in-an-item" :satisfy [:parser/delim-unclosed]
   :input "- x [:b" :expect [:item "x [:b"]
   :diagnostics [{:line 1 :col 5 :kind :unclosed :data "["}]}
- {:name "bracket-closing-on-a-later-line" :satisfy [:parser/delim-unclosed]
+ {:name "bracket-closing-on-a-later-line" :satisfy [:parser/delim-unclosed :parser/partner-delimiters]
   :input "a [:b\n\"x\"] c" :doc [:doc [:p "a " [:b "x"] " c"]] :no-diagnostics true}
  {:name "brackets-that-would-open-nothing" :satisfy [:parser/delim-unclosed :parser/edn-text]
   :input "a [b c and {x, y and {} and [1" :doc [:doc [:p "a [b c and {x, y and {} and [1"]] :no-diagnostics true}
@@ -137,35 +137,35 @@
 
  ;; a delimiter with no closing partner reads as if it were none, text in prose
  ;; and EDN in medn, and is reported; what one run is left with, once
- {:name "what-an-opening-run-is-left-with" :satisfy [:parser/delim-unclosed]
+ {:name "what-an-opening-run-is-left-with" :satisfy [:parser/delim-unclosed :parser/partner-runs :parser/run-opens]
   :input "**a*" :expect [:p "*" [:i "a"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "*"}] :no-other-diagnostics true}
- {:name "a-run-is-reported-once" :satisfy [:parser/delim-unclosed]
+ {:name "a-run-is-reported-once" :satisfy [:parser/delim-unclosed :parser/run-opens]
   :input "***a" :expect [:p "***a"]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "***"}] :no-other-diagnostics true}
- {:name "a-run-opened-inside-a-pair-closes-before-it-or-never" :satisfy [:parser/delim-unclosed :parser/inline-pairs]
+ {:name "a-run-opened-inside-a-pair-closes-before-it-or-never" :satisfy [:parser/delim-unclosed :parser/inline-pairs :parser/partner-nesting]
   :input "*a _b* c_" :expect [:p [:i "a _b"] " c_"]
   :diagnostics [{:line 1 :col 4 :kind :unclosed :data "_"}] :no-other-diagnostics true}
  {:name "a-tilde-left-alone-is-no-delimiter" :satisfy [:parser/delim-unclosed]
   :input "~~a~" :expect [:p "~~a~"]
   :diagnostics [{:line 1 :col 1 :kind :unclosed :data "~~"}] :no-other-diagnostics true}
- {:name "a-closing-run-with-nothing-open-is-not-reported" :satisfy [:parser/delim-unclosed]
+ {:name "a-closing-run-with-nothing-open-is-not-reported" :satisfy [:parser/delim-unclosed :parser/run-opens]
   :input "a* b" :expect [:p "a* b"] :no-diagnostics true}
  {:name "an-unclosed-dollar-in-medn-reads-as-edn" :satisfy [:parser/delim-unclosed :parser/medn-content]
   :input "[:x $a b]" :doc [:doc [:x $a b]]
   :diagnostics [{:line 1 :col 5 :severity :error :kind :unclosed :data "$"}] :no-other-diagnostics true}
- {:name "a-dollar-in-a-medn-string-is-no-partner" :satisfy [:parser/delim-unclosed :parser/medn-content]
+ {:name "a-dollar-in-a-medn-string-is-no-partner" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-escaped]
   :input "[:x $set \"a$\"]" :doc [:doc [:x $set "a$"]]
   :diagnostics [{:line 1 :col 5 :kind :unclosed :data "$"}] :no-other-diagnostics true}
- {:name "a-medn-string-in-a-math-span-hides-a-dollar" :satisfy [:parser/delim-unclosed :parser/medn-content]
+ {:name "a-medn-string-in-a-math-span-hides-a-dollar" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-escaped]
   :input "[:x $a \"b$ c\" d$]" :doc [:doc [:x [:code [:lang :math] "a \"b$ c\" d"]]] :no-diagnostics true}
- {:name "a-medn-math-span-shields-a-bracket" :satisfy [:parser/delim-unclosed :parser/medn-content]
+ {:name "a-medn-math-span-shields-a-bracket" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-spans]
   :input "[:x $a]b$]" :doc [:doc [:x [:code [:lang :math] "a]b"]]] :no-diagnostics true}
- {:name "a-medn-string-hides-no-backtick" :satisfy [:parser/delim-unclosed :parser/parse-total]
+ {:name "a-medn-string-hides-no-backtick" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/partner-escaped]
   ;; the code span ends at the backtick in the string, and the string after it never closes
   :input "[:x `a \"b` c\"]" :doc [:doc [:error [:message _] "[:x `a \"b` c\"]"]]
   :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
- {:name "a-later-dollar-in-medn-is-the-partner" :satisfy [:parser/delim-unclosed :parser/medn-content]
+ {:name "a-later-dollar-in-medn-is-the-partner" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-delimiters]
   :input "[:x $a b $c]" :doc [:doc [:x [:code [:lang :math] "a b "] c]] :no-diagnostics true}
  {:name "an-unclosed-backtick-in-medn-is-no-edn" :satisfy [:parser/delim-unclosed :parser/parse-total]
   :input "[:x `a]" :doc [:doc [:error [:message _] "[:x `a]"]]

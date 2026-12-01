@@ -132,7 +132,17 @@ unfolded: @workflow/kind-fix"
   {:name "former-names-leave-the-listed-names-alone" :satisfy [:workflow/kind-declared]
    :config {:former-names {"deflate" "unfold"}}
    :message "unfold(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
-  {:name "a-listed-name-names-its-own-kind" :satisfy [:workflow/kind-declared :workflow/kind-test]
+  {:name "a-listed-name-names-its-own-kind" :satisfy [:workflow/kind-declared :workflow/kind-test :workflow/kind-former]
    ;; as an unfold, src/ would be allowed; as a test change it is not
    :config {:former-names {"test" "unfold"}}
-   :message "test: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-test}}]}
+   :message "test: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-test}}
+  ;; "MUST NOT touch an area other than X": a change that touches only files in
+  ;; no area breaks none of them (@workflow/kind-inspect, kind-test, kind-refactor)
+  {:name "a-test-change-may-touch-only-free-files" :satisfy [:workflow/kind-test]
+   :message "test: tidy" :files [{:status "M" :path "README.md"}] :expect #{}}
+  {:name "an-inspect-change-may-touch-free-files" :satisfy [:workflow/kind-inspect]
+   :message "inspect: x" :files [{:status "M" :path "test/inspections.medl"} {:status "M" :path "README.md"}] :expect #{}}
+  {:name "an-inspect-change-touching-impl-breaks-it" :satisfy [:workflow/kind-inspect]
+   :message "inspect: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-inspect}}
+  {:name "a-refactor-may-touch-free-files" :satisfy [:workflow/kind-refactor]
+   :message "refactor: x" :files [{:status "M" :path "src/a.clj"} {:status "M" :path "README.md"}] :expect #{}}]}

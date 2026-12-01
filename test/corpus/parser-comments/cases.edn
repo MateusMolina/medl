@@ -73,4 +73,9 @@
  {:name "whitespace-after-the-semicolons-is-no-text" :satisfy [:parser/comment-open]
   :input "a ;;   b  " :expect [:p "a" [:comment "b"]]}
  {:name "an-empty-comment" :satisfy [:parser/comment-open]
-  :input ";;" :doc [:doc [:comment ""]]}]
+  :input ";;" :doc [:doc [:comment ""]]}
+
+ {:name "the-comment-takes-the-place-of-the-whitespace-before-it" :satisfy [:parser/comment-open]
+  :input "Consider @a: ;; complete." :expect [:p "Consider " [:ref :a] ":" [:comment "complete."]]}
+ {:name "spaces-and-tabs-before-the-comment-go" :satisfy [:parser/comment-open]
+  :input "a  \t;; c" :expect [:p "a" [:comment "c"]]}]]
