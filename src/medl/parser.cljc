@@ -1054,8 +1054,7 @@
                   (:error read)
                   (recur (inc j) (conj out (assoc rec :kind :error :message (:error read) :source (subs text 0 e)
                                                   :at (pos 0) :last j)))
-                  (not (block? (:v read)))
-                  (recur (inc j) (conj out (assoc rec :kind :form :form (:v read) :comment note :last j)))
+                  ;; the pattern above makes every form read here a block
                   (str/blank? trail)
                   (recur (inc j) (conj out (assoc rec :kind :form :form (:v read) :comment note :last j)))
                   ;; text after the block on its line: an opener (@parser/opener)

@@ -125,7 +125,7 @@
         eps    (q/endpoints doc)
         ids    (mapv #(q/ids (:b %)) blocks)
         recs   (mapv (fn [{:keys [n b anc]} is e]
-                       {:n n :tag (first b) :ids is :first (first is) :doc? (zero? n) :anc anc
+                       {:n n :tag (first b) :ids is :first (first is) :anc anc
                         :scope (or (last (filter #(seq (nth ids %)) anc)) 0)
                         :id-ranges (id-ranges b) :range (::p/range (meta b))
                         :head (q/head-text b) :endpoint e})
@@ -520,8 +520,7 @@
                        (for [{:keys [n tag head id-ranges]} (:blocks info)
                              [id rs] id-ranges
                              r rs]
-                         {:id id :n n :tag tag :head head :doc? (zero? n)
-                          :range (if r (lsp-range r) doc-top)})))]
+                         {:id id :n n :tag tag :head head :range (if r (lsp-range r) doc-top)})))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :defs defs :info info
      :symbols (vec (symbols-of tree))

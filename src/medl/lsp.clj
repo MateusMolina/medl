@@ -106,9 +106,6 @@
          [(resp id {:capabilities server-capabilities
                     :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
 
-      "initialized" [state []]
-      "shutdown" [state [(resp id nil)]]
-
       ("textDocument/didOpen" "textDocument/didChange")
       (let [text  (if (= method "textDocument/didOpen")
                     (get-in params [:textDocument :text])
@@ -137,6 +134,7 @@
       "textDocument/codeAction"     [state [(resp id (a/code-actions idx ws (get-in params [:context :diagnostics])))]]
       "textDocument/rename"         [state [(resp id (some->> (a/rename idx ws pos (:newName params)) (hash-map :changes)))]]
 
+      ;; `initialized`, `shutdown`, and any other request: an empty answer
       [state (when id [(resp id nil)])])))
 
 ;; ---------------------------------------------------------------------------
