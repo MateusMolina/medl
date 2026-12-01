@@ -72,6 +72,12 @@
   :why "as dropping the clause"}
  {:file "src/medl/analyze.cljc" :fn index :desc "first -> last" :form "(first (::p/targets m))" :nth 0
   :why "a reference holds exactly one keyword (@analysis/reference), so its ::targets hold one range"}
+ {:file "src/medl/analyze.cljc" :fn resolve* :desc "drop case clause :unresolved" :form "(answer [])" :nth 0
+  :why "the default clause then takes no candidate: its lookup in a nil document finds nothing, and it answers [] as the clause does"}
+ {:file "src/medl/analyze.cljc" :fn resolve* :desc "first -> last" :form "(first (:candidates r))" :nth 0
+  :why "a prefix that resolves :ok has exactly one candidate"}
+ {:file "src/medl/analyze.cljc" :fn read-of :desc "(reset! …) -> nil" :form "(reset! workspace-cache [workspace r])" :nth 0
+  :why "the cache then never holds the workspace, so every call builds what it would have kept: the same value, only slower"}
  {:file "src/medl/cli.clj" :fn run :desc "first -> last" :form "(first more)" :nth 0
   :why "`more` holds one argument in this clause (count 1): first is last"}
  {:file "src/medl/cli.clj" :fn run :desc "first -> last" :form "(first more)" :nth 1

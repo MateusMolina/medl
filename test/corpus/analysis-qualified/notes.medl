@@ -1,1 +1,3 @@
 See @x/k, @y/k, @y/nope, @y and @d.
+
+A namespace whose last part is empty names no document: @y./k.
