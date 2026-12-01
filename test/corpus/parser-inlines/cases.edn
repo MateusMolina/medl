@@ -96,4 +96,12 @@
  {:name "a-code-span-shields-a-delimiter-run" :satisfy [:parser/inline-pairs]
   :input "*a `b*` c*" :expect [:p [:i "a " [:code "b*"] " c"]] :no-diagnostics true}
  {:name "a-code-span-shields-a-block-bracket" :satisfy [:parser/inline-pairs :parser/edn-block]
-  :input "[:k `]`] x" :expect [:k [:code "]"] [:h "x"]] :no-diagnostics true}]
+  :input "[:k `]`] x" :expect [:k [:code "]"] [:h "x"]] :no-diagnostics true}
+ {:name "a-reference-bracket-shields-a-delimiter-run" :satisfy [:parser/inline-pairs :parser/ref-bracket]
+  :input "*a @[b*] c*" :expect [:p [:i "a " [:ref :b*] " c"]] :no-diagnostics true}
+ ;; an `@` that writes no reference is text, and shields nothing
+ {:name "an-at-before-a-space-is-text-in-emphasis" :satisfy [:parser/inline-pairs]
+  :input "*a @ b*" :expect [:p [:i "a @ b"]] :no-diagnostics true}
+ {:name "a-glued-at-shields-no-delimiter-run" :satisfy [:parser/inline-pairs :parser/ref-glued]
+  :input "*a x@b*c d*" :expect [:p [:i "a x@b"] "c d*"]
+  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "b"}] :no-other-diagnostics true}]

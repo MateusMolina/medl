@@ -69,4 +69,52 @@
  {:file "src/medl/parser.cljc" :fn read-item :desc "drop cond clause (= d \\#)" :form "(= d \\#)" :nth 0
   :why "`##Inf` then reaches the `#name` branch, whose name `#Inf` is no id, so form-end reads it from its `##` branch: same end, same value"}
  {:file "src/medl/parser.cljc" :fn read-item :desc "\\# -> \\u0000" :form "(= d \\#)" :nth 0
-  :why "as dropping the clause"}]
+  :why "as dropping the clause"}
+ {:file "src/medl/analyze.cljc" :fn index :desc "first -> last" :form "(first (::p/targets m))" :nth 0
+  :why "a reference holds exactly one keyword (@analysis/reference), so its ::targets hold one range"}
+ {:file "src/medl/cli.clj" :fn run :desc "first -> last" :form "(first more)" :nth 0
+  :why "`more` holds one argument in this clause (count 1): first is last"}
+ {:file "src/medl/cli.clj" :fn run :desc "first -> last" :form "(first more)" :nth 1
+  :why "`more` holds one argument in this clause (count 1): first is last"}
+ {:file "src/medl/cli.clj" :fn run :desc "first -> last" :form "(first more)" :nth 2
+  :why "`more` holds one argument in this clause (count 1): first is last"}
+ {:file "src/medl/lsp.clj" :fn process :desc "\"medl-lsp\" -> \"\"" :form "(resp id {:capabilities server-capabilities :serverInfo {:name \"medl-lsp\" :version \"0.1.0\"}})" :nth 0
+  :why "serverInfo, which no requirement reads: like a message, the corpus compares none"}
+ {:file "src/medl/lsp.clj" :fn process :desc "\"0.1.0\" -> \"\"" :form "(resp id {:capabilities server-capabilities :serverInfo {:name \"medl-lsp\" :version \"0.1.0\"}})" :nth 0
+  :why "serverInfo, which no requirement reads: like a message, the corpus compares none"}
+ {:file "src/medl/parser.cljc" :fn ascii-ws :desc "128 -> 129" :form "(range 128)" :nth 0
+  :why "the table then also covers code 128, U+0080, which is no whitespace either way"}
+ {:file "src/medl/parser.cljc" :fn read-ref-bracket :desc "< -> <=" :form "(< k n)" :nth 0
+  :why "differs only where an item runs to the end of the text: nth throws and the unclosed @[ is an error block either way, its message aside"}
+ {:file "src/medl/parser.cljc" :fn read-ref-bracket :desc ">= -> >" :form "(>= j n)" :nth 0
+  :why "differs only at the end of the text: nth throws and the unclosed @[ is an error block either way, its message aside"}
+ {:file "src/medl/parser.cljc" :fn read-ref-bracket :desc "first -> last" :form "(first items)" :nth 0
+  :why "in this clause items holds one item: first is last"}
+ {:file "src/medl/parser.cljc" :fn comment-start :desc "\";;\" -> \"\"" :form "(str/includes? s \";;\")" :nth 0
+  :why "a guard that skips lines with no `;;`: scanning every line finds no comment in them either"}
+ {:file "src/medl/parser.cljc" :fn drop-trailing-space :desc "if -> if-not" :form "(if (string? (peek out)) (conj (pop out) (str/trimr (peek out))) out)" :nth 0
+  :why "not reached: drop-trailing-space finds the builder empty only right after a flush, and a flush is always of a block or marker, not a string"}
+ {:file "src/medl/parser.cljc" :fn drop-trailing-space :desc "conj -> (fn [c & _] c)" :form "(conj (pop out) (str/trimr (peek out)))" :nth 0
+  :why "not reached: see the if of this form"}
+ {:file "src/medl/parser.cljc" :fn drop-trailing-space :desc "str/trimr -> str/trim" :form "(str/trimr (peek out))" :nth 0
+  :why "not reached: see the if of this form"}
+ {:file "src/medl/parser.cljc" :fn inline :desc "-1 -> 0" :form "(recur (inc k) (conj (flush-text sb out) [:comment (nth comments (parse-long (subs s (inc i) k)))])…" :nth 0
+  :why "glue is compared with the index of a later attachment, which follows the marker and so is never 0"}
+ {:file "src/medl/parser.cljc" :fn inline :desc "-1 -> 0" :form "(recur (inc k) (conj (flush-text sb out) (attached (nth attachments (parse-long (subs s (inc i) k))…" :nth 0
+  :why "glue is compared with the index of a later attachment, which follows the marker and so is never 0"}
+ {:file "src/medl/parser.cljc" :fn inline :desc "-1 -> 0" :form "(recur e (conj out (attached (:kids res) i (:text? res))) -1)" :nth 0
+  :why "glue is compared with the index of a later attachment, which follows this one and so is never 0"}
+ {:file "src/medl/parser.cljc" :fn classify :desc "str/trimr -> str/trim" :form "(str/trimr t)" :nth 0
+  :why "t starts at the line's first character that is not whitespace: trim is trimr"}
+ {:file "src/medl/parser.cljc" :fn classify :desc "str/trim -> str/triml" :form "(str/trim (subs t 3))" :nth 0
+  :why "the language is trimmed again, and the attachment is read from its `[`: trailing whitespace of the info is read by neither"}
+ {:file "src/medl/parser.cljc" :fn classify :desc "str/trim -> str/triml" :form "(str/trim trail)" :nth 0
+  :why "the opener's text is read as prose, whose ends are trimmed (tidy)"}
+ {:file "src/medl/parser.cljc" :fn classify :desc "1 -> 2" :form "(> (count t) 1)" :nth 0
+  :why "t is `>` alone or `>` and whitespace and more (the quote pattern): with 2 characters both give \"\""}
+ {:file "src/medl/parser.cljc" :fn prose-joined :desc "0 -> 1" :form "(at 0 0)" :nth 0
+  :why "not reached: every index asked of a joined prose text lies at or after its first segment, which starts at 0"}
+ {:file "src/medl/parser.cljc" :fn prose-joined :desc "0 -> 1" :form "(at 0 0)" :nth 1
+  :why "not reached: every index asked of a joined prose text lies at or after its first segment, which starts at 0"}
+ {:file "src/medl/parser.cljc" :fn block-of :desc "0 -> 1" :form "(pos 0)" :nth 0
+  :why "not reached: read-attachment makes an error block of an item it cannot read, and throws only what the catch below it takes"}]
