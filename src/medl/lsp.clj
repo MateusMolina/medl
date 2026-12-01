@@ -77,7 +77,7 @@
       (update state :scanned dissoc uri))))
 
 (def server-capabilities
-  {:textDocumentSync {:openClose true :change 1 :save {:includeText false}}
+  {:textDocumentSync {:openClose true :change 1}
    :definitionProvider true
    :referencesProvider true
    :hoverProvider true
@@ -112,9 +112,6 @@
                     (-> params :contentChanges last :text))
             state (assoc-in state [:docs uri] {:text text :index (a/index uri text)})]
         [state (all-diagnostics state)])
-
-      "textDocument/didSave"
-      (let [state (rescan state uri)] [state (all-diagnostics state)])
 
       "textDocument/didClose"
       (let [state (-> state (update :docs dissoc uri) (rescan uri))]
