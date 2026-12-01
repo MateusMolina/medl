@@ -668,13 +668,6 @@
   [workspace {:keys [uri id]}]
   (or id (keyword (:basename (index-of workspace uri)))))
 
-(defn shortest-spelling
-  "The one @analysis/shortest-spelling of `blk` from the document `idx` at its
-  top level, or nil when it has none or several."
-  [idx workspace blk]
-  (let [ss (shortest-spellings idx workspace blk (name-of workspace blk) [0])]
-    (when (= 1 (count ss)) (first ss))))
-
 ;; ---------------------------------------------------------------------------
 ;; positions (@lsp/lsp-reading)
 ;; ---------------------------------------------------------------------------
