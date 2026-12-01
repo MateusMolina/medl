@@ -294,6 +294,23 @@ def holding(rule, blanks):
     if name: r["name"] = name
     return r
 
+def held(rule, blanks):
+    """`holding` for `rule`, first for a block at the start of a line, whose
+    children are its more indented lines: once the block's own lines end, a
+    container holds them, so that a text in them ends where they do and goes
+    on over a less indented line of theirs (`text`). The lines of a fence's
+    body, or of a block that goes on over later lines, may be indented any
+    way, so no container can hold the block itself, nor the children of one
+    that is indented, whose indentation the container cannot know."""
+    h0 = holding(rule, blanks)
+    rest = h0["begin"][len(r"^(?=([ \t]*)"):-1]
+    h0["begin"] = r"^(?=()" + rest + ")"
+    children = {"begin": r"^(?=[ \t]+\S|" + ATT_LINE + r")",
+                "while": r"^(?=[ \t]+\S|" + ATT_LINE + (r"|[ \t]*$)" if blanks else ")"),
+                "patterns": [{"include": "#attachment"}, {"include": "$self"}]}
+    h0["patterns"] = [h0["patterns"][0], children] + h0["patterns"][1:]
+    return [h0, holding(rule, blanks)]
+
 def container(rule, begin):
     """`rule`, a line rule anchored at the start of a line whose block closes on
     that line, held by a container: a rule that holds while the next line is
@@ -312,7 +329,7 @@ def held_opener(rule):
     container; one whose block goes on over later lines, as `holding` does."""
     rest = rule["begin"][len(LEAD):]
     on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*\[" + ATT_BODY + r"\])"
-    return [container(one_line(rule), on_line), holding(rule, True)]
+    return [container(one_line(rule), on_line)] + held(rule, True)
 
 def line_rules(a):
     """The rules a line's marker decides, anchored at `a`: the start of a line,
@@ -339,7 +356,7 @@ def line_rules(a):
     ]
     openers = [opener(a, tag, name) for tag, name in OPENERS]
     if a == "^":
-        rules = [holding(rules[0], False), holding(rules[1], False)] + rules[2:]
+        rules = held(rules[0], False) + held(rules[1], False) + rules[2:]
         rules[-1] = {"begin": r"^(?=([ \t]*)(?:[-*]|[0-9]+\.)[ \t])",
                      "while": r"^(?=\1[ \t]+\S|[ \t]*$)", "patterns": [rules[-1], {"include": "$self"}]}
         openers = [h for o in openers for h in held_opener(o)]

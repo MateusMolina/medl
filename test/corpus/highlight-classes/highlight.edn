@@ -264,6 +264,10 @@
   :input "> ```clj\n> x\n> ```\n\nafter" :spans [[:marker ">"] [:code "```clj"] [:marker ">"] [:code "x"] [:marker ">"] [:code "```"]]}
  {:name "math-fence-in-a-quote" :satisfy [:highlight/highlight-class]
   :input "> $$\n> x^2\n> $$" :spans [[:marker ">"] [:math "$$"] [:marker ">"] [:math "x^2"] [:marker ">"] [:math "$$"]]}
+ {:name "emphasis-closing-on-a-less-indented-line-of-a-fence" :satisfy [:highlight/highlight-class]
+  :input "```\nx\n```\n      a _b\n  c_ d.\nafter" :spans [[:code "```\nx\n```\n      a"] [:emphasis "_b\n  c_"] [:code "d."]]}
+ {:name "emphasis-closing-on-a-less-indented-line-of-a-math-fence" :satisfy [:highlight/highlight-class]
+  :input "$$\nx\n$$\n      a _b\n  c_ d." :spans [[:math "$$\nx\n$$\n      a"] [:emphasis "_b\n  c_"] [:math "d."]]}
  {:name "code-closing-in-a-quote-line" :satisfy [:highlight/highlight-class]
   :input "> a `b\n> c` d." :spans [[:marker ">"] [:code "`b"] [:marker ">"] [:code "c`"]]}
 
