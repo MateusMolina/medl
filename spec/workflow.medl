@@ -11,12 +11,13 @@ Only @requirement|pl are normative; everything else here is @rationale.
 ## Principles
 [#principles]
 
-Three principles steer every @change.
+Four principles steer every @change.
 They are @rationale, not @requirement|pl.
 
 - **Remove before adding** (via negativa). Before adding a @requirement, a @test or a line of implementation, look for one that can be removed or generalized instead. A @change that removes as much as it adds is a good change.
 - **The abstraction over the use case.** A @requirement states the general rule that covers a use case, not the use case itself, so that the @specification stays one consistent abstraction and does not grow into a list of special cases.
 - **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@analysis/reference), not restated or paraphrased. A new `:def` is added only when no existing one fits, and in the document where the concept belongs.
+- **Definitions define, requirements require.** A `:def` says what a term means; each rule about what an implementation does with it is a @requirement of its own that references it (@analysis/reference), so that each rule is @covered by @test|pl of its own and is @open only when it, or what it references, changes.
 
 ## Concepts
 [#concepts]
@@ -68,7 +69,6 @@ They are @rationale, not @requirement|pl.
 [:def #area] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of @path-pattern|pl.
     The `test` area holds the @test|pl, the `inspection` area the @inspection|pl, and the `impl` area the implementation and its @impl-test|pl.
-    Files in no area (documentation, discussions, tooling) may be touched by every @change-kind.
 
 [:def #path-pattern] Path Pattern
     A pattern that matches a file's path from the project's root: `*` matches zero or more characters within one segment, `?` one character within one segment, `**/` zero or more whole segments with the `/` after each, a final `/**` every path below, and every other character itself.
@@ -78,7 +78,6 @@ They are @rationale, not @requirement|pl.
 
 [:def #change-kind] Change Kind
     One of `spec`, `inspect`, `unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
-    A project may declare other names a change kind went by before; a @change that declared one of them is of that kind, and a name listed here always names its own kind.
 
 [:def #witness] Witness
     A concrete input that demonstrates a problem in the @specification.
@@ -171,6 +170,7 @@ Deeper effects are left to the @test|pl: every @unfold runs the whole suite (@un
 [#kinds]
 
 Each @change-kind touches a fixed set of @area|pl.
+Files in no area (documentation, discussions, tooling) may be touched by every @change-kind.
 A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
 
 [:kinds #kinds-table]
@@ -210,13 +210,16 @@ A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `ref
 [:req #kind-declared]
     Every @change MUST declare exactly one @change-kind, by a name @change-kind lists when the @change is made.
 
+[:req #kind-former]
+    A @change that declared a name the project declares a @change-kind went by before MUST count as a @change of that kind, unless @change-kind lists that name.
+
 [:req #kind-spec]
     A `spec` @change adds, rewrites or removes @requirement|pl or @rationale, and withdraws the @inspection|pl that this makes stale.
     It MUST NOT touch the `test` or `impl` @area.
 
 [:req #kind-inspect]
     An `inspect` @change adds, rewrites or removes @inspection|pl.
-    It MUST touch only the `inspection` @area.
+    It MUST NOT touch an @area other than `inspection`.
 
 [:req #kind-unfold]
     A `unfold` @change brings @test|pl and implementation into line with the @specification.
@@ -229,10 +232,10 @@ A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `ref
 
 [:req #kind-test]
     A `test` @change adds, changes or removes @test|pl.
-    It MUST touch only the `test` @area, and every @test MUST pass after it.
+    It MUST NOT touch an @area other than `test`, and every @test MUST pass after it.
 
 [:req #kind-refactor]
-    A `refactor` @change MUST touch only the `impl` @area, and every @test MUST pass both before and after it.
+    A `refactor` @change MUST NOT touch an @area other than `impl`, and every @test MUST pass both before and after it.
 
 [:req #kind-tool]
     A `tool` @change changes the project's tooling: build, CI, hooks, editor setup.

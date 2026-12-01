@@ -70,8 +70,7 @@ A `[:display …]` child of a @reference, a @reference-group or a `:link` (@pars
     The @workspace as analysis gives it back.
 
 [:def #report] Report
-    A child `[:report s k & data]` that analysis adds to a @block/block after its other children and its mark of @resolved-mark: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
-    Several follow the order of the requirements of @reporting that add them.
+    A child `[:report s k & data]` that analysis adds to a @block/block: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
 
 [:def #id-chain] Id Chain
     Of a @block/block with an @id, the first @id|pl of its @enclosing blocks that have one, outermost first, then its own first @id.
@@ -134,7 +133,7 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
     A @reference standing in the @block/content of a child of @block/tag `:use`, or in that of a @reference-group in one, MUST resolve as it would were no block to have a @used block.
 
 [:req #resolved-mark]
-    In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after its other children, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
+    In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after the children it has in the @workspace, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
 
 [:req #resolved-only]
     The @resolved-workspace MUST differ from the @workspace only by the children @resolved-mark and @reporting add.
@@ -211,6 +210,9 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
     Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
 
 A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names such a block or document by that name.
+
+[:req #report-order]
+    The @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
 [:req #report-glued]
     A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be given back as that @parser/diagnostic with the severity `:warning` when `name` would resolve as a @reference-target where it stands, and MUST NOT be given back otherwise.

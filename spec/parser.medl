@@ -71,7 +71,7 @@ Requirements follow @workflow.
     The rules a span of text is read under: @prose or @medn.
 
 [:def #prose] Prose
-    The @environment of running text: the markdown notations of @inline-notations, the blocks of @edn-block, the @attachment|pl and the `@`s of @refs are read, and every other character is text (@edn-text).
+    The @environment of running text: the markdown notations of @inline-notations, the blocks of @edn-block, the @attachment|pl and the `@`s of @refs are read.
 
 [:def #escape] Escape
     A `\` and the ASCII punctuation character right after it, read from left to right, so that `\\` is one escape and a character after it starts afresh.
@@ -87,18 +87,11 @@ Requirements follow @workflow.
     It can open when a character other than whitespace follows it, and can close when one precedes it; a run of `_` between two letters or digits does neither.
 
 [:def #opening-delimiter] Opening Delimiter
-    In @prose: the characters a @delimiter-run opens with (@closing-partner), as far as they write delimiters of @inline-notations; a run of backticks; a `$`; the `@[` of @ref-bracket; and a `[` that does not start a @line and would open a block of @edn-block or an @attachment were it closed.
+    In @prose: the characters a @delimiter-run opens with (@run-opens), as far as they write delimiters of @inline-notations; a run of backticks; a `$`; the `@[` of @ref-bracket; and a `[` that does not start a @line and would open a block of @edn-block or an @attachment were it closed.
     In @medn: a `$` or a run of backticks that starts a token (@medn-content).
 
 [:def #closing-partner] Closing Partner
     The delimiter that ends what an @opening-delimiter begins.
-    For a run of backticks it is the next run of as many backticks, for a `$` the next `$`, and for a `[` or an `@[` the `]` that balances it.
-    No character between a run of backticks or a `$` and its @closing-partner is an @opening-delimiter.
-    For a @delimiter-run it is a later @delimiter-run that can close.
-    A @delimiter-run that can close pairs while a run of its character is open: with the innermost one, from the inside out, each time by the longest delimiter of @inline-notations both still hold, and with what it has left, on with the next open run outward; what it has left after that, or all of it when no run of its character is open, it opens with if it can open.
-    No closing partner other than a run of backticks lies inside an @escape or a string read in @medn, and that of a `[`, an `@[` or a @delimiter-run lies inside no `` `…` `` or `$…$` span or balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
-    No @opening-delimiter, and no @closing-partner of a `[`, an `@[` or a @delimiter-run, lies inside a name, a URL or a display that an `@` of @refs reads.
-    A @delimiter-run that opens between an @opening-delimiter and its @closing-partner has its own @closing-partner before that one, or none.
 
 [:def #attachment] Attachment
     A balanced `[…]` in @prose, within a @line's text or alone on a @line, or after a @fence's language, whose first item is a `#name` of @medn-id, a block of @edn-block or an `@` of @refs; its items, read in @medn, are @block/children it adds to a block already begun.
@@ -112,8 +105,49 @@ Requirements follow @workflow.
 [:req #error-diagnostic]
     Every @error block the parser puts in place of what it could not read or make MUST come with an `:error` @diagnostic of kind `:unreadable` at the line and column where that part starts, its data the block's message.
 
+## Delimiters
+[#delimiters]
+
+Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @closing-partner whatever it holds, while the text of a bracket or an emphasis is read, so the spans and brackets in it hide its partner.
+
+[:req #partner-verbatim]
+    A character between a run of backticks or a `$` and its @closing-partner MUST NOT be read as an @opening-delimiter.
+
+[:req #partner-escaped]
+    A @closing-partner other than a run of backticks MUST NOT be read inside an @escape or a string read in @medn.
+
+[:req #partner-spans]
+    The @closing-partner of a `[`, an `@[` or a @delimiter-run MUST NOT be read inside a `` `…` `` or `$…$` span or a balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
+
+[:req #partner-refs]
+    A character of a name, a URL or a display that an `@` of @refs reads MUST NOT be read as an @opening-delimiter or as the @closing-partner of a `[`, an `@[` or a @delimiter-run.
+
+[:req #partner-nesting]
+    A @delimiter-run that opens between an @opening-delimiter and its @closing-partner MUST have its own @closing-partner before that one, or none.
+
+[:req #partner-delimiters]
+    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans and @partner-refs leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, and that of a `[` or an `@[` the `]` that balances it.
+
+[:req #partner-runs]
+    Among the @delimiter-run|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-nesting leave, one that can close MUST be the @closing-partner of the runs it pairs with: while a run of its character is open, it pairs with the innermost one, from the inside out, each time by the longest delimiter of @inline-notations both still hold, and with what it has left, on with the next open run outward.
+
+[:req #run-opens]
+    A @delimiter-run that can open, and that @partner-verbatim and @partner-refs leave an @opening-delimiter, MUST open with every character of it that @partner-runs does not pair.
+
 [:req #delim-unclosed]
     An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter; the characters one @delimiter-run is left with are reported once, at the first of them.
+
+```medl
+`a``b` c`                → [:p [:code "a``b"] " c`"], and :unclosed for the last `
+`a $b` c$                → [:p [:code "a $b"] " c$"], and :unclosed for the $
+$[:x$ 1]                 → [:p [:code [:lang :math] "[:x"] " 1]"]
+*a $*$ b*                → [:p [:i "a " [:code [:lang :math] "*"] " b"]]
+**a *b** c*              → [:p [:i [:i "a " [:i "b"]] " c"]]
+**a*                     → [:p "*" [:i "a"]], and :unclosed for the first *
+*a [:x "*"] b*           → [:p [:i "a " [:x "*"] " b"]]
+*a @https://x.org/*b c*  → [:p [:i "a " [:link [:href "https://x.org/*b"] "https://x.org/*b"] " c"]]
+*a _b* c_                → [:p [:i "a _b"] " c_"], and :unclosed for the first _
+```
 
 ## Document
 [#document]
@@ -323,18 +357,13 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
 
 A run that opens stays whole until a run closes it, so `***` pairs by what closes it, and nested emphasis of one character nests.
 A run that can neither open nor close, as `**` between spaces or the `_` of `snake_case`, is text.
-Code and math are verbatim, so a `` `…` `` or `$…$` span runs to its own @closing-partner whatever it holds, while the text of a bracket or an emphasis is read, so the spans and brackets in it hide its partner.
 
 ```medl
 ***a***         → [:p [:i [:b "a"]]]
 ***a** b*       → [:p [:i [:b "a"] " b"]]
 ***a* b**       → [:p [:b [:i "a"] " b"]]
 *a *b* c*       → [:p [:i "a " [:i "b"] " c"]]
-**a*            → [:p "*" [:i "a"]], and :unclosed for the first *
 *a ** b*        → [:p [:i "a ** b"]]
-*a $*$ b*       → [:p [:i "a " [:code [:lang :math] "*"] " b"]]
-`a $b` c$       → [:p [:code "a $b"] " c$"], and :unclosed for the $
-$[:x$ 1]        → [:p [:code [:lang :math] "[:x"] " 1]"]
 snake_case      → [:p "snake_case"]
 ```
 
@@ -380,7 +409,7 @@ $a\$b$ and $c\\$       → [:p [:code [:lang :math] "a\\$b"] " and " [:code [:la
 ```
 
 [:req #edn-text]
-    In @prose, a bracket or brace that no notation of this document reads MUST stay text.
+    In @prose, a character MUST stay text unless another requirement of this document says how it is read.
 
 No notation reads a brace, so `the set {x, y}` and `{}` are text.
 A bracket is read only when its first item is a keyword, a `#name`, a block or an `@`: the brackets of `[x]`, `[1, 2]`, `[$0$, $1$]` and `[tag & children]` stay text, on a @line of their own as in a sentence.
@@ -488,7 +517,7 @@ A `]` inside a quoted string does not close a block (`[:cite @a [:locator "Table
 [#comments]
 
 [:req #comment-open]
-    `;;` at the start of a @line or after whitespace, outside @verbatim text, MUST open a comment `[:comment s]`, `s` the text after it up to the end of the @line without the whitespace at its start.
+    `;;` at the start of a @line or after whitespace, outside @verbatim text, MUST open a comment `[:comment s]` in place of the whitespace before it, `s` the text after it up to the end of the @line without the whitespace at its start.
 
 [:req #comment-place]
     A comment after text MUST stay at its position in that text.
