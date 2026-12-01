@@ -569,15 +569,16 @@
 
 (defn last-unfold
   "The newest commit of kind `unfold` (`kind-of`, with the project's
-  `former-names`), or nil."
+  `former-names`), or nil, as in a history with no commit yet."
   [former-names]
-  (let [names (cons "unfold" (for [[n k] former-names
-                                   :when (and (= "unfold" k) (not (contains? footprints n))
-                                              (re-matches #"[A-Za-z]+" n))]
-                               n))
-        h     (str/trim (git "log" "-1" "--format=%H" "-E"
-                             (str "--grep=^(" (str/join "|" names) ")(\\(|:)")))]
-    (when (seq h) h)))
+  (when (head-rev)
+    (let [names (cons "unfold" (for [[n k] former-names
+                                     :when (and (= "unfold" k) (not (contains? footprints n))
+                                                (re-matches #"[A-Za-z]+" n))]
+                                 n))
+          h     (str/trim (git "log" "-1" "--format=%H" "-E"
+                               (str "--grep=^(" (str/join "|" names) ")(\\(|:)")))]
+      (when (seq h) h))))
 
 (defn- escalated-at
   "The references the unfold commit `rev` names as escalated; [] when `rev` is
