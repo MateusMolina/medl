@@ -147,7 +147,7 @@
   :input "*a _b_ c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
  {:name "a-run-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "_a *b_ c*" :expect [:p [:i "a *b"] " c*"]
-  :no-diagnostics true}]
+  :no-diagnostics true}
 
  ;; found by bb mutate
  {:name "an-underscore-between-letters-at-the-start-opens-nothing" :satisfy [:parser/run-opens :parser/partner-runs]
