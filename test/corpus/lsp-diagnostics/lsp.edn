@@ -70,4 +70,9 @@
   :steps [{:open "x.medl"}
           {:open "notes.v2.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 1 0 5] :severity 1}}}
-          {:diagnostics "notes.v2.medl" :expect #{{:range [0 0 0 0] :severity 2}}}]}]
+          {:diagnostics "notes.v2.medl" :expect #{{:range [0 0 0 0] :severity 2}}}]}
+ {:name "an-empty-last-segment-after-an-ambiguous-prefix-is-unresolved" :satisfy [:lsp/lsp-diagnostics :analysis/resolve-path-empty]
+  ;; found by bb mutate: `a.` has an empty segment, so it resolves to nothing, though `a` names two documents
+  :files {"p/a.medl" "[:def #k] P\n" "q/a.medl" "[:def #k] Q\n" "n.medl" "See @[a.].\n"}
+  :steps [{:open "n.medl"}
+          {:diagnostics "n.medl" :expect #{{:range [0 6 0 8] :severity 1}}}]}]

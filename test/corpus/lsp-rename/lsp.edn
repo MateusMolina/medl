@@ -134,4 +134,10 @@
   :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:conn @c.r]]\n"}
   :steps [{:open "d.medl"}
           {:request "textDocument/rename" :doc "d.medl" :at "#r" :params {:newName "zz"}
-           :expect #{["d.medl" "[:fig #f1\n    [:comp #c [:out #zz]]\n    [:conn @c.zz]]\n"]}}]}]
+           :expect #{["d.medl" "[:fig #f1\n    [:comp #c [:out #zz]]\n    [:conn @c.zz]]\n"]}}]}
+ {:name "rename-a-segment-of-a-target-that-resolves-to-nothing" :satisfy [:lsp/lsp-rename]
+  ;; found by bb mutate: the segment `a.k` names the block, though the target ends in an empty one
+  :files {"a.medl" "[:def #k] A\n" "n.medl" "See @[a.k.].\n"}
+  :steps [{:open "a.medl"}
+          {:request "textDocument/rename" :doc "a.medl" :at "#k" :params {:newName "zz"}
+           :expect #{["a.medl" "[:def #zz] A\n"] ["n.medl" "See @[a.zz.].\n"]}}]}]
