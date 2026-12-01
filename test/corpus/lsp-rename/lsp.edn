@@ -123,4 +123,15 @@
   :files {"x.medl" "[:def #a] A\n\nSee [:ref {:k 1} :a].\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def #z] A\n\nSee [:ref {:k 1} :z].\n"]}}]}]
+           :expect #{["x.medl" "[:def #z] A\n\nSee [:ref {:k 1} :z].\n"]}}]}
+ ;; found by bb mutate
+ {:name "rename-a-documents-id" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[[:title \"T\"]]\n\n# T\n[#t]\n\n[:def #a] A\n\nSee @a and @t.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "@t" :params {:newName "zz"}
+           :expect #{["x.medl" "[[:title \"T\"]]\n\n# T\n[#zz]\n\n[:def #a] A\n\nSee @a and @zz.\n"]}}]}
+ {:name "rename-the-last-segment-of-a-path" :satisfy [:lsp/lsp-rename]
+  :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:conn @c.r]]\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/rename" :doc "d.medl" :at "#r" :params {:newName "zz"}
+           :expect #{["d.medl" "[:fig #f1\n    [:comp #c [:out #zz]]\n    [:conn @c.zz]]\n"]}}]}]

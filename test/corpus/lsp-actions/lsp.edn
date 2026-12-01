@@ -67,4 +67,15 @@
   :steps [{:open "d.medl"}
           {:request "textDocument/codeAction" :doc "d.medl" :at "@c.r"
            :expect #{{:edit #{["d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @f1.c.r.\n"]}}
-                     {:edit #{["d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @f2.c.r.\n"]}}}}]}]
+                     {:edit #{["d.medl" "[:fig #f1 [:comp #c [:out #r]]]\n[:fig #f2 [:comp #c [:out #r]]]\n\nSee @f2.c.r.\n"]}}}}]}
+ ;; found by bb mutate
+ {:name "ambiguous-documents-of-several-folders" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "notes.medl" "See @g.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@g"
+           :expect #{{:kind "quickfix" :edit #{["notes.medl" "See @p.g/g.\n"]}}
+                     {:kind "quickfix" :edit #{["notes.medl" "See @q.g/g.\n"]}}}}]}
+ {:name "no-fix-for-an-unresolved-target-beside-an-ambiguous-one" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "a.medl" "See @g and @nope.\n"}
+  :steps [{:open "a.medl"}
+          {:request "textDocument/codeAction" :doc "a.medl" :at "@nope" :expect none}]}]

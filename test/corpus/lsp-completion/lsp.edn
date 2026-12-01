@@ -77,4 +77,26 @@
   :files {"notes.v2.medl" "[:def #k] K\n" "a.medl" "See @\n"}
   :init {:refStyle "qualified"}
   :steps [{:open "a.medl"}
-          {:request "textDocument/completion" :doc "a.medl" :at ["See @" 5] :expect-some [{:insertText "k"}]}]}]
+          {:request "textDocument/completion" :doc "a.medl" :at ["See @" 5] :expect-some [{:insertText "k"}]}]}
+ ;; found by bb mutate
+ {:name "through-a-use-from-the-nearest-block-out" :satisfy [:lsp/lsp-completion]
+  ;; the target stands in the document, which uses glossary: its token is `token`
+  :files {"glossary.medl" "[:def #token] Token\n" "notes.medl" "[:def #token] A note\n"
+          "paper.medl" "[[:use @glossary]]\n\nSee @token.\n"}
+  :steps [{:open "paper.medl"}
+          {:request "textDocument/completion" :doc "paper.medl" :at ["See @" 5]
+           :expect-some [{:insertText "token"} {:insertText "notes/token"}]
+           :expect-none [{:insertText "glossary/token"}]}]}
+ {:name "a-path-that-skips-an-enclosing-block" :satisfy [:lsp/lsp-completion]
+  :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:comp #e [:in #r]]\n    [:conn @c.r @e.r]]\n[:fig #f2\n    [:comp #c [:out #r]]]\n\nSee @\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
+           :expect-some [{:insertText "e.r"} {:insertText "f2.r"}]}]}
+ {:name "in-medn-before-the-rest-of-the-target" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #a] A\n\n[:rel [:from @a]]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/completion" :doc "x.medl" :at ["[:from @" 8] :expect-some [{:insertText "a"}]}]}
+ {:name "none-in-inline-code-beside-a-reference" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def #a] Alpha\n\nSee `@a` and @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/completion" :doc "x.medl" :at ["`@" 2] :expect none}]}]

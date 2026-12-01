@@ -258,4 +258,14 @@
            :expect #{{:uri "d.medl" :range [3 11 3 13]}}}
           {:request "textDocument/hover" :doc "d.medl" :at ["@c.r" 1] :includes ["**c**" ":comp"]}
           {:request "textDocument/definition" :doc "d.medl" :at ["See @c.r" 5]
-           :expect #{{:uri "d.medl" :range [1 11 1 13]} {:uri "d.medl" :range [5 11 5 13]}}}]}]
+           :expect #{{:uri "d.medl" :range [1 11 1 13]} {:uri "d.medl" :range [5 11 5 13]}}}]}
+ ;; found by bb mutate
+ {:name "the-last-segment-of-a-path" :satisfy [:lsp/lsp-references]
+  :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:conn @c.r]]\n"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/references" :doc "d.medl" :at "#r" :params {:context {:includeDeclaration false}}
+           :expect #{{:uri "d.medl" :range [2 14 2 15]}}}]}
+ {:name "definition-of-a-documents-id" :satisfy [:lsp/lsp-definition]
+  :files {"x.medl" "[[:title \"T\"]]\n\n# T\n[#t]\n\n[:def #a] A\n\nSee @a and @t.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at "@t" :expect [{:uri "x.medl" :range [3 1 3 3]}]}]}]
