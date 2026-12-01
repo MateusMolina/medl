@@ -126,12 +126,6 @@
                 (into [p] run))))
           chains))))
 
-(defn endpoint
-  "The @analysis/endpoint of a block of the document `doc` (see `endpoints`)."
-  [doc b]
-  (let [bs (vec (blocks doc))]
-    (some (fn [[x e]] (when (identical? x b) e)) (map vector bs (endpoints doc)))))
-
 (defn resolved
   "The @analysis/endpoint a reference's `[:resolved …]` mark names, or nil."
   [r]
