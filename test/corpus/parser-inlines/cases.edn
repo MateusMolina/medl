@@ -104,4 +104,25 @@
   :input "*a @ b*" :expect [:p [:i "a @ b"]] :no-diagnostics true}
  {:name "a-glued-at-shields-no-delimiter-run" :satisfy [:parser/inline-pairs :parser/ref-glued]
   :input "*a x@b*c d*" :expect [:p [:i "a x@b"] "c d*"]
-  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "b"}] :no-other-diagnostics true}]
+  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "b"}] :no-other-diagnostics true}
+ ;; no opening delimiter or partner lies inside what an @ reads
+ {:name "a-url-holds-no-closing-partner" :satisfy [:parser/inline-pairs]
+  :input "_a @https://x.org/_b c_" :expect [:p [:i "a " [:link [:href "https://x.org/_b"] "https://x.org/_b"] " c"]] :no-diagnostics true}
+ {:name "a-name-holds-no-opening-delimiter" :satisfy [:parser/inline-pairs]
+  :input "x @a*b c* d" :expect [:p "x " [:ref :a*b] " c* d"] :no-diagnostics true}
+ {:name "a-namespaced-name-holds-no-closing-partner" :satisfy [:parser/inline-pairs]
+  :input "*see @d*c/a b*" :expect [:p [:i "see " [:ref :d*c/a] " b"]] :no-diagnostics true}
+ {:name "a-display-word-holds-no-closing-partner" :satisfy [:parser/inline-pairs]
+  :input "*see @a|p*l b*" :expect [:p [:i "see " [:ref :a [:display :p*l]] " b"]] :no-diagnostics true}
+ {:name "a-display-string-holds-no-closing-partner" :satisfy [:parser/inline-pairs]
+  :input "*x @a|\"y* z\"*" :expect [:p [:i "x " [:ref :a [:display "y* z"]]]] :no-diagnostics true}
+ {:name "bracket-items-hold-no-delimiter" :satisfy [:parser/inline-pairs :parser/ref-bracket]
+  :input "@[a*b c*d]" :expect [:p [:refs [:ref :a*b] [:ref :c*d]]] :no-diagnostics true}
+ {:name "an-at-in-a-code-span-reads-nothing" :satisfy [:parser/inline-pairs]
+  :input "`x @https://a.org/y` z" :expect [:p [:code "x @https://a.org/y"] " z"] :no-diagnostics true}
+ {:name "a-url-holds-no-closing-bracket" :satisfy [:parser/inline-pairs :parser/edn-block]
+  :input "a [:x @https://a.org/]y] b" :expect [:p "a " [:x [:link [:href "https://a.org/]y"] "https://a.org/]y"]] " b"] :no-diagnostics true}
+ {:name "a-url-holds-no-closing-bracket-on-its-line" :satisfy [:parser/inline-pairs :parser/edn-block]
+  :input "[:x @https://a.org/]y]" :doc [:doc [:x [:link [:href "https://a.org/]y"] "https://a.org/]y"]]] :no-diagnostics true}
+ {:name "a-url-holds-no-dollar" :satisfy [:parser/delim-unclosed :parser/inline-pairs]
+  :input "a @https://x.org/$y b" :expect [:p "a " [:link [:href "https://x.org/$y"] "https://x.org/$y"] " b"] :no-diagnostics true}]

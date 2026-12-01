@@ -176,10 +176,13 @@
             (= c \$) (inc k)
             :else (recur (inc k))))))
 
+(declare scheme-re trim-url)
+
 (defn- balanced-end
   "Index after the bracket that closes the one at `i`, honouring strings,
-  character literals, `;` comments, and code and math spans; nil when it never
-  closes or closes with the wrong bracket."
+  character literals, `;` comments, code and math spans, and URLs, which hold
+  no closing partner (@parser/closing-partner); nil when it never closes or
+  closes with the wrong bracket."
   [^String s i]
   (let [n (count s)]
     (loop [j i, stack ()]
@@ -187,6 +190,8 @@
         (let [c (nth s j)]
           (cond
             (= c \") (when-let [e (string-end s j)] (recur e stack))
+            (and (= c \@) (re-find scheme-re (subs s (inc j))))
+            (recur (+ j 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc j)))))) stack)
             (= c \\) (recur (+ j 2) stack)
             (= c \;) (recur (or (str/index-of s "\n" j) n) stack)
             (= c \`) (recur (or (code-span-end s j) (inc j)) stack)
@@ -555,9 +560,12 @@
 ;; comments (@parser/comments)
 ;; ---------------------------------------------------------------------------
 
+(declare block-bracket? attachment-start?)
+
 (defn- comment-start
   "Index of the `;;` opening a comment on line `s`, or nil: at the line start or
-  after whitespace, never in a code span, a `$…$` span or a string in a form."
+  after whitespace, never in @parser/verbatim text: a code span, a `$…$` span,
+  a string read in medn (in a block or an attachment) or a display's string."
   [^String s]
   ;; most lines hold no `;;`: they are not scanned
   (when (str/includes? s ";;")
@@ -574,9 +582,13 @@
               (and math (= c \\) (ascii-punct? (nth s (inc i)))) (recur (+ i 2) false true false depth)
               math (recur (inc i) false (not= c \$) false depth)
               (= c \$) (recur (inc i) false true false depth)
-              (and (= c \") (pos? depth)) (recur (inc i) false false true depth)
-              (#{\[ \{ \(} c) (recur (inc i) false false false (inc depth))
-              (#{\] \} \)} c) (recur (inc i) false false false (max 0 (dec depth)))
+              (and (= c \") (or (pos? depth) (and (> i 1) (= \| (nth s (dec i))) (not (whitespace? (nth s (- i 2)))))))
+              (recur (inc i) false false true depth)
+              ;; medn starts at a `[` of a block or an attachment, and nests
+              (or (and (= c \[) (or (pos? depth) (block-bracket? s i) (attachment-start? s i)))
+                  (and (pos? depth) (#{\{ \(} c)))
+              (recur (inc i) false false false (inc depth))
+              (and (pos? depth) (#{\] \} \)} c)) (recur (inc i) false false false (dec depth))
               (and (= c \;) (= (nth s (inc i)) \;)
                    (or (zero? i) (whitespace? (nth s (dec i)))))
               i
@@ -996,6 +1008,10 @@
         (let [l (nth lines i)
               [indent c0] (indent-of l)
               t   (subs l c0)
+              ;; what a marker reads: the line without the whitespace that ends
+              ;; it (@parser/line-end); a quote's and a prose line's text keep it
+              ;; until it is known whether it is verbatim
+              tt  (str/trimr t)
               rec {:indent indent :line i :col c0}]
           (cond
             (str/blank? l) (recur (inc i) (conj out {:kind :blank :line i}))
@@ -1017,11 +1033,12 @@
                                       :info (when brace (subs info brace)) :info-col (when brace (+ c0 3 (str/index-of (subs t 3) "[")))
                                       :body body :last close))))
 
-            (re-matches #"(#+)\s+.*" t)
-            (let [[_ hashes title] (re-matches #"(#+)\s+(.*)" t)
-                  [title note] (split-comment title)]
+            ;; `#` characters, and whitespace or the end of the line (@parser/markers)
+            (re-matches #"(#+)(?:\s+.*)?" tt)
+            (let [[_ hashes title] (re-matches #"(#+)(?:\s+(.*))?" tt)
+                  [title note] (split-comment (or title ""))]
               (recur (inc i) (conj out (assoc rec :kind :heading :level (count hashes) :text title
-                                              :text-col (+ c0 (- (count t) (count (str/triml (subs t (count hashes))))))
+                                              :text-col (+ c0 (- (count tt) (count (str/triml (subs tt (count hashes))))))
                                               :comment note))))
 
             (str/starts-with? t ";;")
@@ -1057,23 +1074,21 @@
                   ;; the pattern above makes every form read here a block
                   (str/blank? trail)
                   (recur (inc j) (conj out (assoc rec :kind :form :form (:v read) :comment note :last j)))
-                  ;; text after the block on its line: an opener (@parser/opener)
-                  (= i j)
-                  (recur (inc j) (conj out (assoc rec :kind :opener :form (:v read) :comment note
-                                                  :text (str/trim trail)
-                                                  :text-col (+ c0 e (- (count trail) (count (str/triml trail))))
-                                                  :last j)))
+                  ;; text after the block on the line where it closes: an opener
+                  ;; (@parser/opener)
                   :else
-                  (let [[pt pnote] (split-comment t)]
-                    (recur (inc i) (conj out (assoc rec :kind :prose :text pt :comment pnote))))))
+                  (let [[tl tc] ((text-pos text [i c0]) (+ e (- (count trail) (count (str/triml trail)))))]
+                    (recur (inc j) (conj out (assoc rec :kind :opener :form (:v read) :comment note
+                                                    :text (str/trim trail) :text-line tl :text-col tc
+                                                    :last j))))))
               (recur (inc i) (conj out (assoc rec :kind :error :message "unclosed bracket" :source t))))
 
-            (re-matches #"([-*]|\d+\.)\s+.*" t)
-            (let [[_ _ num body] (re-matches #"([-*]|(\d+)\.)\s+(.*)" t)
+            (re-matches #"([-*]|\d+\.)\s+.*" tt)
+            (let [[_ _ num body] (re-matches #"([-*]|(\d+)\.)\s+(.*)" tt)
                   [body note] (split-comment body)
                   [_ box after] (re-matches #"\[([ xX])\](?:\s+(.*)|$)" body)
                   text (if box (or after "") body)
-                  lead (count (re-find #"^(?:[-*]|\d+\.)\s+" t))]
+                  lead (count (re-find #"^(?:[-*]|\d+\.)\s+" tt))]
               (recur (inc i) (conj out (assoc rec :kind :item :ordered (some? num)
                                               :start (some-> num parse-long)
                                               :status (when box (if (= box " ") :open :closed))
@@ -1082,9 +1097,9 @@
                                               :text-col (+ c0 lead (if box (- (count body) (count text)) 0))
                                               :comment note))))
 
-            (table-row? (first (split-comment t)))
-            (let [[tt note] (split-comment t)
-                  cells (row-cells tt)]
+            (table-row? (first (split-comment tt)))
+            (let [[rt note] (split-comment tt)
+                  cells (row-cells rt)]
               (recur (inc i) (conj out (assoc rec :kind :row :cells cells :comment note
                                               :sep (every? #(re-matches #"\s*:?-+:?\s*" (second %)) cells)))))
 
@@ -1143,7 +1158,7 @@
 
 (defn- at [line col] (*map-pos* [line col]))
 
-(defn- line-pos [rec text-col] (fn [i] (at (:line rec) (+ text-col i))))
+(defn- line-pos [rec text-col] (fn [i] (at (or (:text-line rec) (:line rec)) (+ text-col i))))
 
 (def ^:private join-tag {:prose :p :item :list :quote :quote :row :table})
 
@@ -1224,11 +1239,46 @@
                     (build-kids (:kids rec) {:tag :row}))
             (first (node-range rec)) (second (node-range (or sep rec))))))
 
+(defn- held-runs
+  "[start end] of each part of prose `s` read whole (`unit-end`): a code or
+  math span, a block, an attachment or what an `@` reads, where whitespace is
+  kept as written (@parser/verbatim, @parser/line-end)."
+  [^String s]
+  (let [n (count s)]
+    (loop [i 0, out []]
+      (if (>= i n)
+        out
+        (let [e (unit-end s i)]
+          (if (and e (> e (inc i)))
+            (recur e (conj out [i e]))
+            (recur (inc i) out)))))))
+
+(defn- drop-line-ends
+  "`segs` with the whitespace that ends each prose line dropped, unless the
+  text joined as `prose-joined` joins it holds it in a part read whole
+  (@parser/line-end)."
+  [segs]
+  (let [ends (reduce (fn [[at out] {:keys [text comment attach]}]
+                       (let [at (cond-> at (and (pos? at) (not comment) (not attach)) inc)
+                             w  (cond comment 3 attach 3 :else (count text))]
+                         [(+ at w) (conj out (when-not (or comment attach) (+ at w)))]))
+                     [0 []] segs)
+        joined (str/join (map (fn [{:keys [text comment attach]} i]
+                                (cond comment "\u0001x\u0002" attach "\u0003x\u0004"
+                                      :else (str (when (pos? i) " ") text)))
+                              segs (range)))
+        runs (held-runs joined)]
+    (mapv (fn [seg end]
+            (if (and end (not (some (fn [[a b]] (and (<= a (dec end)) (< (dec end) b))) runs)))
+              (update seg :text str/trimr)
+              seg))
+          segs (second ends))))
+
 (defn- prose-joined
   "The text of a run of prose lines, joined with a space, comments and attached
   lines as markers: [text pos comments attachments]."
   [segs]
-  (loop [segs segs, sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans [], comments [], atts []]
+  (loop [segs (drop-line-ends segs), sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans [], comments [], atts []]
     (if-let [{:keys [text rec comment attach]} (first segs)]
       (cond
         comment (do (.append sb (str "\u0001" (count comments) "\u0002"))

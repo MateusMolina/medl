@@ -38,4 +38,51 @@
  {:name "marker-children-before-child-lines" :satisfy [:parser/marker-children]
   :input "[:x #a]\n  body" :doc [:doc [:x [:id :a] [:p "body"]]]}
  {:name "status-first-in-an-item" :satisfy [:parser/marker-children :parser/task-item]
-  :input "- [x] done [#d]" :doc [:doc [:list [:item [:status :closed] "done" [:id :d]]]]}]
+  :input "- [x] done [#d]" :doc [:doc [:list [:item [:status :closed] "done" [:id :d]]]]}
+ ;; whitespace at the end of a line counts for nothing (@parser/line-end) ...
+ {:name "a-closing-fence-line-ending-in-whitespace" :satisfy [:parser/line-end]
+  :input "```\nx\n```  \ny" :doc [:doc [:code-block "x"] [:p "y"]]}
+ {:name "an-opening-fence-line-ending-in-whitespace" :satisfy [:parser/line-end]
+  :input "```clj  \nx\n```" :doc [:doc [:code-block [:lang :clj] "x"]]}
+ {:name "a-table-row-ending-in-whitespace" :satisfy [:parser/line-end]
+  :input "| a |  " :doc [:doc [:table [:row [:cell "a"]]]]}
+ {:name "a-heading-ending-in-whitespace" :satisfy [:parser/line-end]
+  :input "## A  " :doc [:doc [:sec [:h "A"]]]}
+ {:name "a-prose-line-ending-in-whitespace" :satisfy [:parser/line-end]
+  :input "a  \nb" :doc [:doc [:p "a b"]]}
+ ;; ... except in verbatim text, a quote's text included
+ {:name "kept-in-a-fence-body" :satisfy [:parser/line-end]
+  :input "```\nx  \n```" :doc [:doc [:code-block "x  "]]}
+ {:name "kept-in-a-medn-string" :satisfy [:parser/line-end]
+  :input "[:k \"a  \nb\"]" :doc [:doc [:k "a  \nb"]]}
+ {:name "kept-in-a-code-span-in-medn" :satisfy [:parser/line-end]
+  :input "[:x `a  \nb`]" :doc [:doc [:x [:code "a  \nb"]]]}
+ {:name "kept-in-a-code-span-in-prose" :satisfy [:parser/line-end]
+  :input "`a \nb`" :doc [:doc [:p [:code "a  b"]]]}
+ {:name "kept-in-a-display-string" :satisfy [:parser/line-end]
+  :input "@a|\"x  \ny\"" :doc [:doc [:p [:ref :a [:display "x   y"]]]]}
+ {:name "kept-in-a-fence-in-a-quote" :satisfy [:parser/line-end]
+  :input "> ```txt\n> a  \n> ```" :doc [:doc [:quote [:code-block [:lang :txt] "a  "]]]}
+ ;; an opener closes on its line or a later one (@parser/opener)
+ {:name "an-opener-closing-on-a-later-line" :satisfy [:parser/line-marker]
+  :input "[:k\n 1] tail" :doc [:doc [:k 1 [:h "tail"]]]}
+ {:name "an-opener-closing-on-a-later-line-with-children" :satisfy [:parser/line-marker :parser/marker-children]
+  :input "[:figure #f\n    [:src \"x\"]] A cat" :doc [:doc [:figure [:id :f] [:src "x"] [:h "A cat"]]]}
+ {:name "an-opener-closing-on-a-later-line-and-its-child-lines" :satisfy [:parser/line-marker]
+  :input "[:k\n 1] tail\n  child" :doc [:doc [:k 1 [:h "tail"] [:p "child"]]]}
+ {:name "a-comment-after-an-opener-closing-on-a-later-line" :satisfy [:parser/line-marker :parser/comment-place]
+  :input "[:k\n 1] tail ;; c" :doc [:doc [:k 1 [:h "tail" [:comment "c"]]]]}
+ ;; a heading or quote marker may end the line; an empty text adds no child
+ {:name "a-heading-marker-alone" :satisfy [:parser/line-marker]
+  :input "##" :doc [:doc [:sec]]}
+ {:name "a-heading-marker-alone-heads-what-follows" :satisfy [:parser/line-marker]
+  :input "##\ntext" :doc [:doc [:sec [:p "text"]]]}
+ {:name "a-quote-marker-alone" :satisfy [:parser/line-marker]
+  :input ">" :doc [:doc [:quote]]}
+ ;; an item marker needs text after its whitespace
+ {:name "a-dash-alone-is-prose" :satisfy [:parser/line-marker]
+  :input "-" :doc [:doc [:p "-"]]}
+ {:name "a-dash-and-whitespace-is-prose" :satisfy [:parser/line-marker :parser/line-end]
+  :input "- a\n- \n- b" :doc [:doc [:list [:item "a"]] [:p "-"] [:list [:item "b"]]]}
+ {:name "a-number-ending-wrapped-prose" :satisfy [:parser/line-marker]
+  :input "published in\n2026." :doc [:doc [:p "published in 2026."]]}]

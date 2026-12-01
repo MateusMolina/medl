@@ -53,4 +53,24 @@
  {:name "a-quote-after-a-closed-block-opens-no-string" :satisfy [:parser/comment-open]
   :input "a [:x] \"b ;; c\"" :expect [:p "a " [:x] " \"b" [:comment "c\""]]}
  {:name "not-in-a-code-span-on-a-line-ending-in-a-semicolon" :satisfy [:parser/comment-open]
-  :input "`;;` a;" :expect [:p [:code ";;"] " a;"]}]
+  :input "`;;` a;" :expect [:p [:code ";;"] " a;"]}
+ ;; a string is one read in medn (@parser/verbatim): prose has none
+ {:name "quotes-in-prose-braces-are-no-string" :satisfy [:parser/comment-open]
+  :input "a {\"x ;; y\"} b" :expect [:p "a {\"x" [:comment "y\"} b"]]}
+ {:name "quotes-in-prose-parentheses-are-no-string" :satisfy [:parser/comment-open]
+  :input "a (\"x ;; y\") b" :expect [:p "a (\"x" [:comment "y\") b"]]}
+ {:name "quotes-in-a-bracket-that-is-no-medn-are-no-string" :satisfy [:parser/comment-open]
+  :input "see [a \"b ;; c\"] d" :expect [:p "see [a \"b" [:comment "c\"] d"]]}
+ {:name "quotes-in-prose-are-no-string" :satisfy [:parser/comment-open]
+  :input "He said \"use ;; here\" today." :expect [:p "He said \"use" [:comment "here\" today."]]}
+ {:name "not-in-a-string-of-an-attachment" :satisfy [:parser/comment-open]
+  :input "x [#a [:k \"b ;; c\"]]" :expect [:p "x" [:id :a] [:k "b ;; c"]]}
+ {:name "not-in-a-display-string" :satisfy [:parser/comment-open]
+  :input "see @a|\"x ;; y\"" :expect [:p "see " [:ref :a [:display "x ;; y"]]] :no-diagnostics true}
+ ;; a comment's text is trimmed
+ {:name "trailing-whitespace-is-no-text" :satisfy [:parser/comment-open :parser/line-end]
+  :input ";; note  " :doc [:doc [:comment "note"]]}
+ {:name "whitespace-after-the-semicolons-is-no-text" :satisfy [:parser/comment-open]
+  :input "a ;;   b  " :expect [:p "a" [:comment "b"]]}
+ {:name "an-empty-comment" :satisfy [:parser/comment-open]
+  :input ";;" :doc [:doc [:comment ""]]}]
