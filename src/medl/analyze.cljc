@@ -211,16 +211,35 @@
        1 {:status :ok :candidates cands}
        (cond-> {:status :ambiguous :candidates cands} prefix (assoc :prefix prefix))))))
 
+(defn indexed
+  "`infos` as a vector that also finds, for an id, the documents whose blocks
+  carry it, and for a name, the documents of that base name, each in the
+  order of `infos`: resolution then reads only those, not every document.
+  It resolves as `infos` does."
+  [infos]
+  (let [infos (vec infos)
+        by    (fn [ks-of] (reduce (fn [m d] (reduce #(update %1 %2 (fnil conj []) d) m (ks-of d))) {} infos))]
+    (with-meta infos {::by-id (by #(keys (:by-id %))) ::by-base (by #(vector (:base %)))})))
+
+(defn- docs-with
+  "The documents of `infos` (`indexed`) whose blocks carry the id `k`."
+  [infos k]
+  (get (::by-id (meta infos)) k))
+
+(defn- docs-named
+  "The documents of `infos` (`indexed`) whose base name is `nm`."
+  [infos nm]
+  (get (::by-base (meta infos)) nm))
+
 (defn- named-docs
   "The documents a namespace names: `doc` by its name, `d1.d2.doc` only those
   whose folder is named `d2` in a folder named `d1` (@analysis/resolve-namespace-folder)."
   [infos ns*]
   (let [parts (str/split ns* #"\." -1)
         dirs  (vec (butlast parts))]
-    (filter #(and (= (last parts) (:base %))
-                  (<= (count dirs) (count (:folder %)))
+    (filter #(and (<= (count dirs) (count (:folder %)))
                   (= dirs (subvec (:folder %) (- (count (:folder %)) (count dirs)))))
-            infos)))
+            (docs-named infos (last parts)))))
 
 (defn- nearest
   "Of `[info …]` pairs `[d x]`, those at the smallest @analysis/folder-distance
@@ -238,7 +257,8 @@
   blocks enclosing the reference there, nearest first) against `infos`:
   {:status :ok|:ambiguous|:unresolved, :candidates [[info n] …]}, `n` 0 for a
   document. A path whose prefix has several candidates takes them, with
-  `:prefix` the shortest such prefix (@analysis/resolve-path-prefix)."
+  `:prefix` the shortest such prefix (@analysis/resolve-path-prefix). `infos`
+  is `indexed`."
   [infos {from :info enc :enc} target]
   (let [nm  (name target)
         ns* (namespace target)]
@@ -278,12 +298,12 @@
             (when-let [ns (own-lookup from 0 k)]                             ; @analysis/resolve-local
               (answer (map (fn [n] [from n]) ns)))
             (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
-            (let [found (nearest from (for [d infos                         ; @analysis/resolve-nearest
+            (let [found (nearest from (for [d (docs-with infos k)            ; @analysis/resolve-nearest
                                             :when (not= (:path d) (:path from))
                                             :let [ns (own-lookup d 0 k)] :when ns]
                                         [d ns]))]
               (when (seq found) (answer (for [[d ns] found, n ns] [d n]))))
-            (answer (for [[d] (nearest from (for [d infos :when (= nm (:base d))] [d d]))]  ; @analysis/resolve-document
+            (answer (for [[d] (nearest from (for [d (docs-named infos nm)] [d d]))]  ; @analysis/resolve-document
                       [d 0])))))))
 
 (defn endpoint
@@ -378,7 +398,7 @@
   `[:resolved & endpoint]` or a report, and each block its reports
   (@analysis/resolved-only)."
   [docs]
-  (let [infos (doc-infos docs)]
+  (let [infos (indexed (doc-infos docs))]
     (vec (#?(:clj pmap :cljs map) (fn [info doc] (resolve-doc infos info doc)) infos docs))))
 
 (defn- before? [a b] (or (< (:line a) (:line b)) (and (= (:line a) (:line b)) (<= (:character a) (:character b)))))
@@ -409,7 +429,7 @@
   with the severity `:warning`."
   [docs glued]
   ;; most workspaces have no glued name: then no document is read for one
-  (let [infos (delay (doc-infos docs))
+  (let [infos (delay (indexed (doc-infos docs)))
         by    (delay (into {} (map (juxt :path identity) @infos)))]
     (vec (for [[path ds] glued
                :when (seq ds)
@@ -543,9 +563,24 @@
 
 (defn- all-docs [workspace] (mapcat val workspace))
 
-(defn- infos-of [workspace] (map (comp :info :index) (all-docs workspace)))
+;; What resolution reads of a workspace, built once for each workspace value:
+;; a request computes many spellings and resolutions over the same one
+;; (@lsp/lsp-completion), and the server builds a new value on every change.
+(def ^:private workspace-cache (atom nil))
 
-(defn- index-of [workspace uri] (some #(when (= uri (:uri %)) (:index %)) (all-docs workspace)))
+(defn- read-of [workspace]
+  (let [[w r] @workspace-cache]
+    (if (identical? w workspace)
+      r
+      (let [docs (all-docs workspace)
+            r    {:infos (indexed (map (comp :info :index) docs))
+                  :by-uri (into {} (map (juxt :uri :index)) (reverse docs))}]
+        (reset! workspace-cache [workspace r])
+        r))))
+
+(defn- infos-of [workspace] (:infos (read-of workspace)))
+
+(defn- index-of [workspace uri] (get (:by-uri (read-of workspace)) uri))
 
 (defn- located
   "A candidate as the language server names it: {:uri :n :id :locations}, `:id`
