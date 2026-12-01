@@ -7,7 +7,11 @@
 
   Files default to every `src/**.clj` and `src/**.cljc`. With `--since`, only the top-level forms
   that `git diff <rev>` touches (the working tree included, line endings
-  ignored) are mutated.
+  ignored, a file renamed since compared with its old path) are mutated.
+
+  In a `.cljc` file, a form in the `:cljs` branch of a reader conditional is
+  not mutated: under bb only the `:clj` branch runs, so no case could reach
+  it. `bb test-cljs` checks the ClojureScript build against this one.
 
   Only the corpus counts towards coverage (@workflow/traceability): every run
   is a fresh `bb` that requires the corpus runner, loads a file over its
@@ -272,6 +276,17 @@
   (let [end (z/right top)]
     (take-while #(and (not (z/end? %)) (not= % end)) (iterate z/next top))))
 
+(defn- cljs-branch?
+  "Is `loc` in the `:cljs` branch of a reader conditional, `#?(… :cljs x)` or
+  `#?@(… :cljs [x])`?"
+  [loc]
+  (loop [l loc]
+    (when-let [up (z/up l)]
+      (if (and (= :list (z/tag up)) (some-> (z/up up) z/tag (= :reader-macro))
+               (some-> (z/left l) z/sexpr (= :cljs)))
+        true
+        (recur up)))))
+
 (defn- reference?
   "Is the symbol at `loc` a reference a probe can wrap: evaluated, in no quoted
   form, and in no binding vector?"
@@ -313,6 +328,7 @@
                  :when (or (nil? lines) (some lines (range l0 (inc l1))))
                  loc (locs top)
                  :when (not= :uneval (z/tag loc))
+                 :when (not (cljs-branch? loc))
                  m (try (mutations-at loc) (catch Exception _ []))
                  :let [[line col] (z/position loc)]]
              {:line line :col col :fn (form-name top) :desc (:desc m)
@@ -525,10 +541,19 @@
 
 ;; --- scope -------------------------------------------------------------------
 
-(defn- changed-lines
-  "The 1-based lines of `file` that differ from `rev`, line endings aside, as a set."
+(defn- renamed-from
+  "The path `file` had at `rev`, when git finds it renamed since, else nil."
   [rev file]
-  (let [diff (:out (proc/shell {:out :string :continue true} "git" "diff" "-U0" "--ignore-cr-at-eol" rev "--" file))]
+  (some (fn [line] (let [[st from to] (str/split line #"\t")]
+                     (when (and (str/starts-with? st "R") (= to (str (fs/normalize file)))) from)))
+        (str/split-lines (:out (proc/shell {:out :string :continue true} "git" "diff" "-M" "--name-status" rev)))))
+
+(defn- changed-lines
+  "The 1-based lines of `file` that differ from `rev`, line endings aside, as a
+  set; a file renamed since is compared with its old path."
+  [rev file]
+  (let [paths (cons (str file) (some-> (renamed-from rev file) list))
+        diff (:out (apply proc/shell {:out :string :continue true} "git" "diff" "-U0" "-M" "--ignore-cr-at-eol" rev "--" paths))]
     (into #{}
           (mapcat (fn [[_ start cnt]]
                     (let [s (parse-long start) c (if cnt (parse-long cnt) 1)]
