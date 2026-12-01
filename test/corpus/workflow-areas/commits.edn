@@ -28,5 +28,11 @@
    :message "spec: x" :files [{:status "M" :path "x12.clj"}] :expect #{}}
   {:name "question-mark-takes-no-slash" :satisfy [:workflow/kind-spec]
    :message "spec: x" :files [{:status "M" :path "x/.clj"}] :expect #{}}
+  {:name "a-dot-matches-only-a-dot" :satisfy [:workflow/kind-spec]
+   ;; found by bb mutate: in a pattern of an area a spec commit may not touch, `.`
+   ;; is the character itself and the pattern runs to the end of the path
+   :message "spec: x" :files [{:status "M" :path "test/a/golden/xyedn"}] :expect #{}}
+  {:name "a-pattern-matches-to-the-end-of-the-path" :satisfy [:workflow/kind-spec]
+   :message "spec: x" :files [{:status "M" :path "test/a/golden/x.ednx"}] :expect #{}}
   {:name "other-characters-are-themselves" :satisfy [:workflow/kind-spec]
    :message "spec: x" :files [{:status "M" :path "spec/aXmedl"}] :expect #{}}]}

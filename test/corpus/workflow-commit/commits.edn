@@ -13,6 +13,9 @@
    :message "feat: x" :files [] :expect #{:kind-declared}}
   {:name "scoped-header" :satisfy [:workflow/kind-declared]
    :message "unfold(parser): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "the-kind-is-declared-on-the-first-line" :satisfy [:workflow/kind-declared :workflow/kind-chore]
+   ;; found by bb mutate: a later line that reads as another kind declares nothing
+   :message "chore: tidy\n\nspec: notes" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-chore}}
   {:name "merge" :satisfy [:workflow/kind-declared]
    :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
 
