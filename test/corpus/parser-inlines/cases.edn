@@ -73,15 +73,15 @@
  ;; nothing between a run of backticks or a `$` and its closing partner opens
  {:name "a-math-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs :parser/partner-delimiters :parser/partner-verbatim]
   :input "$[:x$ 1]" :expect [:p [:code [:lang :math] "[:x"] " 1]"] :no-diagnostics true}
- {:name "a-code-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim]
+ {:name "a-code-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim :parser/delim-unclosed-silent]
   :input "`a $b` c$" :expect [:p [:code "a $b"] " c$"]
-  :diagnostics [{:line 1 :col 9 :severity :error :kind :unclosed :data "$"}] :no-other-diagnostics true}
- {:name "a-math-span-runs-over-a-backtick" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim]
+  :no-diagnostics true}
+ {:name "a-math-span-runs-over-a-backtick" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim :parser/delim-unclosed-silent]
   :input "$a `b$ c`" :expect [:p [:code [:lang :math] "a `b"] " c`"]
-  :diagnostics [{:line 1 :col 9 :severity :error :kind :unclosed :data "`"}] :no-other-diagnostics true}
- {:name "a-double-backtick-span-runs-over-a-dollar" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim]
+  :no-diagnostics true}
+ {:name "a-double-backtick-span-runs-over-a-dollar" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-delimiters :parser/partner-verbatim :parser/delim-unclosed-silent]
   :input "``a ` $b`` c$" :expect [:p [:code "a ` $b"] " c$"]
-  :diagnostics [{:line 1 :col 13 :severity :error :kind :unclosed :data "$"}] :no-other-diagnostics true}
+  :no-diagnostics true}
  {:name "a-dollar-in-code-takes-no-math-from-the-text-after" :satisfy [:parser/inline-pairs :parser/partner-verbatim]
   :input "`cost: $` and $x$" :expect [:p [:code "cost: $"] " and " [:code [:lang :math] "x"]] :no-diagnostics true}
  {:name "a-ref-bracket-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
@@ -128,9 +128,9 @@
   :input "a @https://x.org/$y b" :expect [:p "a " [:link [:href "https://x.org/$y"] "https://x.org/$y"] " b"] :no-diagnostics true}
 
  ;; @parser/delimiters — each rule of the closing partner on its own (#49)
- {:name "a-backtick-run-closes-at-a-run-as-long" :satisfy [:parser/partner-delimiters :parser/inline-pairs :parser/delim-unclosed]
+ {:name "a-backtick-run-closes-at-a-run-as-long" :satisfy [:parser/partner-delimiters :parser/inline-pairs :parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "`a``b` c`" :expect [:p [:code "a``b"] " c`"]
-  :diagnostics [{:line 1 :col 9 :kind :unclosed :data "`"}] :no-other-diagnostics true}
+  :no-diagnostics true}
  {:name "an-escaped-dollar-is-no-partner" :satisfy [:parser/partner-escaped :parser/inline-pairs]
   :input "$a\\$b$" :expect [:p [:code [:lang :math] "a\\$b"]] :no-diagnostics true}
  {:name "a-string-in-a-medn-math-span-holds-no-partner" :satisfy [:parser/partner-escaped :parser/medn-content]
@@ -145,6 +145,6 @@
   :input "*a*" :expect [:p [:i "a"]] :no-diagnostics true}
  {:name "a-run-opened-inside-a-pair-closes-inside-it" :satisfy [:parser/partner-nesting :parser/inline-pairs]
   :input "*a _b_ c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
- {:name "a-run-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed]
+ {:name "a-run-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "_a *b_ c*" :expect [:p [:i "a *b"] " c*"]
-  :diagnostics [{:line 1 :col 4 :kind :unclosed :data "*"}] :no-other-diagnostics true}]]
+  :no-diagnostics true}]]

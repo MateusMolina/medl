@@ -104,7 +104,11 @@ module.exports = grammar({
                    $._star_o1, $._star_o2a, $._star_o2b, $._star_c1, $._star_c2a, $._star_c2b,
                    $._us_o1, $._us_o2a, $._us_o2b, $._us_c1, $._us_c2a, $._us_c2b,
                    $._tilde_o2a, $._tilde_o2b, $._tilde_c2a, $._tilde_c2b,
-                   $._delim_text, $._heading_alone, $._quote_alone, $._error_sentinel],
+                   $._delim_text, $._heading_alone, $._quote_alone,
+                   $._line_start, $._text_nl,
+                   $._code_whole, $._code_first, $._code_mid, $._code_last,
+                   $._math_whole, $._math_first, $._math_mid, $._math_last,
+                   $._error_sentinel],
 
   // each span's atoms and references conflict as the plain ones do
   conflicts: $ => {
@@ -131,7 +135,10 @@ module.exports = grammar({
     _ws: () => /[ \t]+/,
 
     // --- lines: a line's marker decides what it is ----------------------------
-    _line: $ => choice($.held_block, seq(optional($._ws), $._line_body)),
+    // the scanner notes at the start of every line what text it holds
+    // (_line_start), so that a span or a bracket goes on over a line break only
+    // into a line that goes on with that text (_text_nl, @highlight/highlight-restart)
+    _line: $ => seq($._line_start, choice($.held_block, seq(optional($._ws), $._line_body))),
     _line_body: $ => choice(
       $.heading_line, $.list_item_line, $.quote_line, $.table_row, $.separator_row, $._prose),
 
@@ -174,7 +181,7 @@ module.exports = grammar({
       $._held_start, optional($._ws), choice($.fence, $.math_fence, $.opener_line),
       repeat(seq($._held_line, $._nl, repeat(seq(optional($._ws), $._nl)), $._held_child)),
       $._held_end),
-    _held_child: $ => choice($.held_block, seq(optional($._ws), $._line_body)),
+    _held_child: $ => seq($._line_start, choice($.held_block, seq(optional($._ws), $._line_body))),
 
     _prose: $ => choice($._items, $.comment),
     _items: $ => seq($._pitem, repeat(seq(optional($._ws), $._pitem)), optional(seq($._ws, optional($.comment)))),
@@ -192,22 +199,20 @@ module.exports = grammar({
     escape: () => token(prec(3, /\\[!-\/:-@\[-`{-~]/)),
     comment: () => token(prec(3, /;;[^\n]*/)),
 
-    // a run of one, two or three backticks to the next run of as many
-    // (@parser/inline-pairs): the text of two or three starts with no
-    // backtick, so that it never opens inside a longer run, and three, which a
-    // fence's line would start, stay on their line
-    code: $ => glued($, choice(
-      token(prec(2, /`[^`]+`/)),
-      token(prec(2, /``[^`]([^`]|`[^`])*``/)),
-      token(prec(2, /```[^`\n]([^`\n]|`[^`\n]|``[^`\n])*```/)))),
-    math: $ => glued($, token(prec(2, /\$([^$\\]|\\.)*\$/))),
+    // a run of backticks to the next run of as many, and a `$` to the next
+    // `$` (@parser/inline-pairs), in the span's own text: the scanner gives the
+    // span whole, or its part on each line, a quote's marker between them
+    code: $ => glued($, choice($._code_whole,
+      seq($._code_first, repeat(seq($._soft_nl, $._code_mid)), $._soft_nl, $._code_last))),
+    math: $ => glued($, choice($._math_whole,
+      seq($._math_first, repeat(seq($._soft_nl, $._math_mid)), $._soft_nl, $._math_last))),
 
     // content of a span: starts and ends with something that is not whitespace
     _inner: $ => inner($, $._atom),
     _inner_us: $ => inner($, $._atom_us),
     _inner_star: $ => inner($, $._atom_star),
     _inner_tilde: $ => inner($, $._atom_tilde),
-    _soft_nl: $ => seq(optional($._held_line), $._nl, optional($._ws)),
+    _soft_nl: $ => seq($._text_nl, optional($._ws), optional($.quote_marker)),
 
     // each delimiter character a token of the scanner's
     strong: $ => choice(
@@ -255,7 +260,7 @@ module.exports = grammar({
     _block_rest: $ => seq(repeat(choice($._medn_item, $.data_list)), optional($._mws), ']'),
     tag: () => token(prec(1, new RegExp(':[A-Za-z]' + TOK + '*'))),
 
-    _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._nl)),
+    _mws: $ => repeat1(choice(seq($._ws, optional($.comment)), ',', $._text_nl)),
     _medn: $ => choice($._medn_item, $.data_list),
     _medn_item: $ => choice(
       $._mws, $.string, $.block, $.group, $.link, $.data_vector, $.data_map, $.data_set,

@@ -16,8 +16,12 @@
   :expect {:exit 0 :out [:doc [:doc [:title "T"] [:p "x" [:code [:lang :math] "m"]]]]}}
  {:name "diagnostics-go-to-stderr" :satisfy [:cli/parse :cli/diagnostics]
   :args ["parse" "doc.medl"]
+  :files {"doc.medl" "a @b|:k"}
+  :expect {:exit 0 :out [:doc [:p "a " [:error [:message "the display does not read back as EDN"] "@b|:k"]]] :err-some true}}
+ {:name "an-unclosed-delimiter-writes-nothing" :satisfy [:cli/diagnostics :parser/delim-unclosed-silent]
+  :args ["parse" "doc.medl"]
   :files {"doc.medl" "a *b"}
-  :expect {:exit 0 :out [:doc [:p "a *b"]] :err-some true}}
+  :expect {:exit 0 :out [:doc [:p "a *b"]] :err-empty true}}
  {:name "an-info-diagnostic-writes-nothing" :satisfy [:cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "per-@a"}

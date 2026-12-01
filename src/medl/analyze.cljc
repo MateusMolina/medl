@@ -816,13 +816,11 @@
         info  (:info idx)
         dups  (duplicates info)]
     (vec (concat
-          (for [{:keys [line col severity kind data]} (:parser-diagnostics idx)]
+          (for [{:keys [line col severity data]} (:parser-diagnostics idx)]
             {:range {:start {:line line :character col}
                      :end   {:line line :character (max (inc col) (count (nth lines line "")))}}
              :severity (lsp-severity severity) :source "medl"
-             :message (case kind
-                        :unclosed (str "unclosed " data "; read as text")
-                        (str data))})
+             :message (str data)})
           (for [[t tr res r] (target-problems idx workspace)]
             {:range tr :source "medl"
              :severity (if (= :ambiguous (:status res)) 2 1)

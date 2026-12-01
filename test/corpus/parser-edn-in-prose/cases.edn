@@ -71,9 +71,9 @@
   :input "$a\\$ ;; b$" :doc [:doc [:p [:code [:lang :math] "a\\$ ;; b"]]] :no-diagnostics true}
  {:name "comment-after-a-math-span-with-an-escape" :satisfy [:parser/math-escape :parser/comment-open]
   :input "$a\\$$ ;; c" :doc [:doc [:p [:code [:lang :math] "a\\$"] [:comment "c"]]] :no-diagnostics true}
- {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed :parser/partner-escaped]
+ {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed :parser/partner-escaped :parser/delim-unclosed-silent]
   :input "$a\\$" :doc [:doc [:p "$a$"]]
-  :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "$"}]}
+  :no-diagnostics true}
 
  {:name "brace-group-of-symbols" :satisfy [:parser/edn-text]
   :input "the set {x, y}" :doc [:doc [:p "the set {x, y}"]] :no-diagnostics true}

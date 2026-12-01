@@ -150,11 +150,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
           "named": true
         }
       ]
@@ -506,6 +510,10 @@
         },
         {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
           "named": true
         },
         {
@@ -888,11 +896,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
           "named": true
         }
       ]
@@ -1088,6 +1100,10 @@
           "named": true
         },
         {
+          "type": "quote_marker",
+          "named": true
+        },
+        {
           "type": "reference",
           "named": true
         },
@@ -1144,6 +1160,10 @@
         },
         {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
           "named": true
         },
         {

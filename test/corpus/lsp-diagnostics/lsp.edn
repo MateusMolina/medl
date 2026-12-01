@@ -32,12 +32,12 @@
   :files {"x.medl" "[:b\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 0 _ _] :severity 1}}}]}
- {:name "parser-unclosed-code" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+ {:name "parser-unclosed-code-is-no-diagnostic" :satisfy [:lsp/lsp-diagnostics :parser/delim-unclosed-silent]
   :files {"x.medl" "fine\n\ntext with `unclosed\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 10 _ _] :severity 1}}}]}
+          {:diagnostics "x.medl" :expect []}]}
  {:name "parser-error-with-its-severity" :satisfy [:lsp/lsp-severity]
-  :files {"x.medl" "a *b\n"}
+  :files {"x.medl" "a @b|:k\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 2 _ _] :severity 1}}}]}
  {:name "parser-info-is-not-published" :satisfy [:lsp/lsp-diagnostics]

@@ -36,7 +36,26 @@
 // by the parser's state, as the closing token the innermost open span expects
 // (a run that can close follows something other than whitespace, as a span's
 // content ends), and a run that opens is paired here by reading on to the end
-// of its paragraph and pairing the runs there as the parser does.
+// of its text and pairing the runs there as the parser does.
+//
+// A text read in prose ends where a line begins a text of its own
+// (@highlight/highlight-restart): a blank line, a line with a marker or that
+// starts with a block, a more indented line (a child, @parser/nest-parent), or
+// one indented no more than the parent of the line before it. The scanner
+// keeps what that takes, from a zero-width token at the start of every line:
+//
+//   LINE_START  records the line's indentation, the indentations of the lines
+//               it is nested in, and what kind of text it holds: a paragraph's,
+//               which lines joined to it go on with; a quote's, which the next
+//               quote line goes on with; one that ends with its line (an item's,
+//               a heading's, a table row's); or a block's, whose EDN goes on
+//               over any line
+//   TEXT_NL     a line break inside a span or a bracket, when the next line
+//               goes on with the text
+//
+// Code and math spans are its tokens too, so that one runs only to a closing
+// partner in its text: the span whole when it closes on its line, else its
+// part on each line (FIRST, MID, LAST), a quote's `>` between them a marker.
 
 #include "tree_sitter/parser.h"
 
@@ -54,19 +73,36 @@ enum TokenType {
   TILDE_O2A, TILDE_O2B, TILDE_C2A, TILDE_C2B,
   DELIM_TEXT,
   HEADING_ALONE, QUOTE_ALONE,
+  LINE_START, TEXT_NL,
+  CODE_WHOLE, CODE_FIRST, CODE_MID, CODE_LAST,
+  MATH_WHOLE, MATH_FIRST, MATH_MID, MATH_LAST,
   ERROR_SENTINEL
 };
+
+// the kind of text a line holds (LINE_START)
+enum TextKind { TEXT_PARA, TEXT_QUOTE, TEXT_LINE, TEXT_BLOCK };
 
 #define MAX_DEPTH 256
 #define MAX_SCAN 100000
 // how much of a paragraph a delimiter run is paired over
 #define BUF_MAX 8192
 #define RUNS_MAX 128
+#define LINE_MAX 4096
 
 typedef struct {
   uint32_t depth;
   uint16_t indents[MAX_DEPTH];
+  // the indentations of the current line and of the lines it is nested in
+  uint32_t ldepth;
+  uint16_t lines[MAX_DEPTH];
+  // the indentation of the text's last line, its kind, and the span open over
+  // a line break: a code span's run of backticks, or a math span
+  uint16_t text_ind;
+  uint8_t kind;
+  uint8_t code_run;
+  uint8_t in_math;
   int32_t buf[BUF_MAX];
+  int32_t line[LINE_MAX];
 } Scanner;
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -250,6 +286,156 @@ static bool only_trailing(TSLexer *lexer) {
     }
     return false;
   }
+}
+
+// --- texts ---------------------------------------------------------------------
+
+static inline bool blank_char(int32_t c) { return c == ' ' || c == '\t' || c == '\r'; }
+
+// Read the rest of the line at the lexer into `ln`, its line break left.
+static int read_line(TSLexer *lexer, int32_t *ln, int max) {
+  int n = 0;
+  while (!at_eol(lexer)) {
+    if (n < max) ln[n++] = lexer->lookahead;
+    advance(lexer);
+  }
+  return n;
+}
+
+// The indentation of a line, and in `*p` where its text starts.
+static uint32_t indent_of(const int32_t *ln, int len, int *p) {
+  uint32_t col = 0;
+  int i = 0;
+  for (; i < len; i++) {
+    if (ln[i] == ' ') col += 1;
+    else if (ln[i] == '\t') col += 4 - col % 4;
+    else if (ln[i] != '\r') break;
+  }
+  *p = i;
+  return col;
+}
+
+static bool fence_at(const int32_t *ln, int len, int p) {
+  if (p + 2 >= len || ln[p] != '`' || ln[p + 1] != '`' || ln[p + 2] != '`') return false;
+  int j = p + 3;
+  while (j < len && !blank_char(ln[j]) && ln[j] != '`' && ln[j] != '[') j++;
+  while (j < len && blank_char(ln[j])) j++;
+  if (j < len && ln[j] == '[') {
+    int depth = 0;
+    for (; j < len; j++) {
+      if (ln[j] == '[') depth++;
+      else if (ln[j] == ']' && --depth == 0) { j++; break; }
+    }
+    if (depth != 0) return false;
+  }
+  while (j < len && blank_char(ln[j])) j++;
+  return j >= len;
+}
+
+// Does a `$$` fence's line start at `p`?
+static bool dollar_fence_at(const int32_t *ln, int len, int p) {
+  if (p + 1 >= len || ln[p] != '$' || ln[p + 1] != '$') return false;
+  int j = p + 2;
+  while (j < len && blank_char(ln[j])) j++;
+  return j >= len;
+}
+
+// Does a block start at `p`: a `[` whose first item is a keyword?
+static bool block_at(const int32_t *ln, int len, int p) {
+  if (p >= len || ln[p] != '[') return false;
+  int j = p + 1;
+  while (j < len && (blank_char(ln[j]) || ln[j] == ',')) j++;
+  return j + 1 < len && ln[j] == ':' && is_letter(ln[j + 1]);
+}
+
+// Does the text at `p` of a line begin a text of its own, by its marker
+// (@parser/markers), or start a block or a fence?
+static bool marker_at(const int32_t *ln, int len, int p) {
+  if (p >= len) return false;
+  int32_t c = ln[p];
+  if (c == '#') {
+    int j = p;
+    while (j < len && ln[j] == '#') j++;
+    return j >= len || blank_char(ln[j]);
+  }
+  if (c == '>') return p + 1 >= len || ln[p + 1] == ' ' || ln[p + 1] == '\r';
+  if (c == '-' || c == '*') return p + 1 < len && (ln[p + 1] == ' ' || ln[p + 1] == '\t');
+  if (c >= '0' && c <= '9') {
+    int j = p;
+    while (j < len && ln[j] >= '0' && ln[j] <= '9') j++;
+    return j + 1 < len && ln[j] == '.' && (ln[j + 1] == ' ' || ln[j + 1] == '\t');
+  }
+  if (c == '|') {
+    // a table row: its last bar, not part of an escape, ends the line
+    int j = len - 1;
+    while (j > p && blank_char(ln[j])) j--;
+    if (j <= p || ln[j] != '|') return false;
+    int bs = 0;
+    for (int k = j - 1; k >= p && ln[k] == '\\'; k--) bs++;
+    return bs % 2 == 0;
+  }
+  if (c == '`') return fence_at(ln, len, p);
+  if (c == '$') return dollar_fence_at(ln, len, p);
+  return block_at(ln, len, p);
+}
+
+// The kind of text a line holds that starts at `p`.
+static uint8_t kind_at(const int32_t *ln, int len, int p) {
+  if (p < len && ln[p] == '>' && (p + 1 >= len || ln[p + 1] == ' ')) {
+    int q = p + 2;
+    while (q < len && blank_char(ln[q])) q++;
+    return q < len && marker_at(ln, len, q) ? TEXT_LINE : TEXT_QUOTE;
+  }
+  if (block_at(ln, len, p) || fence_at(ln, len, p) || dollar_fence_at(ln, len, p)) return TEXT_BLOCK;
+  return marker_at(ln, len, p) ? TEXT_LINE : TEXT_PARA;
+}
+
+// Does a line go on with the text before it, whose last line is indented
+// `prev`? A block's EDN goes on over any line when `medn`; the prose of a block
+// line, its head, ends with its line.
+static bool continues(const Scanner *s, const int32_t *ln, int len, uint32_t prev, bool medn) {
+  int p;
+  uint32_t ind = indent_of(ln, len, &p);
+  switch (s->kind) {
+    case TEXT_BLOCK:
+      return medn;
+    case TEXT_LINE:
+      return false;
+    case TEXT_QUOTE: {
+      if (p >= len || ln[p] != '>' || (p + 1 < len && ln[p + 1] != ' ')) return false;
+      int q = p + 2;
+      while (q < len && blank_char(ln[q])) q++;
+      return q < len && !marker_at(ln, len, q);
+    }
+    default: {
+      if (p >= len || marker_at(ln, len, p) || ind > prev) return false;
+      int parent = s->ldepth >= 2 ? (int)s->lines[s->ldepth - 2] : -1;
+      return (int)ind > parent;
+    }
+  }
+}
+
+// Read on, from the lexer, over the lines that go on with the text, into
+// `s->buf` after its first `n` characters; returns how many it holds.
+static int read_text(Scanner *s, TSLexer *lexer, int n, bool medn) {
+  uint32_t prev = s->text_ind;
+  while (!lexer->eof(lexer) && n < BUF_MAX) {
+    int32_t d = lexer->lookahead;
+    if (d == '\n' || d == '\r') {
+      skip_eol(lexer);
+      int len = read_line(lexer, s->line, LINE_MAX);
+      int p;
+      uint32_t ind = indent_of(s->line, len, &p);
+      if (!continues(s, s->line, len, prev, medn)) break;
+      prev = ind;
+      s->buf[n++] = '\n';
+      for (int i = 0; i < len && n < BUF_MAX; i++) s->buf[n++] = s->line[i];
+      continue;
+    }
+    s->buf[n++] = d;
+    advance(lexer);
+  }
+  return n;
 }
 
 // --- delimiter runs ------------------------------------------------------------
@@ -565,24 +751,9 @@ static bool scan_delimiter(Scanner *s, TSLexer *lexer, const bool *valid_symbols
   if (valid_kind(valid_symbols, c, 4) && lexer->lookahead == c) return emit(lexer, delim_kind(c, 4));
   if (valid_kind(valid_symbols, c, 3)) return emit(lexer, delim_kind(c, 3));
 
-  // an opener: read the rest of the paragraph, to a blank line
-  int n = 0;
-  s->buf[n++] = c;
-  while (!lexer->eof(lexer) && n < BUF_MAX) {
-    int32_t d = lexer->lookahead;
-    if (d == '\n') {
-      s->buf[n++] = d;
-      advance(lexer);
-      while (n < BUF_MAX && (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r')) {
-        s->buf[n++] = lexer->lookahead;
-        advance(lexer);
-      }
-      if (lexer->eof(lexer) || lexer->lookahead == '\n') break;
-      continue;
-    }
-    s->buf[n++] = d;
-    advance(lexer);
-  }
+  // an opener: read the rest of its text
+  s->buf[0] = c;
+  int n = read_text(s, lexer, 1, false);
   Text t = {s->buf, n};
   int rlen = run_length(&t, 0, c);
   if (ws(at(&t, rlen))) return false;
@@ -593,6 +764,118 @@ static bool scan_delimiter(Scanner *s, TSLexer *lexer, const bool *valid_symbols
   if (left > 0) return valid_symbols[DELIM_TEXT] ? emit(lexer, DELIM_TEXT) : false;
   int k = widths[nw - 1] == 2 ? 1 : 0;
   return valid_kind(valid_symbols, c, k) ? emit(lexer, delim_kind(c, k)) : false;
+}
+
+// Read the line at the lexer up to the closing partner of a code span of a
+// run of `m` backticks, or of a math span (`m` 0), past it, when the line
+// holds one; else to the end of the line.
+static bool span_line(TSLexer *lexer, int m, bool medn) {
+  while (!at_eol(lexer)) {
+    int32_t c = lexer->lookahead;
+    if (m > 0) {
+      if (c == '`') {
+        int r = 0;
+        while (lexer->lookahead == '`') { advance(lexer); r++; }
+        if (r == m) return true;
+      } else {
+        advance(lexer);
+      }
+    } else if (c == '\\') {
+      advance(lexer);
+      if (!at_eol(lexer) && ascii_punct(lexer->lookahead)) advance(lexer);
+    } else if (medn && c == '"') {
+      advance(lexer);
+      while (!at_eol(lexer) && lexer->lookahead != '"') {
+        if (lexer->lookahead == '\\') advance(lexer);
+        if (!at_eol(lexer)) advance(lexer);
+      }
+      if (!at_eol(lexer)) advance(lexer);
+    } else if (c == '$') {
+      advance(lexer);
+      return true;
+    } else {
+      advance(lexer);
+    }
+  }
+  return false;
+}
+
+// Where on a line, from `i`, the same span closes: after its closing partner,
+// or -1.
+static int span_close(const int32_t *b, int n, int i, int m, bool medn) {
+  for (int k = i; k < n;) {
+    int32_t c = b[k];
+    if (m > 0) {
+      if (c == '`') {
+        int r = 0;
+        while (k < n && b[k] == '`') { k++; r++; }
+        if (r == m) return k;
+      } else {
+        k++;
+      }
+    } else if (c == '\\') {
+      k += (k + 1 < n && ascii_punct(b[k + 1])) ? 2 : 1;
+    } else if (medn && c == '"') {
+      k++;
+      while (k < n && b[k] != '"') k += b[k] == '\\' ? 2 : 1;
+      k++;
+    } else if (c == '$') {
+      return k + 1;
+    } else {
+      k++;
+    }
+  }
+  return -1;
+}
+
+// A code or math span at the lexer: whole, when it closes on its line; its
+// first part, to the end of the line, when it closes later in its text; or
+// false, and its opening delimiter is text (@parser/delim-unclosed). A math
+// span in a block's EDN skips strings (@parser/medn-content).
+static bool scan_span(Scanner *s, TSLexer *lexer, const bool *valid_symbols, bool math) {
+  bool medn = s->kind == TEXT_BLOCK;
+  int m = 0;
+  if (math) advance(lexer);
+  else while (lexer->lookahead == '`') { advance(lexer); m++; }
+  if (m > 255) return false;
+  if (span_line(lexer, m, medn)) {
+    lexer->mark_end(lexer);
+    return emit(lexer, math ? MATH_WHOLE : CODE_WHOLE);
+  }
+  if (!valid_symbols[math ? MATH_FIRST : CODE_FIRST]) return false;
+  lexer->mark_end(lexer);
+  // it closes on a later line of its text, or not at all
+  uint32_t prev = s->text_ind;
+  while (!lexer->eof(lexer)) {
+    skip_eol(lexer);
+    int len = read_line(lexer, s->line, LINE_MAX);
+    int p;
+    uint32_t ind = indent_of(s->line, len, &p);
+    if (!continues(s, s->line, len, prev, true)) return false;
+    prev = ind;
+    if (span_close(s->line, len, p, m, medn) >= 0) {
+      if (math) s->in_math = 1;
+      else s->code_run = (uint8_t)m;
+      return emit(lexer, math ? MATH_FIRST : CODE_FIRST);
+    }
+  }
+  return false;
+}
+
+// The part of a span open over a line break on the line at the lexer: to its
+// closing partner (LAST) or to the end of the line (MID). In a quote, the
+// quote's marker before it is the grammar's.
+static bool scan_span_part(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
+  bool math = s->in_math;
+  if (s->kind == TEXT_QUOTE && (lexer->lookahead == '>' || blank_char(lexer->lookahead))) return false;
+  if (span_line(lexer, math ? 0 : s->code_run, s->kind == TEXT_BLOCK)) {
+    lexer->mark_end(lexer);
+    s->in_math = 0;
+    s->code_run = 0;
+    return valid_symbols[math ? MATH_LAST : CODE_LAST] && emit(lexer, math ? MATH_LAST : CODE_LAST);
+  }
+  lexer->mark_end(lexer);
+  return valid_symbols[math ? MATH_MID : CODE_MID] && emit(lexer, math ? MATH_MID : CODE_MID);
 }
 
 static bool delimiter_valid(const bool *valid_symbols, int32_t c) {
@@ -611,27 +894,55 @@ void *tree_sitter_medl_external_scanner_create(void) {
 
 void tree_sitter_medl_external_scanner_destroy(void *payload) { free(payload); }
 
+// the state: the held blocks' indentations and the lines', each count first,
+// half of the buffer each, then the text's indentation, kind and open span
+#define HEAD_BYTES (sizeof(uint16_t) + 3)
+#define STACK_MAX ((TREE_SITTER_SERIALIZATION_BUFFER_SIZE - HEAD_BYTES - 2 * sizeof(uint32_t)) / (2 * sizeof(uint16_t)))
+
+static unsigned put_stack(char *buffer, uint32_t depth, const uint16_t *v) {
+  if (depth > STACK_MAX) depth = STACK_MAX;
+  memcpy(buffer, &depth, sizeof(uint32_t));
+  memcpy(buffer + sizeof(uint32_t), v, depth * sizeof(uint16_t));
+  return sizeof(uint32_t) + depth * sizeof(uint16_t);
+}
+
+static unsigned get_stack(const char *buffer, unsigned length, uint32_t *depth, uint16_t *v) {
+  *depth = 0;
+  if (length < sizeof(uint32_t)) return length;
+  uint32_t d;
+  memcpy(&d, buffer, sizeof(uint32_t));
+  if (d > MAX_DEPTH || sizeof(uint32_t) + d * sizeof(uint16_t) > length) return length;
+  memcpy(v, buffer + sizeof(uint32_t), d * sizeof(uint16_t));
+  *depth = d;
+  return sizeof(uint32_t) + d * sizeof(uint16_t);
+}
+
 unsigned tree_sitter_medl_external_scanner_serialize(void *payload, char *buffer) {
   Scanner *s = payload;
-  uint32_t depth = s->depth;
-  uint32_t max = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - sizeof(uint32_t)) / sizeof(uint16_t);
-  if (depth > max) depth = max;
-  memcpy(buffer, &depth, sizeof(uint32_t));
-  memcpy(buffer + sizeof(uint32_t), s->indents, depth * sizeof(uint16_t));
-  return sizeof(uint32_t) + depth * sizeof(uint16_t);
+  unsigned n = put_stack(buffer, s->depth, s->indents);
+  n += put_stack(buffer + n, s->ldepth, s->lines);
+  memcpy(buffer + n, &s->text_ind, sizeof(uint16_t));
+  n += sizeof(uint16_t);
+  buffer[n++] = (char)s->kind;
+  buffer[n++] = (char)s->code_run;
+  buffer[n++] = (char)s->in_math;
+  return n;
 }
 
 void tree_sitter_medl_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
   Scanner *s = payload;
-  s->depth = 0;
-  if (length >= sizeof(uint32_t)) {
-    uint32_t depth;
-    memcpy(&depth, buffer, sizeof(uint32_t));
-    if (depth > MAX_DEPTH) depth = MAX_DEPTH;
-    if (sizeof(uint32_t) + depth * sizeof(uint16_t) <= length) {
-      memcpy(s->indents, buffer + sizeof(uint32_t), depth * sizeof(uint16_t));
-      s->depth = depth;
-    }
+  s->depth = s->ldepth = 0;
+  s->text_ind = 0;
+  s->kind = TEXT_PARA;
+  s->code_run = s->in_math = 0;
+  unsigned n = get_stack(buffer, length, &s->depth, s->indents);
+  n += get_stack(buffer + n, length - n, &s->ldepth, s->lines);
+  if (n + HEAD_BYTES <= length) {
+    memcpy(&s->text_ind, buffer + n, sizeof(uint16_t));
+    n += sizeof(uint16_t);
+    s->kind = (uint8_t)buffer[n++];
+    s->code_run = (uint8_t)buffer[n++];
+    s->in_math = (uint8_t)buffer[n++];
   }
 }
 
@@ -640,6 +951,36 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
 
   // error recovery offers every token: take none
   if (valid_symbols[ERROR_SENTINEL]) return false;
+
+  // the start of a line that is not blank: what text it holds
+  if (valid_symbols[LINE_START] && lexer->get_column(lexer) == 0 && !lexer->eof(lexer)) {
+    lexer->mark_end(lexer);
+    int len = read_line(lexer, s->line, LINE_MAX);
+    int p;
+    uint32_t ind = indent_of(s->line, len, &p);
+    if (p >= len) return false;
+    while (s->ldepth > 0 && s->lines[s->ldepth - 1] >= ind) s->ldepth--;
+    if (s->ldepth < MAX_DEPTH) s->lines[s->ldepth++] = (uint16_t)ind;
+    s->text_ind = (uint16_t)ind;
+    s->kind = kind_at(s->line, len, p);
+    s->code_run = s->in_math = 0;
+    return emit(lexer, LINE_START);
+  }
+
+  if ((s->code_run || s->in_math) &&
+      (valid_symbols[CODE_MID] || valid_symbols[CODE_LAST] || valid_symbols[MATH_MID] || valid_symbols[MATH_LAST]) &&
+      !at_eol(lexer)) {
+    return scan_span_part(s, lexer, valid_symbols);
+  }
+
+  // a fence's backticks or `$$` open no span, but a held block (HELD_START)
+  bool fence_line = s->kind == TEXT_BLOCK && valid_symbols[HELD_START];
+  if (!fence_line && lexer->lookahead == '`' && (valid_symbols[CODE_WHOLE] || valid_symbols[CODE_FIRST])) {
+    return scan_span(s, lexer, valid_symbols, false);
+  }
+  if (!fence_line && lexer->lookahead == '$' && (valid_symbols[MATH_WHOLE] || valid_symbols[MATH_FIRST])) {
+    return scan_span(s, lexer, valid_symbols, true);
+  }
 
   if (delimiter_valid(valid_symbols, lexer->lookahead)) {
     return scan_delimiter(s, lexer, valid_symbols, lexer->lookahead);
@@ -687,6 +1028,18 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
       return true;
     }
     return false;
+  }
+
+  // a line break inside a span or a bracket, when the next line goes on with the text
+  if (valid_symbols[TEXT_NL] && (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
+    skip_eol(lexer);
+    lexer->mark_end(lexer);
+    int len = read_line(lexer, s->line, LINE_MAX);
+    int p;
+    uint32_t ind = indent_of(s->line, len, &p);
+    if (!continues(s, s->line, len, s->text_ind, true)) return false;
+    if (s->kind != TEXT_BLOCK && p < len) s->text_ind = (uint16_t)ind;
+    return emit(lexer, TEXT_NL);
   }
 
   if (valid_symbols[HEAD_END] && !at_eol(lexer)) {

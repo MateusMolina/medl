@@ -16,8 +16,9 @@
   A block is `[tag & children]`: ids, flags and properties are children
   (`[:id :x]`, `[:wide]`, `[:src \"x\"]`), in the order written.
 
-  `parse` returns the document; `parse*` returns {:tree :diagnostics}, each
-  diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions."
+  `parse` returns the document; `parse*` returns {:tree :diagnostics :unclosed},
+  each diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions,
+  and each unclosed delimiter {:line :col :delimiter}."
   (:require #?(:clj [clojure.edn :as edn] :cljs [cljs.reader :as edn])
             [clojure.string :as str])
   #?(:cljs (:import [goog.string StringBuffer])))
@@ -27,6 +28,8 @@
 ;; ---------------------------------------------------------------------------
 
 (def ^:private ^:dynamic *diags* nil)
+
+(def ^:private ^:dynamic *unclosed* nil)
 
 (def ^:private ^:dynamic *src-lines* [])
 
@@ -62,9 +65,11 @@
   [:error [:message message] (str/trim (str source))])
 
 (defn- unclosed!
-  "A delimiter with no closing partner (@parser/delim-unclosed)."
-  [pos d]
-  (diag! pos :error :unclosed d))
+  "Note an opening delimiter with no closing partner (@parser/delim-unclosed).
+  It is no diagnostic (@parser/delim-unclosed-silent): it tells a well-formed
+  text (@highlight/well-formed) from one that is not."
+  [[line col] d]
+  (when *unclosed* (swap! *unclosed* conj {:line line :col col :delimiter d})))
 
 ;; ---------------------------------------------------------------------------
 ;; lexical scanning
@@ -494,7 +499,7 @@
                      v (read-edn (subs s j e))]
                  [{:role (role-of v) :v v} e])
       ;; a `$` or a backtick run with no closing partner reads as if it were
-      ;; no delimiter, as EDN, and is reported (@parser/delim-unclosed)
+      ;; no delimiter, as EDN (@parser/delim-unclosed)
       (= c \$)
       (if-let [e (math-span-end s i)]
         [{:role :content :v [:code [:lang :math] (subs s (inc i) (dec e))]} e]
@@ -1500,12 +1505,15 @@
 ;; ---------------------------------------------------------------------------
 
 (defn parse*
-  "Compile `src` to {:tree doc :diagnostics [{:line :col :severity :kind :data} …]}:
-  the @block/document and the @parser/diagnostic|pl. The document's blocks
+  "Compile `src` to {:tree doc :diagnostics [{:line :col :severity :kind :data} …]
+  :unclosed [{:line :col :delimiter} …]}: the @block/document, the
+  @parser/diagnostic|pl, and the opening delimiters with no closing partner,
+  each once, at the first character it is left with. The document's blocks
   carry where they were read from as metadata (`::range`, `::targets`);
   positions count from 0."
   [src]
   (binding [*diags*     (atom [])
+            *unclosed*  (atom [])
             *src-lines* (vec (str/split-lines src))]
     (let [{:keys [kids given]} (parse-lines (str/split-lines src) :doc)
           ;; every line that is not blank writes the document or a block in it
@@ -1514,7 +1522,8 @@
                       (seq written)
                       (ranged [(first written) (second (indent-of (nth *src-lines* (first written))))]
                               [(last written) (count (nth *src-lines* (last written)))]))
-       :diagnostics @*diags*})))
+       :diagnostics @*diags*
+       :unclosed    (vec (distinct @*unclosed*))})))
 
 (defn parse
   "Compile a medl string into its document."

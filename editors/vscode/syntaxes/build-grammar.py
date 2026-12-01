@@ -186,7 +186,9 @@ def emphasis(name, begin, end, stop=None):
 def after_text(d):
     return r"(?<=[^\s" + d + r"]|[^\s" + d + r"]" + d + r"|[^\s" + d + r"]" + d + d + r")"
 US_FREE = r"(?!_*[\p{L}\p{N}])"
-NOT_IN_WORD = r"(?<![\p{L}\p{N}])"
+# a run of `_` between two letters or digits neither opens nor closes
+# (@parser/delimiter-run): one opens when either side is something else
+NOT_IN_WORD = r"(?:(?<![\p{L}\p{N}])|" + US_FREE + r")"
 STAR_END = after_text(r"\*") + r"\*"
 US_END = after_text("_") + r"_" + US_FREE
 
@@ -227,6 +229,40 @@ repo["inline"] = {"patterns": [
 
 HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 
+# A line that starts with one of these begins a text of its own, and so does a
+# blank line's successor and a more indented line (@parser/nest-parent): no
+# delimiter read in prose has its closing partner in another text, so every
+# span ends where such a line starts (@highlight/highlight-restart).
+FENCE_OPEN = r"```[^\s\[`]*[ \t]*(?:\[.*\])?[ \t]*$"
+TABLE_ROW = r"\|(?:[^\\\n]|\\.)*\|[ \t]*$"
+NEW_TEXT = (r"(?:#+(?=[ \t]|$)|>(?= |[ \t]*$)|[-*](?=[ \t])|[0-9]+\.(?=[ \t])|" + TABLE_ROW
+            + r"|" + FENCE_OPEN + r"|\$\$[ \t]*$|\[[ \t]*:[A-Za-z])")
+NEVER = r"(?!)"
+
+def text(lead, exact=False):
+    """A text read in prose that may go on over the lines joined to it
+    (@parser/join): a paragraph's, or a quote's. It holds while the next line
+    goes on with it, and ends, with every span still open in it, where a line
+    begins a text of its own: a blank line, a line with a marker, a line that
+    starts with a block, or a more indented line. \\1 is its indentation.
+    A less indented line goes on with it when the two have one parent; where
+    it leaves the block the text is in, that block's rule, a container, ends
+    first (`holding`, `item`). Inside a block whose rule cannot be a container,
+    `exact` ends the text at a less indented line too."""
+    goes_on = r"\1(?![ \t])(?!$)" if exact else r"(?![ \t]*$)(?!\1[ \t]+\S)[ \t]*"
+    return {"begin": lead + r"([ \t]*)(?=\S)",
+            "while": r"(?:^|\G)(?=" + goes_on + r")(?![ \t]*" + NEW_TEXT + r")",
+            "patterns": [{"include": "#inline"}]}
+
+def one_line(rule):
+    """`rule`, a line's rule whose text ends with its line (a heading's, an
+    item's, a table row's), held by a rule that ends at the next line with
+    every span still open in it (@highlight/highlight-restart)."""
+    r = dict(rule)
+    r.pop("end", None)
+    r["while"] = NEVER
+    return r
+
 # A section head (`## Title`) takes the theme's heading colour; other heads stay plain.
 SECTION = "markup.heading.medl " + HEADING
 
@@ -254,9 +290,29 @@ def holding(rule, blanks):
     rule["begin"] = r"\G[ \t]*" + rest
     end = r"(?!\G)^(?!\1" + ATT_LINE + r")(?!\1[ \t]+\S)" + (r"(?![ \t]*$)" if blanks else "")
     r = {"begin": r"^(?=([ \t]*)" + rest + ")", "end": end,
-         "patterns": [rule, {"include": "#attachment"}, {"include": "$self"}]}
+         "patterns": [rule, {"include": "#attachment"}, {"include": "#lines-exact"}]}
     if name: r["name"] = name
     return r
+
+def container(rule, begin):
+    """`rule`, a line rule anchored at the start of a line whose block closes on
+    that line, held by a container: a rule that holds while the next line is
+    one of the block's children (`holding`), so that it ends, with every text
+    and span open in it, at the first line that is not, whatever that line
+    holds. `begin` is a lookahead that captures the indentation, \\1."""
+    r = dict(rule)
+    name = r.pop("name", None)
+    c = {"begin": begin, "while": r"^(?=\1" + ATT_LINE + r"|\1[ \t]+\S|[ \t]*$)",
+         "patterns": [rule, {"include": "#attachment"}, {"include": "$self"}]}
+    if name: c["name"] = name
+    return c
+
+def held_opener(rule):
+    """An opener whose block closes on its line holds its children in a
+    container; one whose block goes on over later lines, as `holding` does."""
+    rest = rule["begin"][len(LEAD):]
+    on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*\[" + ATT_BODY + r"\])"
+    return [container(one_line(rule), on_line), holding(rule, True)]
 
 def line_rules(a):
     """The rules a line's marker decides, anchored at `a`: the start of a line,
@@ -268,23 +324,34 @@ def line_rules(a):
          "begin": a + r"[ \t]*```[^\s\[`]*[ \t]*(\[.*\])?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
          "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
         {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
-        {"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}}, "end": "$",
-         "patterns": [head(r"\G[ \t]+(?=\S)", SECTION), {"include": "#comment"}, {"include": "#attachment-trailing"}]},
-        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= |[ \t]*$)", "beginCaptures": {"1": {"name": QUOTE_MARK}}, "end": "$",
-         "patterns": [{"include": "#quote-lines"}, {"include": "#inline"}]},
+        one_line({"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
+         "patterns": [head(r"\G[ \t]+(?=\S)", SECTION), {"include": "#comment"}, {"include": "#attachment-trailing"}]}),
+        # a quote's lines hold its text, joined (@parser/join): each `>` a marker
+        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= |[ \t]*$)", "beginCaptures": {"1": {"name": QUOTE_MARK}},
+         "while": r"(?:^|\G)[ \t]*(>)(?= |[ \t]*$)", "whileCaptures": {"1": {"name": QUOTE_MARK}},
+         "patterns": [{"include": "#quote-lines"}, text(r"\G")]},
         {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
         # a table row, whose last bar is not part of an escape (@parser/table-row)
-        {"begin": a + r"[ \t]*(?=\|(?:[^\\\n]|\\.)*\|[ \t]*$)", "end": "$",
+        one_line({"begin": a + r"[ \t]*(?=" + TABLE_ROW + r")",
          "patterns": [{"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
-                      code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]},
-        {"match": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
-         "captures": {"1": {"name": LIST_MARK}, "2": {"name": MARK}}},
+                      code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]}),
+        item(a),
     ]
     openers = [opener(a, tag, name) for tag, name in OPENERS]
     if a == "^":
         rules = [holding(rules[0], False), holding(rules[1], False)] + rules[2:]
-        openers = [holding(o, True) for o in openers]
+        rules[-1] = {"begin": r"^(?=([ \t]*)(?:[-*]|[0-9]+\.)[ \t])",
+                     "while": r"^(?=\1[ \t]+\S|[ \t]*$)", "patterns": [rules[-1], {"include": "$self"}]}
+        openers = [h for o in openers for h in held_opener(o)]
     return rules + openers
+
+def item(a):
+    """A list item's line: its marker, and its text, which ends with the line.
+    At the start of a line, a container holds it and the lines of its
+    children (`line_rules`)."""
+    return one_line({"begin": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
+                     "beginCaptures": {"1": {"name": LIST_MARK}, "2": {"name": MARK}},
+                     "patterns": [{"include": "#inline"}]})
 
 MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
 OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
@@ -298,20 +365,27 @@ def opener(a, tag, name):
     """A line that starts with a bracketed block: the block, then its head and
     the attachments after it, all within that block (@parser/opener), so they
     take its class where its tag has one."""
-    r = {"begin": a + r"[ \t]*(?=\[[ \t]*:" + tag + ")", "end": "$",
-         "patterns": [{"include": "#blocks-prose"}, head(r"(?<=\])[ \t]+(?=\S)"),
+    # it ends with its line, or, when its head's spans held it past that
+    # (`one_line`), where the next line starts
+    r = {"begin": a + r"[ \t]*(?=\[[ \t]*:" + tag + ")", "end": r"$|(?!\G)^",
+         "patterns": [{"include": "#blocks-prose"},
+                      one_line({"begin": r"(?=(?<=\])[ \t]+\S)",
+                                "patterns": [head(r"\G[ \t]+(?=\S)"), {"include": "#comment"},
+                                             {"include": "#attachment-trailing"}]}),
                       {"include": "#comment"}, {"include": "#attachment-trailing"}]}
     if name: r["name"] = name
     return r
 
 repo["quote-lines"] = {"patterns": [r for r in line_rules(r"\G")]}
+# the lines inside a block whose rule cannot be a container (`holding`)
+repo["lines-exact"] = {"patterns": line_rules("^") + [text("^", exact=True), {"include": "#inline"}]}
 
 grammar = {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "medl",
     "scopeName": "source.medl",
     "comment": "The medl highlighter for VS Code (spec/highlight.medl), built by build-grammar.py: edit the rules there. classes.json maps its scopes to the classes of @highlight/classes.",
-    "patterns": line_rules("^") + [{"include": "#inline"}],
+    "patterns": line_rules("^") + [text("^"), {"include": "#inline"}],
     "repository": repo,
 }
 with open(OUT, "w", newline="\n") as f:

@@ -60,10 +60,9 @@
   :input "| `a\\|b` | c |" :doc [:doc [:table [:row [:cell [:code "a\\|b"]] [:cell "c"]]]]}
  {:name "escaped-bar-in-math" :satisfy [:parser/table-rows :parser/math-escape]
   :input "| $a\\|b$ |" :doc [:doc [:table [:row [:cell [:code [:lang :math] "a\\|b"]]]]]}
- {:name "bar-in-a-code-span-splits-the-row" :satisfy [:parser/table-rows]
+ {:name "bar-in-a-code-span-splits-the-row" :satisfy [:parser/table-rows :parser/delim-unclosed-silent]
   :input "| `a|b` | c |" :doc [:doc [:table [:row [:cell "`a"] [:cell "b`"] [:cell "c"]]]]
-  :diagnostics [{:line 1 :col 3 :severity :error :kind :unclosed :data "`"}
-                {:line 1 :col 7 :severity :error :kind :unclosed :data "`"}]}
+  :no-diagnostics true}
  {:name "escaped-last-bar-is-no-row" :satisfy [:parser/table-rows]
   :input "| a \\|" :doc [:doc [:p "| a |"]]}
  {:name "escaped-bar-in-a-separator-row" :satisfy [:parser/table-rows]
@@ -77,9 +76,9 @@
   ;; three backticks open a fence only before a language and an optional attachment (@parser/fence)
   :input "```a``` b\n\n```clj {\"x\"}```" :doc [:doc [:p [:code "a"] " b"] [:p [:code "clj {\"x\"}"]]]
   :no-diagnostics true}
- {:name "a-brace-that-is-no-attachment-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed]
+ {:name "a-brace-that-is-no-attachment-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "```clj {x}" :doc [:doc [:p "```clj {x}"]]
-  :diagnostics [{:line 1 :col 1 :severity :error :kind :unclosed :data "```"}]}
+  :no-diagnostics true}
  {:name "only-the-three-backticks-close" :satisfy [:parser/code-fence]
   :input "```\nx\n```medl\ny\n```" :doc [:doc [:code-block "x\n```medl\ny"]]}
  {:name "a-language-that-ends-in-dollars-is-no-math-block" :satisfy [:parser/code-fence]

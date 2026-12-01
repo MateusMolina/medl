@@ -1,4 +1,4 @@
-;; @highlight/highlight-class — on error-free text, each character other than a
+;; @highlight/highlight-class — on well-formed text, each character other than a
 ;; space, a tab or a line break takes the class of its innermost part.
 ;; :spans lists the runs of one class, in order: spaces, tabs and line breaks
 ;; neither end nor start a run, an unclassed character ends one, and the
@@ -249,4 +249,28 @@
  {:name "a-quote-marker-alone-between-quote-lines" :satisfy [:highlight/highlight-class]
   :input "> a\n>\n> b" :spans [[:marker ">"] [:marker ">\n>"]]}
  {:name "hashes-glued-to-a-word-are-no-marker" :satisfy [:highlight/highlight-class]
-  :input "#hello" :spans []}]
+  :input "#hello" :spans []}
+
+ ;; a pair whose closer is on a later line of the same text (@highlight/well-formed)
+ {:name "emphasis-closing-on-a-joined-line" :satisfy [:highlight/highlight-class]
+  :input "a _b\nc_ d." :spans [[:emphasis "_b\nc_"]]}
+ {:name "emphasis-closing-on-a-less-indented-joined-line" :satisfy [:highlight/highlight-class]
+  :input "  a _b\nc_ d." :spans [[:emphasis "_b\nc_"]]}
+ {:name "emphasis-closing-on-a-less-indented-line-of-an-item" :satisfy [:highlight/highlight-class]
+  :input "- a\n    b _c\n  d_ e." :spans [[:marker "-"] [:emphasis "_c\n  d_"]]}
+ {:name "emphasis-closing-on-a-less-indented-line-of-a-block" :satisfy [:highlight/highlight-class]
+  :input "[:x] T\n      a _b\n  c_ d." :spans [[:tag ":x"] [:heading "T"] [:emphasis "_b\n  c_"]]}
+ {:name "code-closing-in-a-quote-line" :satisfy [:highlight/highlight-class]
+  :input "> a `b\n> c` d." :spans [[:marker ">"] [:code "`b"] [:marker ">"] [:code "c`"]]}
+
+ ;; a run of `_` opens unless a letter or digit stands on both sides (@parser/delimiter-run)
+ {:name "underscore-after-a-letter-opens" :satisfy [:highlight/highlight-class]
+  :input "a b_, c,_ d." :spans [[:emphasis "_, c,_"]]}
+ {:name "underscore-after-a-letter-opens-before-an-attachment" :satisfy [:highlight/highlight-class]
+  :input "a b_, c,_[[:x]] d.\n\ne." :spans [[:emphasis "_, c,_[["] [:tag ":x"] [:emphasis "]]"]]}
+ {:name "strong-underscores-after-a-letter-open" :satisfy [:highlight/highlight-class]
+  :input "a b__, c,__ d." :spans [[:strong "__, c,__"]]}
+ {:name "underscore-between-letters-is-text" :satisfy [:highlight/highlight-class]
+  :input "snake_case" :spans []}
+ {:name "underscore-between-letters-then-one-that-cannot-open" :satisfy [:highlight/highlight-class]
+  :input "a b_c,_ d." :spans []}]

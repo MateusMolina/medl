@@ -84,7 +84,7 @@
   :expect {:exit 0 :err-some true}}
  {:name "analyze-reports-what-the-parser-reports" :satisfy [:cli/analyze-diagnostics]
   :args ["analyze" "."]
-  :files {"a.medl" "a *b\n"}
+  :files {"a.medl" "a @b|:k\n"}
   :expect {:exit 0 :err-some true}}
 
  ;; @cli/rename

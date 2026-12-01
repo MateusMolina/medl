@@ -49,7 +49,8 @@
                                 advertises as asking for completion
     highlight.edn               a *highlight* vector: per case, every editor
                                 grammar (@highlight/highlighter) classes :input,
-                                which must be error-free; compare :spans, the
+                                well-formed (@highlight/well-formed) when the case
+                                satisfies @highlight/highlight-class; compare :spans, the
                                 runs of one class (see `spans`), the characters
                                 of :ignore left out
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks
@@ -755,10 +756,12 @@
   (when-let [cases (not-empty (read-cases file))]
    (let [cases cases
         texts (mapv :input cases)]
-    (doseq [{:keys [name input]} cases]
+    (doseq [{:keys [name input satisfy]} cases
+            :when (some #{:highlight/highlight-class} satisfy)
+            :let [{:keys [diagnostics unclosed]} (p/parse* input)]]
       (testing (str (.. file getParentFile getName) "/" name)
-        (is (not-any? #(= :error (:severity %)) (p/diagnostics input))
-            "a highlight case is error-free text (@highlight/error-free)")))
+        (is (and (not-any? #(= :error (:severity %)) diagnostics) (empty? unclosed))
+            "a highlight-class case is well-formed text (@highlight/well-formed)")))
     (doseq [h highlighters
             :let [toks (if (:grammar h) (tm-tokens (:grammar h) texts) (ts-captures texts))]]
       (doseq [[{:keys [name input ignore] :as c} tokens] (map vector cases toks)]

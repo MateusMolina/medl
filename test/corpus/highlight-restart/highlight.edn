@@ -1,0 +1,46 @@
+;; @highlight/highlight-restart — on any medl text, a line whose text is read in
+;; prose and not joined to an earlier line's text takes the classes it takes in
+;; the text that starts there. These texts are not well-formed, so
+;; @highlight/highlight-class leaves the part before the restart to each
+;; highlighter: :ignore lists it, and :spans holds the classes of the text that
+;; starts at the restarted line.
+[;; a blank line ends the paragraph an unclosed delimiter stands in
+ {:name "emphasis-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a _b c.\n\nNext para." :ignore ["a _b c."] :spans []}
+ {:name "each-delimiter-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a *b\n\nc.\n\na **b\n\nd.\n\na ~~b\n\ne.\n\na `b\n\nf.\n\na $b\n\ng."
+  :ignore ["a *b" "a **b" "a ~~b" "a `b" "a $b"] :spans []}
+ {:name "a-block-bracket-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a [:x\n\nb] c." :ignore ["a [:x"] :spans []}
+ {:name "a-reference-bracket-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a @[b\n\nc] d." :ignore ["a @[b"] :spans []}
+ {:name "the-restarted-text-reads-its-own-pairs" :satisfy [:highlight/highlight-restart]
+  :input "a _b\n\nc _d_ e `f`." :ignore ["a _b"] :spans [[:emphasis "_d_"] [:code "`f`"]]}
+
+ ;; a line with a marker begins a text of its own
+ {:name "an-item-after-an-item-left-open" :satisfy [:highlight/highlight-restart]
+  :input "- a *b\n- c* d." :ignore ["- a *b"] :spans [[:marker "-"]]}
+ {:name "a-heading-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
+  :input "a *b\n## T" :ignore ["a *b"] :spans [[:marker "##"] [:heading "T"]]}
+ {:name "a-quote-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
+  :input "a _b\n> c_ d." :ignore ["a _b"] :spans [[:marker ">"]]}
+ {:name "a-table-row-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
+  :input "a *b\n| c* |" :ignore ["a *b"] :spans [[:marker "|"] [:marker "|"]]}
+ {:name "an-opener-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
+  :input "a `b\n[:def #x] T" :ignore ["a `b"] :spans [[:tag ":def"] [:id "#x"] [:heading "T"]]}
+
+ ;; a child line begins a text of its own
+ {:name "a-child-paragraph-after-an-item-left-open" :satisfy [:highlight/highlight-restart]
+  :input "- a _b\n  c_ d." :ignore ["- a _b"] :spans []}
+
+ ;; a line that leaves the block the text is in begins a text of its own
+ {:name "a-line-after-a-block-left-open" :satisfy [:highlight/highlight-restart]
+  :input "[:def #x] T\n    a _b\nc_ d." :ignore ["a _b"] :spans [[:tag ":def"] [:id "#x"] [:heading "T"]]}
+ {:name "a-line-after-an-item-left-open" :satisfy [:highlight/highlight-restart]
+  :input "- a\n    b _c\nd_ e." :ignore ["b _c"] :spans [[:marker "-"]]}
+ {:name "a-line-after-a-fence-child-left-open" :satisfy [:highlight/highlight-restart]
+  :input "```\nx\n```\n  a _b\nc_ d." :ignore ["a _b"] :spans [[:code "```\nx\n```"]]}
+
+ ;; the text of an opener whose bracket closes on a later line starts where the opener does
+ {:name "an-opener-closing-on-a-later-line" :satisfy [:highlight/highlight-restart]
+  :input "a _b\n\n[:x\n  #f] A cat" :ignore ["a _b"] :spans [[:tag ":x"] [:id "#f"] [:heading "A cat"]]}]
