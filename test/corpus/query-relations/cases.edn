@@ -59,4 +59,8 @@
   :input "See @a and [@b @c].\n\n[:a #a]" :edges #{}}
  {:name "from-blocks-sharing-an-id-in-two-scopes" :satisfy [:query/edge-child]
   :input "[:fig #f1 [:comp #c [:satisfy @r]]]\n[:fig #f2 [:comp #c [:satisfy @r]]]\n[:req #r]"
-  :edges #{[["a.medl" :f1 :c] ["a.medl" :r] :satisfy] [["a.medl" :f2 :c] ["a.medl" :r] :satisfy]}}]
+  :edges #{[["a.medl" :f1 :c] ["a.medl" :r] :satisfy] [["a.medl" :f2 :c] ["a.medl" :r] :satisfy]}}
+ {:name "a-quoted-tag-heads-a-block" :satisfy [:query/edge-child :parser/medn-quote]
+  ;; found by bb mutate: `'` reads the keyword plainly, and the vector it heads is a block
+  :input "[:x #a [':satisfy @b]]\n[:r #b]"
+  :edges #{[["a.medl" :a] ["a.medl" :b] :satisfy]}}]

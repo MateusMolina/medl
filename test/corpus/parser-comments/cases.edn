@@ -85,4 +85,11 @@
  {:name "a-quote-after-a-bar-that-ends-no-reference" :satisfy [:parser/comment-open]
   :input "x|\" ;; c\"" :doc [:doc [:p "x|\"" [:comment "c\""]]]}
  {:name "a-display-string-holds-no-comment" :satisfy [:parser/comment-open :parser/ref-display]
-  :input "@x|\" ;; c\" and @[a b]|\" ;; d\"" :doc [:doc [:p [:ref :x [:display " ;; c"]] " and " [:refs [:ref :a] [:ref :b] [:display " ;; d"]]]]}]
+  :input "@x|\" ;; c\" and @[a b]|\" ;; d\"" :doc [:doc [:p [:ref :x [:display " ;; c"]] " and " [:refs [:ref :a] [:ref :b] [:display " ;; d"]]]]}
+ ;; a string inside a block is verbatim, after nested brackets too; once the
+ ;; block closes, a `"` is text again
+ {:name "a-string-after-nested-brackets-in-a-block-holds-no-comment" :satisfy [:parser/comment-open]
+  :input "## a [:k (1) {:a 1} \"s ;; t\"] b" :doc [:doc [:sec [:h "a " [:k (1) {:a 1} "s ;; t"] " b"]]]}
+ {:name "a-quote-after-a-block-of-nested-brackets-is-text" :satisfy [:parser/comment-open]
+  :input "## a [:k (1)] \"s ;; t\"\n\n## b [:k {:a 1}] \"u ;; v\""
+  :doc [:doc [:sec [:h "a " [:k (1)] " \"s" [:comment "t\""]]] [:sec [:h "b " [:k {:a 1}] " \"u" [:comment "v\""]]]]}]

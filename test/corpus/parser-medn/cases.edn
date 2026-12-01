@@ -119,4 +119,6 @@
  {:name "a-math-span-after-an-opening-bracket-hides-a-closing-one" :satisfy [:parser/medn-content :parser/partner-spans]
   :input "[:x ($]$) {$]$ 1}]" :expect [:x ([:code [:lang :math] "]"]) {[:code [:lang :math] "]"] 1}]}
  {:name "an-escape-in-a-medn-math-span" :satisfy [:parser/medn-content :parser/partner-escaped]
-  :input "[:x $a\\$b$ $c\\]$]" :expect [:x [:code [:lang :math] "a\\$b"] [:code [:lang :math] "c\\]"]]}]
+  :input "[:x $a\\$b$ $c\\]$]" :expect [:x [:code [:lang :math] "a\\$b"] [:code [:lang :math] "c\\]"]]}
+ {:name "a-string-that-never-closes-hides-no-dollar" :satisfy [:parser/medn-content :parser/partner-escaped :parser/parse-total]
+  :input "[:x $a \"b$]" :expect [:x [:code [:lang :math] "a \"b"]]}]
