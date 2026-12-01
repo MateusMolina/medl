@@ -137,3 +137,28 @@
             [_ outs]   (lsp/process s4 {:method "workspace/didChangeWatchedFiles"
                                         :params {:changes [{:uri b :type 3}]}})]
         (is (seq (diags-for outs a)))))))
+
+;; --- framing over standard input: what the corpus cannot vary, as its runner
+;; frames every message itself with CRLF header lines in one write
+
+(defn- trickle
+  "An input stream over `s` that hands over at most one byte per read, as a
+  pipe may."
+  [^String s]
+  (let [in (java.io.ByteArrayInputStream. (.getBytes s "UTF-8"))]
+    (proxy [java.io.InputStream] []
+      (read
+        ([] (.read in))
+        ([^bytes b off len] (.read in b off (min 1 len)))))))
+
+(deftest framing
+  (let [read-message #'lsp/read-message
+        body "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"x\"}"
+        frame (fn [eol] (str "Content-Length: " (count body) eol "Content-Type: application/vscode-jsonrpc; charset=utf-8" eol eol body))]
+    (testing "header lines may end in CRLF or LF alone"
+      (is (= {:jsonrpc "2.0" :id 1 :method "x"} (read-message (java.io.ByteArrayInputStream. (.getBytes (frame "\r\n") "UTF-8")))))
+      (is (= {:jsonrpc "2.0" :id 1 :method "x"} (read-message (java.io.ByteArrayInputStream. (.getBytes (frame "\n") "UTF-8"))))))
+    (testing "a body that arrives a byte at a time is read whole"
+      (is (= {:jsonrpc "2.0" :id 1 :method "x"} (read-message (trickle (frame "\r\n"))))))
+    (testing "the end of input gives no message"
+      (is (nil? (read-message (java.io.ByteArrayInputStream. (byte-array 0))))))))
