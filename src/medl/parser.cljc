@@ -567,6 +567,14 @@
 
 (declare block-bracket? attachment-start?)
 
+(defn- display-quote?
+  "Does the `\"` at `i` open a display's string (@parser/ref-display): does the
+  `|` before it end a reference, an `@` that follows no letter or digit and
+  the name or URL after it, or an `@[…]`?"
+  [^String s i]
+  (and (= \| (char-at s (dec i)))
+       (boolean (re-find #"(?:^|[^\p{L}\p{N}])@(?:[^\s|@\[]+|\[[^\]]*\])$" (subs s 0 (dec i))))))
+
 (defn- comment-start
   "Index of the `;;` opening a comment on line `s`, or nil: at the line start or
   after whitespace, never in @parser/verbatim text: a code span, a `$…$` span,
@@ -587,7 +595,7 @@
               (and math (= c \\) (ascii-punct? (nth s (inc i)))) (recur (+ i 2) false true false depth)
               math (recur (inc i) false (not= c \$) false depth)
               (= c \$) (recur (inc i) false true false depth)
-              (and (= c \") (or (pos? depth) (and (> i 1) (= \| (nth s (dec i))) (not (whitespace? (nth s (- i 2)))))))
+              (and (= c \") (or (pos? depth) (display-quote? s i)))
               (recur (inc i) false false true depth)
               ;; medn starts at a `[` of a block or an attachment, and nests
               (or (and (= c \[) (or (pos? depth) (block-bracket? s i) (attachment-start? s i)))

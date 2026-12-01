@@ -78,4 +78,11 @@
  {:name "the-comment-takes-the-place-of-the-whitespace-before-it" :satisfy [:parser/comment-open]
   :input "Consider @a: ;; complete." :expect [:p "Consider " [:ref :a] ":" [:comment "complete."]]}
  {:name "spaces-and-tabs-before-the-comment-go" :satisfy [:parser/comment-open]
-  :input "a  \t;; c" :expect [:p "a" [:comment "c"]]}]]
+  :input "a  \t;; c" :expect [:p "a" [:comment "c"]]}
+
+ ;; a `"` after a `|` opens a display's string only after a reference
+ ;; (@parser/ref-display); elsewhere it is text, and a `;;` after it opens a comment
+ {:name "a-quote-after-a-bar-that-ends-no-reference" :satisfy [:parser/comment-open]
+  :input "x|\" ;; c\"" :doc [:doc [:p "x|\"" [:comment "c\""]]]}
+ {:name "a-display-string-holds-no-comment" :satisfy [:parser/comment-open :parser/ref-display]
+  :input "@x|\" ;; c\" and @[a b]|\" ;; d\"" :doc [:doc [:p [:ref :x [:display " ;; c"]] " and " [:refs [:ref :a] [:ref :b] [:display " ;; d"]]]]}]
