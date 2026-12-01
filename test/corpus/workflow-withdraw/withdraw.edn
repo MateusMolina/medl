@@ -7,6 +7,13 @@
    :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
    :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r1]]\n    Checked.\n"}
    :expect #{:inspections/rv}}
+  {:name "one-of-the-requirements-it-satisfies-opens" :satisfy [:workflow/inspection-withdraw]
+   ;; found by bb mutate: opening any one requirement it satisfies makes it stale
+   :spec-before {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST hold too.\n"}
+   :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n\n[:req #r2]\n    It MUST hold too.\n"}
+   :inspections-before {"inspections" "[:inspection #rv [:satisfy @a/r1 @a/r2]]\n    Checked.\n"}
+   :inspections-after {"inspections" "[:inspection #rv [:satisfy @a/r1 @a/r2]]\n    Checked.\n"}
+   :expect #{:inspections/rv}}
   {:name "changed-req-inspection-removed" :satisfy [:workflow/inspection-withdraw]
    :spec-before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :spec-after {"a" "[:req #r1]\n    It MUST always hold.\n"}

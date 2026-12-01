@@ -16,6 +16,10 @@
   {:name "the-kind-is-declared-on-the-first-line" :satisfy [:workflow/kind-declared :workflow/kind-chore]
    ;; found by bb mutate: a later line that reads as another kind declares nothing
    :message "chore: tidy\n\nspec: notes" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-chore}}
+  {:name "a-fix-naming-the-end-of-an-id-names-nothing" :satisfy [:workflow/kind-fix]
+   ;; found by bb mutate: `@fix` names no requirement, though `kind-fix` ends with it
+   :message "fix(a): x @fix" :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}]
+   :expect #{:kind-fix}}
   {:name "merge" :satisfy [:workflow/kind-declared]
    :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
 

@@ -56,4 +56,18 @@
    :message "tool: x"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
            "README.md" "x"}
-   :expect {:exit 0}}]}
+   :expect {:exit 0}}
+  ;; found by bb mutate: git's comment lines are no part of the message, and its
+  ;; lines stay lines
+  {:name "a-comment-line-before-the-header" :satisfy [:workflow/check-report :workflow/kind-declared]
+   :tool "check-commit"
+   :message "# a note git adds\ntool: x"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
+           "README.md" "x"}
+   :expect {:exit 0}}
+  {:name "an-agent-line-after-the-header" :satisfy [:workflow/check-report :workflow/spec-human]
+   :tool "check-commit"
+   :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]} :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
+           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/spec-human"]]}}]}
