@@ -49,7 +49,7 @@
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 4] [0 12]]}}
                  "k.medl" {:document [:doc [:path "k.medl"] [:def [:id :a] [:h "A"]]]
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 6] [0 14]], [2 2] [[0 16] [0 17]]}}}}}
- {:name "analyze-ranges-a-fence-language-before-trailing-space-and-a-reference-on-a-later-line" :satisfy [:cli/analyze :parser/source-range]
+ {:name "analyze-ranges-a-fence-language-before-trailing-space-and-a-reference-on-a-later-line" :satisfy [:cli/analyze]
   ;; found by bb mutate: the language's range ends where it does, and a paragraph
   ;; that starts on a later line ranges its first character there
   :args ["analyze" "."]
