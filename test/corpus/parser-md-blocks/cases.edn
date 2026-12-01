@@ -63,6 +63,11 @@
  {:name "bar-in-a-code-span-splits-the-row" :satisfy [:parser/table-rows :parser/delim-unclosed-silent]
   :input "| `a|b` | c |" :doc [:doc [:table [:row [:cell "`a"] [:cell "b`"] [:cell "c"]]]]
   :no-diagnostics true}
+ {:name "the-row-before-a-separator-past-an-attached-line" :satisfy [:parser/table-rows :parser/attached]
+  ;; an attached line is no row: the row before the separator row is the header
+  :input "| a |\n;; c\n|---|\n| b |\n\n| d |\n[#t]\n|---|"
+  :doc [:doc [:table [:row [:header] [:cell "a"]] [:comment "c"] [:row [:cell "b"]]]
+             [:table [:row [:header] [:cell "d"]] [:id :t]]]}
  {:name "escaped-last-bar-is-no-row" :satisfy [:parser/table-rows]
   :input "| a \\|" :doc [:doc [:p "| a |"]]}
  {:name "escaped-bar-in-a-separator-row" :satisfy [:parser/table-rows]

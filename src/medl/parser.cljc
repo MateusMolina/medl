@@ -1336,12 +1336,12 @@
                {:kids (vec kids) :given (:given res)}
                {:kids [(apply ranged (into [:quote] (concat (:given res) kids)) (group-range (:nodes g)))]}))
     :row   (let [rows (loop [rs (:rows g), out []]
-                        ;; the row before a separator row is a header (@parser/table-rows)
+                        ;; the row before a separator row is a header (@parser/table-rows),
+                        ;; past the attached lines between them, which are no rows
                         (if-let [r (first rs)]
                           (cond
-                            (and (map? r) (:sep r)) (recur (rest rs) out)
-                            (and (map? r) (:sep (second rs))) (recur (rest rs) (conj out (row-block (:rec r) (:sep (second rs)))))
-                            (map? r) (recur (rest rs) (conj out (row-block (:rec r) nil)))
+                            (:sep r) (recur (rest rs) out)
+                            (map? r) (recur (rest rs) (conj out (row-block (:rec r) (:sep (first (filter map? (rest rs)))))))
                             :else (recur (rest rs) (into out r)))
                           out))]
              (if (:into g)
