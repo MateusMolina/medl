@@ -111,12 +111,6 @@
     w
     (whitespace? c)))
 
-(defn- starts-at?
-  "Does `s` hold `d` at index `i`?"
-  [s i d]
-  (let [e (+ i (count d))]
-    (and (<= 0 i) (<= e (count s)) (= d (subs s i e)))))
-
 (def ^:private terminators #{\( \) \[ \] \{ \} \" \;})
 
 (defn- token-end [^String s i]
@@ -158,9 +152,6 @@
   (if (and (> (count raw) 1) (str/starts-with? raw " ") (str/ends-with? raw " ") (not (str/blank? raw)))
     (subs raw 1 (dec (count raw)))
     raw))
-
-(defn- boundary? [^String s i]
-  (or (>= i (count s)) (let [c (nth s i)] (or (ws? c) (terminators c)))))
 
 (defn- token-start? [^String s i]
   (or (zero? i) (let [c (nth s (dec i))] (or (ws? c) (#{\( \[ \{} c)))))
