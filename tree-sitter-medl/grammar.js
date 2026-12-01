@@ -34,6 +34,9 @@ const TOK = '[^\\s,;()\\[\\]{}"]';
 const WORD = '[\\p{L}\\p{N}]+([_\\/.\\-]+[\\p{L}\\p{N}]+|[_\\/.\\-]*@[\\p{L}\\p{N}_\\/.\\-]+)*';
 // a line of a fence's body: any but one of its three backticks alone
 const LINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?|```[ \\t]*[^ \\t\\r\\n][^\\n]*)?\\r?\\n';
+// the same, on a line of a quote, after its marker: never empty, no line break
+const QLINE = '[ \\t]*([^ \\t`\\n][^\\n]*|`([^`\\n][^\\n]*)?|``([^`\\n][^\\n]*)?|```[ \\t]*[^ \\t\\r\\n][^\\n]*)|[ \\t]+';
+const QDLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)|[ \\t]+';
 const DLINE = '[ \\t]*([^ \\t$\\n][^\\n]*|\\$([^$\\n][^\\n]*)?)?\\r?\\n';
 
 const sep1 = (rule, by) => seq(rule, repeat(seq(by, rule)));
@@ -92,6 +95,7 @@ const conflicts = $ => [
     [$._inner], [$.reference],
     [$._block_rest, $._medn_item],
     [$._atom, $.block],
+    [$.quoted_fence], [$.quoted_math_fence],
 ];
 
 module.exports = grammar({
@@ -158,8 +162,26 @@ module.exports = grammar({
     list_marker: () => token(prec(5, /([-*]|[0-9]+\.)[ \t]+/)),
     task_box: () => token(prec(5, /\[[ xX]\]/)),
 
-    quote_line: $ => choice(seq($.quote_marker, optional(choice($._line_body, $.fence, $.math_fence, $.opener_line))),
+    quote_line: $ => choice(seq($.quote_marker, optional(choice($._line_body,
+                              alias($.quoted_fence, $.fence), alias($.quoted_math_fence, $.math_fence), $.opener_line))),
                             alias($._quote_alone, $.quote_marker)),
+
+    // a fence in a quote: each line after its first starts with the quote's
+    // marker, which stays a marker (@highlight/highlight-class)
+    // each line it holds weighs on the parse that keeps it, over the one that
+    // reads the lines as quote lines of their own
+    quoted_fence: $ => seq($.fence_open, optional(seq(optional($._ws), $.attachment)), optional($._ws),
+      repeat(prec.dynamic(2, seq($._nl, $._quoted, optional(alias($._fence_line, $.fence_body))))),
+      optional(prec.dynamic(2, seq($._nl, $._quoted, alias($._fence_close, $.fence_body))))),
+    quoted_math_fence: $ => seq(alias($._math_open, $.fence_body),
+      repeat(prec.dynamic(2, seq($._nl, $._quoted, optional(alias($._math_line, $.fence_body))))),
+      optional(prec.dynamic(2, seq($._nl, $._quoted, alias($._math_close, $.fence_body))))),
+    _quoted: $ => choice($.quote_marker, alias($._quote_alone, $.quote_marker)),
+    _fence_line: () => token(prec(6, new RegExp(QLINE))),
+    _fence_close: () => token(prec(7, /[ \t]*```[ \t]*/)),
+    _math_open: () => token(prec(6, /\$\$[ \t]*/)),
+    _math_line: () => token(prec(6, new RegExp(QDLINE))),
+    _math_close: () => token(prec(7, /[ \t]*\$\$[ \t]*/)),
     quote_marker: () => token(prec(5, '> ')),
 
     table_row: $ => prec.dynamic(1, seq('|', repeat1(seq(repeat(choice($._atom, $._ws, $.attachment)), '|')), optional($._ws))),

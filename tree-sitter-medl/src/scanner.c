@@ -101,6 +101,9 @@ typedef struct {
   uint8_t kind;
   uint8_t code_run;
   uint8_t in_math;
+  // where a fence opens on the current line, after its indentation or a
+  // quote's marker, or 0xFFFF
+  uint16_t fence_col;
   int32_t buf[BUF_MAX];
   int32_t line[LINE_MAX];
 } Scanner;
@@ -896,7 +899,7 @@ void tree_sitter_medl_external_scanner_destroy(void *payload) { free(payload); }
 
 // the state: the held blocks' indentations and the lines', each count first,
 // half of the buffer each, then the text's indentation, kind and open span
-#define HEAD_BYTES (sizeof(uint16_t) + 3)
+#define HEAD_BYTES (2 * sizeof(uint16_t) + 3)
 #define STACK_MAX ((TREE_SITTER_SERIALIZATION_BUFFER_SIZE - HEAD_BYTES - 2 * sizeof(uint32_t)) / (2 * sizeof(uint16_t)))
 
 static unsigned put_stack(char *buffer, uint32_t depth, const uint16_t *v) {
@@ -926,6 +929,8 @@ unsigned tree_sitter_medl_external_scanner_serialize(void *payload, char *buffer
   buffer[n++] = (char)s->kind;
   buffer[n++] = (char)s->code_run;
   buffer[n++] = (char)s->in_math;
+  memcpy(buffer + n, &s->fence_col, sizeof(uint16_t));
+  n += sizeof(uint16_t);
   return n;
 }
 
@@ -935,6 +940,7 @@ void tree_sitter_medl_external_scanner_deserialize(void *payload, const char *bu
   s->text_ind = 0;
   s->kind = TEXT_PARA;
   s->code_run = s->in_math = 0;
+  s->fence_col = 0xFFFF;
   unsigned n = get_stack(buffer, length, &s->depth, s->indents);
   n += get_stack(buffer + n, length - n, &s->ldepth, s->lines);
   if (n + HEAD_BYTES <= length) {
@@ -943,6 +949,7 @@ void tree_sitter_medl_external_scanner_deserialize(void *payload, const char *bu
     s->kind = (uint8_t)buffer[n++];
     s->code_run = (uint8_t)buffer[n++];
     s->in_math = (uint8_t)buffer[n++];
+    memcpy(&s->fence_col, buffer + n, sizeof(uint16_t));
   }
 }
 
@@ -964,6 +971,13 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
     s->text_ind = (uint16_t)ind;
     s->kind = kind_at(s->line, len, p);
     s->code_run = s->in_math = 0;
+    // a fence's line, or a quote line holding one
+    int q = p;
+    if (s->line[q] == '>' && q + 1 < len && s->line[q + 1] == ' ') {
+      q += 2;
+      while (q < len && blank_char(s->line[q])) q++;
+    }
+    s->fence_col = (fence_at(s->line, len, q) || dollar_fence_at(s->line, len, q)) ? (uint16_t)q : 0xFFFF;
     return emit(lexer, LINE_START);
   }
 
@@ -974,7 +988,9 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
   }
 
   // a fence's backticks or `$$` open no span, but a held block (HELD_START)
-  bool fence_line = s->kind == TEXT_BLOCK && valid_symbols[HELD_START];
+  // or, after a quote's marker, a quoted fence
+  bool fence_line = (s->kind == TEXT_BLOCK && valid_symbols[HELD_START]) ||
+                    (s->fence_col != 0xFFFF && lexer->get_column(lexer) == s->fence_col);
   if (!fence_line && lexer->lookahead == '`' && (valid_symbols[CODE_WHOLE] || valid_symbols[CODE_FIRST])) {
     return scan_span(s, lexer, valid_symbols, false);
   }

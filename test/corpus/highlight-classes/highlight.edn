@@ -260,6 +260,10 @@
   :input "- a\n    b _c\n  d_ e." :spans [[:marker "-"] [:emphasis "_c\n  d_"]]}
  {:name "emphasis-closing-on-a-less-indented-line-of-a-block" :satisfy [:highlight/highlight-class]
   :input "[:x] T\n      a _b\n  c_ d." :spans [[:tag ":x"] [:heading "T"] [:emphasis "_b\n  c_"]]}
+ {:name "fence-in-a-quote" :satisfy [:highlight/highlight-class]
+  :input "> ```clj\n> x\n> ```\n\nafter" :spans [[:marker ">"] [:code "```clj"] [:marker ">"] [:code "x"] [:marker ">"] [:code "```"]]}
+ {:name "math-fence-in-a-quote" :satisfy [:highlight/highlight-class]
+  :input "> $$\n> x^2\n> $$" :spans [[:marker ">"] [:math "$$"] [:marker ">"] [:math "x^2"] [:marker ">"] [:math "$$"]]}
  {:name "code-closing-in-a-quote-line" :satisfy [:highlight/highlight-class]
   :input "> a `b\n> c` d." :spans [[:marker ">"] [:code "`b"] [:marker ">"] [:code "c`"]]}
 

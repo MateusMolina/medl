@@ -548,11 +548,19 @@
           "named": true
         },
         {
+          "type": "fence_body",
+          "named": true
+        },
+        {
           "type": "fence_open",
           "named": true
         },
         {
           "type": "fence_rest",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
           "named": true
         }
       ]
@@ -901,6 +909,25 @@
       "types": [
         {
           "type": "attachment",
+          "named": true
+        },
+        {
+          "type": "quote_marker",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "math_fence",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "fence_body",
           "named": true
         },
         {
@@ -1325,6 +1352,10 @@
     "named": true
   },
   {
+    "type": "fence_body",
+    "named": true
+  },
+  {
     "type": "fence_open",
     "named": true
   },
@@ -1342,10 +1373,6 @@
   },
   {
     "type": "list_marker",
-    "named": true
-  },
-  {
-    "type": "math_fence",
     "named": true
   },
   {
