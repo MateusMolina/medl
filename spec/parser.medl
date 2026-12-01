@@ -37,10 +37,10 @@ Requirements follow @workflow.
     One line of the source text; its indentation is the column of its first character that is not a space or a tab.
 
 [:def #marker] Marker
-    The start of a @line that decides, by @markers, the block the @line opens; what follows it is the @line's text.
+    The start of a @line that decides, by @markers, the block the @line opens; what follows it, on the @line where it ends, is the @line's text.
 
 [:def #opener] Opener
-    A block of @edn-block at the start of a @line with text after it on that @line, as `[:figure #f [:wide] [:src "cat.png"]]` in `[:figure #f [:wide] [:src "cat.png"]] A cat`.
+    A block of @edn-block at the start of a @line with text after it on the @line where it closes, as `[:figure #f [:wide] [:src "cat.png"]]` in `[:figure #f [:wide] [:src "cat.png"]] A cat`.
 
 [:def #source-range] Source Range
     The characters of a document's text that a part of its @block/document was read from.
@@ -53,6 +53,9 @@ Requirements follow @workflow.
 
 [:def #fence] Fence
     An opening @line of three backticks, a language and an optional @attachment, or of `$$` alone; the @line|pl after it up to the next @line of the same three backticks or `$$`, which are its body; and that closing @line.
+
+[:def #verbatim] Verbatim Text
+    Text the parser keeps as it is written: the body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and a `` `…` `` or `$…$` span of @inline-notations.
 
 [:def #block-line] Block Line
     A @line that is a single block: a @line with a @marker, a complete block of @edn-block alone, or a @fence.
@@ -94,6 +97,7 @@ Requirements follow @workflow.
     For a @delimiter-run it is a later @delimiter-run that can close.
     A @delimiter-run that can close pairs while a run of its character is open: with the innermost one, from the inside out, each time by the longest delimiter of @inline-notations both still hold, and with what it has left, on with the next open run outward; what it has left after that, or all of it when no run of its character is open, it opens with if it can open.
     No closing partner other than a run of backticks lies inside an @escape or a string read in @medn, and that of a `[`, an `@[` or a @delimiter-run lies inside no `` `…` `` or `$…$` span or balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
+    No @opening-delimiter, and no @closing-partner of a `[`, an `@[` or a @delimiter-run, lies inside a name, a URL or a display that an `@` of @refs reads.
     A @delimiter-run that opens between an @opening-delimiter and its @closing-partner has its own @closing-partner before that one, or none.
 
 [:def #attachment] Attachment
@@ -119,6 +123,9 @@ Every @line is a child of the `:doc` block or of one of its descendants; an @att
 ## Lines
 [#lines]
 
+[:req #line-end]
+    The whitespace that ends a @line MUST be read as if it were not there, except where it is read as part of @verbatim text, as it can be in a quote's text too.
+
 A @line's @marker decides what it is, as @inline-notations does for a span of @prose:
 
 [:markers #markers]
@@ -126,7 +133,7 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
       [:opens] the @opener's block
       [:text] its @head
       [:joins] nothing
-  [:marker] `#` characters and whitespace
+  [:marker] `#` characters, and whitespace or the end of the @line
       [:opens] a `:sec`, or the `:doc` block (@heading)
       [:text] its @head
       [:joins] nothing
@@ -138,7 +145,7 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
       [:opens] an `:item`
       [:text] its @block/content
       [:joins] `:list` holding `[:ordered]`
-  [:marker] `>` and one space
+  [:marker] `>`, and one space or the end of the @line
       [:opens] nothing
       [:text] @block/content, joined to the previous with a newline and read as medl
       [:joins] `:quote`
@@ -152,7 +159,7 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
       [:joins] `:p`
 
 [:req #line-marker]
-    A @line that starts with a @marker MUST produce the block that @marker `:opens` in @markers, and the @line's text MUST become what its `:text` says, read in @prose.
+    A @line that starts with a @marker MUST produce the block that @marker `:opens` in @markers, and the @line's text, when it is not empty, MUST become what its `:text` says, read in @prose.
 
 ```medl
 - milk                                   → [:list [:item "milk"]]
@@ -481,7 +488,7 @@ A `]` inside a quoted string does not close a block (`[:cite @a [:locator "Table
 [#comments]
 
 [:req #comment-open]
-    `;;` at the start of a @line or after whitespace MUST open a comment `[:comment s]`, `s` the text up to the end of the @line, except inside a code span or a `$…$` span of @inline-notations, a string, or the body of a @fence.
+    `;;` at the start of a @line or after whitespace, outside @verbatim text, MUST open a comment `[:comment s]`, `s` the text after it up to the end of the @line without the whitespace at its start.
 
 [:req #comment-place]
     A comment after text MUST stay at its position in that text.
