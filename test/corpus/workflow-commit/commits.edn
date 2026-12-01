@@ -20,6 +20,9 @@
    ;; found by bb mutate: `@fix` names no requirement, though `kind-fix` ends with it
    :message "fix(a): x @fix" :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}]
    :expect #{:kind-fix}}
+  {:name "a-merge-is-told-by-the-first-line" :satisfy [:workflow/kind-declared]
+   ;; found by bb mutate: a later line that starts with `Merge ` makes no merge
+   :message "an update\n\nMerge branch 'x'" :files [] :expect #{:kind-declared}}
   {:name "merge" :satisfy [:workflow/kind-declared]
    :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
 
