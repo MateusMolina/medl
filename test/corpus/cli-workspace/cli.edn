@@ -160,6 +160,23 @@
   :args ["remove" "." a.medl [2 2]]
   :files {"a.medl" "Text [#t] here.\n"}
   :expect {:exit 0 :out [{:path "a.medl" :range [[0 4] [0 9]] :text ""}]}}
+ ;; found by bb mutate: tabs are blanks as spaces are
+ {:name "remove-an-attachment-after-a-tab" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." x.medl [2 1 2]]
+  :files {"x.medl" "- abc\t[#p]\n"}
+  :expect {:exit 0 :out [{:path "x.medl" :range [[0 5] [0 10]] :text ""}]}}
+ {:name "remove-an-attachment-with-tabs-inside-its-brackets" :satisfy [:cli/remove-attachment]
+  :args ["remove" "." x.medl [2 2]]
+  :files {"x.medl" "a [\t#x\t] b\n"}
+  :expect {:exit 0 :out [{:path "x.medl" :range [[0 1] [0 8]] :text ""}]}}
+ {:name "remove-an-indented-line" :satisfy [:cli/remove-line]
+  :args ["remove" "." d.medl [2 2]]
+  :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:conn @c.r]]\n"}
+  :expect {:exit 0 :out [{:path "d.medl" :range [[1 0] [2 0]] :text ""}]}}
+ {:name "remove-a-line-indented-with-tabs" :satisfy [:cli/remove-line]
+  :args ["remove" "." d.medl [2 2]]
+  :files {"d.medl" "[:fig #f1\n\t\t[:comp #c\t[:out #r]]\n\t\t[:conn @c.r]]\n"}
+  :expect {:exit 0 :out [{:path "d.medl" :range [[1 0] [2 0]] :text ""}]}}
  {:name "remove-an-attached-line" :satisfy [:cli/remove-attachment :cli/remove-line]
   :args ["remove" "." a.medl [2 2]]
   :files {"a.medl" "A whole paragraph.\n[[:unverified]]\n"}
