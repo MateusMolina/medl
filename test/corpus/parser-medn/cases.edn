@@ -111,4 +111,12 @@
   :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}
  {:name "a-discard-in-a-tagged-literal" :satisfy [:parser/medn-edn]
   ;; found by bb mutate: the tag's form is the one after the discarded one
-  :input "[:x #ns/t #_a b #ns/u #_ [1] c]" :expect [:x #ns/t b #ns/u c]}]
+  :input "[:x #ns/t #_a b #ns/u #_ [1] c]" :expect [:x #ns/t b #ns/u c]}
+
+ ;; found by bb mutate
+ {:name "a-token-ends-at-a-bracket-or-a-string" :satisfy [:parser/medn-edn]
+  :input "[:x a(1) b[2] c\"d\"]" :expect [:x a (1) b [2] c "d"]}
+ {:name "a-math-span-after-an-opening-bracket-hides-a-closing-one" :satisfy [:parser/medn-content :parser/partner-spans]
+  :input "[:x ($]$) {$]$ 1}]" :expect [:x ([:code [:lang :math] "]"]) {[:code [:lang :math] "]"] 1}]}
+ {:name "an-escape-in-a-medn-math-span" :satisfy [:parser/medn-content :parser/partner-escaped]
+  :input "[:x $a\\$b$ $c\\]$]" :expect [:x [:code [:lang :math] "a\\$b"] [:code [:lang :math] "c\\]"]]}]

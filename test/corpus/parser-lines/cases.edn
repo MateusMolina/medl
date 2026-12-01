@@ -85,4 +85,21 @@
  {:name "a-dash-and-whitespace-is-prose" :satisfy [:parser/line-marker :parser/line-end]
   :input "- a\n- \n- b" :doc [:doc [:list [:item "a"]] [:p "-"] [:list [:item "b"]]]}
  {:name "a-number-ending-wrapped-prose" :satisfy [:parser/line-marker]
-  :input "published in\n2026." :doc [:doc [:p "published in 2026."]]}]
+  :input "published in\n2026." :doc [:doc [:p "published in 2026."]]}
+
+ ;; @parser/line-end, found by bb mutate: each line of a joined text ends as
+ ;; its own, whatever comes before it, a tab included, and before markers are read
+ {:name "an-error-block-holds-no-line-end" :satisfy [:parser/line-end :parser/parse-total]
+  :input "[:x  " :doc [:doc [:error [:message _] "[:x"]]}
+ {:name "dropped-before-an-attached-line" :satisfy [:parser/line-end]
+  :input "para  \n[@r \"t\"]  " :doc [:doc [:p "para" [:ref :r] "t"]]}
+ {:name "dropped-after-a-reference-on-a-later-line" :satisfy [:parser/line-end]
+  :input "a\nSee @a \nb" :doc [:doc [:p "a See " [:ref :a] " b"]]}
+ {:name "kept-in-a-code-span-on-a-later-line" :satisfy [:parser/line-end]
+  :input "a\n`a \nb`\nb" :doc [:doc [:p "a " [:code "a  b"] " b"]]}
+ {:name "kept-in-a-display-string-on-a-later-line" :satisfy [:parser/line-end]
+  :input "a\n@a|\"x  \ny\"\nb" :doc [:doc [:p "a " [:ref :a [:display "x   y"]] " b"]]}
+ {:name "a-tab-ending-a-line" :satisfy [:parser/line-end]
+  :input "@a\t\n| b" :doc [:doc [:p [:ref :a] " | b"]]}
+ {:name "dropped-before-the-marker-is-read" :satisfy [:parser/line-end :parser/line-marker]
+  :input "- \n@a" :doc [:doc [:p "- " [:ref :a]]]}]

@@ -1,6 +1,8 @@
 ;; @parser/edn-in-prose — blocks and attachments written in running text.
 [{:name "block-in-prose" :satisfy [:parser/edn-block]
   :input "see [:b \"x\"] here" :expect [:p "see " [:b "x"] " here"]}
+ {:name "whitespace-before-the-keyword" :satisfy [:parser/edn-block]
+  :input "a [ :k 1] b" :doc [:doc [:p "a " [:k 1] " b"]]}
  {:name "read-in-medn" :satisfy [:parser/edn-block]
   :input "a [:x #i [:f] \"s\" [:y \"t\"]] b" :expect [:p "a " [:x [:id :i] [:f] "s" [:y "t"]] " b"]}
  {:name "no-keyword-stays-text" :satisfy [:parser/edn-block]

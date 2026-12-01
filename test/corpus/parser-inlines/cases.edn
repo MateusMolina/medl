@@ -147,4 +147,12 @@
   :input "*a _b_ c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
  {:name "a-run-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "_a *b_ c*" :expect [:p [:i "a *b"] " c*"]
-  :no-diagnostics true}]]
+  :no-diagnostics true}]
+
+ ;; found by bb mutate
+ {:name "an-underscore-between-letters-at-the-start-opens-nothing" :satisfy [:parser/run-opens :parser/partner-runs]
+  :input "x_y_" :expect [:p "x_y_"] :no-diagnostics true}
+ {:name "what-a-run-is-left-with-before-spans-left-open" :satisfy [:parser/run-opens :parser/partner-runs :parser/delim-unclosed]
+  :input "**``~~*" :expect [:p "*" [:i "``~~"]]}
+ {:name "a-backslash-ending-a-url-escapes-nothing" :satisfy [:parser/partner-refs :parser/ref-url]
+  :input "*a @https://x.org/y\\* b*" :expect [:p [:i "a " [:link [:href "https://x.org/y\\"] "https://x.org/y\\"]] " b*"]}]

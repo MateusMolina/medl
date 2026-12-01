@@ -180,4 +180,12 @@
   :input "[:x $a b $c]" :doc [:doc [:x [:code [:lang :math] "a b "] c]] :no-diagnostics true}
  {:name "an-unclosed-backtick-in-medn-is-no-edn" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/delim-unclosed-silent :parser/error-diagnostic]
   :input "[:x `a]" :doc [:doc [:error [:message _] "[:x `a]"]]
-  :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}]
+  :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
+
+ ;; found by bb mutate: a marker whose text is a comment alone
+ {:name "a-quote-of-a-comment-alone" :satisfy [:parser/comment-open :parser/parse-total]
+  :input "> ;;" :doc [:doc [:quote [:comment ""]]] :no-diagnostics true}
+ {:name "a-quote-of-a-math-fence-alone" :satisfy [:parser/code-fence :parser/parse-total]
+  :input "> $$" :doc [:doc [:quote [:code-block [:lang :math] ""]]] :no-diagnostics true}
+ {:name "a-heading-of-a-comment-alone" :satisfy [:parser/heading :parser/comment-open]
+  :input "## ;; c" :doc [:doc [:sec [:comment "c"]]]}]

@@ -119,6 +119,9 @@
  {:name "block-alone-does-not-join-prose" :satisfy [:parser/join]
   :input "a\n[:b \"x\"]\nc" :doc [:doc [:p "a"] [:b "x"] [:p "c"]]}
 
+ {:name "a-start-the-parent-has-already" :satisfy [:parser/join-parent :parser/list-start]
+  ;; found by bb mutate: the join's [:start 2] goes, as the list holds a :start
+  :input "[:list [:start 5]]\n  2. a" :doc [:doc [:list [:start 5] [:ordered] [:item "a"]]]}
  {:name "items-into-a-list" :satisfy [:parser/join-parent]
   :input "[:list [:style :roman]]\n  1. a\n  2. b"
   :doc [:doc [:list [:style :roman] [:ordered] [:item "a"] [:item "b"]]]}

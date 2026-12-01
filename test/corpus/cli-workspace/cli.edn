@@ -49,6 +49,16 @@
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 4] [0 12]]}}
                  "k.medl" {:document [:doc [:path "k.medl"] [:def [:id :a] [:h "A"]]]
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 6] [0 14]], [2 2] [[0 16] [0 17]]}}}}}
+ {:name "analyze-ranges-a-fence-language-before-trailing-space-and-a-reference-on-a-later-line" :satisfy [:cli/analyze :parser/source-range]
+  ;; found by bb mutate: the language's range ends where it does, and a paragraph
+  ;; that starts on a later line ranges its first character there
+  :args ["analyze" "."]
+  :files {"f.medl" "```clj  \n(+ 1 2)\n```\n" "g.medl" "\n@a and @b\n"}
+  :expect {:exit 0
+           :out {"f.medl" {:document [:doc [:path "f.medl"] [:code-block [:lang :clj] "(+ 1 2)"]]
+                           :ranges {[] [[0 0] [2 3]], [2] [[0 0] [2 3]], [2 1] [[0 3] [0 6]]}}
+                 "g.medl" {:document [:doc [:path "g.medl"] [:p [:ref :a [:report :error :unresolved]] " and " [:ref :b [:report :error :unresolved]]]]
+                           :ranges {[] [[1 0] [1 9]], [2] [[1 0] [1 9]], [2 1] [[1 0] [1 2]], [2 3] [[1 7] [1 9]]}}}}}
  {:name "analyze-ranges-a-fence-language-and-a-table-header" :satisfy [:cli/analyze]
   :args ["analyze" "."]
   :files {"f.medl" "```clj\n(+ 1 2)\n```\n\n| A |\n|---|\n| 1 |\n"}
