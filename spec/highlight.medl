@@ -26,8 +26,8 @@ Requirements follow @workflow.
 [:def #innermost] Innermost Part
     Of the parts of @classes whose @parser/source-range holds a character, the one whose @parser/source-range lies within every other's; of two with the same @parser/source-range, the one nested in the other in the @block/document.
 
-[:def #error-free] Error-Free Text
-    A medl text for which @parser reports no @parser/diagnostic of severity `:error`.
+[:def #well-formed] Well-Formed Text
+    A medl text for which @parser reports no @parser/diagnostic of severity `:error`, and in which every @parser/opening-delimiter has its @parser/closing-partner.
 
 ## Classes
 [#classes-section]
@@ -65,7 +65,7 @@ Requirements follow @workflow.
       [:class] `:escape`
 
 [:req #highlight-class]
-    On an @error-free text, a highlighter MUST give each character other than a space, a tab, a line break, or the `@[` of a @parser/ref-bracket whose first item starts on a later line, the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
+    On a @well-formed text, a highlighter MUST give each character other than a space, a tab, a line break, or the `@[` of a @parser/ref-bracket whose first item starts on a later line, the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
 
 A part is classed by what @parser reads, not by how it was written: `**x**` and `[:b "x"]` are both a `:b` block, and inside the second its @block/tag and its string are classed too, as the @innermost parts there.
 Spaces, tabs and line breaks take no part in the check, so a @highlighter may end a span before or after them.
@@ -79,5 +79,22 @@ Whether an `@[` opens a `:link` or an @analysis/reference depends on its first i
 a \*b\* c               → :escape "\*", :escape "\*"
 ```
 
-Where @parser reports an `:error`, how far a delimiter reaches can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
-On @error-free text every @parser/opening-delimiter has its @parser/closing-partner, so a @highlighter can tell where each part ends.
+Where an @parser/opening-delimiter has no @parser/closing-partner, or @parser reports an `:error`, whether a part ends can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
+On @well-formed text a @highlighter can tell where each part ends.
+
+[:req #highlight-restart]
+    On any medl text, a @highlighter MUST give the characters from the start of each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not joined to the text of an earlier @parser/line (@parser/join) to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
+
+No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.
+
+```medl
+a _b c.
+
+Next para.         → "Next para." takes no class
+
+- a *b
+- c* d.            → :marker "-", and "c* d." takes no class
+
+- a _b
+  c_ d.            → "c_ d." takes no class
+```

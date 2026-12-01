@@ -135,18 +135,21 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
     A @delimiter-run that can open, and that @partner-verbatim and @partner-refs leave an @opening-delimiter, MUST open with every character of it that @partner-runs does not pair.
 
 [:req #delim-unclosed]
-    An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn, and the parser MUST report an `:error` @diagnostic of kind `:unclosed` at its line and column, its data the delimiter; the characters one @delimiter-run is left with are reported once, at the first of them.
+    An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
+
+[:req #delim-unclosed-silent]
+    The parser MUST NOT report a @diagnostic at the line and column of an @opening-delimiter with no @closing-partner.
 
 ```medl
-`a``b` c`                → [:p [:code "a``b"] " c`"], and :unclosed for the last `
-`a $b` c$                → [:p [:code "a $b"] " c$"], and :unclosed for the $
+`a``b` c`                → [:p [:code "a``b"] " c`"]
+`a $b` c$                → [:p [:code "a $b"] " c$"]
 $[:x$ 1]                 → [:p [:code [:lang :math] "[:x"] " 1]"]
 *a $*$ b*                → [:p [:i "a " [:code [:lang :math] "*"] " b"]]
 **a *b** c*              → [:p [:i [:i "a " [:i "b"]] " c"]]
-**a*                     → [:p "*" [:i "a"]], and :unclosed for the first *
+**a*                     → [:p "*" [:i "a"]]
 *a [:x "*"] b*           → [:p [:i "a " [:x "*"] " b"]]
 *a @https://x.org/*b c*  → [:p [:i "a " [:link [:href "https://x.org/*b"] "https://x.org/*b"] " c"]]
-*a _b* c_                → [:p [:i "a _b"] " c_"], and :unclosed for the first _
+*a _b* c_                → [:p [:i "a _b"] " c_"]
 ```
 
 ## Document
@@ -457,7 +460,7 @@ A map is data too.
 
 A tagged literal's tag has a namespace (EDN reserves the others), and an id never does (@analysis/id), so `#ns/tag` is always a tagged literal and `#name` an id; `inst` and `uuid`, EDN's own tags, are the two names `#name` cannot write.
 `#{…}`, `#_` and `##Inf` stay EDN, and any form that clashes with a shorthand is quoted, so medn loses no EDN.
-A token such as `$set` starts a `$…$` span, so with no @closing-partner it reads as the symbol it is and is reported as unclosed (@delim-unclosed); `'$set` writes the symbol plainly.
+A token such as `$set` starts a `$…$` span, so with no @closing-partner it reads as the symbol it is (@delim-unclosed); `'$set` writes the symbol plainly.
 A backtick is no EDN, so a block holding one with no @closing-partner is an @error block (@parse-total).
 Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, as Lisp does.
 
