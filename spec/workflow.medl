@@ -26,7 +26,7 @@ They are @rationale, not @requirement|pl.
     The medl documents in a project's `spec` @area.
 
 [:def #requirement] Requirement
-    A block of @block/tag `:req` whose @block/content states one testable property.
+    A block of @block/tag `:req` whose @block/children state one testable property.
     Each of its @analysis/id|pl lets a @analysis/reference name it.
 
 [:def #rationale] Rationale
@@ -59,7 +59,7 @@ They are @rationale, not @requirement|pl.
     An @query/edge of the @relation-graph of type `:refines` from a @requirement to a more general @requirement it makes precise.
 
 [:def #covered] Covered
-    A @requirement is covered when it is the block the `:to` @analysis/endpoint of a @satisfy relation names, or the block the `:to` @analysis/endpoint of at least one @refines relation names and every @requirement refining it is covered.
+    A @requirement is covered when a @satisfy relation links to it, or when at least one @refines relation links to it and every @requirement refining it is covered.
 
 [:def #open] Open
     A @requirement is open when it differs from its version at the last @unfold: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
@@ -97,7 +97,7 @@ Why it changed, and what it no longer says, belong to the @change that changed i
     Every @requirement MUST carry a @analysis/id that no other @block/block of its document carries.
 
 [:req #req-normative]
-    The @block/content of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
+    The strings among the @block/children of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
     @rationale SHOULD NOT contain one.
 
 ## Traceability
@@ -110,11 +110,11 @@ Why it changed, and what it no longer says, belong to the @change that changed i
     @refines relations MUST NOT form a cycle.
 
 [:req #trace-endpoints]
-    The `:from` @analysis/endpoint of every @satisfy relation MUST name a @test or an @inspection, and its `:to` @analysis/endpoint a @requirement.
-    Both @analysis/endpoint|pl of every @refines relation MUST name @requirement|pl.
+    Every @satisfy relation MUST link from a @test or an @inspection to a @requirement.
+    Every @refines relation MUST link from a @requirement to a @requirement.
 
 [:req #trace-orphan]
-    Every @test and every @inspection MUST be the block the `:from` @analysis/endpoint of at least one @satisfy relation names.
+    Every @test and every @inspection MUST be linked from by at least one @satisfy relation.
 
 [:req #trace-indexer]
     The @indexer MUST take each @test's @satisfy relations from the test's own data, so that adding, changing or removing a @test never requires editing the @specification.

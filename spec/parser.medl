@@ -28,7 +28,8 @@ Requirements follow @workflow.
 
 [:def #head] Head
     A child of @block/tag `:h` of a @block/block: text that heads it.
-    It is ordinary @block/content, so a block's name, caption or term is text like any other, and it plays its role by its @block/tag wherever it stands among the @block/children.
+
+A @head is a child like any other, so a block's name, caption or term is text like any other, and it plays its role by its @block/tag wherever it stands among the @block/children.
 
 [:def #error] Error Block
     A @block/block `[:error [:message m] source]` standing for a part that could not be made: `m` says why, and `source` is the text it was made from.
@@ -176,15 +177,15 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
       [:joins] nothing
   [:marker] `-` or `*`, and whitespace
       [:opens] an `:item`
-      [:text] its @block/content
+      [:text] its @block/children
       [:joins] `:list`
   [:marker] a number, `.` and whitespace
       [:opens] an `:item`
-      [:text] its @block/content
+      [:text] its @block/children
       [:joins] `:list` holding `[:ordered]`
   [:marker] `>`, and one space or the end of the @line
       [:opens] nothing
-      [:text] @block/content, joined to the previous with a newline and read as medl
+      [:text] @block/children, joined to the previous with a newline and read as medl
       [:joins] `:quote`
   [:marker] the bars of a @table-row
       [:opens] a `:row`
@@ -192,7 +193,7 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
       [:joins] `:table`
   [:marker] none
       [:opens] nothing
-      [:text] @block/content, joined to the previous with a space
+      [:text] @block/children, joined to the previous with a space
       [:joins] `:p`
 
 [:req #line-marker]
@@ -424,9 +425,9 @@ Every item written in a block plays one role, decided by its kind alone and neve
 
 [:roles #roles]
   [:written] `#name`
-      [:role] @block/content: the block @medn-id gives
+      [:role] a @block/block: the one @medn-id gives
   [:written] a string, a block, `$…$`, `` `…` ``, `@…`
-      [:role] @block/content
+      [:role] the string or @block/block it reads as
   [:written] any other EDN value, a map included
       [:role] data, for whatever knows the @block/tag
 
@@ -443,7 +444,7 @@ A map is data too.
     A `#name` that stands neither directly in a block nor in an @attachment MUST produce an @error block.
 
 [:req #medn-content]
-    The shorthands of @block/content in @roles, `$…$`, `` `…` `` and what an `@` of @refs gives, MUST read in @medn as they do in @prose, where they start a token; inside a string they stay text.
+    The shorthands in @roles, `$…$`, `` `…` `` and what an `@` of @refs gives, MUST read in @medn as they do in @prose, where they start a token; inside a string they stay text.
 
 [:req #medn-edn]
     EDN that an EDN reader accepts, and in which no token starts with `$` or a backtick or is a `#name` of @medn-id, MUST be read in @medn as that EDN.

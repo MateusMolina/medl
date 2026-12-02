@@ -11,7 +11,7 @@ How medl text compiles to blocks and how @analysis/reference|pl resolve are spec
 - **Easy referentiability.** Any block can carry an @analysis/id and be the target of an @analysis/reference.
 - **Plain EDN.** A @block is an @edn-value and nothing else: any EDN tool can read, write and transform it.
 
-Every child's role follows from its kind alone: strings and @block|pl are @content, and any other value is data.
+Every child's role follows from its kind alone: a string is text, a @block is a block of its own, and any other value is for whatever knows the @tag.
 What a child means is up to whatever knows it: a section's heading, a figure's caption, an `[:id …]` naming it, or a child such as `[:src "cat.png"]` or `[:wide]`.
 A @backend reads the @tag|pl it knows and can pass over the others: one that shows a document can leave out every @block whose @tag it does not know.
 Any keyword is a @tag, so authors can attach any metadata to any @block as a child, as `[:author "m"]`, `[:revised "2026-11-22"]` or `[:unverified]`.
@@ -23,7 +23,7 @@ Any keyword is a @tag, so authors can attach any metadata to any @block as a chi
     A @block of @tag `:doc`: what the @parser compiles one medl text to.
 
 [:def #backend] Backend
-    A component whose input includes a @document, or a set of them, as analysis and relations are (@analysis, @query).
+    A component whose input includes a @document, or a set of them, as analysis and queries are (@analysis, @query).
 
 [:def #block] Block
     A vector whose first item is a keyword, its @tag, followed by the block's @children.
@@ -38,12 +38,11 @@ Any keyword is a @tag, so authors can attach any metadata to any @block as a chi
 [:def #children] Children
     A @block's items after its @tag, in document order: any @edn-value.
 
-[:def #content] Content
-    The @children of a @block that are strings or @block|pl.
-    Other children (keywords, numbers, maps, lists) are data.
-
 [:def #blocks-of] Blocks Of
-    The blocks of a @block: the @block and every @block in its @content at any depth; a @block inside data, as in a map, is none of them.
+    The blocks of a @block: the @block and the blocks of each of its @children that is a @block; a @block inside another value, as in a map, is none of them.
+
+[:def #document-order] Document Order
+    The order of the values that lie in a @block in which each of its @children comes before what lies in that child, and all that lies in one child before the next child.
 
 [:def #lies-in] Lies In
     A value lies in a @block when it is one of the @block's @children, an item, key or value of a collection that lies in the @block, or lies in a @block that lies in the @block.

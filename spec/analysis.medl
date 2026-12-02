@@ -56,10 +56,10 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
     The @block/block|pl a given @id finds in a given @block/block, itself included: the block itself when it carries that @id and no block @in-scope of it does, and otherwise the @lookup of that @id in it.
 
 [:def #used] Used Block
-    Of a @block/block, each block that a @reference resolves to, the @reference standing in the @block/content of a child of @block/tag `:use` of the @block/block, or in that of a @reference-group in such a child.
+    Of a @block/block, each block that a @reference resolves to, the @reference standing among the @block/children of a child of @block/tag `:use` of the @block/block, or among those of a @reference-group among them.
 
 A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
-A @reference may stand anywhere in a @block/block, in its data too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those in the @block/content of its children build relations (@query/relations).
+A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those among the @block/children of its children build relations (@query/relations).
 A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
 
 [:def #workspace] Workspace
@@ -70,7 +70,7 @@ A `[:display …]` child of a @reference, a @reference-group or a `:link` (@pars
     The @workspace as analysis gives it back.
 
 [:def #report] Report
-    A child `[:report s k & data]` that analysis adds to a @block/block: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
+    A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
 
 [:def #id-chain] Id Chain
     Of a @block/block with an @id, the first @id|pl of its @enclosing blocks that have one, outermost first, then its own first @id.
@@ -90,6 +90,12 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 
 [:def #folder-distance] Folder Distance
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
+
+[:def #sequence-order] Sequence Order
+    An order of sequences whose items are ordered: two sequences compare as their first items that differ do, and a sequence that begins another comes before it.
+
+[:def #string-order] String Order
+    The @sequence-order of strings as sequences of their Unicode code points, compared by value.
 
 ## Resolution
 [#resolution]
@@ -130,7 +136,7 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
     When the target `p` of a path `p.id` has more than one candidate, its candidates MUST be the path's (@resolve-ambiguous).
 
 [:req #resolve-use]
-    A @reference standing in the @block/content of a child of @block/tag `:use`, or in that of a @reference-group in one, MUST resolve as it would were no block to have a @used block.
+    A @reference standing among the @block/children of a child of @block/tag `:use`, or among those of a @reference-group among them, MUST resolve as it would were no block to have a @used block.
 
 [:req #resolved-mark]
     In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after the children it has in the @workspace, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
@@ -195,7 +201,7 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 [#reporting]
 
 [:req #resolve-ambiguous]
-    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate, ordered by path and then by the @id|pl after it, item by item, an @endpoint before those it begins.
+    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate in @sequence-order, their paths and the names of their @id|pl compared in @string-order.
 
 [:req #resolve-unresolved]
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
@@ -212,7 +218,7 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names such a block or document by that name.
 
 [:req #report-order]
-    The @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
+    In the @resolved-workspace, the @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
 [:req #report-glued]
     A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be given back as that @parser/diagnostic with the severity `:warning` when `name` would resolve as a @reference-target where it stands, and MUST NOT be given back otherwise.
