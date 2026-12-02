@@ -155,4 +155,20 @@
  {:name "what-a-run-is-left-with-before-spans-left-open" :satisfy [:parser/run-opens :parser/partner-runs :parser/delim-unclosed]
   :input "**``~~*" :expect [:p "*" [:i "``~~"]]}
  {:name "a-backslash-ending-a-url-escapes-nothing" :satisfy [:parser/partner-refs :parser/ref-url]
-  :input "*a @https://x.org/y\\* b*" :expect [:p [:i "a " [:link [:href "https://x.org/y\\"] "https://x.org/y\\"]] " b*"]}]
+  :input "*a @https://x.org/y\\* b*" :expect [:p [:i "a " [:link [:href "https://x.org/y\\"] "https://x.org/y\\"]] " b*"]}
+
+ ;; @parser/code-padding
+ {:name "padding-lets-a-span-show-backticks" :satisfy [:parser/code-padding :parser/inline-pairs]
+  :input "a `` `x` `` b" :expect [:p "a " [:code "`x`"] " b"] :no-diagnostics true}
+ {:name "one-space-each-side-is-dropped" :satisfy [:parser/code-padding]
+  :input "` a `" :expect [:code "a"]}
+ {:name "only-one-space-each-side-is-dropped" :satisfy [:parser/code-padding]
+  :input "`  a  `" :expect [:code " a "]}
+ {:name "a-space-on-one-side-stays" :satisfy [:parser/code-padding]
+  :input "x `a ` and ` b` y" :expect [:p "x " [:code "a "] " and " [:code " b"] " y"]}
+ {:name "all-spaces-stay" :satisfy [:parser/code-padding]
+  :input "x `  ` y ` ` z" :expect [:p "x " [:code "  "] " y " [:code " "] " z"]}
+ {:name "padding-in-medn" :satisfy [:parser/code-padding :parser/medn-content]
+  :input "[:x ` a `]" :expect [:x [:code "a"]]}
+ {:name "math-keeps-its-padding" :satisfy [:parser/inline-pairs]
+  :input "$ a $" :expect [:code [:lang :math] " a "]}]

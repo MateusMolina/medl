@@ -12,7 +12,7 @@
 
  {:name "with-the-other-items" :satisfy [:parser/medn-id]
   :input "[:figure #f [:wide] \"Caption\" [:src \"x.png\"]]" :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
- {:name "id-in-a-child-block" :satisfy [:parser/medn-id :parser/medn-misplaced]
+ {:name "id-in-a-child-block" :satisfy [:parser/medn-id :parser/medn-unreadable]
   :input "[:x [:k #a]]" :expect [:x [:k [:id :a]]] :no-diagnostics true}
 
  {:name "reference-in-a-child-block" :satisfy [:parser/medn-content]
@@ -35,19 +35,24 @@
  {:name "quoted-symbolic-value" :satisfy [:parser/medn-quote]
   :input "[:x '##Inf 1]" :expect [:x ##Inf 1]}
 
- {:name "id-in-a-map" :satisfy [:parser/medn-misplaced]
-  :input "[:x {#a :k 1}]" :expect [:x [:error [:message _] "#a"]] :diagnostics [{:line 1 :kind :unreadable}]}
- {:name "id-in-a-vector" :satisfy [:parser/medn-misplaced]
+ {:name "ids-in-a-map" :satisfy [:parser/medn-unreadable]
+  :input "[:x {#a 1 #b 2}]"
+  :doc [:doc [:x {[:error [:message "a shorthand belongs directly in a block or an attachment"] "#a"] 1
+                  [:error [:message "a shorthand belongs directly in a block or an attachment"] "#b"] 2}]]
+  :diagnostics [{:line 1 :col 6 :kind :unreadable} {:line 1 :col 11 :kind :unreadable}] :no-other-diagnostics true}
+ {:name "id-as-a-map-value" :satisfy [:parser/medn-unreadable]
+  :input "[:x {:k #a}]" :doc [:doc [:x {:k [:error [:message _] "#a"]}]] :diagnostics [{:line 1 :col 9 :kind :unreadable}]}
+ {:name "id-in-a-vector" :satisfy [:parser/medn-unreadable]
   :input "[:x [#a 1]]" :expect [:x [[:error [:message _] "#a"] 1]] :diagnostics [{:line 1 :kind :unreadable}]}
  {:name "dotted-symbols-in-a-map" :satisfy [:parser/medn-edn]
   :input "[:x {.a .b}]" :expect [:x {.a .b}] :no-diagnostics true}
- {:name "in-a-vector" :satisfy [:parser/medn-misplaced]
+ {:name "in-a-vector" :satisfy [:parser/medn-unreadable]
   :input "[:x [1 #a]]" :expect [:x [1 [:error [:message _] "#a"]]] :diagnostics [{:line 1 :col 8 :kind :unreadable}]}
- {:name "in-a-list" :satisfy [:parser/medn-misplaced]
+ {:name "in-a-list" :satisfy [:parser/medn-unreadable]
   :input "[:x (a #b)]" :expect [:x (a [:error [:message _] "#b"])]}
  {:name "a-dotted-name-is-a-symbol" :satisfy [:parser/medn-edn]
   :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)] :no-diagnostics true}
-  {:name "directly-in-a-block-or-attachment-is-not" :satisfy [:parser/medn-misplaced]
+  {:name "directly-in-a-block-or-attachment-is-not" :satisfy [:parser/medn-unreadable]
   :input "[:x #a] t [#b]" :expect [:x [:id :a] [:h "t"] [:id :b]] :no-diagnostics true}
 
  {:name "math-and-code" :satisfy [:parser/medn-content]
@@ -121,4 +126,38 @@
  {:name "an-escape-in-a-medn-math-span" :satisfy [:parser/medn-content :parser/partner-escaped]
   :input "[:x $a\\$b$ $c\\]$]" :expect [:x [:code [:lang :math] "a\\$b"] [:code [:lang :math] "c\\]"]]}
  {:name "a-string-that-never-closes-hides-no-dollar" :satisfy [:parser/medn-content :parser/partner-escaped :parser/parse-total]
-  :input "[:x $a \"b$]" :expect [:x [:code [:lang :math] "a \"b"]]}]
+  :input "[:x $a \"b$]" :expect [:x [:code [:lang :math] "a \"b"]]}
+
+ ;; @parser/medn-unreadable: keywords and symbols with more than one `/`
+ {:name "keyword-with-two-slashes-in-a-ref" :satisfy [:parser/medn-unreadable]
+  :input "[:x [:ref :a/b/c]]" :expect [:x [:ref [:error [:message _] ":a/b/c"]]]
+  :diagnostics [{:line 1 :col 11 :kind :unreadable}] :no-other-diagnostics true}
+ {:name "keyword-with-two-slashes-as-data" :satisfy [:parser/medn-unreadable :parser/medn-edn]
+  :input "[:x :a/b/c :d/e]" :expect [:x [:error [:message _] ":a/b/c"] :d/e]}
+ {:name "symbol-with-two-slashes" :satisfy [:parser/medn-unreadable :parser/medn-edn]
+  :input "[:x (f a/b/c) a/b /]" :expect [:x (f [:error [:message _] "a/b/c"]) a/b /]}
+ {:name "keyword-with-two-slashes-as-a-map-key" :satisfy [:parser/medn-unreadable]
+  :input "[:x {:a/b/c 1}]" :doc [:doc [:x {[:error [:message "a name holds at most one /"] ":a/b/c"] 1}]]}
+ {:name "a-quote-reads-no-name-with-two-slashes" :satisfy [:parser/medn-unreadable :parser/medn-quote]
+  :input "[:x ':a/b/c]" :expect [:x [:error [:message _] ":a/b/c"]] :diagnostics [{:line 1 :col 6 :kind :unreadable}]}
+ {:name "in-a-quoted-form-in-its-place" :satisfy [:parser/medn-unreadable :parser/medn-quote]
+  :input "[:x '[:a/b/c $y$ \"p/q/r\"]]" :expect [:x [[:error [:message _] ":a/b/c"] $y$ "p/q/r"]]
+  :diagnostics [{:line 1 :col 7 :kind :unreadable}] :no-other-diagnostics true}
+ {:name "in-a-string-it-stays" :satisfy [:parser/medn-edn]
+  :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b] :no-diagnostics true}
+
+ ;; @parser/partner-escaped: a comment read in medn hides a closing partner
+ {:name "a-comment-hides-the-closing-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
+  :input "x [:k 1 ; c] y" :expect [:p "x [:k 1 ; c] y"]}
+ {:name "a-comment-in-an-attachment-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
+  :input "x [@a; b]" :expect [:p "x [" [:ref :a] "; b]"]}
+ {:name "a-character-literal-is-no-comment" :satisfy [:parser/partner-escaped :parser/medn-edn]
+  :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"] :no-diagnostics true}
+ {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
+  :input "see [@https://x.org/a;b]" :expect [:p "see " [:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]}
+ {:name "a-semicolon-in-a-display-string-is-no-comment" :satisfy [:parser/partner-escaped]
+  :input "x [@a|\"p;q\"] y" :expect [:p "x " [:ref :a [:display "p;q"]] " y"]}
+ {:name "a-medl-comment-hides-the-bracket-then-reads-in-prose" :satisfy [:parser/partner-escaped :parser/comment-open]
+  :input "a [:x ;; c] d" :expect [:p "a [:x" [:comment "c] d"]]}
+ {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
+  :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}]

@@ -5,8 +5,11 @@
   :input "@doc/name" :expect [:ref :doc/name]}
  {:name "sentence-period" :satisfy [:parser/ref-at]
   :input "see @a." :expect [:p "see " [:ref :a] "."]}
- {:name "path-keeps-the-document-and-id" :satisfy [:parser/ref-at]
-  :input "@path/to/doc/id" :expect [:ref :doc/id]}
+ {:name "a-namespace-names-folders-with-dots" :satisfy [:parser/ref-at]
+  :input "@auth.session/token" :expect [:ref :auth.session/token]}
+ {:name "a-name-with-two-slashes-is-an-error" :satisfy [:parser/ref-at :parser/ref-error :parser/ref-punctuation]
+  :input "see @path/to/doc/id." :expect [:p "see " [:error [:message _] "@path/to/doc/id"] "."]
+  :diagnostics [{:line 1 :col 5 :kind :unreadable}] :no-other-diagnostics true}
 
  {:name "trailing-colon" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "@a: then" :expect [:p [:ref :a] ": then"]}
@@ -55,7 +58,7 @@
  {:name "bracket-whitespace-inside" :satisfy [:parser/ref-bracket]
   :input "see @[ a ] and @[ a\nb ]" :expect [:p "see " [:ref :a] " and " [:refs [:ref :a] [:ref :b]]]}
  {:name "bracket-cross-document-and-paths" :satisfy [:parser/ref-bracket]
-  :input "@[x/a f1.c.r dir/doc/fig]" :expect [:refs [:ref :x/a] [:ref :f1.c.r] [:ref :doc/fig]]}
+  :input "@[x/a f1.c.r dir.doc/fig]" :expect [:refs [:ref :x/a] [:ref :f1.c.r] [:ref :dir.doc/fig]]}
  {:name "bracket-in-medn" :satisfy [:parser/ref-bracket]
   :input "[:satisfy @[a b]]" :expect [:satisfy [:refs [:ref :a] [:ref :b]]]}
  {:name "bracket-of-one-url" :satisfy [:parser/ref-bracket :parser/ref-url]
@@ -73,16 +76,16 @@
  {:name "a-bracket-of-references-in-medn-is-data" :satisfy [:parser/medn-content :parser/ref-at]
   :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
 
- ;; @parser/ref-bracket-error
- {:name "bracket-empty" :satisfy [:parser/ref-bracket-error]
+ ;; @parser/ref-error
+ {:name "bracket-empty" :satisfy [:parser/ref-error]
   :input "@[]" :expect [:error [:message "@[…] holds no item"] "@[]"]}
- {:name "bracket-not-a-name" :satisfy [:parser/ref-bracket-error]
+ {:name "bracket-not-a-name" :satisfy [:parser/ref-error]
   :input "a @[1 b] c" :expect [:p "a " [:error [:message "@[…] holds 1, neither a name nor a URL"] "@[1 b]"] " c"]}
- {:name "bracket-url-beside-another-item" :satisfy [:parser/ref-bracket-error]
+ {:name "bracket-url-beside-another-item" :satisfy [:parser/ref-error]
   :input "@[https://a b]" :expect [:error [:message "a URL stands beside another item in @[…]"] "@[https://a b]"]}
- {:name "bracket-two-urls" :satisfy [:parser/ref-bracket-error]
+ {:name "bracket-two-urls" :satisfy [:parser/ref-error]
   :input "@[https://a https://b]" :expect [:error [:message "a URL stands beside another item in @[…]"] "@[https://a https://b]"]}
- {:name "bracket-error-in-medn" :satisfy [:parser/ref-bracket-error]
+ {:name "bracket-error-in-medn" :satisfy [:parser/ref-error]
   :input "[:x @[]]" :expect [:x [:error [:message "@[…] holds no item"] "@[]"]]}
 
  {:name "word" :satisfy [:parser/ref-display]
@@ -167,4 +170,20 @@
  {:name "glued-path" :satisfy [:parser/ref-glued-report]
   :input "per-@a.b." :glued [{:line 1 :col 5 :name "a.b"}]}
  {:name "trailing-tilde-stays-text" :satisfy [:parser/ref-punctuation]
-  :input "see @a~ now" :expect [:p "see " [:ref :a] "~ now"]}]
+  :input "see @a~ now" :expect [:p "see " [:ref :a] "~ now"]}
+
+ ;; @parser/ref-error: what an @ reads that is no name
+ {:name "bracket-item-with-two-slashes" :satisfy [:parser/ref-error]
+  :input "x @[a/b/c] y" :expect [:p "x " [:error [:message _] "@[a/b/c]"] " y"] :diagnostics [{:line 1 :col 3 :kind :unreadable}]}
+ {:name "bracket-item-with-two-slashes-beside-a-name" :satisfy [:parser/ref-error]
+  :input "@[a b/c/d]" :expect [:error [:message _] "@[a b/c/d]"]}
+ {:name "bracket-item-with-one-slash" :satisfy [:parser/ref-bracket :parser/ref-error]
+  :input "@[a b/c]" :expect [:refs [:ref :a] [:ref :b/c]] :no-diagnostics true}
+ {:name "bracket-item-glued-to-semicolons" :satisfy [:parser/ref-error :parser/partner-escaped]
+  :input "x @[a;; ] y" :expect [:p "x " [:error [:message _] "@[a;; ]"] " y"] :diagnostics [{:line 1 :col 3 :kind :unreadable}]}
+ {:name "bracket-item-a-semicolon" :satisfy [:parser/ref-error]
+  :input "@[a ; b]" :expect [:error [:message _] "@[a ; b]"]}
+ {:name "name-with-two-slashes-in-medn" :satisfy [:parser/ref-error :parser/medn-content]
+  :input "[:x @a/b/c]" :expect [:x [:error [:message _] "@a/b/c"]]}
+ {:name "glued-name-with-two-slashes" :satisfy [:parser/ref-glued-report]
+  :input "per-@a/b/c." :glued [{:line 1 :col 5 :name "a/b/c"}]}]

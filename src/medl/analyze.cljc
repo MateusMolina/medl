@@ -42,12 +42,10 @@
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
 (defn- name->kw
-  "A reference name → its target keyword, as @parser reads it: `path/to/doc/id`
-  keeps `doc/id`."
+  "A reference name → its target keyword, as @parser reads it; nil for a name
+  with more than one `/`, which is no reference target (@parser/ref-error)."
   [s]
-  (if (str/includes? s "/")
-    (let [segs (str/split s #"/")] (keyword (last (butlast segs)) (last segs)))
-    (keyword s)))
+  (when (< (count (filter #{\/} s)) 2) (keyword s)))
 
 (defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
 
@@ -442,7 +440,8 @@
                :when from
                d ds
                :let [place {:info from :enc (enclosing-at from {:line (:line d) :character (:col d)})}]
-               :when (= :ok (:status (resolve* @infos place (name->kw (:data d)))))]
+               :let [t (name->kw (:data d))]
+               :when (and t (= :ok (:status (resolve* @infos place t))))]
            (assoc d :severity :warning :path path)))))
 
 ;; ---------------------------------------------------------------------------
@@ -553,7 +552,7 @@
      ;; every block of the document but the document itself, by its range
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree)) :let [r (some-> (::p/range (meta b)) lsp-range)] :when r] r))
      :glued (vec (for [{:keys [line col kind data]} diagnostics
-                       :when (= :glued kind)]
+                       :when (and (= :glued kind) (name->kw data))]
                    {:target (name->kw data)
                     :range {:start {:line line :character col}
                             :end {:line line :character (+ col 1 (count data))}}}))

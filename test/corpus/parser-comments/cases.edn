@@ -92,4 +92,14 @@
   :input "## a [:k (1) {:a 1} \"s ;; t\"] b" :doc [:doc [:sec [:h "a " [:k (1) {:a 1} "s ;; t"] " b"]]]}
  {:name "a-quote-after-a-block-of-nested-brackets-is-text" :satisfy [:parser/comment-open]
   :input "## a [:k (1)] \"s ;; t\"\n\n## b [:k {:a 1}] \"u ;; v\""
-  :doc [:doc [:sec [:h "a " [:k (1)] " \"s" [:comment "t\""]]] [:sec [:h "b " [:k {:a 1}] " \"u" [:comment "v\""]]]]}]
+  :doc [:doc [:sec [:h "a " [:k (1)] " \"s" [:comment "t\""]]] [:sec [:h "b " [:k {:a 1}] " \"u" [:comment "v\""]]]]}
+
+ ;; nothing in an @[…] is a comment
+ {:name "no-comment-in-a-ref-bracket" :satisfy [:parser/comment-open :parser/ref-error]
+  :input "@[a ;; b]" :expect [:error [:message _] "@[a ;; b]"] :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
+ {:name "no-comment-in-a-ref-bracket-in-medn" :satisfy [:parser/comment-open :parser/ref-error :parser/medn-content]
+  :input "[:x @[a ;; b]]" :doc [:doc [:x [:error [:message _] "@[a ;; b]"]]] :diagnostics [{:line 1 :col 5 :kind :unreadable}]}
+ {:name "a-comment-after-a-ref-bracket" :satisfy [:parser/comment-open]
+  :input "x @[a b] ;; c" :expect [:p "x " [:refs [:ref :a] [:ref :b]] [:comment "c"]] :no-diagnostics true}
+ {:name "an-unclosed-ref-bracket-holds-a-comment" :satisfy [:parser/comment-open :parser/delim-unclosed]
+  :input "x @[a ;; b" :expect [:p "x @[a" [:comment "b"]]}]

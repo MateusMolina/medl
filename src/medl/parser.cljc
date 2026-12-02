@@ -20,7 +20,8 @@
   each diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions,
   and each unclosed delimiter {:line :col :delimiter}."
   (:require #?(:clj [clojure.edn :as edn] :cljs [cljs.reader :as edn])
-            [clojure.string :as str])
+            [clojure.string :as str]
+            [clojure.walk :as walk])
   #?(:cljs (:import [goog.string StringBuffer])))
 
 ;; ---------------------------------------------------------------------------
@@ -176,27 +177,33 @@
 
 (defn- balanced-end
   "Index after the bracket that closes the one at `i`, honouring strings,
-  character literals, `;` comments, code and math spans, and URLs, which hold
-  no closing partner (@parser/closing-partner); nil when it never closes or
-  closes with the wrong bracket."
-  [^String s i]
+  character literals, `;` comments read in medn, code and math spans, and URLs,
+  which hold no closing partner (@parser/partner-escaped, @parser/partner-refs);
+  nil when it never closes or closes with the wrong bracket. Within an `@[…]`,
+  whose items are no medn, a `;` is a character of an item (@parser/ref-bracket);
+  `ref?` says the bracket at `i` is the `[` of an `@[`."
+  ([s i] (balanced-end s i false))
+  ([^String s i ref?]
   (let [n (count s)]
-    (loop [j i, stack ()]
+    (loop [j i, stack (), refs ()]
       (when (< j n)
         (let [c (nth s j)]
           (cond
-            (= c \") (when-let [e (string-end s j)] (recur e stack))
+            (= c \") (when-let [e (string-end s j)] (recur e stack refs))
             (and (= c \@) (re-find scheme-re (subs s (inc j))))
-            (recur (+ j 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc j)))))) stack)
-            (= c \\) (recur (+ j 2) stack)
-            (= c \;) (recur (or (str/index-of s "\n" j) n) stack)
-            (= c \`) (recur (or (code-span-end s j) (inc j)) stack)
-            (and (= c \$) (token-start? s j)) (recur (or (math-span-end s j) (inc j)) stack)
-            (#{\( \[ \{} c) (recur (inc j) (conj stack ({\( \) \[ \] \{ \}} c)))
+            (recur (+ j 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc j)))))) stack refs)
+            (and (= c \@) (= \[ (char-at s (inc j))))
+            (recur (+ j 2) (conj stack \]) (conj refs true))
+            (= c \\) (recur (+ j 2) stack refs)
+            (and (= c \;) (not (first refs))) (recur (or (str/index-of s "\n" j) n) stack refs)
+            (= c \`) (recur (or (code-span-end s j) (inc j)) stack refs)
+            (and (= c \$) (token-start? s j)) (recur (or (math-span-end s j) (inc j)) stack refs)
+            (#{\( \[ \{} c) (recur (inc j) (conj stack ({\( \) \[ \] \{ \}} c))
+                                   (conj refs (or (and ref? (= j i)) (boolean (first refs)))))
             (#{\) \] \}} c) (cond (not= c (first stack)) nil
                                   (= 1 (count stack)) (inc j)
-                                  :else (recur (inc j) (rest stack)))
-            :else (recur (inc j) stack)))))))
+                                  :else (recur (inc j) (rest stack) (rest refs)))
+            :else (recur (inc j) stack refs))))))))
 
 (defn- skip-ws [^String s i]
   (let [n (count s)]
@@ -251,12 +258,12 @@
   #"^[A-Za-z][A-Za-z0-9/_.:*-]*")
 (def ^:private trailing-punct #"[.,;:!?)\]}\"'_*~]+$")
 
-(defn- name->kw
-  "A reference name → its target keyword; `path/to/doc/id` keeps `doc/id`."
-  [s]
-  (if (str/includes? s "/")
-    (let [segs (str/split s #"/")] (keyword (last (butlast segs)) (last segs)))
-    (keyword s)))
+(def ^:private two-slashes
+  "What a name with more than one `/` gives (@parser/ref-error,
+  @parser/medn-unreadable): a name holds one at most, as an EDN keyword does."
+  "a name holds at most one /")
+
+(defn- slashes? [^String s] (when-let [k (str/index-of s "/")] (str/index-of s "/" (inc k))))
 
 (defn- ref-start?
   "Is the `@` at `i` a reference, not part of a word (an e-mail address)? An
@@ -302,15 +309,18 @@
   (some-> (re-find ref-name-re (subs s (inc i))) (str/replace trailing-punct "") not-empty))
 
 (defn- read-bare-ref
-  "`@name` and its display at `i` → [ref end], or nil (@parser/ref-at). A
-  target that would not read back as EDN cannot be made: an error block stands
-  in its place (@parser/parse-total)."
+  "`@name` and its display at `i` → [ref end], or nil (@parser/ref-at). A name
+  with more than one `/` is an error block (@parser/ref-error), and so is a
+  target that would not read back as EDN, which cannot be made
+  (@parser/parse-total)."
   [^String s i pos]
   (when-let [nm (bare-name s i)]
     (let [te (+ i 1 (count nm))
           [display e] (read-display s te)
-          t  (name->kw nm)]
+          t  (keyword nm)]
       (cond
+        (slashes? nm)
+        [(error-block (pos i) two-slashes (subs s i e)) e]
         (not (edn-value? t))
         [(error-block (pos i) "the target does not read back as EDN" (subs s i e)) e]
         (and (some? display) (not (edn-value? display)))
@@ -356,14 +366,16 @@
 (defn- read-ref-bracket
   "`@[…]` at `i` (@parser/ref-bracket): [node end]. One item gives the
   reference or the link itself, more a `:refs` group; a display after the `]`
-  belongs to what it gives (@parser/ref-display). Throws ex-info on what
-  @parser/ref-bracket-error makes an error block."
+  belongs to what it gives (@parser/ref-display). Its items are separated by
+  whitespace alone: no medn, so no comment (@parser/comment-open). Throws
+  ex-info on what @parser/ref-error makes an error block."
   [^String s i pos]
   (let [n (count s)
         item-end (fn [k] (loop [k k] (if (and (< k n) (let [ch (nth s k)]
                                                         (not (or (whitespace? ch) (#{\| \]} ch)))))
-                                         (recur (inc k)) k)))]
-    (loop [j (skip-ws s (+ i 2)), items []]
+                                         (recur (inc k)) k)))
+        skip-ws  (fn [k] (loop [k k] (if (and (< k n) (ws? (nth s k))) (recur (inc k)) k)))]
+    (loop [j (skip-ws (+ i 2)), items []]
       (when (>= j n) (throw (ex-info "unclosed @[" {})))
       (if (= \] (nth s j))
         (let [[display e] (read-display s (inc j))
@@ -378,12 +390,14 @@
               [display e] (read-display s te)
               node (cond
                      (re-find scheme-re item) (link-block item display [(pos j) (pos e)] (pos te))
+                     (and (re-matches #"[A-Za-z][A-Za-z0-9/_.:*-]*" item) (slashes? item))
+                     (throw (ex-info two-slashes {}))
                      (re-matches #"[A-Za-z][A-Za-z0-9/_.:*-]*" item)
-                     (let [t (name->kw item)]
+                     (let [t (keyword item)]
                        (when-not (edn-value? t) (throw (ex-info "the target does not read back as EDN" {})))
                        (ref-block t display [(pos j) (pos e)] [(pos j) (pos te)]))
                      :else (throw (ex-info (str "@[…] holds " item ", neither a name nor a URL") {})))]
-          (recur (skip-ws s e) (conj items node)))))))
+          (recur (skip-ws e) (conj items node)))))))
 
 (def ^:private glued-name-re #"^[A-Za-z][A-Za-z0-9.*+!_?$%&=<>:#/'-]*")
 
@@ -411,9 +425,9 @@
 
 (defn- read-ref-bracket-or-error
   "`@[…]` at `i`: [node end], an error block in its place when it cannot be
-  read (@parser/ref-bracket-error); throws when it never closes."
+  read (@parser/ref-error); throws when it never closes."
   [^String s i pos]
-  (let [e (or (balanced-end s (inc i)) (throw (ex-info "unclosed @[" {})))]
+  (let [e (or (balanced-end s (inc i) true) (throw (ex-info "unclosed @[" {})))]
     (try (read-ref-bracket s i pos)
          (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
            [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
@@ -430,13 +444,51 @@
 
 (defn- misplaced
   "A shorthand that stands neither directly in a block nor in an attachment
-  (@parser/medn-misplaced)."
+  (@parser/medn-unreadable)."
   [pos {:keys [at src]}]
   (error-block (pos at) "a shorthand belongs directly in a block or an attachment" src))
 
+(defn- slashed-name?
+  "Is the token `t` a keyword or a symbol that holds more than one `/`
+  (@parser/medn-unreadable)? Numbers and characters are neither."
+  [^String t]
+  (boolean (and (re-matches #":?[^0-9\\\"].*" t) (slashes? t))))
+
+(defn- slashed-tokens
+  "The keywords and symbols of more than one `/` in the EDN text `s` from `i`
+  to `e`, outside strings, characters and comments: [[start token] …]."
+  [^String s i e]
+  (loop [j i, out []]
+    (if (>= j e)
+      out
+      (let [c (nth s j)]
+        (cond
+          (= c \") (recur (or (string-end s j) e) out)
+          (= c \\) (recur (token-end s (min e (+ j 2))) out)
+          (= c \;) (recur (or (str/index-of s "\n" j) e) out)
+          (or (ws? c) (terminators c) (#{\# \' \^ \@ \`} c)) (recur (inc j) out)
+          :else (let [k (min e (token-end s j)), t (subs s j k)]
+                  (recur k (cond-> out (slashed-name? t) (conj [j t])))))))))
+
+(defn- read-edn-checked
+  "The EDN text of `s` from `i` to `e`, read by a plain EDN reader, with an
+  error block in place of each keyword or symbol of more than one `/`
+  (@parser/medn-unreadable, @parser/medn-quote)."
+  [^String s i e pos]
+  (let [bad (slashed-tokens s i e)]
+    (if (empty? bad)
+      (read-edn (subs s i e))
+      (let [holder (fn [k] (symbol (str "medl__unreadable__" k)))
+            text   (loop [[[at t] & more] bad, k 0, from i, sb []]
+                     (if at
+                       (recur more (inc k) (+ at (count t)) (conj sb (subs s from at) (str (holder k))))
+                       (apply str (conj sb (subs s from e)))))
+            blocks (into {} (map-indexed (fn [k [at t]] [(holder k) (error-block (pos at) two-slashes t)]) bad))]
+        (walk/postwalk #(get blocks % %) (read-edn text))))))
+
 (defn- elements
-  "The elements of a vector, list or set: a shorthand among them produces an
-  `:error` block in its place (@parser/medn-misplaced)."
+  "The elements of a vector, list, set or map: a shorthand among them produces
+  an `:error` block in its place (@parser/medn-unreadable)."
   [items pos]
   (vec (for [{:keys [role v short] :as it} items
              :when (not= role :discard)]
@@ -460,12 +512,10 @@
       (= c \[) (read-block-or-vector s i pos)
       (= c \() (let [[items e] (read-items s (inc i) \) pos)]
                  [{:role :data :v (apply list (elements items pos))} e])
-      (= c \{) (let [[items e] (read-items s (inc i) \} pos)]
-                 (if-let [bad (first (filter :short items))]
-                   [{:role :content :v (misplaced pos bad)} e]
-                   (let [vs (elements items pos)]
-                     (when (odd? (count vs)) (throw (ex-info "a map needs a value for every key" {})))
-                     [{:role :data :v (apply hash-map vs)} e])))
+      (= c \{) (let [[items e] (read-items s (inc i) \} pos)
+                     vs (elements items pos)]
+                 (when (odd? (count vs)) (throw (ex-info "a map needs a value for every key" {})))
+                 [{:role :data :v (apply hash-map vs)} e])
       (= c \#)
       (cond
         (= d \{) (let [[items e] (read-items s (+ i 2) \} pos)]
@@ -487,7 +537,7 @@
             :else (throw (ex-info "unreadable #" {})))))
       (= c \') (let [j (skip-ws s (inc i))
                      e (or (form-end s j) (throw (ex-info "' needs a form" {})))
-                     v (read-edn (subs s j e))]
+                     v (read-edn-checked s j e pos)]
                  [{:role (role-of v) :v v} e])
       ;; a `$` or a backtick run with no closing partner reads as if it were
       ;; no delimiter, as EDN (@parser/delim-unclosed)
@@ -513,7 +563,9 @@
       (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {}))
       :else (let [e (form-end s i)]
               (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {})))
-              [{:role :data :v (read-edn (subs s i e))} e]))))
+              (if (slashed-name? (subs s i e))
+                [{:role :content :v (error-block (pos i) two-slashes (subs s i e))} e]
+                [{:role :data :v (read-edn (subs s i e))} e])))))
 
 (defn- read-block-or-vector [^String s i pos]
   (let [[items e] (read-items s (inc i) \] pos)
@@ -586,6 +638,9 @@
               (and math (= c \\) (ascii-punct? (nth s (inc i)))) (recur (+ i 2) false true false depth)
               math (recur (inc i) false (not= c \$) false depth)
               (= c \$) (recur (inc i) false true false depth)
+              ;; an `@[…]` holds no comment (@parser/comment-open)
+              (and (= c \@) (= \[ (nth s (inc i))) (balanced-end s (inc i) true))
+              (recur (balanced-end s (inc i) true) false false false depth)
               (and (= c \") (or (pos? depth) (display-quote? s i)))
               (recur (inc i) false false true depth)
               ;; medn starts at a `[` of a block or an attachment, and nests
@@ -644,7 +699,7 @@
   [^String s i]
   (let [after-display (fn [k] (try (second (read-display s k)) (catch #?(:clj Exception :cljs :default) _ k)))]
     (cond
-      (= \[ (char-at s (inc i))) (some-> (balanced-end s (inc i)) after-display)
+      (= \[ (char-at s (inc i))) (some-> (balanced-end s (inc i) true) after-display)
       (not (ref-start? s i)) nil
       (re-find scheme-re (subs s (inc i)))
       (after-display (+ i 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc i)))))))
@@ -920,7 +975,7 @@
 
              ;; a reference or link written `@[…]` (@parser/ref-bracket)
              (and (= c \@) (= \[ (char-at s (inc i))))
-             (if (balanced-end s (inc i))
+             (if (balanced-end s (inc i) true)
                (let [[node e] (read-ref-bracket-or-error s i pos)
                      [out e] (emit node e)]
                  (recur e out e))
