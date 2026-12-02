@@ -56,7 +56,7 @@ A @head is a child like any other, so a block's name, caption or term is text li
     An opening @line of three backticks, a language and an optional @attachment, or of `$$` alone; the @line|pl after it up to the next @line of the same three backticks or `$$`, which are its body; and that closing @line.
 
 [:def #verbatim] Verbatim Text
-    Text the parser keeps as it is written: the body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and a `` `…` `` or `$…$` span of @inline-notations.
+    The body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and a `` `…` `` or `$…$` span of @inline-notations.
 
 [:def #block-line] Block Line
     A @line that is a single block: a @line with a @marker, a complete block of @edn-block alone, or a @fence.
@@ -115,7 +115,7 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
     A character between a run of backticks or a `$` and its @closing-partner MUST NOT be read as an @opening-delimiter.
 
 [:req #partner-escaped]
-    A @closing-partner other than a run of backticks MUST NOT be read inside an @escape or a string read in @medn.
+    A @closing-partner other than a run of backticks MUST NOT be read inside an @escape, or a string or a comment read in @medn.
 
 [:req #partner-spans]
     The @closing-partner of a `[`, an `@[` or a @delimiter-run MUST NOT be read inside a `` `…` `` or `$…$` span or a balanced `[…]` read by a notation of this document that opens after its @opening-delimiter.
@@ -151,6 +151,9 @@ $[:x$ 1]                 → [:p [:code [:lang :math] "[:x"] " 1]"]
 *a [:x "*"] b*           → [:p [:i "a " [:x "*"] " b"]]
 *a @https://x.org/*b c*  → [:p [:i "a " [:link [:href "https://x.org/*b"] "https://x.org/*b"] " c"]]
 *a _b* c_                → [:p [:i "a _b"] " c_"]
+x [:k 1 ; c] y           → [:p "x [:k 1 ; c] y"]
+x [@a; b]                → [:p "x [" [:ref :a] "; b]"]
+a [:x \;] b              → [:p "a " [:x \;] " b"]
 ```
 
 ## Document
@@ -345,7 +348,7 @@ An @attachment on the @line after a @fence adds to its `:code-block`, after the 
 [#inlines]
 
 [:req #inline-pairs]
-    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner MUST produce the block that notation gives.
+    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner MUST produce the block that notation gives, except as @code-padding says.
 
 [:notations #inline-notations]
   [:notation] `**…**`, `__…__`
@@ -369,6 +372,20 @@ A run that can neither open nor close, as `**` between spaces or the `_` of `sna
 *a *b* c*       → [:p [:i "a " [:i "b"] " c"]]
 *a ** b*        → [:p [:i "a ** b"]]
 snake_case      → [:p "snake_case"]
+```
+
+[:req #code-padding]
+    When the text between the backticks of a `` `…` `` span starts and ends with a space and holds a character other than a space, the string of the `[:code …]` it gives MUST be that text without its first and its last character.
+
+So a span can show backticks at its edges, and text that is all spaces, or padded on one side, stays as written:
+
+```medl
+`` `a` ``       → [:p [:code "`a`"]]
+` a `           → [:p [:code "a"]]
+`  a  `         → [:p [:code " a "]]
+`a `            → [:p [:code "a "]]
+`  `            → [:p [:code "  "]]
+$ a $           → [:p [:code [:lang :math] " a "]]
 ```
 
 ## EDN in prose
@@ -438,16 +455,15 @@ A map is data too.
     `#name`, where `name` has no namespace and is not one of EDN's built-in tags, MUST read as the child `[:id :name]`.
 
 [:req #medn-quote]
-    A form after `'` MUST be read by a plain EDN reader, with no shorthand, and the `'` dropped.
+    A form after `'` MUST be read by a plain EDN reader, with no shorthand but @medn-unreadable, and the `'` dropped.
 
-[:req #medn-misplaced]
-    A `#name` that stands neither directly in a block nor in an @attachment MUST produce an @error block.
-
+[:req #medn-unreadable]
+    A `#name` that stands neither directly in a block nor in an @attachment, and a keyword or symbol that holds more than one `/`, in a form after `'` too, MUST produce an @error block in its place.
 [:req #medn-content]
     The shorthands in @roles, `$…$`, `` `…` `` and what an `@` of @refs gives, MUST read in @medn as they do in @prose, where they start a token; inside a string they stay text.
 
 [:req #medn-edn]
-    EDN that an EDN reader accepts, and in which no token starts with `$` or a backtick or is a `#name` of @medn-id, MUST be read in @medn as that EDN.
+    EDN that an EDN reader accepts, and in which no token starts with `$` or a backtick or is a `#name` of @medn-id or a keyword or symbol of @medn-unreadable, MUST be read in @medn as that EDN.
 
 ```medl
 [:figure #f [:wide] [:h "Cap"] [:src "x.png"]]
@@ -457,6 +473,10 @@ A map is data too.
                                              → [:x [:at #inst "2020-01-01T…"] #geo/point [1 2]]
 [:x '$y$ '{:c $d$}]                          → [:x $y$ {:c $d$}]
 [:x [@a @b]]                                 → [:x [[:ref :a] [:ref :b]]]
+[:x [1 #a #b]]                               → [:x [1 [:error [:message m] "#a"] [:error [:message m] "#b"]]]
+[:x {#a 1 #b 2}]                             → [:x {[:error [:message m] "#a"] 1 [:error [:message m] "#b"] 2}]
+[:x [:ref :a/b/c]]                           → [:x [:ref [:error [:message m] ":a/b/c"]]]
+[:x ':a/b/c]                                 → [:x [:error [:message m] ":a/b/c"]]
 ```
 
 A tagged literal's tag has a namespace (EDN reserves the others), and an id never does (@analysis/id), so `#ns/tag` is always a tagged literal and `#name` an id; `inst` and `uuid`, EDN's own tags, are the two names `#name` cannot write.
@@ -471,7 +491,7 @@ Prose escapes markdown with `\`, as markdown does; medn escapes medn with `'`, a
 An `@` points at something: a block, by a @analysis/reference-target (@analysis/resolution), or a page outside the workspace, by a URL.
 
 [:req #ref-at]
-    `@name`, where the characters after the `@` start no URL of @ref-url and no `[`, MUST produce `[:ref :name]`, and `@doc/name` `[:ref :doc/name]`, `name` the characters a keyword name takes.
+    `@name`, where the characters after the `@` start no URL of @ref-url and no `[`, `name` the characters a keyword name takes, `/` among them, MUST produce `[:ref :name]` when `name` holds at most one `/`, so that `@doc/id` produces `[:ref :doc/id]`.
 
 [:req #ref-url]
     An `@` followed by a URI scheme, a letter then letters, digits, `+`, `-` or `.`, and `://`, or by `mailto:`, MUST produce `[:link [:href u] u]`, `u` the characters from the scheme up to the next whitespace, `|` or `[`.
@@ -479,8 +499,10 @@ An `@` points at something: a block, by a @analysis/reference-target (@analysis/
 [:req #ref-bracket]
     `@[i …]`, in @prose as in @medn, its items separated by whitespace, with or without whitespace after the `@[` and before the `]`, each the characters up to whitespace, a `|` or the `]` that closes it, and each a @analysis/reference-target written without its `@` or a URL of @ref-url, MUST produce `[:ref :i]` or the `:link` of @ref-url for its item when it holds one, and `[:refs r …]` of the @analysis/reference|pl its items give when it holds more.
 
-[:req #ref-bracket-error]
-    An `@[…]` that holds no item, an item that is neither a name nor a URL of @ref-bracket, or a URL beside another item MUST produce an @error block.
+[:req #ref-error]
+    An `@name` of @ref-at whose `name` holds more than one `/`, an `@[…]` that holds no item, or one that holds an item that is neither a URL of @ref-url nor a `name` of @ref-at with at most one `/`, or a URL beside another item, MUST produce an @error block.
+
+A namespace names folders with `.` (@analysis/resolve-namespace-folder), so a name needs one `/` at most, and `@auth.session/token` names the document `auth/session.medl`.
 
 [:req #ref-glued]
     Outside a URL of @ref-url, an `@` right after a letter, a digit, `/`, `.`, `-` or an `_` that is text, and not followed by `[`, MUST stay text: `user@example.com` and `per-@a` hold no @analysis/reference, while `per-@[a]` and `_@a_` hold one.
@@ -513,6 +535,9 @@ see @https://medl.dev.           → [:p "see " [:link [:href "https://medl.dev"
 @https://x.org[#site]            → [:p [:link [:href "https://x.org"] "https://x.org" [:id :site]]]
 @https://a.org|pl.               → [:p [:link [:href "https://a.org"] "https://a.org" [:display :pl]] "."]
 see @[ a ]                       → [:p "see " [:ref :a]]
+see @a/b/c.                      → [:p "see " [:error [:message m] "@a/b/c"] "."]
+@[a ;; b]                        → [:p [:error [:message m] "@[a ;; b]"]]
+[:x @[a ;; b]]                   → [:x [:error [:message m] "@[a ;; b]"]]
 ```
 
 A `]` inside a quoted string does not close a block (`[:cite @a [:locator "Table [3]"]]`).
@@ -521,7 +546,7 @@ A `]` inside a quoted string does not close a block (`[:cite @a [:locator "Table
 [#comments]
 
 [:req #comment-open]
-    `;;` at the start of a @line or after whitespace, outside @verbatim text, MUST open a comment `[:comment s]` in place of the whitespace before it, `s` the text after it up to the end of the @line without the whitespace at its start.
+    `;;` at the start of a @line or after whitespace, outside @verbatim text and an `@[…]` of @ref-bracket, MUST open a comment `[:comment s]` in place of the whitespace before it, `s` the text after it up to the end of the @line without the whitespace at its start.
 
 [:req #comment-place]
     A comment after text MUST stay at its position in that text.
