@@ -1,0 +1,150 @@
+;; @query — query blocks answered in place: selection, results, order, limit,
+;; malformed queries and expectations. :adds lists, for each query block of the
+;; workspace in order, the children the pass adds after the ones it has.
+[;; @query/select
+ {:name "a-tag" :satisfy [:query/select :query/result-list]
+  :files {"a.medl" "[:x #a]\n[:y #b]\n[:query [:select [:tag :x]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]]}
+ {:name "several-selectors-select-what-all-select" :satisfy [:query/select]
+  :files {"a.medl" "[:x #a [:k 1]]\n[:x #b [:k 2]]\n[:y #c [:k 2]]\n[:query [:select [:tag :x] [:has [:k 2]]]]"}
+  :adds [[[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]]]]]]}
+ {:name "has-compares-a-whole-child" :satisfy [:query/select]
+  :files {"a.medl" "[:x #a [:k 1 2]]\n[:x #b [:k 1]]\n[:query [:select [:tag :x] [:has [:k 1]]]]"}
+  :adds [[[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]]]]]]}
+ {:name "in-a-block-not-the-block-itself" :satisfy [:query/select]
+  :files {"a.medl" "[:sec #s [:x #a [:x #b]]]\n[:x #c]\n[:query [:select [:tag :x] [:in [:tag :sec]]]]\n[:query [:select [:tag :x] [:in [:tag :x]]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :b [:resolved "a.medl" :b]]]]]]
+         [[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]]]]]]}
+ {:name "not-and-or" :satisfy [:query/select]
+  :files {"a.medl" "[:x #a]\n[:y #b]\n[:z #c]\n[:query [:select [:or [:tag :x] [:tag :y]] [:not [:tag :y]]]]\n[:query [:select [:tag :z] [:not [:tag :z] [:has [:id :nothing]]]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]
+         [[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+ {:name "referenced" :satisfy [:query/select]
+  :files {"a.medl" "[:x #a]\n[:x #b]\n[:x #c [:p {:see @c}]]\nSee @a.\n\n[:query [:select [:tag :x] [:referenced]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+ {:name "a-reference-selects-its-block" :satisfy [:query/select]
+  :files {"a.medl" "[:x #a]\n[:x #b]\n[:query [:select @a]]\n[:query [:select @nowhere]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]
+         [[:result [:list]]]]}
+ {:name "a-query's-references-are-references" :satisfy [:query/select :query/edge-child]
+  :files {"a.medl" "[:query #q [:select @c]]\n[:y #c]\n[:y #d]\n[:query [:select [:edge-in :select]]]\n[:query [:select [:tag :y] [:referenced]]]"}
+  :adds [[[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]]]
+         [[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]]]
+         [[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+ {:name "has-a-reference-as-it-resolves" :satisfy [:query/select]
+  :files {"a.medl" "[:def #x] X\n[:x #s @x]\n[:x #t @y]\n[:def #y] Y\n\n[:query [:select [:tag :x] [:has @x]]]"}
+  :adds [[[:result [:list [:item [:ref :s [:resolved "a.medl" :s]]]]]]]}
+ {:name "over-the-whole-workspace" :satisfy [:query/select :query/order-default]
+  :files {"a.medl" "[:x #j]" "b.medl" "[:x #k]" "c.medl" "[:query [:select [:tag :x]]]"}
+  :adds [[[:result [:list [:item [:ref :j [:resolved "a.medl" :j]]] [:item [:ref :k [:resolved "b.medl" :k]]]]]]]}
+ {:name "no-result-is-selected" :satisfy [:query/select :query/queried-only]
+  :files {"a.medl" "[:x #a]\n[:query [:select [:tag :x]]]\n[:query [:select [:tag :result]]]\n[:query [:select [:tag :item]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]
+         [[:result [:list]]]
+         [[:result [:list]]]]}
+
+ ;; @query/result-table, @query/result-list
+ {:name "a-table" :satisfy [:query/result-table :query/order-keys]
+  :files {"spec/a.medl" "[:req #parse] Parse\n    Parsing …\n    [:status :draft]\n[:req #lint] Lint\n    Linting …\n[:query #untested [:select [:tag :req] [:not [:edge-in :satisfy]]]\n                  [:pull [:ref] :h :status] [:order [:desc :h]]]"}
+  :adds [[[:result [:table [:row [:header] [:cell "ref"] [:cell "h"] [:cell "status"]]
+                           [:row [:cell [:ref :parse [:resolved "spec/a.medl" :parse]]] [:cell "Parse"] [:cell :draft]]
+                           [:row [:cell [:ref :lint [:resolved "spec/a.medl" :lint]]] [:cell "Lint"] [:cell]]]]]]}
+ {:name "a-list-in-document-order" :satisfy [:query/result-list :query/order-default]
+  :files {"spec/a.medl" "[:req #parse] Parse\n[:sec #s [:req #lint] Lint]\n[:query [:select [:tag :req]]]"}
+  :adds [[[:result [:list [:item [:ref :parse [:resolved "spec/a.medl" :parse]]] [:item [:ref :lint [:resolved "spec/a.medl" :lint]]]]]]]}
+ {:name "a-keyword-pulls-values" :satisfy [:query/result-table]
+  :files {"a.medl" "[:x #k [:scope \"global\"] [:scope \"also\"] [:n/ote 1]]\n[:query [:select [:tag :x]] [:pull [:ref] :scope :n/ote]]"}
+  :adds [[[:result [:table [:row [:header] [:cell "ref"] [:cell "scope"] [:cell "n/ote"]]
+                           [:row [:cell [:ref :k [:resolved "a.medl" :k]]] [:cell "global" "also"] [:cell 1]]]]]]}
+ {:name "a-block-with-no-id" :satisfy [:query/result-table :query/result-list]
+  :files {"a.medl" "- [ ] milk\n\n[:sec #s\n  [:item [:status :open] \"bread\"]]\n[:query [:select [:tag :item] [:has [:status :open]]] [:pull [:ref] [:scope] [:block]]]\n[:query [:select [:tag :item]]]"}
+  :adds [[[:result [:table [:row [:header] [:cell "ref"] [:cell "scope"] [:cell "block"]]
+                           [:row [:cell] [:cell [:ref :a [:resolved "a.medl"]]] [:cell [:item [:status :open] "milk"]]]
+                           [:row [:cell] [:cell [:ref :s [:resolved "a.medl" :s]]] [:cell [:item [:status :open] "bread"]]]]]]
+         [[:result [:list [:item] [:item]]]]]}
+ {:name "spelled-from-inside-the-query" :satisfy [:query/result-list]
+  :files {"glossary.medl" "[:def #token] Token"
+          "notes.medl" "[:def #token] Note\n\n[:query [:use @glossary] [:select [:tag :def]]]"}
+  :adds [[[:result [:list [:item [:ref :token [:resolved "glossary.medl" :token]]]
+                          [:item [:ref :notes/token [:resolved "notes.medl" :token]]]]]]]}
+ {:name "a-document-by-its-id-first" :satisfy [:query/result-list]
+  :files {"t.medl" "[#u]\n\nText." "q.medl" "[:query [:select [:tag :doc] [:has [:path \"t.medl\"]]]]"}
+  :adds [[[:result [:list [:item [:ref :u [:resolved "t.medl"]]]]]]]}
+ {:name "a-block-in-a-scope-by-a-path" :satisfy [:query/result-list]
+  :files {"a.medl" "[:fig #f1 [:comp #c]]\n[:fig #f2 [:comp #c]]\n[:query [:select [:tag :comp]]]"}
+  :adds [[[:result [:list [:item [:ref :f1.c [:resolved "a.medl" :f1 :c]]] [:item [:ref :f2.c [:resolved "a.medl" :f2 :c]]]]]]]}
+
+ ;; @query/order-default, @query/order-keys, @query/sort-item-order
+ {:name "paths-by-code-point" :satisfy [:query/order-default]
+  :files {"｡.medl" "[:x #a]" "😀.medl" "[:x #b]" "q.medl" "[:query [:select [:tag :x]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "｡.medl" :a]]] [:item [:ref :b [:resolved "😀.medl" :b]]]]]]]}
+ {:name "numbers-by-value" :satisfy [:query/order-keys :query/sort-item-order]
+  :files {"a.medl" "[:x #a [:rank 9]]\n[:x #b [:rank 10]]\n[:query [:select [:tag :x]] [:pull [:ref] :rank] [:order :rank]]\n[:query [:select [:tag :x]] [:order [:desc :rank]]]"}
+  :adds [[[:result [:table [:row [:header] [:cell "ref"] [:cell "rank"]]
+                           [:row [:cell [:ref :a [:resolved "a.medl" :a]]] [:cell 9]]
+                           [:row [:cell [:ref :b [:resolved "a.medl" :b]]] [:cell 10]]]]]
+         [[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]]]]]]}
+ {:name "a-number-before-text" :satisfy [:query/sort-item-order]
+  :files {"a.medl" "[:x #a [:k \"1\"]]\n[:x #b [:k 10]]\n[:x #c [:k :a]]\n[:x #d [:k \"B\"]]\n[:query [:select [:tag :x]] [:order :k]]"}
+  :adds [[[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]]
+                          [:item [:ref :d [:resolved "a.medl" :d]]] [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+ {:name "items-one-by-one" :satisfy [:query/order-keys :query/sort-item-order]
+  :files {"a.medl" "[:x #p [:k \"a\" [:y \"b\"] \"c\"]]\n[:x #q [:k \"a\" \"b\"]]\n[:query [:select [:tag :x]] [:order :k]]"}
+  :adds [[[:result [:list [:item [:ref :q [:resolved "a.medl" :q]]] [:item [:ref :p [:resolved "a.medl" :p]]]]]]]}
+ {:name "nothing-to-sort-by-comes-last" :satisfy [:query/order-keys]
+  :files {"a.medl" "[:x #a [:k [:em]]]\n[:x #b [:k \"m\"]]\n[:x #c]\n[:query [:select [:tag :x]] [:order :k]]\n[:query [:select [:tag :x]] [:order [:desc :k]]]"}
+  :adds [[[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :c [:resolved "a.medl" :c]]]]]]
+         [[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+ {:name "ties-go-to-the-next-key" :satisfy [:query/order-keys]
+  :files {"a.medl" "[:x #a [:k 1] [:j 2]]\n[:x #b [:k 1] [:j 1]]\n[:x #c [:k 0] [:j 9]]\n[:query [:select [:tag :x]] [:order :k :j]]"}
+  :adds [[[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]] [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]]]]]]}
+ {:name "by-reference-in-workspace-order" :satisfy [:query/order-keys]
+  :files {"a.medl" "[:sec #s2 [:x #a]]\n[:sec #s1 [:x #b]]\n[:x #c]\n[:query [:select [:tag :x] [:in [:tag :sec]]] [:order [:desc [:scope]]]]\n[:query [:select [:tag :x]] [:order [:ref]]]"}
+  :adds [[[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :a [:resolved "a.medl" :a]]]]]]
+         [[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :b [:resolved "a.medl" :b]]] [:item [:ref :c [:resolved "a.medl" :c]]]]]]]}
+
+ ;; @query/limit
+ {:name "limit" :satisfy [:query/limit]
+  :files {"a.medl" "[:x #a]\n[:x #b]\n[:query [:select [:tag :x]] [:limit 1]]\n[:query [:select [:tag :x]] [:order [:desc [:ref]]] [:limit 1]]\n[:query [:select [:tag :x]] [:limit 0]]\n[:query [:select [:tag :x]] [:limit 5]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]
+         [[:result [:list [:item [:ref :b [:resolved "a.medl" :b]]]]]]
+         [[:result [:list]]]
+         [[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]] [:item [:ref :b [:resolved "a.medl" :b]]]]]]]}
+
+ ;; @query/malformed
+ {:name "malformed" :satisfy [:query/malformed]
+  :files {"a.medl" "[:query #q [:limit 1]]\n[:query [:select [:tag :x]] [:select [:tag :y]]]\n[:query [:select]]\n[:query [:select [:foo]]]\n[:query [:select [:tag \"x\"]]]\n[:query [:select [:tag :x] \"text\"]]\n[:query [:select [:edge-out [:tag :x]]]]\n[:query [:select [:not]]]\n[:query [:select [:referenced :x]]]\n[:query [:select [:tag :x]] [:pull]]\n[:query [:select [:tag :x]] [:pull \"h\"]]\n[:query [:select [:tag :x]] [:pull [:link]]]\n[:query [:select [:tag :x]] [:pull :h] [:pull :p]]\n[:query [:select [:tag :x]] [:order [:desc :h :p]]]\n[:query [:select [:tag :x]] [:limit -1]]\n[:query [:select [:tag :x]] [:limit 1.5]]\n[:query [:select [:tag :x]] [:expect :full]]"}
+  :adds [[[:report :error :malformed-query]] [[:report :error :malformed-query]] [[:report :error :malformed-query]]
+         [[:report :error :malformed-query]] [[:report :error :malformed-query]] [[:report :error :malformed-query]]
+         [[:report :error :malformed-query]] [[:report :error :malformed-query]] [[:report :error :malformed-query]]
+         [[:report :error :malformed-query]] [[:report :error :malformed-query]] [[:report :error :malformed-query]]
+         [[:report :error :malformed-query]] [[:report :error :malformed-query]] [[:report :error :malformed-query]]
+         [[:report :error :malformed-query]] [[:report :error :malformed-query]]]}
+ {:name "well-formed-with-other-children" :satisfy [:query/malformed :query/result-table]
+  :files {"a.medl" "[:query #q [:x #a]] Untested\n    [:select [:tag :x]]\n    [:pull [:ref] [:block] [:scope]]\n    [:order :h [:desc [:ref]]]\n    [:limit 0]\n    [:expect :empty]"}
+  :adds [[[:result [:table [:row [:header] [:cell "ref"] [:cell "block"] [:cell "scope"]]]]]]}
+
+ ;; @query/expect-empty
+ {:name "expect-empty" :satisfy [:query/expect-empty]
+  :files {"a.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]\n[:query [:select [:tag :y]] [:expect :empty]]\n[:query [:select [:tag :x]] [:limit 0] [:expect :empty]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]] [:report :error :expect :empty]]
+         [[:result [:list]]]
+         [[:result [:list]]]]}
+
+ ;; @query/queried-place, @query/queried-only
+ {:name "after-analysis-reports" :satisfy [:query/queried-place :analysis/report-order]
+  :files {"a.medl" "[:query #a.b [:select [:tag :x]] [:expect :empty]]\n[:x #c]"}
+  :adds [[[:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]] [:report :error :expect :empty]]]
+  :docs {"a.medl" [:doc [:path "a.medl"]
+                   [:query [:id :a.b] [:select [:tag :x]] [:expect :empty] [:report :error :dotted-id :a.b]
+                    [:result [:list [:item [:ref :c [:resolved "a.medl" :c]]]]] [:report :error :expect :empty]]
+                   [:x [:id :c]]]}}
+ {:name "a-copied-query-is-not-answered" :satisfy [:query/queried-only :query/result-table]
+  :files {"a.medl" "[:query #p [:select [:tag :query]] [:pull [:block]]]\n[:query #b]"}
+  :adds [[[:result [:table [:row [:header] [:cell "block"]]
+                           [:row [:cell [:query [:id :p] [:select [:tag :query]] [:pull [:block]]]]]
+                           [:row [:cell [:query [:id :b]]]]]]]
+         [[:report :error :malformed-query]]]}
+ {:name "a-query-in-a-query" :satisfy [:query/queried-only :query/queried-place]
+  :files {"a.medl" "[:x #a [:query [:select [:tag :x]]]]"}
+  :adds [[[:result [:list [:item [:ref :a [:resolved "a.medl" :a]]]]]]]}]

@@ -314,17 +314,14 @@
 (defn- lex-compare
   "Item by item; a sequence before those it begins."
   [a b]
-  (loop [[x & xs :as as] (seq a) [y & ys :as bs] (seq b)]
-    (cond (and (empty? as) (empty? bs)) 0
-          (empty? as) -1
-          (empty? bs) 1
-          :else (let [c (compare x y)] (if (zero? c) (recur xs ys) c)))))
+  (q/sequence-compare a b))
 
 (defn- compare-endpoints
-  "By path, then by the ids after it, item by item, an endpoint before those it
-  begins (@analysis/resolve-ambiguous)."
+  "In @analysis/sequence-order, the path and the names of the ids compared in
+  @analysis/string-order (@analysis/resolve-ambiguous)."
   [a b]
-  (lex-compare (cons (str (first a)) (map name (rest a))) (cons (str (first b)) (map name (rest b)))))
+  (q/sequence-compare q/string-compare
+                      (cons (str (first a)) (map name (rest a))) (cons (str (first b)) (map name (rest b)))))
 
 (defn- sort-endpoints [es] (sort compare-endpoints es))
 
@@ -543,6 +540,7 @@
                          {:id id :n n :tag tag :head head :range (if r (lsp-range r) doc-top)})))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :defs defs :info info
+     :tree tree :queries? (boolean (some #(= :query (:tag %)) (:blocks info)))
      :symbols (vec (symbols-of tree))
      ;; every block of the document but the document itself, by its range
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree)) :let [r (some-> (::p/range (meta b)) lsp-range)] :when r] r))
@@ -618,14 +616,12 @@
   [xs]
   (if (empty? xs) [[]] (let [r (subseqs (rest xs))] (concat r (map #(cons (first xs) %) r)))))
 
-(defn- spellings-by
-  "The @analysis/spelling|pl of `blk` ({:uri :n}) by the name `k` (an id of it,
-  or its document name), candidates in the order @analysis/spelling gives:
+(defn- spellings-of
+  "The @analysis/spelling|pl of block `n` of `info` by the name `k` (an id of
+  it, or its document name), candidates in the order @analysis/spelling gives:
   [{:kw :len :key}], before resolving any."
-  [workspace {:keys [uri n]} k]
-  (let [index (index-of workspace uri)
-        info  (:info index)
-        r     (rec info n)
+  [info n k]
+  (let [r     (rec info n)
         path  (when (pos? n) (filterv #(seq (:ids (rec info %))) (:anc r)))
         names (if (pos? n)
                 (for [sub (subseqs (take-last 6 path))
@@ -641,6 +637,11 @@
                 kw (keyword ns* nm)]]
       {:kw kw :len (count (spelling kw))
        :key [(count names) (if ns* (count (str/split ns* #"\.")) 0) depths]})))
+
+(defn- spellings-by
+  "`spellings-of` the block `blk` ({:uri :n}) of the language server's workspace."
+  [workspace {:keys [uri n]} k]
+  (spellings-of (:info (index-of workspace uri)) n k))
 
 (defn- order-key [{:keys [len key]}] [len key])
 
@@ -662,6 +663,25 @@
          best  (some #(when (ok? %) %) cands)]
      (when best
        (vec (for [c cands :when (zero? (compare-keys c best)) :when (ok? c)] (spelling (:kw c))))))))
+
+(defn block-spelling
+  "The target of a @query/block-ref of block `n` of `info`, from `place`
+  ({:info :enc}) against `infos` (`indexed`): the first of its
+  @analysis/shortest-spelling|pl, by its ids in order and then, for a
+  document, its document name; or else its first id, or the document name."
+  [infos place info n]
+  (let [r      (rec info n)
+        names  (cond-> (vec (distinct (:ids r))) (zero? n) (conj (keyword (:base info))))
+        ok?    (fn [{:keys [kw]}]
+                 (let [{:keys [status candidates]} (resolve* infos place kw)
+                       [i m] (first candidates)]
+                   (and (= :ok status) (= (:path i) (:path info)) (= m n))))
+        cands  (for [[order k] (map-indexed vector names), c (spellings-of info n k)] (assoc c :order order))
+        valid  (filter ok? (sort compare-keys cands))
+        best   (first valid)]
+    (if best
+      (:kw (first (sort-by :order (filter #(zero? (compare-keys % best)) valid))))
+      (or (first (:ids r)) (keyword (:base info))))))
 
 (defn- name-of
   "The name `blk` ({:uri :n :id}) is spelled by: its id, or its document name."
@@ -835,10 +855,19 @@
 
 (def ^:private lsp-severity {:error 1 :warning 2 :info 3})
 
+(defn start-of
+  "The empty LSP range at the start of the parser range `r`, or at the start of
+  the document when there is none."
+  [r]
+  (if-let [[[l c]] r]
+    {:start {:line l :character c} :end {:line l :character c}}
+    doc-top))
+
 (defn diagnostics
   "@lsp/lsp-diagnostics, with @lsp/lsp-severity: the parser's from `:warning`
   up, and each report of analysis at the target or id it concerns, or at the
-  start of the document for one that concerns neither."
+  start of the block that holds it for one that concerns neither. The reports
+  of queries are medl.queries'."
   [idx workspace]
   (let [lines (:lines idx)
         info  (:info idx)
@@ -867,7 +896,7 @@
             {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity 1
              :message (str "no reference can name the id :" (name k) ": a `.` in a reference is a path")})
           (when (str/includes? (str (:base info)) ".")
-            [{:range doc-top :source "medl" :severity 2
+            [{:range (start-of (:range (rec info 0))) :source "medl" :severity 2
               :message (str "no reference can name the document " (:base info) ": a `.` in a reference is a path")}])
           (for [{:keys [target range]} (glued-warnings idx workspace)]
             {:range range :severity 2 :source "medl"

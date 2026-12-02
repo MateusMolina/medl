@@ -2,13 +2,14 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.cljs-corpus
-  "Implementation test of the ClojureScript build of medl.parser, medl.query
-  and medl.analyze, whose `:cljs` branches no conformance case reaches: every
-  input of the conformance corpus must give in JavaScript what it gives here.
+  "Implementation test of the ClojureScript build of medl.parser, medl.query,
+  medl.analyze and medl.queries, whose `:cljs` branches no conformance case
+  reaches: every input of the conformance corpus must give in JavaScript what it
+  gives here.
 
   `bb test-cljs` runs it in two halves. The `:clj` half, under babashka, writes
   what this build gives for every `:input` of a parse or highlight case, every
-  `input.medl`, and every workspace case. The `:cljs` half, compiled for node,
+  `input.medl`, and every workspace and query case, queried. The `:cljs` half, compiled for node,
   computes the same and compares.
 
   Two differences belong to the host and are allowed: an `:error` block's
@@ -19,15 +20,17 @@
   (:require [clojure.walk :as w]
             [medl.parser :as p]
             [medl.analyze :as a]
+            [medl.queries :as qs]
             #?@(:clj [[clojure.edn :as edn]
                       [clojure.string :as str]
                       [babashka.fs :as fs]]
                 :cljs [[cljs.reader :as edn]])))
 
 (defn- workspace
-  "The resolved workspace of `files`, [[path text] …]."
+  "The queried workspace of `files`, [[path text] …]."
   [files]
-  (a/resolve-workspace (mapv (fn [[rel s]] (into [:doc [:path rel]] (rest (:tree (p/parse* s))))) files)))
+  (qs/queried-workspace
+   (a/resolve-workspace (mapv (fn [[rel s]] (into [:doc [:path rel]] (rest (:tree (p/parse* s))))) files))))
 
 (defn- parsed [s]
   (let [{:keys [tree diagnostics]} (p/parse* s)]
@@ -58,9 +61,13 @@
                     :let [files (vec (sort-by first (for [f (fs/glob d "**.medl")]
                                                       [(str/replace (str (fs/relativize d f)) "\\" "/") (slurp (str f))])))]
                     :when (seq files)]
-                {:dir (str (fs/file-name d)) :files files :res (workspace files)})]
+                {:dir (str (fs/file-name d)) :files files :res (workspace files)})
+           qws (for [f (sort (map str (fs/glob corpus "**/query.edn")))
+                     c (rd f)
+                     :let [files (vec (sort-by first (:files c)))]]
+                 {:dir (str (fs/file-name (fs/parent f)) "/" (:name c)) :files files :res (workspace files)})]
        (fs/create-dirs (fs/parent out))
-       (spit out (pr-str {:parse (mapv #(assoc (parsed %) :src %) (distinct inputs)) :ws (vec ws)}))))
+       (spit out (pr-str {:parse (mapv #(assoc (parsed %) :src %) (distinct inputs)) :ws (vec (concat ws qws))}))))
 
    :cljs
    (defn -main

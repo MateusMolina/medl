@@ -14,9 +14,6 @@
                                 :expect    the first block of its tag matches
                                 :doc       the whole document matches
                                 :contains  some block of the document matches
-                                :edges     the relation graph (@query/edge) of
-                                           the document at `a.medl`, resolved
-                                           alone: #{[from to type] …}
                                 :diagnostics     a diagnostic matching each
                                                  {:line :col :severity :kind :data}
                                                  on the keys it lists
@@ -33,6 +30,15 @@
                                 target; :doc, a pattern for the resolved document;
                                 :glued, the names of the glued diagnostics
                                 analysis gives back}
+    query.edn                   a *query* vector: per case, the workspace of
+                                :files (path → text), resolved
+                                (@analysis/resolved-workspace) and queried
+                                (@query/queried-workspace); :adds, the children
+                                the pass adds to each query block, in the
+                                order of the documents' paths and then of
+                                their blocks, nothing added elsewhere and
+                                nothing else changed; :docs, a pattern for a
+                                queried document by its path
     cli.edn                     a *cli* vector: per case, run `medl` on :args,
                                 each after the first a path in a fresh directory
                                 holding :files; compare :exit/:exit-not, the one
@@ -86,6 +92,7 @@
             [medl.query :as q]
             [medl.analyze :as a]
             [medl.lsp :as lsp]
+            [medl.queries :as qs]
             [medl.workflow :as wf]
             [medl.cli :as cli]))
 
@@ -154,13 +161,8 @@
        (or (nil? (:col want)) (= (:col want) (inc col)))
        (every? (fn [k] (or (not (contains? want k)) (matches? (get want k) (get d k)))) [:severity :kind :data])))
 
-(defn- resolved-alone
-  "`doc` at `a.medl`, resolved as the one document of a workspace."
-  [doc]
-  (first (a/resolve-workspace [(into [:doc [:path "a.medl"]] (rest doc))])))
-
 (defn- run-cases [file]
-  (doseq [{:keys [name input expect doc contains edges diagnostics no-diagnostics no-other-diagnostics] :as c} (read-cases file)]
+  (doseq [{:keys [name input expect doc contains diagnostics no-diagnostics no-other-diagnostics] :as c} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [{:keys [tree] ds :diagnostics} (p/parse* input)
             tree (p/normalize tree)]
@@ -172,9 +174,6 @@
         (when contains
           (is (some #(matches? (p/normalize contains) %) (all-blocks tree))
               (str "contains, got " (pr-str tree))))
-        (when (contains? c :edges)
-          (let [got (set (map (juxt :from :to :type) (q/edges (resolved-alone tree))))]
-            (is (= edges got) (str "edges, got " (pr-str got)))))
         (doseq [want diagnostics]
           (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
         (when no-diagnostics
@@ -185,6 +184,41 @@
           (let [got (set (for [{:keys [line col kind data]} ds :when (= :glued kind)]
                            {:line (inc line) :col (inc col) :name data}))]
             (is (= (set (:glued c)) got) (str "glued, got " (pr-str got)))))))))
+
+;; --- query case --------------------------------------------------------------
+
+(defn- query-adds
+  "The children `after`, the queried form of the resolved block `before`, adds
+  to each query block in it, in the order its blocks come: [[child …] …]; or
+  ::changed when `after` differs from `before` by more than that."
+  [before after]
+  (let [n (count before)]
+    (if-not (and (vector? after) (<= n (count after)) (= (first before) (first after))
+                 (or (= :query (first before)) (= n (count after))))
+      ::changed
+      (let [inner (for [i (range 1 n)
+                        :let [b (nth before i) a (nth after i)]]
+                    (if (q/block? b) (query-adds b a) (if (= b a) [] ::changed)))]
+        (if (some #{::changed} inner)
+          ::changed
+          (vec (concat (when (= :query (first before)) [(subvec after n)])
+                       (apply concat inner))))))))
+
+(defn- run-query [file]
+  (doseq [{:keys [name files adds docs]} (read-cases file)]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [paths  (sort-by identity q/string-compare (keys files))
+            parsed (mapv #(into [:doc [:path %]] (rest (p/parse (get files %)))) paths)
+            res    (a/resolve-workspace parsed)
+            got    (qs/queried-workspace res)
+            added  (map query-adds res got)]
+        (is (not-any? #{::changed} added) (str "the pass changed more than query blocks: " (pr-str got)))
+        (when adds
+          (is (matches? adds (vec (apply concat (remove #{::changed} added))))
+              (str "adds, got " (pr-str (vec (apply concat (remove #{::changed} added)))))))
+        (doseq [[path pat] docs]
+          (let [d (some #(when (= path (q/path %)) %) got)]
+            (is (matches? pat d) (str path ", got " (pr-str d)))))))))
 
 ;; --- cli case ----------------------------------------------------------------
 
@@ -783,6 +817,7 @@
             dir-case? (fn [] (for-component? (read-edn (io/file dir "satisfy.edn"))))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
+          (contains? files "query.edn")     (run-query (io/file dir "query.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))

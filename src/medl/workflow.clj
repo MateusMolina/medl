@@ -486,7 +486,7 @@
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
+(def ^:private per-case-files #{"cases.edn" "query.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "withdraw.edn" "lint.edn" "indexer.edn" "report.edn"})
 
 (defn corpus-tests
   "medl's own corpus, as its @workflow/indexer reads it (`index-text` prints

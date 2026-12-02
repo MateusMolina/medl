@@ -1,0 +1,4 @@
+;; @analysis/resolve-ambiguous — the candidates' endpoints in @analysis/sequence-order, their
+;; paths compared by code point (@analysis/string-order): `B` (66) before `a` (97), and `｡`
+;; (U+FF61) before `😀` (U+1F600), which UTF-16 would put first.
+{"notes.medl" {:marks {:block [[:report :warning :ambiguous ["B.medl" :block] ["a.medl" :block] ["｡.medl" :block] ["😀.medl" :block]]]}}}

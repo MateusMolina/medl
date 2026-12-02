@@ -11,7 +11,8 @@
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
-            [medl.analyze :as a])
+            [medl.analyze :as a]
+            [medl.queries :as qs])
   (:gen-class))
 
 ;; ---------------------------------------------------------------------------
@@ -63,7 +64,7 @@
   (let [ws (workspace state)]
     (mapv (fn [[uri {:keys [index]}]]
             (notify "textDocument/publishDiagnostics"
-                    {:uri uri :diagnostics (a/diagnostics index ws)}))
+                    {:uri uri :diagnostics (into (a/diagnostics index ws) (qs/diagnostics index ws))}))
           (:docs state))))
 
 (defn- rescan

@@ -75,4 +75,30 @@
   ;; found by bb mutate: `a.` has an empty segment, so it resolves to nothing, though `a` names two documents
   :files {"p/a.medl" "[:def #k] P\n" "q/a.medl" "[:def #k] Q\n" "n.medl" "See @[a.].\n"}
   :steps [{:open "n.medl"}
-          {:diagnostics "n.medl" :expect #{{:range [0 6 0 8] :severity 1}}}]}]
+          {:diagnostics "n.medl" :expect #{{:range [0 6 0 8] :severity 1}}}]}
+ {:name "a-dotted-name-at-the-start-of-the-document's-block" :satisfy [:lsp/lsp-diagnostics]
+  ;; a report on no target and no id sits at the start of the block that holds it
+  :files {"notes.v2.medl" "\n# T\n"}
+  :steps [{:open "notes.v2.medl"}
+          {:diagnostics "notes.v2.medl" :expect #{{:range [1 0 1 0] :severity 2}}}]}
+ {:name "a-malformed-query-at-its-start" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "text\n\n  [:query #q [:limit 1]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 2 2 2] :severity 1}}}]}
+ {:name "a-failed-expectation-at-its-query" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]\n" "y.medl" "[:query [:select [:tag :nothing]] [:expect :empty]]\n"}
+  :steps [{:open "x.medl"}
+          {:open "y.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [1 0 1 0] :severity 1}}}
+          {:diagnostics "y.medl" :expect []}]}
+ {:name "a-report-copied-into-a-result-is-none" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:x #a [:rel @nowhere]]\n[:query #q [:select [:tag :x]] [:pull [:block]]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 13 0 21] :severity 1}}}]}
+ {:name "an-expectation-over-the-workspace-refreshes" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-refresh]
+  :files {"x.medl" "[:query [:select [:tag :x]] [:expect :empty]]\n" "y.medl" "text\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect []}
+          {:open "y.medl"}
+          {:change "y.medl" :text "[:x #b]\n"}
+          {:diagnostics "x.medl" :expect #{{:range [0 0 0 0] :severity 1}}}]}]

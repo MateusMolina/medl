@@ -6,7 +6,8 @@
 
   Usage:
     medl parse <file>                print the file's document as EDN; diagnostics go to stderr
-    medl analyze <root>              print the resolved workspace of <root>, with each block's range
+    medl analyze <root>              print the queried workspace of <root>, with each block's range
+    medl query <root> <query>        print the result of one query block, written as EDN, over <root>
     medl rename <root> <f> <l> <c> <name>
                                      print the edits that rename the symbol at line l, character c of f
     medl remove <root> <f> <path>    print the edit that removes the block at <path> (EDN) of f
@@ -26,12 +27,15 @@
             [clojure.string :as str]
             [medl.analyze :as a]
             [medl.lsp :as lsp]
-            [medl.parser :as p])
+            [medl.parser :as p]
+            [medl.queries :as qs]
+            [medl.query :as q])
   (:gen-class))
 
 (def ^:private usage
   (str "usage: medl parse <file>\n"
        "       medl analyze <root>\n"
+       "       medl query <root> <query>\n"
        "       medl rename <root> <file> <line> <character> <name>\n"
        "       medl remove <root> <file> <block-path>\n"
        "       medl lsp [--stdio]"))
@@ -108,14 +112,15 @@
 ;; --- analyze ---------------------------------------------------------------------
 
 (defn analyze-cmd
-  "Print the resolved workspace of folder `r`, {path {:document :ranges}}
+  "Print the queried workspace of folder `r`, {path {:document :ranges}}
   (@cli/analyze), and a message on stderr for each diagnostic the language server
-  would give for one of its documents (@cli/analyze-diagnostics)."
+  would give for one of its documents (@cli/analyze-diagnostics): no report a
+  query result holds is one."
   [r]
   (if-let [dir (folder r)]
     (let [ws    (workspace dir)
           docs  (mapv :doc ws)
-          res   (a/resolve-workspace docs)
+          res   (qs/queried-workspace (a/resolve-workspace docs))
           glued (a/glued-reports docs (into {} (for [{:keys [path diagnostics]} ws]
                                                  [path (filter #(= :glued (:kind %)) diagnostics)])))]
       (doseq [{:keys [path diagnostics]} ws
@@ -123,7 +128,7 @@
               :when (#{:error :warning} severity)]
         (warn path ":" (inc line) ":" (inc col) ": " (name severity) ": " (name kind) " " data))
       (doseq [d res
-              b (tree-seq block? #(filter block? (rest %)) d)
+              b (qs/outside-results d)
               :when (= :report (first b))
               :let [[_ s k & data] b]]
         (warn (second (second d)) ": " (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))
@@ -152,9 +157,13 @@
     [(count (filter #{\newline} pre)) (if nl (- i (inc nl)) i)]))
 
 (defn- edit-list
-  "The @cli/edit-list of `edits`, ordered by path, then by where each starts."
+  "The @cli/edit-list of `edits`, ordered by path in @analysis/string-order,
+  then by where each starts."
   [edits]
-  (vec (sort-by (fn [{:keys [path range]}] [path (first range)]) edits)))
+  (vec (sort (fn [x y]
+               (let [c (q/string-compare (:path x) (:path y))]
+                 (if (zero? c) (compare (first (:range x)) (first (:range y))) c)))
+             edits)))
 
 ;; --- rename --------------------------------------------------------------------
 
@@ -266,6 +275,36 @@
           (do (prn [{:path f :range [(position src s) (position src e)] :text ""}])
               0))))))
 
+;; --- query -------------------------------------------------------------------
+
+(defn- fresh-name
+  "A document name for the imagined document of `medl query`: one that no
+  document and no id of `docs` has (@cli/query-run)."
+  [docs]
+  (let [taken (set (concat (map #(a/basename (q/path %)) docs)
+                           (for [d docs, b (q/blocks d), k (q/ids b)] (name k))))]
+    (first (remove taken (map #(str "query" %) (cons "" (range)))))))
+
+(defn query-cmd
+  "Print the result that the query block `qs`, written as EDN, would hold as
+  the only block of a new document at the root of folder `r` (@cli/query-run):
+  resolved with the workspace of `r`, and never selected. Exit 1 when its
+  expectation fails; a query that is not well-formed is a usage error."
+  [r src]
+  (let [dir (folder r)
+        qb  (try (edn/read-string src) (catch Exception _ nil))]
+    (if-not (and dir (block? qb) (= :query (first qb)))
+      (fail usage)
+      (let [docs   (mapv :doc (workspace dir))
+            mine   (count docs)
+            doc    [:doc [:path (str (fresh-name docs) ".medl")] qb]
+            res    (a/resolve-workspace (conj docs doc))
+            added  (get (qs/adds res #{mine}) [mine 2])]
+        (if-not (= :result (ffirst added))
+          (fail (str "medl: not a well-formed query: " src))
+          (do (prn (first added))
+              (if (some #(= [:report :error :expect :empty] %) added) 1 0)))))))
+
 ;; --- the command line ----------------------------------------------------------
 
 (defn run
@@ -275,6 +314,7 @@
     (case [cmd (count more)]
       ["parse" 1]   (parse-cmd (first more))
       ["analyze" 1] (analyze-cmd (first more))
+      ["query" 2]   (apply query-cmd more)
       ["rename" 5]  (apply rename-cmd more)
       ["remove" 3]  (apply remove-cmd more)
       ;; an editor's language client may add --stdio (@cli/lsp-run)

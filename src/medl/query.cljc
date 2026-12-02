@@ -66,6 +66,34 @@
   (some-> (head x) text str/trim not-empty))
 
 ;; ---------------------------------------------------------------------------
+;; order (@analysis/sequence-order, @analysis/string-order)
+;; ---------------------------------------------------------------------------
+
+(defn sequence-compare
+  "@analysis/sequence-order of `a` and `b`, their items compared by `cmp`: as
+  their first items that differ, a sequence before those it begins."
+  ([a b] (sequence-compare compare a b))
+  ([cmp a b]
+   (loop [[x & xs :as as] (seq a) [y & ys :as bs] (seq b)]
+     (cond (and (empty? as) (empty? bs)) 0
+           (empty? as) -1
+           (empty? bs) 1
+           :else (let [c (cmp x y)] (if (zero? c) (recur xs ys) c))))))
+
+(defn- code-points [s]
+  (loop [i 0, out []]
+    (if (< i (count s))
+      (let [c #?(:clj (.codePointAt ^String s (int i)) :cljs (.codePointAt s i))]
+        (recur (+ i (if (> c 0xFFFF) 2 1)) (conj out c)))
+      out)))
+
+(defn string-compare
+  "@analysis/string-order: by Unicode code point, not by UTF-16 unit, so a
+  character beyond U+FFFF comes after every one below it."
+  [a b]
+  (sequence-compare compare (code-points a) (code-points b)))
+
+;; ---------------------------------------------------------------------------
 ;; selection
 ;; ---------------------------------------------------------------------------
 
@@ -131,32 +159,39 @@
   [r]
   (some #(when (= :resolved (tag %)) (vec (rest %))) (children r)))
 
-(defn- linking-refs
-  "The references a child block links through (@query/edge-child): those in its
-  content or in that of a reference group in it, when that content holds no
-  string; nil when it holds a string or no reference."
+(defn linking-refs
+  "The references a child block links through (@query/edge-child): those among
+  its children or among those of a reference group among them, when these hold
+  no string; nil when they hold a string or no reference."
   [c]
-  (let [content (filter #(or (string? %) (block? %)) (children c))
-        groups  (filter #(= :refs (tag %)) content)
-        inner   (mapcat (fn [g] (filter #(or (string? %) (block? %)) (children g))) groups)
-        all     (concat content inner)
-        rs      (filter #(= :ref (tag %)) all)]
+  (let [kids   (children c)
+        groups (filter #(= :refs (tag %)) kids)
+        all    (concat kids (mapcat children groups))
+        rs     (filter #(= :ref (tag %)) all)]
     (when (and (seq rs) (not-any? string? all))
       rs)))
 
+(defn links?
+  "Does the child `c` of a block with an id link (@query/edge-child)? A head
+  and a reference group link nothing themselves."
+  [c]
+  (and (block? c) (not (#{:h :refs} (tag c)))))
+
 (defn edges
   "The relation graph of `doc`, a document of a resolved workspace
-  (@query/edge), as the set of `{:from e :to e :type kw}` (@query/query-edges):
-  each block with an id links, for each child block other than a head or a
-  reference group that holds references and no text, its endpoint to the
-  endpoint each of those references resolves to, typed by the child's tag
-  (@query/edge-child). Nothing else links anything (@query/edge-only)."
+  (@query/edge), as the set of `{:from e :to e :type kw}`, the endpoints of
+  the blocks each edge links: each block with an id links, for each child
+  block other than a head or a reference group that holds references and no
+  text, to the block each of those references resolves to, typed by the
+  child's tag (@query/edge-child). Nothing else links anything
+  (@query/edge-only). The workflow's tools read the relation graph this way;
+  queries read edges block by block (medl.queries)."
   [doc]
   (set
    (for [[b from] (map vector (blocks doc) (endpoints doc))
          :when (id b)
          c (child-blocks b)
-         :when (not (#{:h :refs} (tag c)))
+         :when (links? c)
          r (linking-refs c)
          :let [to (resolved r)]
          :when to]
