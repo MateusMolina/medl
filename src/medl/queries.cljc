@@ -298,52 +298,36 @@
 (defn queried-workspace
   "The @query/queried-workspace of `docs`, a resolved workspace: the same
   documents, each query block holding what the query pass adds to it
-  (@query/queried-only)."
-  [docs]
-  (let [as (adds docs)]
-    (if (empty? as) (vec docs) (vec (map-indexed #(give-back as %1 %2) docs)))))
+  (@query/queried-only); with `as`, the `adds` of `docs` already computed."
+  ([docs] (queried-workspace docs (adds docs)))
+  ([docs as]
+   (if (empty? as) (vec docs) (vec (map-indexed #(give-back as %1 %2) docs)))))
 
-(defn outside-results
-  "The blocks of `x` that lie in no @query/result, each before the blocks in it."
-  [x]
-  (tree-seq q/block? #(remove (fn [c] (= :result (q/tag c))) (q/child-blocks %)) x))
+(defn reports
+  "The @analysis/report|pl of the @query/queried-workspace of `docs`, a
+  resolved workspace whose `adds` are `as`, that no @query/result holds:
+  those of `docs` and those the query pass adds outside its results, as
+  [d report], document by document. A @query/result holds copies only."
+  [docs as]
+  (let [added (group-by ffirst (sort-by first as))]
+    (for [[d doc] (map-indexed vector docs)
+          r (concat (filter #(= :report (q/tag %)) (q/blocks doc))
+                    (for [[_ cs] (get added d), c cs :when (= :report (q/tag c))] c))]
+      [d r])))
 
 ;; ---------------------------------------------------------------------------
 ;; the language server's diagnostics (@lsp/lsp-diagnostics)
 ;; ---------------------------------------------------------------------------
 
-(def ^:private cache (atom nil))
-
-(defn- report-message [[_ _ k & data]]
-  (case k
-    :malformed-query "malformed query: it needs one :select of selectors, and at most one :pull, :order, :limit and :expect"
-    :expect (str "a query expected to be " (name (first data)) " selects blocks")
-    (str (name k) (when (seq data) (str " " (pr-str (vec data)))))))
-
 (defn diagnostics
-  "The diagnostics of the reports the query pass adds to the query blocks of
-  the document `idx`, in the language server's `workspace`: each at the start
-  of its query block. Queries are answered once for each workspace value, and
-  not at all when no document holds one."
-  [idx workspace]
-  (let [[w by-uri] @cache
-        by-uri (if (identical? w workspace)
-                 by-uri
-                 (let [entries (mapcat val workspace)
-                       found   (if (some #(:queries? (:index %)) entries)
-                                 (let [docs (mapv (fn [{:keys [uri index]}]
-                                                    (with-meta (into [:doc [:path uri]] (rest (:tree index))) (meta (:tree index))))
-                                                  entries)
-                                       res  (a/resolve-workspace docs)
-                                       bs   (vec (map #(vec (q/blocks %)) res))]
-                                   (reduce (fn [m [[d n] cs]]
-                                             (update m (q/path (nth res d)) (fnil into [])
-                                                     (for [c cs :when (= :report (first c))]
-                                                       {:range (a/start-of (:medl.parser/range (meta (get-in bs [d n]))))
-                                                        :severity (if (= :warning (second c)) 2 1) :source "medl"
-                                                        :message (report-message c)})))
-                                           {} (adds res)))
-                                 {})]
-                   (reset! cache [workspace found])
-                   found))]
-    (get by-uri (:uri idx) [])))
+  "The diagnostics of the query pass for the document `idx`, of the language
+  server's index: a `:malformed-query` report at the start of each query
+  block of its text that is not well-formed (@query/malformed). Whether a
+  query block is well-formed reads that block alone, and resolution changes
+  no clause of it, so no workspace is read and no query is answered; the
+  reports of @query/expectations are no diagnostics."
+  [idx]
+  (vec (for [b (q/blocks (:tree idx))
+             :when (and (= :query (q/tag b)) (not (well-formed? b)))]
+         {:range (a/start-of (:medl.parser/range (meta b))) :severity 1 :source "medl"
+          :message "malformed query: it needs one :select of selectors, and at most one :pull, :order, :limit and :expect"})))

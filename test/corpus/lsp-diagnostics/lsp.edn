@@ -85,20 +85,43 @@
   :files {"x.medl" "text\n\n  [:query #q [:limit 1]]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [2 2 2 2] :severity 1}}}]}
- {:name "a-failed-expectation-at-its-query" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
-  :files {"x.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]\n" "y.medl" "[:query [:select [:tag :nothing]] [:expect :empty]]\n"}
+ {:name "a-failed-expectation-is-none" :satisfy [:lsp/lsp-diagnostics]
+  ;; the report @query/expect-empty adds is in the queried workspace, outside every result
+  :files {"x.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]\n"}
   :steps [{:open "x.medl"}
-          {:open "y.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [1 0 1 0] :severity 1}}}
-          {:diagnostics "y.medl" :expect []}]}
+          {:diagnostics "x.medl" :expect []}]}
+ {:name "a-malformed-query-beside-a-failed-expectation" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  :files {"x.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]\n[:query [:select [:tag :x]] [:expect :full]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [2 0 2 0] :severity 1}}}]}
+ {:name "every-malformed-query-of-the-document" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:sec #s\n  [:query [:pull :h]]]\n[:query]\n[:query [:select [:tag :x]]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [1 2 1 2] :severity 1} {:range [2 0 2 0] :severity 1}}}]}
+ {:name "a-result-written-in-the-text-is-no-query-result" :satisfy [:lsp/lsp-diagnostics]
+  ;; a @query/result is what the query pass gives; this one the text writes, so its query is told
+  :files {"x.medl" "[:result [:list [:item [:query [:limit 1]]]]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 23 0 23] :severity 1}}}]}
+ {:name "a-malformed-query-with-an-analysis-report" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
+  ;; a query block's reports from analysis and the query pass, each at its place
+  :files {"x.medl" "[:query #a.b [:select @nope] [:limit]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 8 0 12] :severity 1} {:range [0 22 0 27] :severity 1} {:range [0 0 0 0] :severity 1}}}]}
  {:name "a-report-copied-into-a-result-is-none" :satisfy [:lsp/lsp-diagnostics]
   :files {"x.medl" "[:x #a [:rel @nowhere]]\n[:query #q [:select [:tag :x]] [:pull [:block]]]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 13 0 21] :severity 1}}}]}
- {:name "an-expectation-over-the-workspace-refreshes" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-refresh]
+ {:name "an-expectation-failing-after-a-change-elsewhere-is-none" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-refresh]
   :files {"x.medl" "[:query [:select [:tag :x]] [:expect :empty]]\n" "y.medl" "text\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}
           {:open "y.medl"}
           {:change "y.medl" :text "[:x #b]\n"}
+          {:diagnostics "x.medl" :expect []}]}
+ {:name "a-query-made-malformed-is-told" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-refresh]
+  :files {"x.medl" "[:query [:select [:tag :x]]]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect []}
+          {:change "x.medl" :text "[:query [:select [:tag :x]] [:limit -1]]\n"}
           {:diagnostics "x.medl" :expect #{{:range [0 0 0 0] :severity 1}}}]}]

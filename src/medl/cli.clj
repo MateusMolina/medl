@@ -114,24 +114,23 @@
 (defn analyze-cmd
   "Print the queried workspace of folder `r`, {path {:document :ranges}}
   (@cli/analyze), and a message on stderr for each diagnostic the language server
-  would give for one of its documents (@cli/analyze-diagnostics): no report a
-  query result holds is one."
+  would give for one of its documents, and for each failed expectation
+  (@cli/analyze-diagnostics): each report no query result holds."
   [r]
   (if-let [dir (folder r)]
     (let [ws    (workspace dir)
           docs  (mapv :doc ws)
-          res   (qs/queried-workspace (a/resolve-workspace docs))
+          rw    (a/resolve-workspace docs)
+          as    (qs/adds rw)
+          res   (qs/queried-workspace rw as)
           glued (a/glued-reports docs (into {} (for [{:keys [path diagnostics]} ws]
                                                  [path (filter #(= :glued (:kind %)) diagnostics)])))]
       (doseq [{:keys [path diagnostics]} ws
               {:keys [line col severity kind data]} diagnostics
               :when (#{:error :warning} severity)]
         (warn path ":" (inc line) ":" (inc col) ": " (name severity) ": " (name kind) " " data))
-      (doseq [d res
-              b (qs/outside-results d)
-              :when (= :report (first b))
-              :let [[_ s k & data] b]]
-        (warn (second (second d)) ": " (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))
+      (doseq [[d [_ s k & data]] (qs/reports rw as)]
+        (warn (q/path (nth rw d)) ": " (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))
       (doseq [{:keys [path data]} glued]
         (warn path ": warning: glued @" data))
       (prn (into (sorted-map) (parallel (fn [d] [(second (second d)) {:document d :ranges (ranges d)}]) res)))

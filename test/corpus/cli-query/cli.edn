@@ -58,9 +58,28 @@
                            :ranges {[] [[0 0] [1 45]], [2] [[0 0] [0 7]], [2 1] [[0 4] [0 6]],
                                     [3] [[1 0] [1 45]], [3 1] [[1 8] [1 27]], [3 1 1] [[1 17] [1 26]],
                                     [3 2] [[1 28] [1 44]], [3 2 1] [[1 35] [1 43]]}}}}}
- {:name "analyze-reports-what-a-query-reports" :satisfy [:cli/analyze-diagnostics]
+ {:name "analyze-reports-a-malformed-query" :satisfy [:cli/analyze-diagnostics]
   :args ["analyze" "."]
   :files {"a.medl" "[:query [:limit 1]]"}
+  :expect {:exit 0 :err-some true}}
+ {:name "analyze-reports-a-failed-expectation" :satisfy [:cli/analyze-diagnostics]
+  ;; no diagnostic of the language server, and still a message
+  :args ["analyze" "."]
+  :files {"a.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]"}
+  :expect {:exit 0 :err-some true}}
+ {:name "analyze-is-silent-on-a-met-expectation" :satisfy [:cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "[:query [:select [:tag :nothing]] [:expect :empty]]"}
+  :expect {:exit 0 :err-empty true}}
+ {:name "analyze-is-silent-on-a-copy-in-a-result" :satisfy [:cli/analyze-diagnostics]
+  ;; the result copies a block holding a report: the report itself gives the one message
+  :args ["analyze" "."]
+  :files {"a.medl" "[:x #a [:rel @nowhere]]" "b.medl" "[:query [:select [:tag :x]] [:pull [:block]]]"}
+  :expect {:exit 0 :err-some true :err-lines 1}}
+ {:name "analyze-reports-in-a-result-the-text-writes" :satisfy [:cli/analyze-diagnostics]
+  ;; a @query/result is what the query pass gives, so this report is outside every one
+  :args ["analyze" "."]
+  :files {"a.medl" "[:result [:list [:item See @nowhere.]]]"}
   :expect {:exit 0 :err-some true}}
  ;; @cli/rename: an edit list in string order
  {:name "rename-orders-paths-by-code-point" :satisfy [:cli/rename]

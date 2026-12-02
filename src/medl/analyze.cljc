@@ -548,7 +548,7 @@
                          {:id id :n n :tag tag :head head :range (if r (lsp-range r) doc-top)})))]
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :defs defs :info info
-     :tree tree :queries? (boolean (some #(= :query (:tag %)) (:blocks info)))
+     :tree tree
      :symbols (vec (symbols-of tree))
      ;; every block of the document but the document itself, by its range
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree)) :let [r (some-> (::p/range (meta b)) lsp-range)] :when r] r))

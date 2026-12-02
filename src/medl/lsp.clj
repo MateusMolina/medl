@@ -64,7 +64,7 @@
   (let [ws (workspace state)]
     (mapv (fn [[uri {:keys [index]}]]
             (notify "textDocument/publishDiagnostics"
-                    {:uri uri :diagnostics (into (a/diagnostics index ws) (qs/diagnostics index ws))}))
+                    {:uri uri :diagnostics (into (a/diagnostics index ws) (qs/diagnostics index))}))
           (:docs state))))
 
 (defn- rescan

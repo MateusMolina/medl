@@ -44,6 +44,7 @@
                                 holding :files; compare :exit/:exit-not, the one
                                 EDN form stdout holds (:out), and which stream
                                 is empty (:out-empty, :err-empty) or not (:err-some);
+                                :err-lines, how many lines of stderr are not blank;
                                 with :stdin, LSP messages framed on standard
                                 input, and :messages, the LSP messages standard
                                 output must frame and nothing else
@@ -319,7 +320,9 @@
         (when (contains? expect :out) (is (= (:out expect) (only-form (str out))) (str "stdout; " ctx)))
         (when (:out-empty expect) (is (str/blank? (str out)) (str "stdout empty; " ctx)))
         (when (:err-empty expect) (is (str/blank? (str err)) (str "stderr empty; " ctx)))
-        (when (:err-some expect) (is (not (str/blank? (str err))) (str "stderr some; " ctx)))))))
+        (when (:err-some expect) (is (not (str/blank? (str err))) (str "stderr some; " ctx)))
+        (when-let [n (:err-lines expect)]
+          (is (= n (count (remove str/blank? (str/split-lines (str err))))) (str "stderr lines; " ctx)))))))
 
 ;; --- workspace case --------------------------------------------------------
 
