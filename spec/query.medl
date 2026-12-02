@@ -187,7 +187,7 @@ A keyword in a `:pull` clause always names children by their @block/tag; what a 
 [:req #expect-empty]
     A @well-formed @query-block with the clause `[:expect :empty]` whose @result shows at least one block MUST hold `[:report :error :expect :empty]` after its @result.
 
-An expectation is a rule written in the document it checks, such as that every requirement is satisfied by a test, and reported where the document is read (@lsp/lsp-diagnostics, @cli/analyze-diagnostics).
+An expectation is a rule written in the document it checks, such as that every requirement is satisfied by a test, and reported where the whole workspace is checked at once (@cli/analyze-diagnostics); one asked from a shell fails `medl query` (@cli/query-run).
 
 ```medl
 [:query #every-test-satisfies [:select [:tag :test] [:not [:edge-out :satisfy]]] [:expect :empty]]

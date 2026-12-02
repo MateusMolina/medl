@@ -15,7 +15,8 @@ Requirements follow @workflow.
 ## Principles
 [#principles]
 
-- **One reading.** The server reads a document as @parser does, resolves its references as @analysis does and answers its queries as @query does, so what an editor shows agrees with what a document compiles to.
+- **One reading.** The server reads a document as @parser does, resolves its references as @analysis does and tells a malformed query as @query does, so what an editor shows agrees with what a document compiles to.
+  A failed expectation it leaves to the command line (@cli/analyze-diagnostics): the query block states its rule correctly, and what fails it lies in other blocks, whereas a malformed query or an unresolved reference is an error in the text that writes it.
 - **The workspace is the unit.** A reference can name a block of any document under the root folder, so every answer is computed over the whole @analysis/workspace, not over the document in view.
 
 ## Concepts
@@ -60,7 +61,7 @@ How a capability is configured beyond being there, such as the characters that t
 [#diagnostics]
 
 [:req #lsp-diagnostics]
-    The diagnostics of an @open-document MUST be exactly the @parser/diagnostic|pl of severity `:warning` or `:error` that @parser reports for its text, at the @position @parser gives; each @analysis/report its document holds in the @query/queried-workspace outside every @query/result: for a report on an @analysis/reference, at the @parser/source-range of its @analysis/reference-target; for a `:duplicate` or `:dotted-id` report, at that of the @analysis/id it concerns; and for any other report, at the start of the @parser/source-range of the block that holds it; and each glued `@name` that @analysis/report-glued gives back for it, over its characters.
+    The diagnostics of an @open-document MUST be exactly the @parser/diagnostic|pl of severity `:warning` or `:error` that @parser reports for its text, at the @position @parser gives; each @analysis/report its document holds in the @query/queried-workspace outside every @query/result, other than those @query/expectations adds: for a report on an @analysis/reference, at the @parser/source-range of its @analysis/reference-target; for a `:duplicate` or `:dotted-id` report, at that of the @analysis/id it concerns; and for any other report, at the start of the @parser/source-range of the block that holds it; and each glued `@name` that @analysis/report-glued gives back for it, over its characters.
 
 [:req #lsp-severity]
     Each diagnostic MUST be published with the severity of the @parser/diagnostic or @analysis/report it comes from.
