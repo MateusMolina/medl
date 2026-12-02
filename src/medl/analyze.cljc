@@ -618,32 +618,55 @@
 
 (defn- same-block? [a b] (and a b (= (:uri a) (:uri b)) (= (:n a) (:n b))))
 
-(defn- subseqs
-  "Every subsequence of `xs`, in order, the empty one included."
-  [xs]
-  (if (empty? xs) [[]] (let [r (subseqs (rest xs))] (concat r (map #(cons (first xs) %) r)))))
+(declare compare-keys)
 
 (defn- spellings-of
   "The @analysis/spelling|pl of block `n` of `info` by the name `k` (an id of
-  it, or its document name), candidates in the order @analysis/spelling gives:
-  [{:kw :len :key}], before resolving any."
+  it, or its document name), before resolving any: [{:kw :len :key}], lazily,
+  in the order @analysis/spelling gives, fewest characters first. A path may
+  take an id of any of the block's enclosing blocks, so the candidates are
+  2^depth: they are made in order of length, best first, and a caller that
+  stops at the first that resolves makes no more than it needs. Each set of
+  path ids is reached once: from the ids chosen, ordered by length, add the next
+  one, or put the next one in place of the last."
   [info n k]
-  (let [r     (rec info n)
-        path  (when (pos? n) (filterv #(seq (:ids (rec info %))) (:anc r)))
-        names (if (pos? n)
-                (for [sub (subseqs (take-last 6 path))
-                      ids (reduce (fn [acc m] (for [a acc, i (distinct (:ids (rec info m)))] (conj a i))) [[]] sub)]
-                  {:names (conj (vec ids) k) :depths (mapv #(count (:anc (rec info %))) sub)})
-                [{:names [k] :depths []}])
-        nss   (concat [nil (:base info)]
-                      (for [j (range 1 (inc (count (:folder info))))]
-                        (str (str/join "." (take-last j (:folder info))) "." (:base info))))]
-    (for [{:keys [names depths]} names
-          ns* nss
-          :let [nm (str/join "." (map name names))
-                kw (keyword ns* nm)]]
-      {:kw kw :len (count (spelling kw))
-       :key [(count names) (if ns* (count (str/split ns* #"\.")) 0) depths]})))
+  (let [r      (rec info n)
+        path   (if (pos? n) (filterv #(seq (:ids (rec info %))) (:anc r)) [])
+        items  (vec (sort-by :cost (for [[j m] (map-indexed vector path)
+                                         i (distinct (:ids (rec info m)))]
+                                     {:j j :id i :depth (count (:anc (rec info m))) :cost (inc (count (name i)))})))
+        nss    (vec (concat [nil (:base info)]
+                            (for [j (range 1 (inc (count (:folder info))))]
+                              (str (str/join "." (take-last j (:folder info))) "." (:base info)))))
+        length (fn [ns* chosen] (+ (count (name k)) (if ns* (inc (count ns*)) 0)
+                                   (reduce + 0 (map #(:cost (items %)) chosen))))
+        cand   (fn [ns* chosen]
+                 (let [its (sort-by :j (map items chosen))]
+                   ;; one id of each enclosing block at most
+                   (when (= (count its) (count (distinct (map :j its))))
+                     (let [names (conj (mapv :id its) k)
+                           kw    (keyword ns* (str/join "." (map name names)))]
+                       {:kw kw :len (count (spelling kw))
+                        :key [(count names) (if ns* (count (str/split ns* #"\.")) 0) (mapv :depth its)]}))))
+        kids   (fn [chosen]
+                 (let [l (peek chosen), nx (if l (inc l) 0)]
+                   (when (< nx (count items))
+                     (cond-> [(conj chosen nx)] l (conj (conj (pop chosen) nx))))))
+        entry  (fn [c ns* chosen] [(length ns* chosen) c ns* chosen])
+        queue0 (into (sorted-set-by #(compare (subvec %1 0 2) (subvec %2 0 2)))
+                     (map-indexed (fn [c ns*] (entry c ns* [])) nss))]
+    ((fn step [queue c]
+       (lazy-seq
+        (when-let [[len] (first queue)]
+          ;; all of one length, those its candidates add included, then in order
+          (loop [q queue, c c, batch []]
+            (let [[l _ ns* chosen :as e] (first q)]
+              (if (and e (= l len))
+                (let [[q c] (reduce (fn [[q c] ch] [(conj q (entry c ns* ch)) (inc c)])
+                                    [(disj q e) c] (kids chosen))]
+                  (recur q c (if-let [x (cand ns* chosen)] (conj batch x) batch)))
+                (concat (sort compare-keys batch) (step q c))))))))
+     queue0 (count nss))))
 
 (defn- spellings-by
   "`spellings-of` the block `blk` ({:uri :n}) of the language server's workspace."
@@ -664,12 +687,14 @@
   spellings it accepts count."
   ([idx workspace blk k enc] (shortest-spellings idx workspace blk k enc (constantly true)))
   ([idx workspace blk k enc pred]
-   (let [cands (sort compare-keys (filter #(pred (:kw %)) (spellings-by workspace blk k)))
+   (let [cands (filter #(pred (:kw %)) (spellings-by workspace blk k))
          ok?   (fn [{:keys [kw]}] (let [r (resolve-target idx workspace kw enc)]
                                     (and (= :ok (:status r)) (same-block? blk (:block r)))))
          best  (some #(when (ok? %) %) cands)]
      (when best
-       (vec (for [c cands :when (zero? (compare-keys c best)) :when (ok? c)] (spelling (:kw c))))))))
+       (vec (for [c (take-while #(not (pos? (compare-keys % best))) cands)
+                  :when (zero? (compare-keys c best)) :when (ok? c)]
+              (spelling (:kw c))))))))
 
 (defn block-spelling
   "The target of a @query/block-ref of block `n` of `info`, from `place`
@@ -683,12 +708,17 @@
                  (let [{:keys [status candidates]} (resolve* infos place kw)
                        [i m] (first candidates)]
                    (and (= :ok status) (= (:path i) (:path info)) (= m n))))
-        cands  (for [[order k] (map-indexed vector names), c (spellings-of info n k)] (assoc c :order order))
-        valid  (filter ok? (sort compare-keys cands))
-        best   (first valid)]
+        ;; the spellings of each name, in order, merged into one order
+        cands  ((fn merge* [seqs]
+                  (lazy-seq
+                   (when-let [seqs (seq (filter seq seqs))]
+                     (let [m (reduce #(if (pos? (compare-keys (first %1) (first %2))) %2 %1) seqs)]
+                       (cons (first m) (merge* (map #(if (identical? % m) (rest %) %) seqs)))))))
+                (for [[order k] (map-indexed vector names)] (map #(assoc % :order order) (spellings-of info n k))))
+        best   (first (filter ok? cands))]
     (if best
       ;; the spellings as short as the best come right after it: resolve no further
-      (:kw (first (sort-by :order (take-while #(zero? (compare-keys % best)) valid))))
+      (:kw (first (sort-by :order (filter ok? (take-while #(not (pos? (compare-keys % best))) cands)))))
       (or (first (:ids r)) (keyword (:base info))))))
 
 (defn- name-of

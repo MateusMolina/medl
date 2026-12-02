@@ -99,4 +99,9 @@
  {:name "none-in-inline-code-beside-a-reference" :satisfy [:lsp/lsp-completion]
   :files {"x.medl" "[:def #a] Alpha\n\nSee `@a` and @a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/completion" :doc "x.medl" :at ["`@" 2] :expect none}]}]
+          {:request "textDocument/completion" :doc "x.medl" :at ["`@" 2] :expect none}]}
+ {:name "a-spelling-through-an-outer-block-of-a-deep-one" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:p #a1 [:q #a2 [:q #a3 [:q #a4 [:q #a5 [:q #a6 [:q #a7 [:k #x]]]]]]]]\n[:p #b1 [:q #a2 [:q #a3 [:q #a4 [:q #a5 [:q #a6 [:q #a7 [:k #x]]]]]]]]\n\nSee @\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/completion" :doc "x.medl" :at ["See @" 5]
+           :expect-some [{:insertText "a1.x"} {:insertText "b1.x"}]}]}]
