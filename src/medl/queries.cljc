@@ -22,28 +22,53 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- all-refs
-  "Every @analysis/reference that @block/lies-in `x`, data included."
+  "Every @analysis/reference that @block/lies-in `x`, data included: one walk."
   [x]
-  (cond (q/block? x) (cond-> (mapcat all-refs (rest x))
-                       (and (= :ref (first x)) (= 1 (count (filter keyword? (rest x))))) (conj x))
-        (map? x)     (mapcat all-refs (concat (keys x) (vals x)))
-        (coll? x)    (mapcat all-refs x)
-        :else        nil))
+  (let [out (volatile! (transient []))]
+    ((fn walk [x]
+       (cond (q/block? x) (do (when (and (= :ref (first x)) (= 1 (count (filter keyword? (rest x)))))
+                                (vswap! out conj! x))
+                              (run! walk (rest x)))
+             (map? x)     (run! (fn [[k v]] (walk k) (walk v)) x)
+             (coll? x)    (run! walk x)))
+     x)
+    (persistent! @out)))
+
+(defn- doc-blocks
+  "The blocks of `doc`, document `d` of a resolved workspace, in the order
+  `medl.query/blocks` gives: {:at [d n] :b :pn :anc :scope :endpoint}, `:pn`
+  its number in `info`, the `doc-info` of the document before resolution, nil
+  for a block resolution added: a block's children past its
+  `:medl.analyze/own`."
+  [d doc info]
+  (let [out (volatile! (transient [])) rn (volatile! 0) pn (volatile! 0)]
+    ((fn walk [b anc scope added?]
+       (let [at  [d @rn]
+             n   (when-not added? @pn)
+             own (get (meta b) ::a/own (count (rest b)))]
+         (vswap! rn inc)
+         (when n (vswap! pn inc))
+         (vswap! out conj! {:at at :b b :pn n :anc anc :scope (or scope at)
+                            :endpoint (when n (:endpoint (nth (:blocks info) n)))})
+         (let [anc'   (conj anc at)
+               scope' (if (seq (q/ids b)) at (or scope at))]
+           (dorun (map-indexed (fn [i c] (when (q/block? c) (walk c anc' scope' (or added? (>= i own)))))
+                               (rest b))))))
+     doc [] nil false)
+    (persistent! @out)))
 
 (defn- index
   "What answering reads of `docs`, a resolved workspace: each block's place,
   value, ancestors, @analysis/scope and @analysis/endpoint, the places each
   endpoint names, the @query/edge|pl block by block, and the places some
-  reference resolves to."
+  reference resolves to. `docs` is what `medl.analyze/resolve-workspace`
+  gives, carrying the `doc-info`|s resolution read: none is read again."
   [docs]
-  (let [infos  (a/indexed (mapv #(a/doc-info (q/path %) %) docs))
-        blocks (vec (for [[d doc] (map-indexed vector docs)
-                          :let [info (nth infos d)]
-                          [n b] (map-indexed vector (q/blocks doc))
-                          :let [r (nth (:blocks info) n)]]
-                      {:at [d n] :b b :anc (mapv #(vector d %) (:anc r)) :scope [d (:scope r)]
-                       :endpoint (:endpoint r)}))
-        by-at  (into {} (map (juxt :at identity)) blocks)
+  (let [infos  (or (::a/infos (meta docs))
+                   (throw (ex-info "medl.queries: not a workspace medl.analyze/resolve-workspace gave" {})))
+        per    (mapv (fn [d doc] (doc-blocks d doc (nth infos d))) (range) docs)
+        blocks (into [] cat per)
+        by-at  (fn [[d n]] (nth (nth per d) n))   ; places are dense: no map to build
         named  (reduce (fn [m {:keys [at endpoint]}] (if endpoint (update m endpoint (fnil conj []) at) m)) {} blocks)
         to     (fn [r] (get named (q/resolved r)))
         edges  (for [{:keys [at b]} blocks
@@ -56,7 +81,7 @@
     {:infos infos :docs docs :blocks blocks :by-at by-at :named named
      :out (reduce (fn [m [from t target]] (update-in m [from t] (fnil conj #{}) target)) {} edges)
      :in  (reduce (fn [m [from t target]] (update-in m [target t] (fnil conj #{}) from)) {} edges)
-     :referenced (set (mapcat to (mapcat all-refs docs)))}))
+     :referenced (into #{} (comp (mapcat all-refs) (mapcat to)) docs)}))
 
 ;; ---------------------------------------------------------------------------
 ;; well-formed (@query/well-formed)
@@ -108,12 +133,21 @@
 ;; selection (@query/select)
 ;; ---------------------------------------------------------------------------
 
+(declare select)
+
+(defn- select-all
+  "The places among `cands` that every selector of `ss` selects, each reading
+  only what those before it left; `universe` itself when `ss` is empty."
+  [ix universe cands ss]
+  (reduce (fn [cs s] (if (empty? cs) (reduced cs) (select ix universe cs s))) cands ss))
+
 (defn- select
-  "The places among `universe` that selector `s` selects."
-  [ix universe s]
+  "The places among `cands`, a subset of `universe`, that selector `s`
+  selects; what `s` reads of other blocks, it reads of all of `universe`."
+  [ix universe cands s]
   (let [[t & xs] s
-        all  (fn [ss] (if (seq ss) (apply set/intersection (map #(select ix universe %) ss)) universe))
-        keep (fn [pred] (set (filter pred universe)))
+        all  (fn [ss] (select-all ix universe universe ss))
+        keep (fn [pred] (set (filter pred cands)))
         b-of #(:b ((:by-at ix) %))]
     (case t
       :tag        (keep #(= (first xs) (first (b-of %))))
@@ -123,8 +157,8 @@
       :edge-in    (let [other (all (rest xs))] (keep #(some other (get-in ix [:in % (first xs)]))))
       :referenced (keep (:referenced ix))
       :ref        (keep (set (get (:named ix) (q/resolved s))))
-      :not        (let [out (all xs)] (keep #(not (out %))))
-      :or         (apply set/union (map #(select ix universe %) xs)))))
+      :not        (let [out (select-all ix universe cands xs)] (keep #(not (out %))))
+      :or         (apply set/union (map #(select ix universe cands %) xs)))))
 
 ;; ---------------------------------------------------------------------------
 ;; cells (@query/cell) and order (@query/order-default, @query/order-keys)
@@ -144,10 +178,10 @@
 (defn- block-ref
   "The @query/block-ref of the block at `at`, from `place` in the query's
   document."
-  [ix place [d n]]
-  (let [info (nth (:infos ix) d)]
-    [:ref (a/block-spelling (:infos ix) place info n)
-     (into [:resolved] (:endpoint (nth (:blocks info) n)))]))
+  [ix place at]
+  (let [{:keys [pn endpoint]} ((:by-at ix) at)]
+    [:ref (a/block-spelling (:infos ix) place (nth (:infos ix) (first at)) pn)
+     (into [:resolved] endpoint)]))
 
 (defn- cell
   "The @query/cell of the block at `at` for the pull key `k`."
@@ -181,22 +215,25 @@
           (number? y) 1
           :else (q/string-compare (s x) (s y)))))
 
+(defn- key-value
+  "What the place `at` is ordered by for the pull key `k`: the place its
+  `[:ref]` or `[:scope]` cell names, or the sort items of its cell; nil when
+  its cell is empty (@query/order-keys)."
+  [ix place k at]
+  (if (#{[:ref] [:scope]} k)
+    (let [{:keys [endpoint scope]} ((:by-at ix) at)]
+      (if (= [:ref] k) (when endpoint at) scope))
+    (not-empty (sort-items (cell ix place at k)))))
+
 (defn- key-compare
-  "Compare two places by their cells for the pull key `k`, `desc` reversing
+  "Compare two values of `key-value` for the pull key `k`, `desc` reversing
   all but the empty cells, which come last (@query/order-keys)."
-  [ix place k desc a b]
-  (let [ref?  (#{[:ref] [:scope]} k)
-        value (fn [at]
-                (if ref?
-                  (let [{:keys [endpoint scope]} ((:by-at ix) at)]
-                    (if (= [:ref] k) (when endpoint at) scope))
-                  (not-empty (sort-items (cell ix place at k)))))
-        va (value a) vb (value b)]
-    (cond (and (nil? va) (nil? vb)) 0
-          (nil? va) 1
-          (nil? vb) -1
-          :else (cond-> (if ref? (workspace-order ix va vb) (q/sequence-compare item-compare va vb))
-                  desc -))))
+  [ix k desc va vb]
+  (cond (and (nil? va) (nil? vb)) 0
+        (nil? va) 1
+        (nil? vb) -1
+        :else (cond-> (if (#{[:ref] [:scope]} k) (workspace-order ix va vb) (q/sequence-compare item-compare va vb))
+                desc -)))
 
 ;; ---------------------------------------------------------------------------
 ;; answering a query block
@@ -216,15 +253,16 @@
             pulls  (rest (first (:pull cs)))
             orders (rest (first (:order cs)))
             limit  (second (first (:limit cs)))
-            place  {:info (nth (:infos ix) (first at)) :enc (mapv second (rseq (conj anc at)))}
-            chosen (reduce set/intersection (map #(select ix universe %) sel))   ; @query/select
-            cmp    (fn [x y]
-                     (or (some #(let [[k desc] (if (and (q/block? %) (= :desc (first %))) [(second %) true] [% false])
-                                      c (key-compare ix place k desc x y)]
-                                  (when-not (zero? c) c))
-                               orders)
+            place  {:info (nth (:infos ix) (first at)) :enc (mapv #(:pn ((:by-at ix) %)) (rseq (conj anc at)))}
+            chosen (select-all ix universe universe sel)                         ; @query/select
+            keys   (mapv #(if (and (q/block? %) (= :desc (first %))) [(second %) true] [% false]) orders)
+            ;; each row's values, once: a comparison only reads them
+            valued (for [at chosen] [at (mapv (fn [[k]] (key-value ix place k at)) keys)])
+            cmp    (fn [[x vx] [y vy]]
+                     (or (some (fn [[[k desc] a b]] (let [c (key-compare ix k desc a b)] (when-not (zero? c) c)))
+                               (map vector keys vx vy))
                          (workspace-order ix x y)))
-            rows   (cond->> (sort cmp chosen) limit (take limit))                    ; @query/limit
+            rows   (cond->> (map first (sort cmp valued)) limit (take limit))       ; @query/limit
             result (if (seq pulls)
                      [:result (into [:table (into [:row [:header]] (map #(vector :cell (key-name %)) pulls))]
                                     (for [r rows] (into [:row] (map #(cell ix place r %) pulls))))]

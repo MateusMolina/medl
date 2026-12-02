@@ -385,18 +385,26 @@
                                       (coll? %) (data % enc)
                                       :else %)
                                (rest b))]
-                (with b kids (concat (when (reference? b) (ref-mark infos {:info info :enc (vec (rseq anc))} b))
-                                     (reports info dups n)))))]
+                (let [extra (concat (when (reference? b) (ref-mark infos {:info info :enc (vec (rseq anc))} b))
+                                    (reports info dups n))]
+                  (cond-> (with b kids extra)
+                    ;; how many children it had before: what follows, resolution added
+                    (seq extra) (vary-meta assoc ::own (count kids))))))]
       (content doc []))))
 
 (defn resolve-workspace
   "The @analysis/resolved-workspace of `docs`, documents each carrying a first
   child `[:path p]`: the same documents, in order, each reference holding
   `[:resolved & endpoint]` or a report, and each block its reports
-  (@analysis/resolved-only)."
+  (@analysis/resolved-only).
+
+  The result carries, as metadata, the `doc-info` of each of `docs` under
+  `::infos`; a block it gave children carries, under `::own`, how many it had
+  before. Neither is part of the value."
   [docs]
   (let [infos (indexed (doc-infos docs))]
-    (vec (#?(:clj pmap :cljs map) (fn [info doc] (resolve-doc infos info doc)) infos docs))))
+    (with-meta (vec (#?(:clj pmap :cljs map) (fn [info doc] (resolve-doc infos info doc)) infos docs))
+      {::infos infos})))
 
 (defn- before? [a b] (or (< (:line a) (:line b)) (and (= (:line a) (:line b)) (<= (:character a) (:character b)))))
 
@@ -680,7 +688,8 @@
         valid  (filter ok? (sort compare-keys cands))
         best   (first valid)]
     (if best
-      (:kw (first (sort-by :order (filter #(zero? (compare-keys % best)) valid))))
+      ;; the spellings as short as the best come right after it: resolve no further
+      (:kw (first (sort-by :order (take-while #(zero? (compare-keys % best)) valid))))
       (or (first (:ids r)) (keyword (:base info))))))
 
 (defn- name-of
