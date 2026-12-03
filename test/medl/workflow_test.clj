@@ -23,22 +23,6 @@
       (doseq [m messages] (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" m)))
     dir))
 
-(defn- subject-of [dir rev]
-  (when rev (str/trim (:out (sh/with-sh-dir dir (sh/sh "git" "log" "-1" "--format=%s" rev))))))
-
-(deftest last-unfold
-  (let [dir (temp-repo {} ["deflate(a): old" "spec: x" "test: y"])]
-    (sh/with-sh-dir dir
-      (testing "a commit that declared a former name of unfold is the last unfold"
-        (is (= "deflate(a): old" (subject-of dir (wf/last-unfold {"deflate" "unfold"})))))
-      (testing "without the former name there is none"
-        (is (nil? (wf/last-unfold {}))))
-      (testing "a listed name is never searched as a former one"
-        (is (nil? (wf/last-unfold {"test" "unfold"})))))
-    (sh/with-sh-dir (temp-repo {} ["deflate(a): old" "unfold(a): new" "fix: z"])
-      (is (= "unfold(a): new" (subject-of sh/*sh-dir* (wf/last-unfold {"deflate" "unfold"})))
-          "the newest of either name"))))
-
 (deftest a-failing-indexer-stops-the-tool
   (let [dir (temp-repo {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"echo broken >&2; exit 3\"}"
                         "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
@@ -70,21 +54,66 @@
       (testing "while git joins b, the same message breaks nothing"
         (is (= 0 (commit-msg "joined b")))))))
 
-(deftest a-fix-names-a-requirement-of-the-last-unfold
-  (let [dir (temp-repo {"workflow.edn" config
-                        "spec/a.medl" "[:req #old]\n    It MUST hold.\n"} [])]
+(defn- commit!
+  "Write `files` ({path text}, nil deletes) in the current repository and commit
+  them all with `message`, unchecked. Returns the new commit's sha."
+  [files message]
+  (doseq [[p t] files]
+    (let [f (io/file sh/*sh-dir* p)]
+      (if t (do (io/make-parents f) (spit f t)) (io/delete-file f true))))
+  (sh/sh "git" "add" "-A" "--" ".")
+  (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" message)
+  (str/trim (:out (sh/sh "git" "rev-parse" "HEAD"))))
+
+(def ^:private q "[:req #q]\n    It MUST hold.\n")
+
+(defn- branched-repo
+  "The witness of #62 as a repository: U0 unfolds @a/q; on main UA escalates
+  it; on b, UB adds and unfolds @b/s, newer than UA. Returns [dir shas]."
+  []
+  (let [dir (temp-repo {"workflow.edn" (str "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}"
+                                            " :former-names {\"deflate\" \"unfold\"}}")} [])]
     (sh/with-sh-dir dir
-      (sh/sh "git" "add" "--" ".")
-      (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): old")
-      (spit (io/file dir "spec/a.medl") "Nothing is required.\n")
-      (sh/sh "git" "commit" "-q" "-a" "--no-verify" "-m" "spec(a): drop old")
-      (doseq [[p t] {"src/a.clj" "x" "test/golden/t.edn" "{}"}]
-        (let [f (io/file dir p)] (io/make-parents f) (spit f t)))
-      (sh/sh "git" "add" "--" "src" "test")
-      (is (= 0 (commit-msg "fix(a): restores @a/old"))
-          "@a/old is a requirement of the last unfold's specification")
-      (is (= 1 (commit-msg "fix(a): restores @a/never"))
-          "a requirement of neither specification is no requirement"))))
+      (let [u0 (commit! {"spec/a.medl" q} "deflate(a): q\n\nunfolded: @a/q")
+            _  (sh/sh "git" "checkout" "-q" "-b" "b")
+            ub (commit! {"spec/b.medl" "[:req #s]\n    It MUST pass.\n" "src/b.clj" "(ns b)"}
+                        "unfold(b): s\n\nunfolded: @b/s")
+            _  (sh/sh "git" "checkout" "-q" "-")
+            ua (commit! {"src/a.clj" "(ns a)"} "unfold(a): x\n\nescalated: @a/q (underspecified)\n  more words\n")]
+        [dir {:u0 u0 :ua ua :ub ub}]))))
+
+(deftest history-reads-every-commit-and-each-unfolds-specification
+  (let [[dir {:keys [u0 ua ub]}] (branched-repo)]
+    (sh/with-sh-dir dir
+      (sh/sh "git" "merge" "-q" "--no-ff" "-m" "Merge b" "b")
+      (let [m    (str/trim (:out (sh/sh "git" "rev-parse" "HEAD")))
+            tool (commit! {"spec/a.medl" nil "README.md" "x"} "chore: drop a")
+            h    (wf/history tool {:spec ["spec/*.medl"]} {"deflate" "unfold"})]
+        (is (= #{u0 ua ub m tool} (set (keys h))) "every commit the revision stands on, merges too")
+        (is (= [ua ub] (:parents (h m))) "a merge's parents, in order")
+        (is (= "unfold(a): x\n\nescalated: @a/q (underspecified)\n  more words\n" (:message (h ua)))
+            "the whole message, its lines kept")
+        (is (= {"a" q} (force (:spec (h u0)))) "a former name of unfold is an unfold")
+        (is (= {"a" q "b" "[:req #s]\n    It MUST pass.\n"} (force (:spec (h ub)))))
+        (is (= {"a" q} (force (:spec (h ua)))) "each unfold's own documents, not those of a later commit")
+        (is (every? nil? (map (comp :spec h) [m tool])) "no documents read for a change that is no unfold")))
+    (is (= {} (wf/history nil {:spec ["spec/*.medl"]} {})) "no commit, no history")))
+
+(defn- open-edn []
+  (let [out (with-out-str (wf/open-cmd "--edn"))]
+    (set (map (fn [{:keys [id status]}] [id status]) (read-string out)))))
+
+(deftest open-measures-each-requirement-against-its-own-last-unfolds
+  (let [[dir _] (branched-repo)]
+    (sh/with-sh-dir dir
+      (sh/sh "git" "merge" "-q" "--no-ff" "-m" "Merge b" "b")
+      (is (= #{[:a/q :escalated]} (open-edn))
+          "the escalation on main survives the newer unfold of b")
+      (testing "the hook asks the next unfold to name it"
+        (spit (io/file dir "src/c.clj") "(ns c)")
+        (sh/sh "git" "add" "--" "src")
+        (is (= 1 (commit-msg "unfold(a): y\n\nunfolded: @b/s")))
+        (is (= 0 (commit-msg "unfold(a): y\n\nescalated: @a/q (still)")))))))
 
 (def ^:private parts
   [["src/**" "bb test"] ["test/medl/**" "bb test"]

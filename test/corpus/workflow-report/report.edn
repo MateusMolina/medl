@@ -77,4 +77,42 @@
    :message "unfold: x"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
            "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
-   :expect {:exit 1 :lines [["error" "@workflow/unfold-names" "@a/r1"]]}}]}
+   :expect {:exit 1 :lines [["error" "@workflow/unfold-names" "@a/r1"]]}}
+  ;; @a/old is a requirement only of the first unfold's specification, which the
+  ;; fix has in its history; the newest unfold's specification no longer holds it
+  {:name "a-fix-names-a-requirement-an-older-unfold-left" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
+   :tool "check-commit"
+   :commits [{:message "unfold(a): old
+
+unfolded: @a/old @a/r
+"
+              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
+                      "spec/a.medl" "[:req #old]
+    It MUST hold.
+
+[:req #r]
+    It MUST pass.
+"}}
+             {:message "spec(a): drop old" :files {"spec/a.medl" "[:req #r]
+    It MUST pass.
+"}}
+             {:message "unfold(a): drop old
+
+unfolded: @a/old
+" :files {"src/a.clj" "(ns a)"}}]
+   :message "fix(a): restores @a/old"
+   :files {"src/a.clj" "(ns a) ;; fixed" "test/golden/t.edn" "{}"}
+   :expect {:exit 0}}
+  {:name "a-fix-names-a-requirement-no-unfold-left" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
+   :tool "check-commit"
+   :commits [{:message "unfold(a): r
+
+unfolded: @a/r
+"
+              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
+                      "spec/a.medl" "[:req #r]
+    It MUST pass.
+"}}]
+   :message "fix(a): restores @a/never"
+   :files {"src/a.clj" "(ns a) ;; fixed" "test/golden/t.edn" "{}"}
+   :expect {:exit 1 :lines [["error" "@workflow/kind-fix"]]}}]}

@@ -1,5 +1,10 @@
-;; @workflow/open — two versions of a spec ({doc source}) -> the requirements
-;; they open, as [id status] or [id :ref via] entries, `via` the changed block.
+;; @workflow/open — the requirements a spec opens, as [id status] or
+;; [id :ref via] entries, `via` the changed block. :after is the spec as it
+;; stands on the last change of :history (or on :head), each change {:id
+;; :parents :message :spec?}, :spec needed for unfolds. :before, with an
+;; optional :last-unfold message, is a history that never branches: an unfold
+;; that left :before and named all of it, then a change of message :last-unfold
+;; that left it too.
 {:cases
  [{:name "added" :satisfy [:workflow/open-report]
    :before {}
@@ -160,4 +165,141 @@
   {:name "a-referenced-block-whose-endpoint-grows" :satisfy [:workflow/open-report]
    :before {"a" "[:fig #f1 [:comp #c]]\n\n[:req #r1]\n    It MUST hold for @f1.c.\n"}
    :after {"a" "[:fig #f1 [:comp #c]]\n[:fig #f2 [:comp #c]]\n\n[:req #r1]\n    It MUST hold for @f1.c.\n"}
-   :expect #{[:a/r1 :ref :a/c]}}]}
+   :expect #{[:a/r1 :ref :a/c]}}
+
+  ;; --- histories: each requirement against its own last unfolds -----------
+  {:name "an-escalation-on-one-branch-survives-the-merge" :satisfy [:workflow/open-report]
+   ;; the witness of #62: UB is newer, and never names @a/q
+   :history [{:id "U0" :message "unfold(a): q\n\nunfolded: @a/q\n"
+              :spec {"a" "[:req #q]\n    It MUST hold.\n"}}
+             {:id "A" :parents ["U0"] :message "tool: a"}
+             {:id "UA" :parents ["A"] :message "unfold(a): x\n\nescalated: @a/q (underspecified)\n"
+              :spec {"a" "[:req #q]\n    It MUST hold.\n"}}
+             {:id "B" :parents ["U0"] :message "spec(b): s"}
+             {:id "UB" :parents ["B"] :message "unfold(b): s\n\nunfolded: @b/s\n"
+              :spec {"a" "[:req #q]\n    It MUST hold.\n" "b" "[:req #s]\n    It MUST pass.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge b"}]
+   :after {"a" "[:req #q]\n    It MUST hold.\n" "b" "[:req #s]\n    It MUST pass.\n"}
+   :expect #{[:a/q :escalated]}}
+  {:name "what-one-branch-unfolded-stays-settled" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r p\n\nunfolded: @a/r @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST always hold.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): p\n\nunfolded: @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST always pass.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "[:req #r]\n    It MUST always hold.\n\n[:req #p]\n    It MUST always pass.\n"}
+   :expect #{}}
+  {:name "a-removal-one-branch-unfolded-stays-settled" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r p\n\nunfolded: @a/r @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): drop r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #p]\n    It MUST pass.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): p\n\nunfolded: @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST always pass.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "[:req #p]\n    It MUST always pass.\n"}
+   :expect #{}}
+  {:name "a-removal-another-branch-unfolded-a-change-of-is-open" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\nMore.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): drop r\n\nunfolded: @a/r\n"
+              :spec {"a" "More.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST always hold.\n\nMore.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "More.\n"}
+   :expect #{[:a/r :removed]}}
+  {:name "a-text-changed-back-after-an-unfold-is-changed" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n"}}
+             {:id "S" :parents ["U0"] :message "spec(a): always"}
+             {:id "U1" :parents ["S"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST always hold.\n"}}
+             {:id "S2" :parents ["U1"] :message "spec(a): back"}]
+   :after {"a" "[:req #r]\n    It MUST hold.\n"}
+   :expect #{[:a/r :changed]}}
+  {:name "a-later-unfold-across-a-merge-settles-an-escalation" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r p\n\nunfolded: @a/r @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): x\n\nescalated: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "B" :parents ["U0"] :message "test: b"}
+             {:id "M1" :parents ["UA" "B"] :message "Merge b"}
+             {:id "S" :parents ["M1"] :message "spec(a): settle r"}
+             {:id "UC" :parents ["S"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold, once.\n\n[:req #p]\n    It MUST pass.\n"}}
+             {:id "UD" :parents ["U0"] :message "unfold(a): p\n\nunfolded: @a/p\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\n[:req #p]\n    It MUST always pass.\n"}}
+             {:id "M2" :parents ["UC" "UD"] :message "Merge"}]
+   :after {"a" "[:req #r]\n    It MUST hold, once.\n\n[:req #p]\n    It MUST always pass.\n"}
+   :expect #{}}
+  {:name "changed-on-one-branch-wins-over-a-referenced-block-on-the-other" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r1\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): r1\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST always hold.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): d\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST always hold.\n"}
+   :expect #{[:a/r1 :changed]}}
+  {:name "a-referenced-block-another-branch-changed" :satisfy [:workflow/open-report]
+   ;; UA names @a/r1 at its text and the old @a/d; UB names nothing of a
+   :history [{:id "U0" :message "unfold(a): r1\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): r1\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:def #d] Thing\n    A thing.\n\n[:req #r1]\n    Every @d MUST hold.\n"}}
+             {:id "B" :parents ["U0"] :message "spec(a): d"}
+             {:id "M" :parents ["UA" "B"] :message "Merge"}]
+   :after {"a" "[:def #d] Thing\n    A thing that holds.\n\n[:req #r1]\n    Every @d MUST hold.\n"}
+   :expect #{[:a/r1 :ref :a/d]}}
+  {:name "changed-on-one-branch-wins-over-escalated-on-the-other" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): x\n\nescalated: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST always hold.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "[:req #r]\n    It MUST always hold.\n"}
+   :expect #{[:a/r :changed]}}
+  {:name "added-on-a-branch-with-no-unfold-since" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n"}}
+             {:id "S" :parents ["U0"] :message "spec(a): s"}]
+   :after {"a" "[:req #r]\n    It MUST hold.\n\n[:req #s]\n    It MUST pass.\n"}
+   :expect #{[:a/s :added]}}
+  {:name "a-requirement-no-unfold-named-is-added" :satisfy [:workflow/open-report]
+   ;; U0's specification held @a/r2, but its message never named it
+   :history [{:id "U0" :message "unfold(a): r1\n\nunfolded: @a/r1\n"
+              :spec {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST pass.\n"}}]
+   :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST pass.\n"}
+   :expect #{[:a/r2 :added]}}
+  {:name "added-only-when-no-last-unfold-holds-it" :satisfy [:workflow/open-report]
+   ;; UB unfolded the removal of @a/r, the merge kept it as UA left it
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\nMore.\n"}}
+             {:id "UA" :parents ["U0"] :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n\nMore.\n"}}
+             {:id "UB" :parents ["U0"] :message "unfold(a): drop r\n\nunfolded: @a/r\n"
+              :spec {"a" "More.\n"}}
+             {:id "M" :parents ["UA" "UB"] :message "Merge"}]
+   :after {"a" "[:req #r]\n    It MUST hold.\n\nMore.\n"}
+   :expect #{}}
+  {:name "a-removal-the-next-unfold-names-is-settled" :satisfy [:workflow/open-report :workflow/desc-names]
+   ;; @a/old is a requirement only of U0's specification, in U1's history
+   :history [{:id "U0" :message "unfold(a): old\n\nunfolded: @a/old @a/r\n"
+              :spec {"a" "[:req #old]\n    It MUST hold.\n\n[:req #r]\n    It MUST pass.\n"}}
+             {:id "S" :parents ["U0"] :message "spec(a): drop old"}
+             {:id "U1" :parents ["S"] :message "unfold(a): drop old\n\nunfolded: @a/old\n"
+              :spec {"a" "[:req #r]\n    It MUST pass.\n"}}]
+   :after {"a" "[:req #r]\n    It MUST pass.\n"}
+   :expect #{}}
+  {:name "a-change-that-is-no-unfold-names-nothing" :satisfy [:workflow/open-report]
+   :history [{:id "U0" :message "unfold(a): r\n\nunfolded: @a/r\n"
+              :spec {"a" "[:req #r]\n    It MUST hold.\n"}}
+             {:id "F" :parents ["U0"] :message "fix(a): restores @a/r\n\nescalated: @a/r\n"}]
+   :after {"a" "[:req #r]\n    It MUST hold.\n"}
+   :expect #{}}]}

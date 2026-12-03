@@ -15,7 +15,7 @@ Read before starting:
 
 ## Steps
 
-1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the last unfold's commit: `bb open` lists them as `escalated`, and `git log -1 --format=%B <rev>` of that unfold gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
+1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the commit of the unfold that made them: `bb open` lists them as `escalated`, with that unfold under `:since`, and `git log -1 --format=%B <rev>` of it gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
 
 2. **Remove before adding.** Search for requirements and definitions that already cover the ground (`bb index`, or grep for `[:req` and `[:def` in the spec area). Propose, in this order: deleting something that the change makes unnecessary, generalizing an existing requirement, and only then adding one. Show the candidates you found.
 

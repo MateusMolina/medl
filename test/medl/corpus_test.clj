@@ -71,8 +71,10 @@
                                 indexer prints for :files written to a fresh
                                 directory
     report.edn                  a workflow *tool* run in a fresh git repository
-                                holding :files: `trace`, or `check-commit` on
-                                :message with every file staged; compare :exit,
+                                holding :files, after the :commits ({:message
+                                :files}) made in order: `trace`, or
+                                `check-commit` on :message with every file
+                                staged; compare :exit,
                                 and for each needle vector of :lines, some line
                                 it prints holds them all
 
@@ -630,12 +632,29 @@
         (when holds
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
+(defn- linear-history
+  "The history an open case without :history stands for: an unfold that left
+  `before` and named every requirement of it, then, when `last-unfold` is
+  given, a change of that message that left `before` too. [history head]."
+  [before last-unfold]
+  (let [reqs (for [[k {:keys [tag]}] (wf/spec-blocks before) :when (= :req tag)]
+               (str "@" (namespace k) "/" (name k)))
+        u0   {:parents [] :spec before
+              :message (str "unfold: all\n\nunfolded: " (str/join " " (sort reqs)) "\n")}]
+    (if last-unfold
+      [{"U0" u0 "U1" {:parents ["U0"] :message last-unfold :spec before}} ["U1"]]
+      [{"U0" u0} ["U0"]])))
+
 (defn- run-open [file]
-  (doseq [{:keys [name before after last-unfold former-names expect]} (:cases (read-cases file))]
+  (doseq [{:keys [name before after last-unfold former-names history head expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
-                          (wf/open-reqs before after (wf/escalated-in last-unfold (or former-names {})))))]
-        (is (= expect got) (str "open case " name))))))
+      (let [[h tips] (if history
+                       [(into {} (map (fn [c] [(:id c) (-> c (dissoc :id) (update :parents vec))])) history)
+                        (or head [(:id (last history))])]
+                       (linear-history before last-unfold))
+            got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
+                          (wf/open-in-history after h tips (or former-names {}))))]
+        (is (= expect got) (str "open case " name ", got " (pr-str got)))))))
 
 (defn- run-lint [file]
   (doseq [{:keys [name spec expect]} (:cases (read-cases file))]
@@ -657,14 +676,21 @@
           (is (= expect got) (str "indexer case " name)))))))
 
 (defn- run-report [file]
-  (doseq [{:keys [name tool files message expect]} (:cases (read-cases file))]
+  (doseq [{:keys [name tool commits files message expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-report" (make-array java.nio.file.attribute.FileAttribute 0)))
-            msg (io/file dir ".git-msg")]
-        (doseq [[path text] files]
-          (let [f (io/file dir path)] (io/make-parents f) (spit f text)))
+            msg (io/file (io/file dir ".git") "medl-msg")
+            put (fn [fs] (doseq [[path text] fs]
+                           (let [f (io/file dir path)] (io/make-parents f) (spit f text))))]
         (sh/with-sh-dir (.getPath dir)
           (sh/sh "git" "init" "-q")
+          (sh/sh "git" "config" "user.email" "t@example.org")
+          (sh/sh "git" "config" "user.name" "t")
+          (doseq [c commits]
+            (put (:files c))
+            (sh/sh "git" "add" "-A" "--" ".")
+            (sh/sh "git" "commit" "-q" "--no-verify" "-m" (:message c)))
+          (put files)
           (sh/sh "git" "add" "--" ".")
           (spit msg (str message))
           (let [out  (java.io.StringWriter.)

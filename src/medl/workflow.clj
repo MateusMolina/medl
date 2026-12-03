@@ -228,33 +228,65 @@
   (let [doc (str/replace (last (str/split p #"/")) #"\.[^.]+$" "")]
     (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
 
+(defn- doc-tree
+  "The tree of the document `doc` of the `spec` area, its path carried."
+  [doc src]
+  (into [:doc [:path (str "spec/" doc ".medl")]] (rest (p/parse src))))
+
+(defn- keyed
+  "{key (f block)} for every block of `tree` that has an endpoint
+  (`endpoint-key`): the first block of a document to have one is the one it
+  names."
+  [tree f]
+  (reduce (fn [m [b e]] (let [k (endpoint-key e)] (if (contains? m k) m (assoc m k (f b)))))
+          {} (rest (filter #(some? (second %)) (map vector (q/blocks tree) (q/endpoints tree))))))
+
+(declare doc-cache)
+
 (defn spec-blocks
   "{key {:tag t :block b :refs #{key …}}} for every block of `docs` ({doc-name
   medl-source}) that carries an id, keyed by its document's path and the ids of
   its @analysis/endpoint (`endpoint-key`), and for every document, keyed by the
   bare `doc` keyword (@workflow/open): `:block` as compared for change
   (`canonical`), `:refs` the keys of the blocks its references resolve to in the
-  specification's resolved workspace (@analysis/resolved-workspace)."
-  [docs]
-  (let [docs     (sort-by key docs)
-        trees    (vec (for [[doc src] docs]
-                        (into [:doc [:path (str "spec/" doc ".medl")]] (rest (p/parse src)))))
-        resolved (a/resolve-workspace trees)
-        refs-of  (fn [b] (set (for [r (q/refs b)
-                                    c (q/child-blocks r)
-                                    :when (= :resolved (q/tag c))]
-                                (endpoint-key (vec (rest c))))))
-        ;; the first block of a document to have an endpoint is the one it names
-        keyed    (fn [tree f]
-                   (reduce (fn [m [b e]] (let [k (endpoint-key e)] (if (contains? m k) m (assoc m k (f b)))))
-                           {} (rest (filter #(some? (second %)) (map vector (q/blocks tree) (q/endpoints tree))))))
-        refs     (into {} (map #(keyed % refs-of) resolved))]
-    (merge
-     (into {} (for [[[doc _] tree] (map vector docs trees)]
-                [(keyword doc) {:tag :doc :block (canonical (into [:doc] (drop 2 tree)))}]))
-     (into {} (for [tree trees
-                    [k b] (keyed tree identity)]
-                [k {:tag (q/tag b) :block (canonical b) :refs (get refs k #{})}])))))
+  specification's resolved workspace (@analysis/resolved-workspace).
+  `cache` (`doc-cache`) keeps what one document gives, for the next
+  specification that holds it unchanged."
+  ([docs] (spec-blocks docs (doc-cache)))
+  ([docs {:keys [tree blocks]}]
+   (let [docs     (sort-by key docs)
+         trees    (vec (for [[doc src] docs] (tree doc src)))
+         resolved (a/resolve-workspace trees)
+         refs-of  (fn [b] (set (for [r (q/refs b)
+                                     c (q/child-blocks r)
+                                     :when (= :resolved (q/tag c))]
+                                 (endpoint-key (vec (rest c))))))
+         refs     (into {} (map #(keyed % refs-of) resolved))]
+     (into {} (for [[doc src] docs
+                    [k v] (blocks doc src)]
+                [k (if (= :doc (:tag v)) v (assoc v :refs (get refs k #{})))])))))
+
+(defn- doc-cache
+  "What `spec-blocks` reads from one document alone, kept by its name and text:
+  `:tree` its tree (`doc-tree`), `:blocks` its blocks with no references
+  resolved."
+  []
+  (let [tree (memoize doc-tree)]
+    {:tree   tree
+     :blocks (memoize (fn [doc src]
+                        (let [t (tree doc src)]
+                          (into {(keyword doc) {:tag :doc :block (canonical (into [:doc] (drop 2 t)))}}
+                                (for [[k b] (keyed t identity)]
+                                  [k {:tag (q/tag b) :block (canonical b)}])))))}))
+
+(defn- req-ids
+  "The requirements of `docs` ({doc-name medl-source}), as \"doc/id\" strings,
+  read from their blocks (`doc-cache`) without resolving them."
+  [docs {:keys [blocks]}]
+  (set (for [[doc src] docs
+             [k v] (blocks doc src)
+             :when (= :req (:tag v))]
+         (str (namespace k) "/" (name k)))))
 
 (defn inspection-blocks
   "{doc/id {:block b :satisfy #{doc/id …}}} for every `:inspection` in `docs`
@@ -450,21 +482,13 @@
                             :when (str/starts-with? (get lines l "") "escalated:")]
                         t)))))))
 
-(defn open-reqs
-  "The open requirements (@workflow/open) going from `before` to `after`, both
-  {doc-name medl-source}: [{:id doc/id :status :added|:removed|:changed|:ref|:escalated
-  :via key?} …], sorted by id: `:ref` for one opened by a changed block it
-  references, which `:via` names. `escalated` lists the references the last
-  unfold named as escalated (`escalated-in`); each requirement of `after` they
-  name is open, unless it is open for another reason already."
-  ([before after] (open-reqs before after []))
-  ([before after escalated]
-  (let [b    (spec-blocks before)
-        a    (spec-blocks after)
-        req? (fn [m id] (= :req (:tag (get m id))))
+(defn- open-blocks
+  "`open-reqs` over the blocks of two specifications (`spec-blocks`)."
+  [b a escalated]
+  (let [req? (fn [m id] (= :req (:tag (get m id))))
         ;; every block that changed or went, documents included (@workflow/open)
         changed (into (set (for [[id x] b :when (not= (:block x) (:block (get a id)))] id))
-                      ;; a referenced block whose version at the last unfold has no match
+                      ;; a referenced block whose version at the unfold has no match
                       (remove #(contains? b %) (keys a)))
         direct (concat
                 (for [id (keys a) :when (and (req? a id) (not (req? b id)))] {:id id :status :added})
@@ -484,7 +508,94 @@
                      :when (and (req? a id) (not (seen id))
                                 (named? escalated (str (namespace id) "/" (name id))))]
                  {:id id :status :escalated})]
-    (vec (sort-by (comp str :id) (concat direct by-ref esc))))))
+    (vec (sort-by (comp str :id) (concat direct by-ref esc)))))
+
+(defn open-reqs
+  "The requirements `after` opens against the one specification `before`, both
+  {doc-name medl-source}, as though an unfold that named every requirement left
+  `before`: [{:id doc/id :status :added|:removed|:changed|:ref|:escalated :via
+  key?} …], sorted by id: `:ref` for one opened by a changed block it
+  references, which `:via` names. `escalated` lists the references that unfold
+  named as escalated (`escalated-in`); each requirement of `after` they name is
+  open, unless it is open for another reason already."
+  ([before after] (open-reqs before after []))
+  ([before after escalated]
+   (open-blocks (spec-blocks before) (spec-blocks after) escalated)))
+
+(defn- topo-order
+  "The changes of `history` that `tips` stand on, each after the changes it is
+  made on. A parent `history` lacks, as in a shallow clone, is left out."
+  [history tips]
+  (loop [stack (vec (for [t tips :when (contains? history t)] [t false])) seen #{} out []]
+    (if-let [[id done] (peek stack)]
+      (cond done       (recur (pop stack) seen (conj out id))
+            (seen id)  (recur (pop stack) seen out)
+            :else      (recur (into (conj (pop stack) [id true])
+                                    (for [p (:parents (history id))
+                                          :when (and (contains? history p) (not (seen p)))]
+                                      [p false]))
+                              (conj seen id) out))
+      out)))
+
+(defn open-in-history
+  "The open requirements (@workflow/open) of the specification `now`
+  ({doc-name medl-source}) as it stands on the changes `tips` of `history`:
+  {id {:parents [id …] :message s :spec {doc-name medl-source}}}, `:spec` needed
+  for the changes of kind `unfold` only (`kind-of`, with the project's
+  `former-names`), and forced when it is a delay. Each requirement is measured
+  against its own last unfolds (@workflow/last-unfold), the unfolds that name it
+  (@workflow/desc-names) with none after them that does. Returns [{:id doc/id :status … :via key? :since
+  [id …]} …] sorted by id, the statuses of `open-reqs`, one per requirement and
+  the first that applies (@workflow/open-report), `:since` its last unfolds."
+  ([now history tips] (open-in-history now history tips {}))
+  ([now history tips former-names]
+   (let [cache    (doc-cache)
+         order    (topo-order history tips)
+         unfold?  (set (filter #(= "unfold" (kind-of (:message (history %)) former-names)) order))
+         unfolds  (filter unfold? order)
+         ;; the unfolds of each change's history
+         before   (reduce (fn [m id]
+                            (assoc m id (into #{} (mapcat #(cond-> (m %) (unfold? %) (conj %)))
+                                              (filter m (:parents (history id))))))
+                          {} order)
+         now-b    (spec-blocks now cache)
+         now-reqs (set (for [[k {:keys [tag]}] now-b :when (= :req tag)] (str (namespace k) "/" (name k))))
+         ;; What an unfold names (@workflow/desc-names) is matched against more
+         ;; than the requirements of its history: every requirement of `now` and
+         ;; every requirement its references could name. The surplus never
+         ;; changes the result: an unfold that names a requirement no
+         ;; specification of its history held does not hold it either, so it
+         ;; neither displaces an unfold that named it before nor makes it open,
+         ;; and no specification needs parsing to find what an unfold names.
+         names    (into {} (for [u unfolds
+                                 :let [refs (message-refs (:message (history u)))
+                                       ;; a bare name holding a `.` names nothing
+                                       bare (remove #(re-find #"[/.]" %) refs)
+                                       docs (when (seq bare) (keys (force (:spec (history u)))))]]
+                             [u (set (filter #(named? refs %)
+                                             (concat now-reqs
+                                                     (filter #(str/includes? % "/") refs)
+                                                     (for [d docs, t bare] (str d "/" t)))))]))
+         last-of  (fn [r] (let [us (filter #((names %) r) unfolds)]
+                            (vec (remove (fn [u] (some #(contains? (before %) u) us)) us))))
+         against  (memoize (fn [u] (into {} (map (juxt :id identity))
+                                         (open-blocks (spec-blocks (force (:spec (history u))) cache) now-b
+                                                      (escalated-in (:message (history u)) former-names)))))
+         status   (fn [st s] (filter #(= s (:status %)) st))]
+     (vec (sort-by (comp str :id)
+                   (for [r (into now-reqs (mapcat names unfolds))
+                         :let [k    (keyword r)
+                               lu   (last-of r)
+                               st   (map #(get (against %) k) lu)
+                               e    (cond
+                                      (not (now-reqs r)) (first (status st :removed))
+                                      (empty? lu)        {:id k :status :added}
+                                      :else (or (first (status st :changed))
+                                                (first (sort-by (comp str :via) (status st :ref)))
+                                                (when (every? #(= :added (:status %)) st) (first st))
+                                                (first (status st :escalated))))]
+                         :when e]
+                     (assoc e :since lu)))))))
 
 ;; --- the corpus ------------------------------------------------------------
 
@@ -569,28 +680,79 @@
 (defn- head-rev []
   (try (str/trim (git "rev-parse" "--verify" "-q" "HEAD")) (catch Exception _ nil)))
 
-(defn last-unfold
-  "The newest commit of kind `unfold` (`kind-of`, with the project's
-  `former-names`), or nil, as in a history with no commit yet."
-  [former-names]
-  (when (head-rev)
-    (let [names (cons "unfold" (for [[n k] former-names
-                                     :when (and (= "unfold" k) (not (contains? footprints n))
-                                                (re-matches #"[A-Za-z]+" n))]
-                                 n))
-          h     (str/trim (git "log" "-1" "--format=%H" "-E"
-                               (str "--grep=^(" (str/join "|" names) ")(\\(|:)")))]
-      (when (seq h) h))))
+(defn- cat-file
+  "Run `git cat-file` with `flag` on the object names `names`, one request
+  each, in one process: the raw bytes it prints."
+  ^bytes [flag names]
+  (let [{:keys [exit out err]} (sh/sh "git" "cat-file" flag
+                                      :in (str (str/join "\n" names) "\n") :out-enc :bytes)]
+    (when-not (zero? exit) (throw (ex-info (str "git cat-file: " err) {})))
+    out))
+
+(defn- object-ids
+  "The ids of the blobs the object names `names` (such as `rev:path`) name, as
+  {name id}, those that name none left out."
+  [names]
+  (if (empty? names)
+    {}
+    (into {} (for [[n line] (map vector names (str/split-lines (String. (cat-file "--batch-check" names) "UTF-8")))
+                   :let [[id type] (str/split line #" ")]
+                   :when (= "blob" type)]
+               [n id]))))
+
+(defn- blobs
+  "The texts of the blobs `ids`, as {id text}, read in one `git cat-file`."
+  [ids]
+  (if (empty? ids)
+    {}
+    (let [out (cat-file "--batch" ids)]
+      (loop [at 0 acc {}]
+        (if (>= at (alength out))
+          acc
+          (let [nl     (loop [i at] (if (= 10 (aget out i)) i (recur (inc i))))
+                [id _ size] (str/split (String. out at (- nl at) "UTF-8") #" ")
+                size   (Long/parseLong size)]
+            (recur (+ nl 1 size 1)
+                   (assoc acc id (String. out (inc nl) (int size) "UTF-8")))))))))
+
+(defn history
+  "The history (@workflow/history) of the commit `rev` as `open-in-history`
+  takes it: {sha {:parents [sha …] :message s :spec {doc-name source}?}}, every
+  commit `rev` stands on, `:spec` the documents of the `spec` area of each
+  commit of kind `unfold` (`kind-of`, with `former-names`), as a delay: the
+  first one forced reads them all from git. {} when `rev` is nil, as in a
+  repository with no commit yet."
+  [rev areas former-names]
+  (if (nil? rev)
+    {}
+    (let [commits (into {} (for [rec (str/split (git "log" "--format=%H%x1f%P%x1f%B%x1e" rev) #"\x1e")
+                                 :let [rec (str/triml rec)]
+                                 :when (seq rec)
+                                 :let [[h ps msg] (str/split rec #"\x1f" 3)]]
+                             [h {:parents (vec (remove str/blank? (str/split (str ps) #" ")))
+                                 :message (str msg)}]))
+          unfolds (filter #(= "unfold" (kind-of (:message (commits %)) former-names)) (keys commits))
+          specs   (delay
+                    ;; every path of the area any commit touched, then each
+                    ;; unfold's blob at it, each distinct blob read once
+                    (let [paths (into (sorted-set)
+                                      (filter #(= :spec (area-of areas %)))
+                                      (str/split-lines (git "log" "-m" "--name-only" "--format=" rev)))
+                          names (for [u unfolds, p paths] (str u ":" p))
+                          ids   (object-ids names)
+                          texts (blobs (distinct (vals ids)))]
+                      (into {} (for [u unfolds]
+                                 [u (into {} (for [p paths
+                                                   :let [id (ids (str u ":" p))]
+                                                   :when id]
+                                               [(doc-name p) (texts id)]))]))))]
+      (reduce (fn [m u] (assoc-in m [u :spec] (delay (get @specs u)))) commits unfolds))))
 
 (defn- escalated-at
   "The references the unfold commit `rev` names as escalated; [] when `rev` is
   nil or not an unfold."
   [rev former-names]
   (if rev (escalated-in (git "log" "-1" "--format=%B" rev) former-names) []))
-
-(defn- req-strings [docs]
-  (set (for [[id {:keys [tag]}] (spec-blocks docs) :when (= tag :req)]
-         (str (namespace id) "/" (name id)))))
 
 (defn strip-comments
   "A commit message without git's `#` comment lines."
@@ -616,17 +778,26 @@
             staged  (docs-at ":" areas :spec)
             head    (head-rev)
             former  (:former-names config)
-            unfold? (= "unfold" (declared-name message))
-            rev     (last-unfold former)
-            at-rev  (docs-at rev areas :spec)
+            kind    (declared-name message)
+            ;; read only when a kind asks for it
+            hist    (delay (history head areas former))
             vs      (check {:message message
                             :files   (staged-files)
                             ;; a change names requirements of the specification it
-                            ;; leaves or of the last unfold's (@workflow/desc-names)
-                            :reqs    (into (req-strings staged) (req-strings at-rev))
+                            ;; leaves or of one an unfold of its history left
+                            ;; (@workflow/desc-names); only a fix asks, and the
+                            ;; history only when the specification left has none
+                            ;; the message names
+                            :reqs    (when (= "fix" kind)
+                                       (let [cache (doc-cache)
+                                             left  (req-ids staged cache)]
+                                         (if (some #(names-req? left %) (message-refs message))
+                                           left
+                                           (into left (mapcat #(req-ids (force (:spec %)) cache)
+                                                              (filter :spec (vals @hist)))))))
                             :merge?  (merging?)
-                            :open    (when unfold?
-                                       (for [{:keys [id]} (open-reqs at-rev staged (escalated-at rev former))]
+                            :open    (when (= "unfold" kind)
+                                       (for [{:keys [id]} (open-in-history staged @hist (if head [head] []) former)]
                                          (str (namespace id) "/" (name id))))
                             :stale-inspections (stale-inspections (docs-at head areas :spec) staged
                                                           (docs-at head areas :inspection) (docs-at ":" areas :inspection))}
@@ -724,17 +895,23 @@
     (if (every? zero? results) 0 1)))
 
 (defn open-cmd
-  "List the open requirements (@workflow/open-report): the working tree against
-  the last unfold, or against `--since <rev>`. `--edn` prints them as data."
+  "List the open requirements (@workflow/open-report): the working tree as it
+  stands on HEAD, each requirement against its own last unfolds
+  (`open-in-history`), or every one against the single commit `--since <rev>`.
+  `--edn` prints them as data."
   [& args]
   (let [{:keys [root areas former-names]} (project)
         since (second (drop-while #(not= "--since" %) args))
-        rev   (or since (last-unfold former-names))
-        open  (open-reqs (docs-at rev areas :spec) (docs-now root areas :spec) (escalated-at rev former-names))]
+        now   (docs-now root areas :spec)
+        head  (head-rev)
+        open  (if since
+                (open-reqs (docs-at since areas :spec) now (escalated-at since former-names))
+                (open-in-history now (history head areas former-names) (if head [head] []) former-names))]
     (if (some #{"--edn"} args)
       (prn open)
-      (do (println (str "open since " (if rev (subs rev 0 (min 7 (count rev))) "the beginning")
-                        ": " (count open)))
-          (doseq [{:keys [id status via]} open]
-            (println (str "  " (name status) "  " (fmt-id id) (when via (str "  via " (fmt-id via))))))))
+      (do (println (str "open" (when since (str " since " (subs since 0 (min 7 (count since))))) ": " (count open)))
+          (doseq [{:keys [id status via since]} open]
+            (println (str "  " (name status) "  " (fmt-id id) (when via (str "  via " (fmt-id via)))
+                          (when (seq since)
+                            (str "  since " (str/join " " (map #(subs % 0 (min 7 (count %))) since)))))))))
     0))

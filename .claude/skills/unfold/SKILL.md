@@ -1,6 +1,6 @@
 ---
 name: unfold
-description: Unfold a medl specification - turn every open requirement (added, changed, removed, or opened by a changed block it references since the last unfold) into conformance tests and implementation, escalate the ones the specification does not settle, and commit as an unfold. Use when the user says /unfold, after a spec commit, or asks to implement the specification or the open requirements.
+description: Unfold a medl specification - turn every open requirement (added, changed, removed, or opened by a changed block it references since its last unfolds) into conformance tests and implementation, escalate the ones the specification does not settle, and commit as an unfold. Use when the user says /unfold, after a spec commit, or asks to implement the specification or the open requirements.
 argument-hint: [--since <rev>] [requirement ids to start with]
 ---
 
@@ -18,7 +18,7 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 1. The work list
 
-`bb open --edn` gives the open requirements since the last unfold (`--since <rev>` to override). Each is `:added`, `:changed`, `:removed`, `:ref` (opened by the changed block in `:via`, which a requirement, a definition, a table or a document can be), or `:escalated` (the last unfold escalated it and no `spec` change has touched it since). For an escalated one, read the last unfold's message (`git log -1 --format=%B <rev>`): it holds the witness and the reading that unfold followed. Nothing open means nothing to unfold: say so and stop.
+`bb open --edn` gives the open requirements. Each is measured against its own last unfolds (`@workflow/last-unfold`), the unfolds that named it with none after them that did, which `:since` lists; after branches are merged a requirement can have one on each (`--since <rev>` measures every requirement against that one commit instead). Each is `:added`, `:changed`, `:removed`, `:ref` (opened by the changed block in `:via`, which a requirement, a definition, a table or a document can be), or `:escalated` (one of its last unfolds escalated it and no `spec` change has touched it since). For an escalated one, read the message of the unfold in `:since` (`git log -1 --format=%B <rev>`): it holds the witness and the reading that unfold followed. Nothing open means nothing to unfold: say so and stop.
 
 ## 2. For each open requirement
 
@@ -27,8 +27,8 @@ Handle `:removed` first, so you work in a smaller codebase.
 - **Removed:** for each `:satisfy` entry pointing to a removed requirement, point it at the requirements that now ask what the case checks, or drop it when none does: a renamed, merged or split requirement keeps its cases this way (`@workflow/unfold-remove`). Delete every case left with no `:satisfy` entry, then delete implementation that only those cases needed.
 
 - **Added, changed, or opened by a definition:**
-  1. Read the requirement and every block it references. For `:ref`, read the old and new version of the block in `:via` (`git show <last-unfold>:<file>`) and decide whether the requirement's meaning changed.
-  2. Start from the `Cases:` list in the body of the spec commit that opened it (`git log --format=%B <last-unfold>..HEAD -- <spec files>`), if it has one: those are the cases the person saw. Write each one, in whatever shape fits; a case you change or leave out, say why in the commit. A listed case that contradicts the requirement's text follows the text: name it in the commit.
+  1. Read the requirement and every block it references. For `:ref`, read the old and new version of the block in `:via` (`git show <since>:<file>`, for each unfold in `:since`) and decide whether the requirement's meaning changed.
+  2. Start from the `Cases:` list in the body of the spec commit that opened it (`git log --format=%B <since>..HEAD -- <spec files>`), if it has one: those are the cases the person saw. Write each one, in whatever shape fits; a case you change or leave out, say why in the commit. A listed case that contradicts the requirement's text follows the text: name it in the commit.
      Choose how a conformance case checks it: an existing case shape, or a new shape added to the corpus runner when the interface takes data in and gives data out. Conformance cases are data, independent of the implementation. Do not substitute an implementation test (Clojure under `test/medl/`) for a conformance case: implementation tests never count towards coverage.
   3. **Hunt the edge cases** the requirement's own wording points at, beyond the one case that shows it holds:
      - each condition both ways: "a block with an `:id`" → one with and one without;
@@ -81,7 +81,7 @@ escalated: @doc/c (underspecified, reading 1 followed; witness above)
 escalated: @doc/d (inconsistent with @doc/c; witness above)
 ```
 
-`bb open` reads the escalated requirements from the last unfold: every reference on a line that starts with `escalated:`, and nothing else (`@workflow/desc-escalated`). So start each such line with the label, at its first character, and repeat the label for a further line: an indented line after it escalates nothing. Put on those lines only the requirements you escalate; a requirement you mention in a note there, such as the other party of an inconsistency, is escalated too. That is what `@workflow/esc-record` asks for an inconsistency: both requirements involved.
+`bb open` reads the escalated requirements from each requirement's last unfolds: every reference on a line that starts with `escalated:`, and nothing else (`@workflow/desc-escalated`). So start each such line with the label, at its first character, and repeat the label for a further line: an indented line after it escalates nothing. Put on those lines only the requirements you escalate; a requirement you mention in a note there, such as the other party of an inconsistency, is escalated too. That is what `@workflow/esc-record` asks for an inconsistency: both requirements involved.
 
 Never bypass the hook with `--no-verify`. If the hook rejects the commit, fix the cause.
 

@@ -1,12 +1,12 @@
 ---
 name: triage
-description: Triage a medl project's backlog - scan the open issues (gh) and the requirements still open since the last unfold, sort each into what an agent can fix now, what needs a person's spec session, and what is already done, group the spec work into sessions that share one abstraction, and agree with the person on the goal of the next /spec session. Changes nothing. Use when the user says /triage, asks what to work on next, or wants to plan a spec session from the issues.
+description: Triage a medl project's backlog - scan the open issues (gh) and the requirements still open since their last unfolds, sort each into what an agent can fix now, what needs a person's spec session, and what is already done, group the spec work into sessions that share one abstraction, and agree with the person on the goal of the next /spec session. Changes nothing. Use when the user says /triage, asks what to work on next, or wants to plan a spec session from the issues.
 argument-hint: [issue numbers or a label to narrow the scan]
 ---
 
 # /triage: from the backlog to the next session's goal
 
-The backlog is the open issues plus the requirements still open since the last unfold. Each item ends in one of the workflow's change kinds (`spec/workflow.medl`, Change kinds): a `fix` an agent can make alone, a `spec` change a person must lead (`@workflow/spec-human`), or an `unfold` of what a person already approved. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
+The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's change kinds (`spec/workflow.medl`, Change kinds): a `fix` an agent can make alone, a `spec` change a person must lead (`@workflow/spec-human`), or an `unfold` of what a person already approved. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
 
 Read before starting: `spec/workflow.medl` (Principles, Change kinds, Escalation) and `workflow.edn`.
 
@@ -14,7 +14,7 @@ Read before starting: `spec/workflow.medl` (Principles, Change kinds, Escalation
 
 1. **Collect the backlog.**
    - `gh issue list --state open --limit 200 --json number,title,labels,updatedAt`, narrowed to the issues or label given as argument. Then `gh issue view <n> --comments` for each, to read the report and what was said since.
-   - `bb open --edn`: requirements open since the last unfold. An `:escalated` one may have no issue; its witness is in the last unfold's message (`git log -1 --format=%B <rev>`). Any other open requirement means a spec change waits for an unfold.
+   - `bb open --edn`: the open requirements, each against its own last unfolds (`:since`). An `:escalated` one may have no issue; its witness is in the message of the unfold in `:since` (`git log -1 --format=%B <rev>`). Any other open requirement means a spec change waits for an unfold.
    - `bb trace`: requirements no test or inspection covers.
    - `git log --oneline` since each issue was opened, for commits that name it (`#<n>`) or the requirements it concerns.
 

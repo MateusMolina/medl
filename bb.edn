@@ -90,6 +90,6 @@
              (System/exit (apply (resolve 'mutate/-main) *command-line-args*)))}
 
   open
-  {:doc "List the requirements open since the last unfold: bb open [--since <rev>] [--edn]"
+  {:doc "List the open requirements, each against its own last unfolds: bb open [--since <rev>] [--edn]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/open-cmd) *command-line-args*)))}}}
