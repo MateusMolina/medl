@@ -176,7 +176,7 @@ The workflow reads three things from a @change's @description: the name it decla
 The rest of the @description is free, for the people and agents who read it.
 
 [:req #desc-kind]
-    The name a @change declares MUST be the run of letters its @description's first line starts with, when an optional scope in parentheses, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what` declares `unfold`; a @change whose first line starts otherwise declares no name.
+    The name a @change declares MUST be the run of letters its @description's first line starts with, when an optional scope in parentheses, which may be empty, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what` and `unfold(): what` declare `unfold`; a @change whose first line starts otherwise declares no name.
 
 [:req #desc-names]
     A @change MUST count as naming a @requirement, of the @specification the @change leaves or of the one the last @unfold left, when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
