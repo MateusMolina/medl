@@ -61,10 +61,14 @@ They are @rationale, not @requirement|pl.
 [:def #covered] Covered
     A @requirement is covered when a @satisfy relation links to it, or when at least one @refines relation links to it and every @requirement refining it is covered.
 
+[:def #last-unfold] Last Unfold
+    Of a @requirement, in a @history: an @unfold of that @history that names the @requirement (@desc-names), when no other @unfold of it that names the @requirement comes after it.
+
 [:def #open] Open
-    A @requirement is open when it differs from its version at the last @unfold: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
-    It is also open when the last @unfold named it as escalated (@desc-escalated).
-    Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path, and compared as compiled @block/block|pl; a referenced block whose version at the last @unfold has no match counts as changed.
+    A @requirement of the @specification is open when no @specification that one of its @last-unfold|pl in the @history of the @specification left holds it, or when one of them holds a version of it, or of a block it references (@analysis/reference), other than the one that stands now.
+    A @requirement no longer in the @specification is open when a @specification that one of its @last-unfold|pl left holds it.
+    A @requirement is also open when one of its @last-unfold|pl named it as escalated (@desc-escalated).
+    Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path; a referenced block whose version at that @last-unfold has no match counts as other than the one that stands now.
 
 [:def #area] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of @path-pattern|pl.
@@ -78,6 +82,10 @@ They are @rationale, not @requirement|pl.
 
 [:def #description] Description
     The text a @change carries about itself as it is recorded, such as a commit's message.
+
+[:def #history] History
+    Of a @change: the @change|pl it is made on, such as a commit's parents, and their @history in turn.
+    Of the @specification as it stands: the @change it stands on and that @change's @history.
 
 [:def #change-kind] Change Kind
     One of `spec`, `inspect`, `unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
@@ -154,16 +162,19 @@ A part with no @impl-test|pl yet declares none, and a @change that touches it sa
     A @change that opens a @requirement (@open) MUST remove or rewrite every @inspection that satisfies it.
 
 [:req #open-compare]
-    Whether a @requirement or a block it references changed MUST be decided by comparing its compiled @block/block|pl for equality, so that a change to whitespace or line breaks alone never makes a @requirement @open.
+    Whether a version of a @requirement, or of a block it references, is other than the one that stands now (@open) MUST be decided by comparing their compiled @block/block|pl for equality, so that a change to whitespace or line breaks alone never makes a @requirement @open.
 
 [:req #open-report]
-    A tool MUST list the @open @requirement|pl, each marked as added, removed, changed, escalated, or opened by a changed block it references, which it names.
+    A tool MUST list the @open @requirement|pl, each once, marked with the first of these that applies: removed, when it is no longer in the @specification; changed, when a @last-unfold holds another version of it; opened by a block it references that a @last-unfold holds in another version, which it names; added, when none holds it; escalated.
 
 Committing a `spec` @change is the approval: the person who makes it takes responsibility for the text, whoever drafted it.
 Nothing about approval is stored in the @specification, so nothing in it can go stale, and the history answers who approved what.
 An @inspection works the same way: committing it is the person's verdict.
 Because a @change that opens a @requirement withdraws its @inspection|pl (@inspection-withdraw), an @inspection always refers to the text its inspector read.
 An escalated @requirement stays @open, so the next @unfold takes it up again, even when the @change that resolves the escalation leaves its text as it was.
+
+On a @history that never branches, a @requirement has at most one @last-unfold, the newest @unfold that named it.
+Branches that each hold their own @unfold|pl can leave it one on each, once they are joined, and each keeps what it settled: an escalation made on one branch stays, and a @requirement that only one branch changed and unfolded is not opened again by the other.
 
 A changed block opens only the @requirement|pl that reference it directly, not the @requirement|pl that reference those.
 A block is referenced as a whole, so a change anywhere in a section, a table or a document opens every @requirement that references it.
@@ -179,7 +190,7 @@ The rest of the @description is free, for the people and agents who read it.
     The name a @change declares MUST be the run of letters its @description's first line starts with, when an optional scope in parentheses, which may be empty, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what` and `unfold(): what` declare `unfold`; a @change whose first line starts otherwise declares no name.
 
 [:req #desc-names]
-    A @change MUST count as naming a @requirement, of the @specification the @change leaves or of the one the last @unfold left, when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
+    A @change MUST count as naming a @requirement, of the @specification the @change leaves or of one that an @unfold of its @history left, when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
 
 [:req #desc-escalated]
     A @change MUST count as naming a @requirement as escalated when an @analysis/reference that names it (@desc-names) stands on a line of its @description that starts with `escalated:`.
