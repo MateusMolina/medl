@@ -63,7 +63,7 @@ They are @rationale, not @requirement|pl.
 
 [:def #open] Open
     A @requirement is open when it differs from its version at the last @unfold: it was added, removed or changed since, or it references (@analysis/reference) a block that changed since.
-    It is also open when the last @unfold named it as escalated (@unfold-names).
+    It is also open when the last @unfold named it as escalated (@desc-escalated).
     Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path, and compared as compiled @block/block|pl; a referenced block whose version at the last @unfold has no match counts as changed.
 
 [:def #area] Area
@@ -75,6 +75,9 @@ They are @rationale, not @requirement|pl.
 
 [:def #change] Change
     One unit of a project's history, such as a commit.
+
+[:def #description] Description
+    The text a @change carries about itself as it is recorded, such as a commit's message.
 
 [:def #change-kind] Change Kind
     One of `spec`, `inspect`, `unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
@@ -166,6 +169,23 @@ A changed block opens only the @requirement|pl that reference it directly, not t
 A block is referenced as a whole, so a change anywhere in a section, a table or a document opens every @requirement that references it.
 Deeper effects are left to the @test|pl: every @unfold runs the whole suite (@unfold-complete), and a failure outside the @requirement|pl it names is handled by @esc-inconsistent.
 
+## Describing a change
+[#describing]
+
+The workflow reads three things from a @change's @description: the name it declares, the @requirement|pl it names, and those it names as escalated.
+The rest of the @description is free, for the people and agents who read it.
+
+[:req #desc-kind]
+    The name a @change declares MUST be the run of letters its @description's first line starts with, when an optional scope in parentheses, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what` declares `unfold`; a @change whose first line starts otherwise declares no name.
+
+[:req #desc-names]
+    A @change MUST count as naming a @requirement, of the @specification the @change leaves or of the one the last @unfold left, when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
+
+[:req #desc-escalated]
+    A @change MUST count as naming a @requirement as escalated when an @analysis/reference that names it (@desc-names) stands on a line of its @description that starts with `escalated:`.
+
+A @change names as many escalated @requirement|pl on one line as it likes, and repeats the label for each further line.
+
 ## Change kinds
 [#kinds]
 
@@ -208,10 +228,10 @@ A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `ref
       [:complete-when] nothing in an area changed but names
 
 [:req #kind-declared]
-    Every @change MUST declare exactly one @change-kind, by a name @change-kind lists when the @change is made.
+    Every @change other than one that joins others, as a merge does, MUST declare (@desc-kind) a name that @change-kind lists when the @change is made.
 
 [:req #kind-former]
-    A @change that declared a name the project declares a @change-kind went by before MUST count as a @change of that kind, unless @change-kind lists that name.
+    A @change that declared (@desc-kind) a name the project declares a @change-kind went by before MUST count as a @change of that kind, unless @change-kind lists that name.
 
 [:req #kind-spec]
     A `spec` @change adds, rewrites or removes @requirement|pl or @rationale, and withdraws the @inspection|pl that this makes stale.
@@ -227,7 +247,7 @@ A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `ref
 
 [:req #kind-fix]
     A `fix` @change corrects an implementation that violates a @requirement.
-    It MUST NOT touch the `spec` or `inspection` @area and MUST name at least one @requirement it restores.
+    It MUST NOT touch the `spec` or `inspection` @area and MUST name (@desc-names) at least one @requirement it restores.
     It MUST add or strengthen at least one @test that satisfies a named @requirement, fails against the implementation before the @change and passes after it.
 
 [:req #kind-test]
@@ -258,10 +278,10 @@ It is the step after every `spec` @change.
 Every @requirement in the @specification has been committed by a person (@spec-human), so an unfold never waits for approval.
 
 [:req #unfold-names]
-    An unfold MUST name every @open @requirement, each as unfolded or as escalated (@escalation).
+    An unfold MUST name (@desc-names) every @open @requirement.
 
 [:req #unfold-complete]
-    Every @requirement an unfold names as unfolded MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
+    Every @open @requirement of the @specification that an unfold does not name as escalated (@desc-escalated) MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
     Every @test MUST pass in the @change of the unfold.
 
 [:req #unfold-remove]
@@ -269,7 +289,7 @@ Every @requirement in the @specification has been committed by a person (@spec-h
     It MUST remove every @test left with no @satisfy relation, and SHOULD remove implementation that only those @test|pl needed.
 
 [:req #unfold-test-wrong]
-    An unfold that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and the @requirement in its @change.
+    An unfold that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and name (@desc-names) the @requirement in its @change.
 
 A @requirement that is renamed, merged or split keeps its @test|pl this way, and a @test is never kept to defend a reading its @requirement does not state.
 
@@ -294,7 +314,7 @@ A conflict between @requirement|pl and an exhausted budget still stop the @unfol
     An @unfold MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
 
 [:req #esc-record]
-    An escalation MUST be recorded in the @change of the @unfold that makes it, naming the @requirement|pl involved, its @witness when it has one, and the reading the @unfold followed, if any.
+    An escalation MUST be recorded in the @change of the @unfold that makes it, naming the @requirement|pl involved as escalated (@desc-escalated), with its @witness when it has one and the reading the @unfold followed, if any.
 
 [:req #esc-resolve]
     An escalation MUST be resolved by a `spec` @change.
