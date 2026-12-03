@@ -93,11 +93,21 @@
   (str (name (or severity :error)) "  @workflow/" (name req) "  "
        (if (keyword? where) (fmt-id where) where) "  " message))
 
-(defn- message-refs
-  "Every `@…` reference in a commit message, as a string without the `@`."
+(defn- message-ref-lines
+  "Every reference target @parser reads in a commit message
+  (@workflow/desc-names), as [line target]: the line it stands on, from 0, and
+  the target as \"doc/id\" or a bare \"id\". A path, a name holding a `.`,
+  names no requirement, so it stays as written and matches none."
   [message]
-  (map #(str/replace (second %) #"[.,;:)]+$" "")
-       (re-seq #"@([A-Za-z0-9_.\-/]+)" message)))
+  (for [r (:refs (a/index "message" (str message)))
+        t (:targets r)]
+    [(get-in r [:range :start :line])
+     (if (namespace t) (str (namespace t) "/" (name t)) (name t))]))
+
+(defn- message-refs
+  "Every reference target in a commit message (`message-ref-lines`)."
+  [message]
+  (map second (message-ref-lines message)))
 
 (defn- names-req?
   "True when `ref` names one of `reqs` (\"doc/id\" strings): exactly, or by a
@@ -121,17 +131,18 @@
   (A M D R …), and :from is the old path of a rename. A rename with unchanged
   content has :status \"R100\". :open lists the open requirements an unfold must
   name (@workflow/unfold-names); :stale-inspections the inspections the commit leaves
-  in place although it opens what they satisfy (@workflow/inspection-withdraw).
+  in place although it opens what they satisfy (@workflow/inspection-withdraw);
+  :merge? is true when the commit joins others, as a merge does, and then
+  declares no kind and breaks none of these requirements.
   `config` is the project's workflow config
   ({:areas … :agent-pattern … :former-names …}). The commit is being made, so
   it must declare a listed name (@workflow/kind-declared); a former name is
   named as such."
-  [{:keys [message files reqs open stale-inspections]} {:keys [areas agent-pattern former-names]}]
-  (let [header (first (str/split-lines (str message)))
-        named  (declared-name message)
+  [{:keys [message files reqs open stale-inspections merge?]} {:keys [areas agent-pattern former-names]}]
+  (let [named  (declared-name message)
         kind   (when (contains? footprints named) named)]
     (cond
-      (str/starts-with? (str header) "Merge ") []
+      merge? []
 
       (and (nil? kind) (contains? footprints (get former-names named)))
       [(violation :kind-declared
@@ -424,29 +435,20 @@
                      :when (= block (:block (get rb id)))]
                  id)))))
 
-;; the labels of an unfold's message: `unfolded:`, `escalated:`, `to inspect:`,
-;; and the labels history wrote under a former name, as `deflated:`
-(def ^:private label-re #"(?i)^\s*([a-z]+ed|to inspect)\s*:")
-
 (defn escalated-in
   "The requirements an unfold's commit `message` names as escalated
-  (@workflow/unfold-names), as the strings its `@…` references give (\"doc/id\"
-  or a bare \"id\"): every reference from an `escalated:` label up to the next
-  label or blank line. [] when `message` is not of kind `unfold` (`kind-of`,
-  with the project's `former-names`)."
+  (@workflow/desc-escalated), as the targets of its references (\"doc/id\" or a
+  bare \"id\", `message-ref-lines`) that stand on a line starting with
+  `escalated:`. [] when `message` is not of kind `unfold` (`kind-of`, with the
+  project's `former-names`)."
   ([message] (escalated-in message {}))
   ([message former-names]
    (if (not= "unfold" (kind-of message former-names))
      []
-     (loop [lines (str/split-lines (str message)), label nil, out []]
-       (if-let [l (first lines)]
-         (let [m      (re-find label-re l)
-               label' (cond m (str/lower-case (second m))
-                            (str/blank? l) nil
-                            :else label)]
-           (recur (rest lines) label'
-                  (if (= "escalated" label') (into out (message-refs (if m (subs l (count (first m))) l))) out)))
-         (vec (distinct out)))))))
+     (let [lines (vec (str/split-lines (str message)))]
+       (vec (distinct (for [[l t] (message-ref-lines message)
+                            :when (str/starts-with? (get lines l "") "escalated:")]
+                        t)))))))
 
 (defn open-reqs
   "The open requirements (@workflow/open) going from `before` to `after`, both
@@ -595,6 +597,12 @@
   [message]
   (str/join "\n" (remove #(str/starts-with? % "#") (str/split-lines message))))
 
+(defn- merging?
+  "True while git makes a commit that joins others: a merge, its MERGE_HEAD set."
+  []
+  (try (git "rev-parse" "-q" "--verify" "MERGE_HEAD") true
+       (catch clojure.lang.ExceptionInfo _ false)))
+
 (defn check-commit
   "The commit-msg hook: check the message in `msg-file` against the staged
   changes. Returns an exit code; prints each violation."
@@ -609,12 +617,16 @@
             head    (head-rev)
             former  (:former-names config)
             unfold? (= "unfold" (declared-name message))
+            rev     (last-unfold former)
+            at-rev  (docs-at rev areas :spec)
             vs      (check {:message message
                             :files   (staged-files)
-                            :reqs    (req-strings staged)
+                            ;; a change names requirements of the specification it
+                            ;; leaves or of the last unfold's (@workflow/desc-names)
+                            :reqs    (into (req-strings staged) (req-strings at-rev))
+                            :merge?  (merging?)
                             :open    (when unfold?
-                                       (for [{:keys [id]} (let [rev (last-unfold former)]
-                                                            (open-reqs (docs-at rev areas :spec) staged (escalated-at rev former)))]
+                                       (for [{:keys [id]} (open-reqs at-rev staged (escalated-at rev former))]
                                          (str (namespace id) "/" (name id))))
                             :stale-inspections (stale-inspections (docs-at head areas :spec) staged
                                                           (docs-at head areas :inspection) (docs-at ":" areas :inspection))}

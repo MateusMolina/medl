@@ -81,13 +81,15 @@
       (is (seq (:result r)) "resolves even though analysis.medl was never opened")
       (is (re-find #"analysis" (-> r :result first :uri))))))
 
-(deftest hover-over-real-ref
-  (let [s (open {:docs {}} "file:///workflow.medl" "spec/workflow.medl")
-        idx (get-in s [:docs "file:///workflow.medl" :index])
-        ;; first ref whose single target is the same-doc :escalation section
+(deftest hover-over-section-ref
+  (let [[s _] (lsp/process {:docs {}} {:method "textDocument/didOpen"
+                                       :params {:textDocument {:uri "file:///w.medl"
+                                                               :text "## Escalation\n[#escalation]\n\nSee @escalation.\n"}}})
+        idx (get-in s [:docs "file:///w.medl" :index])
+        ;; the ref whose single target is the same-doc :escalation section
         r (first (filter #(= [:escalation] (:targets %)) (:refs idx)))
         [_ [resp]] (lsp/process s {:id 9 :method "textDocument/hover"
-                                   :params {:textDocument {:uri "file:///workflow.medl"}
+                                   :params {:textDocument {:uri "file:///w.medl"}
                                             :position (:start (:range r))}})]
     (is (re-find #"Escalation" (get-in resp [:result :contents :value])))))
 

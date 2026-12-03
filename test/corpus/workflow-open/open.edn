@@ -76,11 +76,43 @@
    :after {"a" "[:req #r1]\n    It MUST hold.\n\n[:req #r2]\n    It MUST also hold.\n"}
    :last-unfold "unfold(a): r2\n\nunfolded: @a/r2\nescalated: @a/r1 (underspecified; followed reading 1)\n"
    :expect #{[:a/r1 :escalated]}}
-  {:name "escalated-across-lines" :satisfy [:workflow/open-report]
+  {:name "escalated-on-its-own-line-only" :satisfy [:workflow/open-report :workflow/desc-escalated]
    :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
    :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
    :last-unfold "unfold(a): x\n\nescalated: @a/r1\n  @a/r2 (#3)\nto inspect: @a/r3 (check it)\n"
+   :expect #{[:a/r1 :escalated]}}
+  ;; what names a requirement as escalated (@workflow/desc-escalated)
+  {:name "escalated-the-label-holds-its-own-line" :satisfy [:workflow/open-report :workflow/desc-escalated]
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :last-unfold "unfold(x): y\n\nescalated: @a/r1 (underspecified)\n  @a/r2\n\n@a/r3 is mentioned in passing\n"
+   :expect #{[:a/r1 :escalated]}}
+  {:name "escalated-the-label-repeated" :satisfy [:workflow/open-report :workflow/desc-escalated]
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :last-unfold "unfold(a): x\n\nescalated: @a/r1 @a/r2 (underspecified)\nescalated: @a/r3\n"
+   :expect #{[:a/r1 :escalated] [:a/r2 :escalated] [:a/r3 :escalated]}}
+  {:name "escalated-a-group-on-the-line" :satisfy [:workflow/open-report :workflow/desc-escalated]
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n"}
+   :last-unfold "unfold(a): x\n\nescalated: @[a/r1 a/r2], see above.\n"
    :expect #{[:a/r1 :escalated] [:a/r2 :escalated]}}
+  {:name "escalated-the-line-starts-with-the-label" :satisfy [:workflow/open-report :workflow/desc-escalated]
+   ;; another case, a space before it, or the label later in the line
+   :before {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :after {"a" "[:req #r1]\n    One.\n\n[:req #r2]\n    Two.\n\n[:req #r3]\n    Three.\n"}
+   :last-unfold "unfold(a): x\n\nEscalated: @a/r1\n  escalated: @a/r2\nnot escalated: @a/r3\n"
+   :expect #{}}
+  {:name "escalated-inline-code-names-nothing" :satisfy [:workflow/open-report :workflow/desc-escalated]
+   :before {"a" "[:req #r1]\n    One.\n"}
+   :after {"a" "[:req #r1]\n    One.\n"}
+   :last-unfold "unfold(a): x\n\nescalated: `@a/r1`\n"
+   :expect #{}}
+  {:name "escalated-by-a-bare-id" :satisfy [:workflow/open-report :workflow/desc-escalated :workflow/desc-names]
+   :before {"a" "[:req #r1]\n    One.\n" "b" "[:req #r1]\n    One.\n"}
+   :after {"a" "[:req #r1]\n    One.\n" "b" "[:req #r1]\n    One.\n"}
+   :last-unfold "unfold(a): x\n\nescalated: @r1\n"
+   :expect #{[:a/r1 :escalated] [:b/r1 :escalated]}}
   {:name "changed-wins-over-escalated" :satisfy [:workflow/open-report]
    :before {"a" "[:req #r1]\n    It MUST hold.\n"}
    :after {"a" "[:req #r1]\n    It MUST hold, settled.\n"}

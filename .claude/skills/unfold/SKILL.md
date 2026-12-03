@@ -67,7 +67,7 @@ An issue is optional. When the session ends with escalations the person has not 
 
 ## 5. Commit
 
-Commit tests, implementation and free files (runner, tooling) together; never files in the `spec` or `inspection` area (`@workflow/kind-unfold`). Name every open requirement in the message; the hook rejects an unfold that misses one:
+Commit tests, implementation and free files (runner, tooling) together; never files in the `spec` or `inspection` area (`@workflow/kind-unfold`). Name every open requirement in the message as an `@doc/id` reference (`@workflow/desc-names`); the hook rejects an unfold that misses one. A reference in inline code names nothing. List them under the labels below, so the person reads at a glance what happened to each:
 
 ```
 unfold(<scope>): <what>
@@ -78,9 +78,10 @@ each wrong case corrected, with the requirement it contradicted>
 unfolded: @doc/a @doc/b
 to inspect: @doc/e (check that …)
 escalated: @doc/c (underspecified, reading 1 followed; witness above)
+escalated: @doc/d (inconsistent with @doc/c; witness above)
 ```
 
-Put every escalated requirement on the `escalated:` lines and nothing else there: `bb open` reads them from the last unfold.
+`bb open` reads the escalated requirements from the last unfold: every reference on a line that starts with `escalated:`, and nothing else (`@workflow/desc-escalated`). So start each such line with the label, at its first character, and repeat the label for a further line: an indented line after it escalates nothing. Put on those lines only the requirements you escalate; a requirement you mention in a note there, such as the other party of an inconsistency, is escalated too. That is what `@workflow/esc-record` asks for an inconsistency: both requirements involved.
 
 Never bypass the hook with `--no-verify`. If the hook rejects the commit, fix the cause.
 

@@ -23,8 +23,39 @@
   {:name "a-merge-is-told-by-the-first-line" :satisfy [:workflow/kind-declared]
    ;; found by bb mutate: a later line that starts with `Merge ` makes no merge
    :message "an update\n\nMerge branch 'x'" :files [] :expect #{:kind-declared}}
+  ;; :merge true — the change joins others, as a merge commit does
   {:name "merge" :satisfy [:workflow/kind-declared]
+   :merge true
    :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
+  {:name "a-merge-joining-several-kinds" :satisfy [:workflow/kind-declared]
+   ;; a spec change and an unfold joined: no kind's footprint allows both
+   :merge true
+   :message "Merge branch 'x'" :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "src/a.clj"}]
+   :expect #{}}
+  {:name "a-merge-with-a-rewritten-message" :satisfy [:workflow/kind-declared]
+   :merge true
+   :message "joined x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "a-merge-message-on-a-change-that-joins-none" :satisfy [:workflow/kind-declared :workflow/desc-kind]
+   :message "Merge branch 'x'" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+
+  ;; the name a change declares (@workflow/desc-kind)
+  {:name "a-kind-with-nothing-after-it-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "unfold: " :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "a-kind-with-no-space-after-the-colon-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "unfold:x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "a-kind-after-a-space-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message " unfold: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "the-run-of-letters-is-the-name" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   ;; `Unfold` is the name declared, and no kind is named so
+   :message "Unfold(a): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "a-scope-with-spaces" :satisfy [:workflow/desc-kind]
+   :message "unfold(lsp, cli): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "an-empty-scope-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   ;; escalated (underspecified): is `()` a scope in parentheses? Reading
+   ;; followed: a scope holds at least one character, none of them `)`
+   :message "unfold(): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "two-scopes-declare-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "unfold(a)(b): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
 
   {:name "spec-in-spec" :satisfy [:workflow/kind-spec]
    :message "spec: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
@@ -97,7 +128,7 @@
    :message "chore: x" :files [{:status "M" :path "README.md"} {:status "M" :path "test/medl/a_test.clj"}]
    :expect #{:kind-chore}}
 
-  {:name "unfold-names-every-open" :satisfy [:workflow/unfold-names]
+  {:name "unfold-names-every-open" :satisfy [:workflow/unfold-names :workflow/desc-names]
    :message "unfold: x
 
 unfolded: @workflow/kind-fix
@@ -113,6 +144,54 @@ unfolded: @workflow/kind-fix"
   {:name "unfold-nothing-open" :satisfy [:workflow/unfold-names]
    :message "unfold: tidy" :open []
    :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+
+  ;; what names a requirement: the references the parser reads (@workflow/desc-names)
+  {:name "named-in-prose" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\nThe change keeps @a/r1 as it was."
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "named-in-the-first-line" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): what @a/r1 asks"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "inline-code-names-nothing" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\nsee `@a/r1`"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{:unfold-names}}
+  {:name "a-glued-at-names-nothing" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\nmail@a/r1"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{:unfold-names}}
+  {:name "a-reference-group-names-each" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\n@[a/r1 a/r2]."
+   :open ["a/r1" "a/r2"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "trailing-punctuation-is-no-part-of-the-name" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\nsee @a/r1, @a/r2."
+   :open ["a/r1" "a/r2"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "a-display-is-no-part-of-the-name" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\n@a/r1|rule"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "another-document-names-another-requirement" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\n@b/r1"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{:unfold-names}}
+  {:name "a-bare-id-names-every-requirement-of-that-id" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   :message "unfold(a): x\n\n@r1"
+   :open ["a/r1" "b/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "a-path-names-nothing" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   ;; a name holding a `.` is a path, neither namespaced nor simple
+   :message "unfold(a): x\n\n@a.r1"
+   :open ["a/r1"] :files [{:status "M" :path "src/a.clj"}] :expect #{:unfold-names}}
+  {:name "a-removed-requirement-is-named" :satisfy [:workflow/unfold-names :workflow/desc-names]
+   ;; @a/old is open as removed: it is in the specification of the last unfold only
+   :message "unfold(a): drop what @a/old asked"
+   :open ["a/old"] :files [{:status "D" :path "test/golden/old.edn"}] :expect #{}}
+
+  ;; a fix names a requirement it restores as a reference (@workflow/desc-names)
+  {:name "a-fix-naming-a-requirement-in-a-group" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :message "fix(a): x @[workflow/kind-fix]"
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
+  {:name "a-fix-naming-a-requirement-in-inline-code-names-none" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :message "fix(a): x `@workflow/kind-fix`"
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
+  {:name "a-fix-naming-a-requirement-by-its-bare-id" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :message "fix(a): x\n\nrestores @kind-fix"
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
 
   {:name "inspection-by-person" :satisfy [:workflow/kind-inspect :workflow/spec-human]
    :message "inspect: escalation rules" :files [{:status "M" :path "test/inspections.medl"}] :expect #{}}

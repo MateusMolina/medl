@@ -61,7 +61,8 @@
                                 runs of one class (see `spans`), the characters
                                 of :ignore left out
     commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks
-    open.edn, withdraw.edn,     (a case's :config merged over the file's),
+    open.edn, withdraw.edn,     (a case's :config merged over the file's; :merge
+                                true when the change joins others, as a merge does),
     lint.edn, indexer.edn       traceability (over the medl text an indexer
                                 prints, :index), open requirements (with the
                                 message of the last unfold, :last-unfold, and
@@ -615,6 +616,7 @@
     (doseq [{:keys [name message files open stale-inspections expect] :as c} cases]
       (testing (str (.. file getParentFile getName) "/" name)
         (let [got (set (map :req (wf/check {:message message :files files :reqs reqs :open open
+                                            :merge? (boolean (:merge c))
                                             :stale-inspections stale-inspections}
                                            (merge config (:config c)))))]
           (is (= expect got) (str "commit case " name)))))))

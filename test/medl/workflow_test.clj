@@ -48,6 +48,44 @@
         (is (some? e) "trace throws instead of reading no tests")
         (is (re-find #"exited with 3: broken" (ex-message e)))))))
 
+(defn- commit-msg
+  "Run the commit-msg hook in the current repository on `message`; the exit code."
+  [message]
+  (let [f (io/file sh/*sh-dir* ".git" "TEST_MSG")]
+    (spit f message)
+    (binding [*err* (java.io.StringWriter.)] (wf/check-commit (.getPath f)))))
+
+(def ^:private config "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}")
+
+(deftest a-merge-declares-no-kind
+  (let [dir (temp-repo {"workflow.edn" config} ["tool: base"])]
+    (sh/with-sh-dir dir
+      (testing "a message that declares no kind, on a change that joins none"
+        (is (= 1 (commit-msg "joined b"))))
+      (sh/sh "git" "checkout" "-q" "-b" "b")
+      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "tool: on b")
+      (sh/sh "git" "checkout" "-q" "-")
+      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "tool: on main")
+      (sh/sh "git" "merge" "-q" "--no-ff" "--no-commit" "b")
+      (testing "while git joins b, the same message breaks nothing"
+        (is (= 0 (commit-msg "joined b")))))))
+
+(deftest a-fix-names-a-requirement-of-the-last-unfold
+  (let [dir (temp-repo {"workflow.edn" config
+                        "spec/a.medl" "[:req #old]\n    It MUST hold.\n"} [])]
+    (sh/with-sh-dir dir
+      (sh/sh "git" "add" "--" ".")
+      (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): old")
+      (spit (io/file dir "spec/a.medl") "Nothing is required.\n")
+      (sh/sh "git" "commit" "-q" "-a" "--no-verify" "-m" "spec(a): drop old")
+      (doseq [[p t] {"src/a.clj" "x" "test/golden/t.edn" "{}"}]
+        (let [f (io/file dir p)] (io/make-parents f) (spit f t)))
+      (sh/sh "git" "add" "--" "src" "test")
+      (is (= 0 (commit-msg "fix(a): restores @a/old"))
+          "@a/old is a requirement of the last unfold's specification")
+      (is (= 1 (commit-msg "fix(a): restores @a/never"))
+          "a requirement of neither specification is no requirement"))))
+
 (def ^:private parts
   [["src/**" "bb test"] ["test/medl/**" "bb test"]
    ["tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test"] ["editors/**" nil]])
