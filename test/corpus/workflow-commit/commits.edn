@@ -50,10 +50,14 @@
    :message "Unfold(a): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
   {:name "a-scope-with-spaces" :satisfy [:workflow/desc-kind]
    :message "unfold(lsp, cli): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
-  {:name "an-empty-scope-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
-   ;; escalated (underspecified): is `()` a scope in parentheses? Reading
-   ;; followed: a scope holds at least one character, none of them `)`
-   :message "unfold(): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "an-empty-scope" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   ;; the witness of the escalation in 90596f1, settled by 2cb9d0e
+   :message "unfold(): x" :files [{:status "M" :path "src/a.clj"}] :expect #{}}
+  {:name "an-empty-scope-before-a-former-name" :satisfy [:workflow/desc-kind :workflow/kind-former]
+   :config {:former-names {"deflate" "unfold"}}
+   :message "deflate(): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "an-empty-scope-with-nothing-after-it" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "unfold(): " :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
   {:name "two-scopes-declare-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
    :message "unfold(a)(b): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
 

@@ -38,7 +38,7 @@
 
 (def human-kinds #{"spec" "inspect"})
 
-(def ^:private header-re #"^([A-Za-z]+)(\([^)]+\))?: \S")
+(def ^:private header-re #"^([A-Za-z]+)(\([^)]*\))?: \S")
 
 (defn- declared-name
   "The kind name the first line of `message` declares, listed or not, or nil."
