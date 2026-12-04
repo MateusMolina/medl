@@ -46,7 +46,7 @@ Requirements follow @workflow.
 
 The `[:path …]` child comes from the @analysis/workspace, the marks and reports from analysis and the @query/result|pl from the queries, so no characters write them and they have no range.
 Nor has a block whose characters belong to other blocks: the `[:ordered]` of a numbered list, read from the markers of its items, or the `[:lang :math]` of `$x$`, read from the `$`s of its `:code`.
-A block written by a run of its own has one: the `[:status :open]` of `- [ ] task` the run `[ ]`, the `[:display :pl]` of `@ox|pl` the run `|pl`.
+A block written by a run of its own has one: the `[:display :pl]` of `@ox|pl` the run `|pl`.
 The ranges sit beside the document, so `:document` is the @query/queried-workspace's document as it is, and a @block/backend that has no use for ranges reads it as any other.
 
 ```medl
@@ -66,7 +66,7 @@ medl analyze .   → {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:re
 ;; /a.medl
 ;;   [:req #r] R
 ;;       It …
-medl query . '[:query [:select [:tag :req]]]'                   → [:result [:list [:item [:ref :r [:resolved "a.medl" :r]]]]], status 0
+medl query . '[:query [:select [:tag :req]]]'                   → [:result [[:ref :r [:resolved "a.medl" :r]]]], status 0
 medl query . '[:query [:select [:tag :req]] [:expect :empty]]'  → the same, status 1
 ```
 
@@ -82,13 +82,13 @@ Replacing a block is writing new text over its @written-range from @analyze; the
     `medl rename r f l c n`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, `l` and `c` the line and character of a @lsp/position in it, and `n` a name for which @lsp/lsp-rename-refuse does not apply at that @lsp/position, MUST write to standard output nothing but an @edit-list, as EDN, and exit with status 0: one @edit for each @analysis/id and each @analysis/reference-target of the @analysis/workspace of `r` that renaming at that @lsp/position to `n` rewrites (@lsp/lsp-rename), its `:range` the @written-range of the @parser/source-range of that @analysis/id or @analysis/reference-target, and its `:text` the characters that write it after the rename.
 
 [:req #remove]
-    `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-attachment and @remove-line say.
+    `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-bracket and @remove-line say.
 
-[:req #remove-attachment]
-    When the block at `k` is the only child that an @parser/attachment adds, the `:range` of @remove MUST take in that whole @parser/attachment, its brackets included, and the whitespace before it that @parser/attach-space drops.
+[:req #remove-bracket]
+    When the block at `k` is the only item of a @parser/bracket that is no @block/block, the `:range` of @remove MUST take in that whole @parser/bracket, its brackets included, and the whitespace before it that @parser/bracket-space drops.
 
 [:req #remove-line]
-    When what remains of every @parser/line that the `:range` of @remove, as @remove-attachment extends it, spans holds nothing but whitespace, the `:range` MUST take in those @parser/line|pl, each with the line break that ends it.
+    When what remains of every @parser/line that the `:range` of @remove, as @remove-bracket extends it, spans holds nothing but whitespace, the `:range` MUST take in those @parser/line|pl, each with the line break that ends it.
 
 [:def #remove-check] Removal Check
     An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out and the two strings it leaves side by side, if any, joined into one.
@@ -103,7 +103,7 @@ medl remove . a.medl [2 2 2]   → [{:path "a.medl" :range [[0 24] [0 39]] :text
 medl remove . a.medl [3 2]     → [{:path "a.medl" :range [[3 0] [4 0]] :text ""}]    ;; drops the line [[:unverified]]
 ;; /b.medl
 ;;   _x_[@r "t"] See @s.
-medl remove . b.medl [2 1 2]   → refused: _x_[ "t"] would read the brackets as text
+medl remove . b.medl [2 1 2]   → refused: _x_[ "t"] gives [:i "x" "t"], not [:i "xt"]
 medl remove . b.medl [2 3]     → [{:path "b.medl" :range [[0 16] [0 18]] :text ""}]   ;; leaves See .
 ```
 

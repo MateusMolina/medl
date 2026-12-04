@@ -7,7 +7,7 @@ This document specifies the relations a document states (@relations) and the que
     [:input] an @analysis/resolved-workspace
     [:output @queried-workspace] that workspace, each @well-formed @query-block holding its @result, each other @query-block a @analysis/report (@malformed), and each failed expectation a @analysis/report (@expectations)
     [:behavior]
-        Reads the relations each @block/document states (@relations), selects the blocks each @query-block asks for from the whole @analysis/resolved-workspace (@selection), and writes what it pulls of them into the @query-block as a table or a list (@results).
+        Reads the relations each @block/document states (@relations), selects the blocks each @query-block asks for from the whole @analysis/resolved-workspace (@selection), and writes what it pulls of them into the @query-block, a vector for each block (@results).
 
 Requirements follow @workflow.
 
@@ -124,14 +124,11 @@ A block with no @analysis/id can be selected too: it has no @block-ref of its ow
 ### Results
 [#results]
 
-[:req #result-table]
-    A @well-formed @query-block with a `:pull` clause MUST hold `[:result [:table h & rs]]`: `h` the row `[:row [:header] & ns]`, `ns` a `[:cell n]` for each @pull-key of the clause, in order, `n` the name and namespace of the keyword, or of the @block/tag of the block, as written, without the `:`, as a string; and `rs` a `[:row & cs]` for each block it selects that @limit leaves, in the order of @order-default and @order-keys, `cs` the block's @cell for each @pull-key of the clause, in order.
-
-[:req #result-list]
-    A @well-formed @query-block with no `:pull` clause MUST hold `[:result [:list & is]]`, `is` an `[:item & c]` for each block it selects that @limit leaves, in the order of @order-default and @order-keys, `c` what the block's @cell for `[:ref]` holds.
+[:req #result-shape]
+    A @well-formed @query-block MUST hold `[:result & vs]`, `vs` a vector for each block it selects that @limit leaves, in the order of @order-default and @order-keys, holding the block's @cell for each @pull-key of its `:pull` clause, in order, or for `[:ref]` alone when it has no `:pull` clause.
 
 [:def #cell] Cell
-    Of a block that a @query-block selects, for a @pull-key: for `[:ref]`, `[:cell r]`, `r` the block's @block-ref from where `r` stands in the @result, or `[:cell]` when the block has no @analysis/id and is not a document; for `[:scope]`, `[:cell r]`, `r` the @block-ref of its @analysis/scope from where `r` stands; for `[:block]`, `[:cell b]`, `b` the block; and for a keyword `k`, `[:cell & vs]`, `vs` the @block/children of each of its @block/children of @block/tag `k`, in order; each block as the @analysis/resolved-workspace holds it.
+    Of a block that a @query-block selects, for a @pull-key: for `[:ref]`, the block's @block-ref from where it stands in the @result, or none when the block has no @analysis/id and is not a document; for `[:scope]`, `[:scope r]`, `r` the @block-ref of its @analysis/scope from where `r` stands; for `[:block]`, `[:block b]`, `b` the block; and for a keyword `k`, `[:k & vs]`, `vs` the @block/children of each of its @block/children of @block/tag `k`, in order; each block as the @analysis/resolved-workspace holds it.
 
 [:req #order-default]
     Unless @order-keys orders them, the selected blocks MUST come in @workspace-order.
@@ -140,7 +137,7 @@ A block with no @analysis/id can be selected too: it has no @block-ref of its ow
     Of a @cell, the strings, keywords and numbers that stand among the @block/children of its @block/blocks-of, in its @block/document-order.
 
 [:req #order-keys]
-    An `:order` clause MUST order the selected blocks by their @cell|pl for its first @pull-key, those that compare equal by it by its next one, and so on, ties left in @workspace-order: ascending for a @pull-key alone and descending for one in `[:desc k]`; @cell|pl of `[:ref]` and `[:scope]` compared by the @workspace-order of the blocks their @block-ref|pl name, and other @cell|pl by their @sort-items in @analysis/sequence-order, items compared as @sort-item-order says; and, in either direction, a `[:ref]` @cell that holds no @block-ref, and any other @cell with no @sort-items, after every other.
+    An `:order` clause MUST order the selected blocks by their @cell|pl for its first @pull-key, those that compare equal by it by its next one, and so on, ties left in @workspace-order: ascending for a @pull-key alone and descending for one in `[:desc k]`; @cell|pl of `[:ref]` and `[:scope]` compared by the @workspace-order of the blocks their @block-ref|pl name, and other @cell|pl by their @sort-items in @analysis/sequence-order, items compared as @sort-item-order says; and, in either direction, a block with no `[:ref]` @cell, and a block whose other @cell has no @sort-items, after every other.
 
 [:req #sort-item-order]
     Items of @sort-items MUST compare by their value when both are numbers, a number before a string or a keyword, and strings and keywords as the strings that write them, a keyword without its `:`, in @analysis/string-order.
@@ -166,18 +163,17 @@ A block with no @analysis/id can be selected too: it has no @block-ref of its ow
 ;;       Linting …
 ;;   [:query #untested [:select [:tag :req] [:not [:edge-in :satisfy]]]
 ;;                     [:pull [:ref] :h :status] [:order [:desc :h]]]
-untested holds → [:result [:table [:row [:header] [:cell "ref"] [:cell "h"] [:cell "status"]]
-                                  [:row [:cell [:ref :parse [:resolved "spec/a.medl" :parse]]] [:cell "Parse"] [:cell :draft]]
-                                  [:row [:cell [:ref :lint [:resolved "spec/a.medl" :lint]]] [:cell "Lint"] [:cell]]]]
+untested holds → [:result [[:ref :parse [:resolved "spec/a.medl" :parse]] [:h "Parse"] [:status :draft]]
+                          [[:ref :lint [:resolved "spec/a.medl" :lint]] [:h "Lint"] [:status]]]
 ;; with [:select [:tag :req]] and no other clause
-untested holds → [:result [:list [:item [:ref :parse [:resolved "spec/a.medl" :parse]]] [:item [:ref :lint [:resolved "spec/a.medl" :lint]]]]]
+untested holds → [:result [[:ref :parse [:resolved "spec/a.medl" :parse]]] [[:ref :lint [:resolved "spec/a.medl" :lint]]]]
 ;; [:x #a [:rank 9]] and [:x #b [:rank 10]], ordered by [:order :rank]
                  → a, then b: 9 is less than 10
-;; the open tasks of the workspace, and where each stands
+;; the items that hold `[:status :open]`, and where each stands
 [:query [:select [:tag :item] [:has [:status :open]]] [:pull [:scope] [:block]]]
 ```
 
-A @result is made of blocks a @block/backend already shows: a table as the parser gives one for a markdown table (@parser/table-rows), its cells holding values as such a table's cells hold text, and a list.
+A @result is data, a vector for each selected block, and how it is shown is up to whatever reads it.
 Its @block-ref|pl hold their `[:resolved …]` mark, so nothing analyzes a @result again to follow them.
 A keyword in a `:pull` clause always names children by their @block/tag; what a query computes of a block, as its @block-ref, is written as a block, so any keyword can still be pulled.
 
@@ -185,7 +181,7 @@ A keyword in a `:pull` clause always names children by their @block/tag; what a 
 [#expectations]
 
 [:req #expect-empty]
-    A @well-formed @query-block with the clause `[:expect :empty]` whose @result shows at least one block MUST hold `[:report :error :expect :empty]` after its @result.
+    A @well-formed @query-block with the clause `[:expect :empty]` whose @result holds at least one vector MUST hold `[:report :error :expect :empty]` after its @result.
 
 An expectation is a rule written in the document it checks, such as that every requirement is satisfied by a test, and reported where the whole workspace is checked at once (@cli/analyze-diagnostics); one asked from a shell fails `medl query` (@cli/query-run).
 

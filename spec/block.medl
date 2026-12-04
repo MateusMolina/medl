@@ -28,7 +28,7 @@ Any keyword is a @tag, so authors can attach any metadata to any @block as a chi
 [:def #block] Block
     A vector whose first item is a keyword, its @tag, followed by the block's @children.
 
-> [tag & children]
+> \[tag & children\]
 [#shape-grammar]
 
 [:def #tag] Tag

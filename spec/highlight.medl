@@ -33,7 +33,7 @@ Requirements follow @workflow.
 [#classes-section]
 
 [:classes #classes]
-  [:part] a @parser/marker other than an @parser/opener, the box of a task item (@parser/task-item) and a separator row of @parser/table-row included
+  [:part] a @parser/marker other than an @parser/opener
       [:class] `:marker`
   [:part] a @parser/head
       [:class] `:heading`
@@ -55,7 +55,7 @@ Requirements follow @workflow.
       [:class] `:reference`
   [:part] an @analysis/id
       [:class] `:id`
-  [:part] the @block/tag of a bracketed block, in @parser/prose or in @parser/medn
+  [:part] the @block/tag of a @block/block written as a @parser/bracket or read in @parser/medn
       [:class] `:tag`
   [:part] a string read in @parser/medn
       [:class] `:string`
@@ -73,7 +73,7 @@ Whether an `@[` opens a `:link` or an @analysis/reference depends on its first i
 
 ```medl
 ## Methods **now**      → :marker "##", :heading "Methods", :strong "**now**"
-- [ ] see @x|pl.        → :marker "-", :marker "[ ]", :reference "@x|pl"
+- see {@x|pl}.          → :marker "-", :reference "@x|pl"
 [:fig #f [:n 2]] Cap   → :tag ":fig", :id "#f", :tag ":n", :data "2", :heading "Cap"
 `@a` and $x$ ;; why     → :code "`@a`", :math "$x$", :comment ";; why"
 a \*b\* c               → :escape "\*", :escape "\*"
@@ -83,7 +83,7 @@ Where an @parser/opening-delimiter has no @parser/closing-partner, or @parser re
 On @well-formed text a @highlighter can tell where each part ends.
 
 [:req #highlight-restart]
-    On any medl text, a @highlighter MUST give the characters from the start of each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not joined to the text of an earlier @parser/line (@parser/join) to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
+    On any medl text, a @highlighter MUST give the characters from the start of each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not joined to the text of an earlier @parser/line (@parser/join, @parser/lazy-line) to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
 
 No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.
 
