@@ -3,7 +3,7 @@
 A highlighter classes the characters of a medl text so that an editor can colour them: markers, heads, emphasis, code, references, and the EDN of a block.
 This document specifies the classes and which characters take each.
 
-[:component [:id :highlighter]] Highlighter
+[:component [#highlighter]] Highlighter
     [:input] medl text
     [:output] a @class for each character of it, or none
     [:behavior]
@@ -20,19 +20,19 @@ Requirements follow @workflow.
 ## Concepts
 [#concepts]
 
-[:def [:id :class]] Class
+[:def [#class]] Class
     A keyword that @classes gives a part of a @block/document.
 
-[:def [:id :innermost]] Innermost Part
+[:def [#innermost]] Innermost Part
     Of the parts of @classes whose @parser/source-range holds a character, the one whose @parser/source-range lies within every other's; of two with the same @parser/source-range, the one nested in the other in the @block/document.
 
-[:def [:id :well-formed]] Well-Formed Text
+[:def [#well-formed]] Well-Formed Text
     A medl text for which @parser reports no @parser/diagnostic of severity `:error`, and in which every @parser/opening-delimiter has its @parser/closing-partner.
 
 ## Classes
 [#classes-section]
 
-[:classes [:id :classes]]
+[:classes [#classes]]
   [:part] a @parser/marker other than an @parser/opener
       [:class] `:marker`
   [:part] a @parser/head
@@ -62,7 +62,7 @@ Requirements follow @workflow.
   [:part] an @parser/escape that @parser/edn-escape reads as its character alone
       [:class] `:escape`
 
-[:req [:id :highlight-class]]
+[:req [#highlight-class]]
     On a @well-formed text, a highlighter MUST give each character other than a space, a tab, a line break, or the `@[` of a @parser/ref-bracket whose first item starts on a later line, the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
 
 A part is classed by what @parser reads, not by how it was written: `**x**` and `[:b "x"]` are both a `:b` block, and inside the second its @block/tag and its string are classed too, as the @innermost parts there.
@@ -80,7 +80,7 @@ a \*b\* c               → :escape "\*", :escape "\*"
 Where an @parser/opening-delimiter has no @parser/closing-partner, or @parser reports an `:error`, whether a part ends can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
 On @well-formed text a @highlighter can tell where each part ends.
 
-[:req [:id :highlight-restart]]
+[:req [#highlight-restart]]
     On any medl text, a @highlighter MUST give the characters from the start of each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not added to the text of an earlier @parser/line (@parser/continue) to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
 
 No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.

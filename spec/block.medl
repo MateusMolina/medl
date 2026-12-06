@@ -19,33 +19,33 @@ Any keyword is a @tag, so authors can attach any metadata to any @block as a chi
 ## Concepts
 [#concepts]
 
-[:def [:id :document]] Document
+[:def [#document]] Document
     A @block of @tag `:doc`: what the @parser compiles one medl text to.
 
-[:def [:id :backend]] Backend
+[:def [#backend]] Backend
     A component whose input includes a @document, or a set of them, as analysis and queries are (@analysis, @query).
 
-[:def [:id :block]] Block
+[:def [#block]] Block
     A vector whose first item is a keyword, its @tag, followed by the block's @children.
 
 `[tag & children]`
 [#shape-grammar]
 
-[:def [:id :tag]] Tag
+[:def [#tag]] Tag
     The keyword that names a @block's kind.
     Any keyword is a tag.
 
-[:def [:id :children]] Children
+[:def [#children]] Children
     A @block's items after its @tag, in document order: any @edn-value.
 
-[:def [:id :blocks-of]] Blocks Of
+[:def [#blocks-of]] Blocks Of
     The blocks of a @block: the @block and the blocks of each of its @children that is a @block; a @block inside another value, as in a map, is none of them.
 
-[:def [:id :document-order]] Document Order
+[:def [#document-order]] Document Order
     The order of the values that lie in a @block in which each of its @children comes before what lies in that child, and all that lies in one child before the next child.
 
-[:def [:id :lies-in]] Lies In
+[:def [#lies-in]] Lies In
     A value lies in a @block when it is one of the @block's @children, an item, key or value of a collection that lies in the @block, or lies in a @block that lies in the @block.
 
-[:def [:id :edn-value]] EDN Value
+[:def [#edn-value]] EDN Value
     A value that prints as EDN and reads back as an equal value.

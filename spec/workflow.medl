@@ -22,75 +22,75 @@ They are @rationale, not @requirement|pl.
 ## Concepts
 [#concepts]
 
-[:def [:id :specification]] Specification
+[:def [#specification]] Specification
     The medl documents in a project's `spec` @area.
 
-[:def [:id :requirement]] Requirement
+[:def [#requirement]] Requirement
     A block of @block/tag `:req` whose @block/children state one testable property.
     Each of its @analysis/id|pl lets a @analysis/reference name it.
 
-[:def [:id :rationale]] Rationale
+[:def [#rationale]] Rationale
     Any content of a @specification that is not a @requirement.
     It explains and motivates; it binds nothing and needs no @test.
 
-[:def [:id :test]] Test
+[:def [#test]] Test
     A case in a project's conformance corpus: data that gives an input to a public interface and the output expected, independent of any implementation.
     It enters the @relation-graph as a block of @block/tag `:test` emitted by an @indexer.
 
-[:def [:id :impl-test]] Implementation Test
+[:def [#impl-test]] Implementation Test
     A test written in an implementation's own language and framework, against that implementation.
     It belongs to the `impl` @area with the code it tests, and does not enter the @relation-graph.
 
-[:def [:id :inspection]] Inspection
+[:def [#inspection]] Inspection
     A block of @block/tag `:inspection` in the `inspection` @area, recording that a person checked @requirement|pl that no @test can check.
     Its `[:satisfy …]` children reference those @requirement|pl (@query/edge-child); its other content says what was checked.
     The author of the @change that added it is the inspector.
 
-[:def [:id :indexer]] Indexer
+[:def [#indexer]] Indexer
     A command the project declares that reads its conformance corpus and prints medl text whose @block/document holds one `:test` block per @test with that test's @satisfy relations, its @analysis/reference-target|pl namespaced (@analysis/resolve-qualified).
 
-[:def [:id :relation-graph]] Relation Graph
+[:def [#relation-graph]] Relation Graph
     The set of the @query/edge|pl of every document of the @analysis/resolved-workspace of the project's root folder, the @indexer's document among them at the path the project declares for it.
 
-[:def [:id :satisfy]] Satisfy
+[:def [#satisfy]] Satisfy
     An @query/edge of the @relation-graph of type `:satisfy` from a @test or an @inspection to a @requirement it checks.
 
-[:def [:id :refines]] Refines
+[:def [#refines]] Refines
     An @query/edge of the @relation-graph of type `:refines` from a @requirement to a more general @requirement it makes precise.
 
-[:def [:id :covered]] Covered
+[:def [#covered]] Covered
     A @requirement is covered when a @satisfy relation links to it, or when at least one @refines relation links to it and every @requirement refining it is covered.
 
-[:def [:id :last-unfold]] Last Unfold
+[:def [#last-unfold]] Last Unfold
     Of a @requirement, in a @history: an @unfold of that @history that names the @requirement (@desc-names), when no other @unfold of it that names the @requirement comes after it.
 
-[:def [:id :open]] Open
+[:def [#open]] Open
     A @requirement of the @specification is open when no @specification that one of its @last-unfold|pl in the @history of the @specification left holds it, or when one of them holds a version of it, or of a block it references (@analysis/reference), other than the one that stands now.
     A @requirement no longer in the @specification is open when a @specification that one of its @last-unfold|pl left holds it.
     A @requirement is also open when one of its @last-unfold|pl named it as escalated (@desc-escalated).
     Versions are matched by the path their document carries and the @analysis/id|pl of their @analysis/endpoint, a document by its path; a referenced block whose version at that @last-unfold has no match counts as other than the one that stands now.
 
-[:def [:id :area]] Area
+[:def [#area]] Area
     One of the four parts a project's files divide into, `spec`, `test`, `inspection` and `impl`, each declared by the project as a set of @path-pattern|pl.
     The `test` area holds the @test|pl, the `inspection` area the @inspection|pl, and the `impl` area the implementation and its @impl-test|pl.
 
-[:def [:id :path-pattern]] Path Pattern
+[:def [#path-pattern]] Path Pattern
     A pattern that matches a file's path from the project's root: `*` matches zero or more characters within one segment, `?` one character within one segment, `**/` zero or more whole segments with the `/` after each, a final `/**` every path below, and every other character itself.
 
-[:def [:id :change]] Change
+[:def [#change]] Change
     One unit of a project's history, such as a commit.
 
-[:def [:id :description]] Description
+[:def [#description]] Description
     The text a @change carries about itself as it is recorded, such as a commit's message.
 
-[:def [:id :history]] History
+[:def [#history]] History
     Of a @change: the @change|pl it is made on, such as a commit's parents, and their @history in turn.
     Of the @specification as it stands: the @change it stands on and that @change's @history.
 
-[:def [:id :change-kind]] Change Kind
+[:def [#change-kind]] Change Kind
     One of `spec`, `inspect`, `unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
 
-[:def [:id :witness]] Witness
+[:def [#witness]] Witness
     A concrete input that demonstrates a problem in the @specification.
     For an underspecified @requirement, an input on which two implementations that both satisfy it give different results.
     For an inconsistency, an input on which two @requirement|pl demand different results.
@@ -104,30 +104,30 @@ That judgement is the author's; the @requirement|pl below are the parts a tool c
 The @specification states what holds now.
 Why it changed, and what it no longer says, belong to the @change that changed it, so no text in it is written against a version a reader may never have seen.
 
-[:req [:id :req-id]]
+[:req [#req-id]]
     Every @requirement MUST carry a @analysis/id that no other @block/block of its document carries.
 
-[:req [:id :req-normative]]
+[:req [#req-normative]]
     The strings among the @block/children of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
     @rationale SHOULD NOT contain one.
 
 ## Traceability
 [#traceability]
 
-[:req [:id :trace-covered]]
+[:req [#trace-covered]]
     Every @requirement MUST be @covered.
 
-[:req [:id :trace-acyclic]]
+[:req [#trace-acyclic]]
     @refines relations MUST NOT form a cycle.
 
-[:req [:id :trace-endpoints]]
+[:req [#trace-endpoints]]
     Every @satisfy relation MUST link from a @test or an @inspection to a @requirement.
     Every @refines relation MUST link from a @requirement to a @requirement.
 
-[:req [:id :trace-orphan]]
+[:req [#trace-orphan]]
     Every @test and every @inspection MUST be linked from by at least one @satisfy relation.
 
-[:req [:id :trace-indexer]]
+[:req [#trace-indexer]]
     The @indexer MUST take each @test's @satisfy relations from the test's own data, so that adding, changing or removing a @test never requires editing the @specification.
 
 A @test that satisfies no @requirement checks either a @requirement nobody has written or something the @specification does not ask for.
@@ -139,10 +139,10 @@ An @inspection is for what no @test can check, such as how people or agents carr
 @impl-test|pl are the implementation's own business: they need no @requirement, and a @change that may touch the `impl` @area may add, change or remove them.
 They guard what no @test can reach, such as protocol plumbing, file and history access, or a property over every input.
 
-[:req [:id :impl-test-run]]
+[:req [#impl-test-run]]
     Every @impl-test of each part of the `impl` @area that a @change touches MUST pass after the @change.
 
-[:req [:id :impl-test-reach]]
+[:req [#impl-test-reach]]
     A @change that adds implementation no @test can reach SHOULD add an @impl-test for it.
 
 What these rules cannot know about a project, the project declares where the rules name it, such as its @area|pl, its @indexer and the command that runs each part's @impl-test|pl, so the rules hold whatever language each part is written in.
@@ -151,20 +151,20 @@ A part with no @impl-test|pl yet declares none, and a @change that touches it sa
 ## Approval and tracking
 [#tracking]
 
-[:req [:id :spec-human]]
+[:req [#spec-human]]
     A `spec` or `inspect` @change MUST be made by a person.
     A project MUST declare how its history identifies @change|pl made by agents.
 
-[:req [:id :spec-review]]
+[:req [#spec-review]]
     Before an agent hands a drafted `spec` @change to a person, an agent that did not draft it MUST review it against the @principles and the principles of every document it touches, and the drafting agent MUST resolve each finding or bring it to the person.
 
-[:req [:id :inspection-withdraw]]
+[:req [#inspection-withdraw]]
     A @change that opens a @requirement (@open) MUST remove or rewrite every @inspection that satisfies it.
 
-[:req [:id :open-compare]]
+[:req [#open-compare]]
     Whether a version of a @requirement, or of a block it references, is other than the one that stands now (@open) MUST be decided by comparing their compiled @block/block|pl for equality, so that a change to whitespace or line breaks alone never makes a @requirement @open.
 
-[:req [:id :open-report]]
+[:req [#open-report]]
     A tool MUST list the @open @requirement|pl, each once, marked with the first of these that applies: removed, when it is no longer in the @specification; changed, when a @last-unfold holds another version of it; opened by a block it references that a @last-unfold holds in another version, which it names; added, when none holds it; escalated.
 
 Committing a `spec` @change is the approval: the person who makes it takes responsibility for the text, whoever drafted it.
@@ -186,13 +186,13 @@ Deeper effects are left to the @test|pl: every @unfold runs the whole suite (@un
 The workflow reads three things from a @change's @description: the name it declares, the @requirement|pl it names, and those it names as escalated.
 The rest of the @description is free, for the people and agents who read it.
 
-[:req [:id :desc-kind]]
+[:req [#desc-kind]]
     The name a @change declares MUST be the run of letters its @description's first line starts with, when an optional scope in parentheses, which may be empty, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what` and `unfold(): what` declare `unfold`; a @change whose first line starts otherwise declares no name.
 
-[:req [:id :desc-names]]
+[:req [#desc-names]]
     A @change MUST count as naming a @requirement, of the @specification the @change leaves or of one that an @unfold of its @history left, when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
 
-[:req [:id :desc-escalated]]
+[:req [#desc-escalated]]
     A @change MUST count as naming a @requirement as escalated when an @analysis/reference that names it (@desc-names) stands on a line of its @description that starts with `escalated:`.
 
 A @change names as many escalated @requirement|pl on one line as it likes, and repeats the label for each further line.
@@ -204,7 +204,7 @@ Each @change-kind touches a fixed set of @area|pl.
 Files in no area (documentation, discussions, tooling) may be touched by every @change-kind.
 A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `refactor` @change|pl are where automation does most of the work; `tool` and `chore` @change|pl stay outside every @area.
 
-[:kinds [:id :kinds-table]]
+[:kinds [#kinds-table]]
   [:kind] `spec`
       [:touches] spec, inspection
       [:never-touches] test, impl
@@ -238,41 +238,41 @@ A person makes `spec` and `inspect` @change|pl; `unfold`, `fix`, `test` and `ref
       [:never-touches] spec, test, inspection, impl
       [:complete-when] nothing in an area changed but names
 
-[:req [:id :kind-declared]]
+[:req [#kind-declared]]
     Every @change other than one that joins others, as a merge does, MUST declare (@desc-kind) a name that @change-kind lists when the @change is made.
 
-[:req [:id :kind-former]]
+[:req [#kind-former]]
     A @change that declared (@desc-kind) a name the project declares a @change-kind went by before MUST count as a @change of that kind, unless @change-kind lists that name.
 
-[:req [:id :kind-spec]]
+[:req [#kind-spec]]
     A `spec` @change adds, rewrites or removes @requirement|pl or @rationale, and withdraws the @inspection|pl that this makes stale.
     It MUST NOT touch the `test` or `impl` @area.
 
-[:req [:id :kind-inspect]]
+[:req [#kind-inspect]]
     An `inspect` @change adds, rewrites or removes @inspection|pl.
     It MUST NOT touch an @area other than `inspection`.
 
-[:req [:id :kind-unfold]]
+[:req [#kind-unfold]]
     A `unfold` @change brings @test|pl and implementation into line with the @specification.
     It MUST NOT touch the `spec` or `inspection` @area.
 
-[:req [:id :kind-fix]]
+[:req [#kind-fix]]
     A `fix` @change corrects an implementation that violates a @requirement.
     It MUST NOT touch the `spec` or `inspection` @area and MUST name (@desc-names) at least one @requirement it restores.
     It MUST add or strengthen at least one @test that satisfies a named @requirement, fails against the implementation before the @change and passes after it.
 
-[:req [:id :kind-test]]
+[:req [#kind-test]]
     A `test` @change adds, changes or removes @test|pl.
     It MUST NOT touch an @area other than `test`, and every @test MUST pass after it.
 
-[:req [:id :kind-refactor]]
+[:req [#kind-refactor]]
     A `refactor` @change MUST NOT touch an @area other than `impl`, and every @test MUST pass both before and after it.
 
-[:req [:id :kind-tool]]
+[:req [#kind-tool]]
     A `tool` @change changes the project's tooling: build, CI, hooks, editor setup.
     It MUST NOT touch any @area.
 
-[:req [:id :kind-chore]]
+[:req [#kind-chore]]
     A `chore` @change moves, renames or tidies files.
     It MUST NOT touch any @area, except to rename a file in one without changing its content.
 
@@ -288,18 +288,18 @@ An unfold turns the @open @requirement|pl into @test|pl and implementation.
 It is the step after every `spec` @change.
 Every @requirement in the @specification has been committed by a person (@spec-human), so an unfold never waits for approval.
 
-[:req [:id :unfold-names]]
+[:req [#unfold-names]]
     An unfold MUST name (@desc-names) every @open @requirement.
 
-[:req [:id :unfold-complete]]
+[:req [#unfold-complete]]
     Every @open @requirement of the @specification that an unfold does not name as escalated (@desc-escalated) MUST be @covered, and every @test satisfying it MUST have been checked against its current content.
     Every @test MUST pass in the @change of the unfold.
 
-[:req [:id :unfold-remove]]
+[:req [#unfold-remove]]
     For every @satisfy relation to a @requirement removed from the @specification, an unfold MUST point it at the @requirement|pl that now ask what its @test checks, or drop it when none does.
     It MUST remove every @test left with no @satisfy relation, and SHOULD remove implementation that only those @test|pl needed.
 
-[:req [:id :unfold-test-wrong]]
+[:req [#unfold-test-wrong]]
     An unfold that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test, and MUST name the @test and name (@desc-names) the @requirement in its @change.
 
 A @requirement that is renamed, merged or split keeps its @test|pl this way, and a @test is never kept to defend a reading its @requirement does not state.
@@ -310,24 +310,24 @@ A @requirement that is renamed, merged or split keeps its @test|pl this way, and
 An @unfold hands the problem back to people when the @specification, not the implementation, is at fault.
 It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
 
-[:req [:id :esc-underspecified]]
+[:req [#esc-underspecified]]
     When an @unfold finds a @requirement underspecified, it MUST escalate with a @witness, and MAY carry on under one of the readings the @witness separates, naming it.
 
 An underspecified @requirement need not stop the @unfold: it carries on under one reading and leaves the choice to people, who settle it with a `spec` @change.
 The @requirement stays @open meanwhile, so its @test|pl are a proposal, not an approval.
 A conflict between @requirement|pl and an exhausted budget still stop the @unfold, since no reading satisfies both @requirement|pl and no further round is allowed.
 
-[:req [:id :esc-inconsistent]]
+[:req [#esc-inconsistent]]
     When a @test satisfying a @requirement outside the @unfold fails, the @unfold MUST treat the failure as an implementation defect, unless the @test contradicts that @requirement (@unfold-test-wrong) or the @unfold can produce a @witness that the two @requirement|pl conflict.
     With a @witness, it MUST stop and escalate.
 
-[:req [:id :esc-budget]]
+[:req [#esc-budget]]
     An @unfold MUST stop and escalate when a project-declared iteration budget runs out, reporting what it tried and which @test|pl still fail.
 
-[:req [:id :esc-record]]
+[:req [#esc-record]]
     An escalation MUST be recorded in the @change of the @unfold that makes it, naming the @requirement|pl involved as escalated (@desc-escalated), with its @witness when it has one and the reading the @unfold followed, if any.
 
-[:req [:id :esc-resolve]]
+[:req [#esc-resolve]]
     An escalation MUST be resolved by a `spec` @change.
     When the escalation has a @witness, the @unfold that follows MUST leave a @test built on it that expects the result the resolving @change settles.
 
@@ -339,5 +339,5 @@ An issue in the project's discussion log is optional; it makes an escalation vis
 
 The @requirement|pl of this document that a tool can check are checked by tools a project runs in CI and in its commit hook.
 
-[:req [:id :check-report]]
+[:req [#check-report]]
     A tool that checks @requirement|pl of this document MUST report each violation naming the @requirement violated and the offending block or @change, as an error for a violated `MUST` and a warning for a violated `SHOULD`, and MUST exit with a non-zero status when it reports an error.

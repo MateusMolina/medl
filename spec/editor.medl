@@ -3,7 +3,7 @@
 An editor that reads medl recognizes medl files, highlights them and takes its answers from the language server.
 This document specifies what every such editor does, whichever program it is built on.
 
-[:component [:id :editor]] Editor
+[:component [#editor]] Editor
     [:input] an editor program and its extension interfaces
     [:input @highlight/highlighter] one that the program can run
     [:input @lsp/lsp] the language server
@@ -22,22 +22,22 @@ Requirements follow @workflow.
 ## Requirements
 [#requirements]
 
-[:req [:id :editor-files]]
+[:req [#editor-files]]
     An @editor MUST treat every file whose name ends in `.medl` as medl.
 
-[:req [:id :editor-highlight]]
+[:req [#editor-highlight]]
     An @editor MUST highlight medl files with a @highlight/highlighter, giving each @highlight/class a colour of its theme.
 
-[:req [:id :editor-server]]
+[:req [#editor-server]]
     An @editor MUST start the @lsp/lsp for its medl files, with its root folder.
 
-[:req [:id :editor-options]]
+[:req [#editor-options]]
     An @editor MUST let its user set each initialization option the @lsp/lsp reads.
 
-[:req [:id :editor-answers]]
+[:req [#editor-answers]]
     An @editor MUST take from the @lsp/lsp each answer its program can take from a language server, and give an answer of its own to such a request only where the @lsp/lsp answers it with `null` or an empty result.
 
-[:req [:id :editor-preview]]
+[:req [#editor-preview]]
     An @editor SHOULD show, where its program can, a rendering of each part @highlight/classes gives the class `:math` when its user points at it.
 
 So an @editor whose program folds by a language server's ranges folds as @lsp/lsp-folding says, and one whose program cannot takes its folding from its highlighter.

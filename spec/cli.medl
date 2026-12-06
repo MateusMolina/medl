@@ -3,7 +3,7 @@
 The `medl` command runs the parser (@parser), analysis (@analysis), queries (@query) and the language server (@lsp/lsp) from a shell, so that a tool written in any language, a renderer, a commit hook or an @editor/editor, reads documents as medl does.
 This document specifies its command lines and what each writes and returns.
 
-[:component [:id :cli]] Command Line
+[:component [#cli]] Command Line
     [:input] a command line, the files it names, and standard input
     [:output] standard output, standard error and an exit status
     [:behavior]
@@ -14,34 +14,34 @@ Requirements follow @workflow.
 ## Concepts
 [#concepts]
 
-[:def [:id :written-range]] Written Range
+[:def [#written-range]] Written Range
     A @parser/source-range written as `[s e]`: `s` the @lsp/position of its first character and `e` the @lsp/position right after its last, each as `[line character]`, characters counted in UTF-16 code units.
 
-[:def [:id :block-path]] Block Path
+[:def [#block-path]] Block Path
     Of one of the @block/blocks-of a @block/document `d`, the vector of indices `ks` that leads from `d` to it, each step to one of the @block/children of the block before that is a @block/block, so that `(get-in d ks)` is that block: `[]` for `d` itself.
 
-[:def [:id :edit]] Edit
+[:def [#edit]] Edit
     A map with exactly the keys `:path`, `:range` and `:text`: it replaces the characters that the @written-range `:range` spans, in the file whose document carries the path `:path` (@analysis/workspace), with the string `:text`.
 
-[:def [:id :edit-list]] Edit List
+[:def [#edit-list]] Edit List
     A vector of @edit|pl no two of which span a character in common, ordered by `:path`, in @analysis/string-order, and then by the start of `:range`.
 
 ## Parse
 [#parse-cmd]
 
-[:req [:id :parse]]
+[:req [#parse]]
     `medl parse f`, where `f` is a file that can be read, MUST write to standard output nothing but the @block/document the parser (@parser) gives for the content of `f`, as EDN, and exit with status 0.
 
-[:req [:id :diagnostics]]
+[:req [#diagnostics]]
     `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the parser (@parser) reports a @parser/diagnostic of severity `:warning` or `:error` for the content of `f`, and nothing otherwise.
 
 ## Analyze
 [#analyze-cmd]
 
-[:req [:id :analyze]]
+[:req [#analyze]]
     `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @query/queried-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0; `:ranges` a map from the @block-path of each of its @block/blocks-of, other than a @query/result and the blocks of one, whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run: for an `[:id k]` block, the run that writes the block, not the @analysis/id's.
 
-[:req [:id :analyze-diagnostics]]
+[:req [#analyze-diagnostics]]
     `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when @lsp/lsp-diagnostics would give a diagnostic for a document of the @analysis/workspace of `r` were it an @lsp/open-document, or when a document of the @query/queried-workspace of `r` holds an @analysis/report that @query/expectations adds, and nothing otherwise.
 
 The `[:path …]` child comes from the @analysis/workspace, the marks and reports from analysis and the @query/result|pl from the queries, so no characters write them and they have no range.
@@ -59,7 +59,7 @@ medl analyze .   → {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:re
 ## Query
 [#query-cmd]
 
-[:req [:id :query-run]]
+[:req [#query-run]]
     `medl query r q`, where `r` is a folder that can be read and `q`, written as EDN, a @query/well-formed @query/query-block, MUST write to standard output nothing but the @query/result that `q` would hold as the only child, after its `[:path …]`, of a new @block/document at the root of `r` whose @analysis/document-name no document and no @analysis/id of the @analysis/workspace of `r` has, that document resolved with the @analysis/workspace of `r` and never selected, as EDN, and exit with status 1 when `q` would hold the report of @query/expect-empty and 0 otherwise.
 
 ```medl
@@ -78,16 +78,16 @@ So a shell script, a commit hook or a tool written in any language asks the work
 A tool that changes a document through these commands changes only the characters medl names, and leaves the rest of its text, comments and line breaks included, as it was.
 Replacing a block is writing new text over its @written-range from @analyze; the commands below make the changes whose text depends on how medl reads it.
 
-[:req [:id :rename]]
+[:req [#rename]]
     `medl rename r f l c n`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, `l` and `c` the line and character of a @lsp/position in it, and `n` a name for which @lsp/lsp-rename-refuse does not apply at that @lsp/position, MUST write to standard output nothing but an @edit-list, as EDN, and exit with status 0: one @edit for each @analysis/id and each @analysis/reference-target of the @analysis/workspace of `r` that renaming at that @lsp/position to `n` rewrites (@lsp/lsp-rename), its `:range` the @written-range of the @parser/source-range of that @analysis/id or @analysis/reference-target, and its `:text` the characters that write it after the rename.
 
-[:req [:id :remove]]
+[:req [#remove]]
     `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-line says.
 
-[:req [:id :remove-line]]
+[:req [#remove-line]]
     When what remains of every @parser/line that the `:range` of @remove spans holds nothing but whitespace, the `:range` MUST take in those @parser/line|pl, each with the line break that ends it.
 
-[:def [:id :remove-check]] Removal Check
+[:def [#remove-check]] Removal Check
     An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out and the two strings it leaves side by side, if any, joined into one.
 
 ```medl
@@ -118,10 +118,10 @@ medl rename . x.medl 0 7 z     → [{:path "x.medl" :range [[0 7] [0 9]] :text "
 ## Language server
 [#lsp-cmd]
 
-[:req [:id :lsp-run]]
+[:req [#lsp-run]]
     `medl lsp` and `medl lsp --stdio` MUST write to standard output nothing but the answers and notifications the @lsp/lsp gives for the messages they read on standard input.
 
-[:req [:id :lsp-exit]]
+[:req [#lsp-exit]]
     `medl lsp` and `medl lsp --stdio` MUST exit when they read the `exit` notification or standard input ends, with status 0 when a `shutdown` request came before and 1 otherwise.
 
 An editor's language client may add `--stdio` to the command line it starts a server with, as VS Code's does.
@@ -129,7 +129,7 @@ An editor's language client may add `--stdio` to the command line it starts a se
 ## Usage
 [#usage-cmd]
 
-[:req [:id :usage]]
+[:req [#usage]]
     Every `medl` command line for which no other requirement of this document says what it writes MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.
 
 So a command line that names no file or folder, a query that is not @query/well-formed, a rename that @lsp/lsp-rename-refuse refuses, and a removal of a key with no range or whose @edit fails the @remove-check each get a message and no output.
