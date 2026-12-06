@@ -4,14 +4,15 @@
 ;; test/corpus holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
-;; .claude/skills holds the agent skills. Those that carry out the requirements
+;; .agents/skills holds the agent skills (symlinked from .claude/skills for Claude Code).
+;; Those that carry out the requirements
 ;; constraining agents (/unfold, /fix, /spec) are implementation too; the
 ;; helpers no requirement asks for (/triage, /audit, /exhaust) are tooling, in no area,
 ;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
          :inspection ["test/inspections.medl"]
-         :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".claude/skills/unfold/**" ".claude/skills/fix/**" ".claude/skills/spec/**"]}
+         :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".agents/skills/unfold/**" ".agents/skills/fix/**" ".agents/skills/spec/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs
  ;; its own tests, in its own language and framework (nil: none yet). A change
  ;; runs the command of every part it touches; code no conformance case reaches
@@ -20,11 +21,11 @@
               "test/medl/**"        "bb test && bb test-cljs"
               "tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test" ; passes with no corpus yet
               "editors/**"          nil
-              ".claude/skills/unfold/**" nil
-              ".claude/skills/fix/**"     nil
-              ".claude/skills/spec/**"    nil}
+              ".agents/skills/unfold/**" nil
+              ".agents/skills/fix/**"     nil
+              ".agents/skills/spec/**"    nil}
  ;; how history marks a change made by an agent (@workflow/spec-human)
- :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com)"
+ :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com|Antigravity|Gemini|Codex|Copilot|Cursor)"
  ;; names a change kind went by before (@workflow/change-kind): history's
  ;; deflate commits are unfolds; a new commit declares the current name
  :former-names {"deflate" "unfold"}

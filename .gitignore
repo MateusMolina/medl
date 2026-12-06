@@ -1,7 +1,7 @@
 .lsp
 .clj-kondo
 .claude/*
-!.claude/skills/
+!.claude/skills
 .cpcache
 .vscode
 node_modules/

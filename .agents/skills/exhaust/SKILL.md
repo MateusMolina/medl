@@ -8,7 +8,7 @@ argument-hint: [--since <rev>]
 
 The workflow's change kinds (`spec/workflow.medl`, Change kinds) split into those a person makes (`spec`, `inspect`) and those where automation does the work (`unfold`, `fix`, `test`, `refactor`). Exhaust runs the second group until a round makes no commit, then hands the person everything that waits on them. It is `/unfold`, `/fix` and the action half of `/audit`, in a loop.
 
-Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the skills it drives: `.claude/skills/unfold/SKILL.md`, `.claude/skills/fix/SKILL.md`, `.claude/skills/audit/SKILL.md`. Each change follows its own skill exactly; this one only decides the order and when to stop.
+Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the skills it drives: `.agents/skills/unfold/SKILL.md`, `.agents/skills/fix/SKILL.md`, `.agents/skills/audit/SKILL.md`. Each change follows its own skill exactly; this one only decides the order and when to stop.
 
 ## 0. Preconditions
 
