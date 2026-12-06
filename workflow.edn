@@ -11,7 +11,7 @@
 ;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
-         :inspection ["test/inspections.medl"]
+         :inspection ["test/inspections.medl" "test/inspections/**/*.medl"]
          :state ["test/state/**/*.edn"]
          :escalation ["escalations/*.medl"]
          :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".agents/skills/unfold/**" ".agents/skills/fix/**" ".agents/skills/spec/**"]}

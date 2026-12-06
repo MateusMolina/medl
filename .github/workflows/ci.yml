@@ -31,3 +31,39 @@ jobs:
         run: bb test
       - name: Run the ClojureScript build against the corpus
         run: bb test-cljs
+
+  workflow-change:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      - name: Check PR against workflow change gate
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > /tmp/pr-message.txt
+          bb check-change --base "$BASE_SHA" --head "$HEAD_SHA" --message-file /tmp/pr-message.txt
+
+  workflow-completeness:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      - name: Report open requirements
+        run: bb open
+      - name: Report workspace completeness (advisory until inspections are recorded)
+        continue-on-error: true
+        run: bb check-complete
