@@ -1,7 +1,7 @@
 ---
 name: unfold
 description: Unfold a medl specification - turn every open requirement (added, changed, removed, or opened by a changed block it references since its last unfolds) into conformance tests and implementation, escalate the ones the specification does not settle, and commit as an unfold. Use when the user says /unfold, after a spec commit, or asks to implement the specification or the open requirements.
-argument-hint: [--since <rev>] [requirement ids to start with]
+argument-hint: "[--since <rev>] [requirement ids to start with]"
 ---
 
 # /unfold: from approved requirements to tests and code

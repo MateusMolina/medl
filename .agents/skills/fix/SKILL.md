@@ -1,7 +1,7 @@
 ---
 name: fix
 description: Fix a bug in a medl implementation against the requirement it breaks - find the requirement, reproduce the bug as a failing conformance case, fix the code, and commit as a fix naming the requirement; hand over to /spec when no requirement covers the behaviour. Use when the user says /fix, reports a bug, points at an issue, or describes medl behaving wrongly.
-argument-hint: <issue number | description of the wrong behaviour>
+argument-hint: "<issue number | description of the wrong behaviour>"
 ---
 
 # /fix: red first, against a requirement

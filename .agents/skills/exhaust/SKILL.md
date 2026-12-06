@@ -1,7 +1,7 @@
 ---
 name: exhaust
 description: Run every change an agent can make in a medl project without a person, until none is left - unfold the open requirements, fix what breaks a requirement, add the cases bb mutate finds missing, and refactor away code that changes nothing - each as its own commit, round after round; then report what only a person can take on (spec changes, inspections, escalations, decisions). Use when the user says /exhaust, or asks to run all possible unfolds, fixes, tests and refactors.
-argument-hint: [--since <rev>]
+argument-hint: "[--since <rev>]"
 ---
 
 # /exhaust: every change that needs no person

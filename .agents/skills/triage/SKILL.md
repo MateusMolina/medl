@@ -1,7 +1,7 @@
 ---
 name: triage
 description: Triage a medl project's backlog - scan the open issues (gh) and the requirements still open since their last unfolds, sort each into what an agent can fix now, what needs a person's spec session, and what is already done, group the spec work into sessions that share one abstraction, and agree with the person on the goal of the next /spec session. Changes nothing. Use when the user says /triage, asks what to work on next, or wants to plan a spec session from the issues.
-argument-hint: [issue numbers or a label to narrow the scan]
+argument-hint: "[issue numbers or a label to narrow the scan]"
 ---
 
 # /triage: from the backlog to the next session's goal

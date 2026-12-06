@@ -1,7 +1,7 @@
 ---
 name: spec
 description: Shape a change to a medl specification together with the person - add, reword, generalize or remove requirements, keeping one consistent abstraction - and draft it for them to approve by committing. Never commits. Use when the user says /spec, wants to add, change or remove a requirement or definition, or when an unfold or fix handed back a specification problem (an escalation, a witness, a missing requirement).
-argument-hint: <topic | issue number | escalation>
+argument-hint: "<topic | issue number | escalation>"
 ---
 
 # /spec: the person decides, you draft and challenge

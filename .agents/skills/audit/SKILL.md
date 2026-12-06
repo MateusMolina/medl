@@ -1,7 +1,7 @@
 ---
 name: audit
 description: Audit how well a medl project's conformance corpus pins down its implementation - run traceability, the specification lint and the full mutation suite (bb mutate), sort every surviving mutant into a corpus gap, an underspecified requirement (a witness), code no requirement asks for, or an equivalent mutant, and hand each to the change that resolves it. Changes nothing. Use when the user says /audit, asks for a full report on the corpus or the implementation, or asks what the tests miss.
-argument-hint: [file … | --since <rev>]
+argument-hint: "[file … | --since <rev>]"
 ---
 
 # /audit: what the corpus does not pin down
