@@ -21,7 +21,7 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
 Do these in order, each to the end before the next; every step that changes something ends in one commit of its own kind.
 
-1. **Unfold.** `bb open --edn`. If anything other than escalated requirements is open, run `/unfold` on it. Escalated requirements alone are not work: they wait for a `spec` change.
+1. **Unfold.** `bb open --edn`. If anything other than `:escalated` requirements is open (including `:settled` escalations), run `/unfold` on it. Unsettled `:escalated` requirements alone wait for a `spec` change.
 2. **Fix.** Collect the violations the work so far has shown, each with the requirement it breaks:
    - the known defects the last unfolds and fixes recorded as not fixed in their commits;
    - failures of the generative tests and of any check the project runs beside the corpus, such as every highlighter classing the documents of `spec/` alike (`@highlight/highlight-class`);

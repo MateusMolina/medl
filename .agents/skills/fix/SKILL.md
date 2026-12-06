@@ -31,7 +31,7 @@ Read before starting: `spec/workflow.medl` (Change kinds), `workflow.edn`, and t
    Fixes #<n>.
    ```
 
-   Never touch the `spec` area in a fix, and never bypass the hook with `--no-verify`.
+   Never touch the `spec`, `inspection`, `state` or `escalation` area in a fix, and never bypass the hook with `--no-verify`.
 
 ## Report to the person
 

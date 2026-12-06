@@ -15,7 +15,7 @@ Read before starting:
 
 ## Steps
 
-1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Escalations are recorded in the commit of the unfold that made them: `bb open` lists them as `escalated`, with that unfold under `:since`, and `git log -1 --format=%B <rev>` of it gives the witness and the reading it followed (`gh issue view <n>` when one was filed).
+1. **State the change back** in one or two sentences and confirm it with the person. If it comes from an issue or an escalation, read it first and restate its witness: the input on which the specification is silent or contradicts itself. Active escalations live as `:escalation` blocks in the `escalation` area (e.g. `escalations/*.medl`), listed as `escalated` by `bb open` (`gh issue view <n>` when an issue was also filed).
 
 2. **Remove before adding.** Search for requirements and definitions that already cover the ground (`bb index`, or grep for `[:req` and `[:def` in the spec area). Propose, in this order: deleting something that the change makes unnecessary, generalizing an existing requirement, and only then adding one. Show the candidates you found.
 
@@ -31,9 +31,9 @@ Read before starting:
 
    **State what holds now** (`spec/workflow.medl`, Writing requirements). A sentence that only makes sense against an earlier version or a rejected alternative ("X is a feature of Y, not a requirement of Z", "no longer", "instead of the old …") is the change's rationale, not the specification's: put it in the body of the commit message you hand over, not in the text.
 
-6. **Draft in the working tree,** in the `spec` area, plus the withdrawals described below: no tests, no implementation (`@workflow/kind-spec`). A requirement that no conformance case can check is covered by a person's `:inspection` after the unfold; say so to the person.
+6. **Draft in the working tree,** in the `spec` and `escalation` areas only: no tests, no inspections, no stamps, no implementation (`@workflow/kind-spec`). A requirement that no conformance case can check is covered by a person's `:inspection` after the unfold; say so to the person.
 
-   **Withdraw stale inspections.** If the draft opens a requirement that an `:inspection` satisfies (in the `inspection` area), remove that inspection in the same draft (`@workflow/inspection-withdraw`); the person inspects again after the next unfold. The hook rejects the spec commit otherwise. Give each requirement a short kebab-case `:id`, grouped by theme like its neighbours. Follow the house style of the file (sentence per line where the file does so).
+   **Settle or remove escalations.** When resolving an `:escalation` that has a witness for a requirement that remains in the specification, add a `[:settled "…"]` child stating the settled reading (`@workflow/esc-resolve`); the next `/unfold` turns its witness into a test and removes the file. When dropping the requirement or resolving an escalation with no witness, remove the escalation file. Never touch `test/inspections.medl` — inspections record requirement fingerprints and automatically become stale when edited. Give each requirement a short kebab-case `:id`, grouped by theme like its neighbours. Follow the house style of the file (sentence per line where the file does so).
 
 7. **Check the draft:**
    - `bb medl parse <file>` shows no `:error` node.
@@ -42,7 +42,7 @@ Read before starting:
 
 8. **Independent review** (`@workflow/spec-review`). Before the person sees the draft, have an agent that did not draft it review it: a fresh subagent with no inherited conversation context (never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
 
-   > Review this draft of a medl specification change; do not edit any file. Read `spec/workflow.medl` (Principles, Writing requirements) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ test/inspections.medl`) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, definitions define and requirements require, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), for each `:def` the diff touches that still holds a rule, for any two requirements of the draft that demand different results on one input, and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. For a decision, give its witness: a concrete medl input, and for each option the output, report or edit it gives. Report nothing else.
+   > Review this draft of a medl specification change; do not edit any file. Read `spec/workflow.medl` (Principles, Writing requirements) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ escalations/`) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, definitions define and requirements require, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), for each `:def` the diff touches that still holds a rule, for any two requirements of the draft that demand different results on one input, and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. For a decision, give its witness: a concrete medl input, and for each option the output, report or edit it gives. Report nothing else.
 
    Wait for its report. Apply every clear fix you agree with, and run the checks of step 7 again. Keep each decision, and each finding you disagree with and why, for the hand-over.
 
@@ -51,7 +51,7 @@ Read before starting:
 9. **Hand over.** Summarize what changed and the open list, with what the review found: the fixes applied, and the decisions the person must take, each with its witness input and what each option gives on it (step 8), then give the person the commit to make themselves, with no agent trailer:
 
    ```
-   git add <spec files> <inspection files, if any were withdrawn>
+   git add <spec files> <escalation files, if any were settled or removed>
    git commit -F - <<'EOF'
    spec(<scope>): <what>
 

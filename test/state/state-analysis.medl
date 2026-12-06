@@ -1,0 +1,163 @@
+[:stamp [#analysis-report-dotted-id]
+  [:unfolds @analysis/report-dotted-id
+    [:digest "sha256:6cab06176bbd3b3e594c63db5ce2d551685963eef1eaa32a485a06221a868d94"]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @block/blocks-of [:digest "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"]]
+    [:dep @block/document [:digest "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"]]]]
+
+[:stamp [#analysis-report-dotted-name]
+  [:unfolds @analysis/report-dotted-name
+    [:digest "sha256:0228a076107d2b0cf177253e1ed2e58d2e3a54bf3e6e698bf12576cdc26f7387"]
+    [:dep @analysis/document-name [:digest "sha256:e5990b9e48fff460cc8892ef1c09ea55e3bc4309ab3224b5ccfac832b9fac09d"]]
+    [:dep @block/document [:digest "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"]]]]
+
+[:stamp [#analysis-report-duplicate]
+  [:unfolds @analysis/report-duplicate
+    [:digest "sha256:7ad028896c0168fa783a1d54c430e8bc5c20cfed3c5d858ccaad233856502b68"]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/scope [:digest "sha256:9845d7daf895b8a0f0a03b2c635e9aafe30a9f34f5db7682f52fadbe72c68bed"]]
+    [:dep @block/blocks-of [:digest "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"]]
+    [:dep @block/document [:digest "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"]]]]
+
+[:stamp [#analysis-report-glued]
+  [:unfolds @analysis/report-glued
+    [:digest "sha256:4bfbb58c7709a65da0705c4a270b4e755393bf3f77adac665dcde264b5e6d034"]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]
+    [:dep @parser/diagnostic [:digest "sha256:11538cebec15645ed2957c0a291b8a5d3e807cb151b2e61dddb06e2beb65b5e3"]]
+    [:dep @parser/parser [:digest "sha256:dc59a0ec3969f078593f7aad04a06b3220d085dc3a5dbc0172ac5410668ed620"]]
+    [:dep @parser/ref-glued-report [:digest "sha256:02f87f89d7b5be7a1c5cee9ef81cf4d7c70b9a3048bc3034c9585991575bc1db"]]]]
+
+[:stamp [#analysis-report-order]
+  [:unfolds @analysis/report-order
+    [:digest "sha256:4f75b193c7ab227e70a68569652a79e62e0fdae016b244ddaf8d79b7899d86ee"]
+    [:dep @analysis/report [:digest "sha256:c13b3fa31d4a1c7ae3c49c6eb78b9b17aa39ed107b90b1bec343c47c9e6decbf"]]
+    [:dep @analysis/reporting [:digest "sha256:c885c0fb314d8910588f633911b080d9f6fc9bc656dc9908e972c019a5cfdbbd"]]
+    [:dep @analysis/resolved-mark [:digest "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"]]
+    [:dep @analysis/resolved-workspace [:digest "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"]]
+    [:dep @block/block [:digest "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"]]]]
+
+[:stamp [#analysis-resolve-ambiguous]
+  [:unfolds @analysis/resolve-ambiguous
+    [:digest "sha256:2135f88a1a51696f60a4f9443f6905ab5ef219361aae1161c838190eac96b8e5"]
+    [:dep @analysis/endpoint [:digest "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/reference [:digest "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]
+    [:dep @analysis/resolution [:digest "sha256:05f95916ebe6c6ea2d1a90bb69bf686febad1287a2acbe318787104ed823a11b"]]
+    [:dep @analysis/sequence-order [:digest "sha256:4ca4f20867c2f51c93e3e9fa632c6f8ec5ba072fce1c65689acefaf93a393890"]]
+    [:dep @analysis/string-order [:digest "sha256:d1a1e0624d992ad15ddbc3e0f46173d1d970f77514d064c79d4c042d4778e45c"]]]]
+
+[:stamp [#analysis-resolve-document]
+  [:unfolds @analysis/resolve-document
+    [:digest "sha256:bbfbf52503e2835e64fb142f5c1e7d65869cf0ff59d6f596db1c550c1fa04e78"]
+    [:dep @analysis/document-name [:digest "sha256:e5990b9e48fff460cc8892ef1c09ea55e3bc4309ab3224b5ccfac832b9fac09d"]]
+    [:dep @analysis/folder-distance [:digest "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/workspace [:digest "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"]]
+    [:dep @block/block [:digest "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"]]]]
+
+[:stamp [#analysis-resolve-enclosing]
+  [:unfolds @analysis/resolve-enclosing
+    [:digest "sha256:a773bb23204a3f0d1b354f0e566f0dd636ce3f37082b573f824e7303cb6ccee9"]
+    [:dep @analysis/enclosing [:digest "sha256:2b0d8c2d3b20e370dcbace890b89f9e360c9879b1fc9eed60624af98aaf79cde"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/in-scope [:digest "sha256:5641928f48e4401ebc61f556e903fe3e823d55838e5c51e842b5d31f396cf2cb"]]
+    [:dep @analysis/own-lookup [:digest "sha256:a261247ef85c031f5f7e2bbc0436ed2f2eabead49cc3911fa82dfb80f369578f"]]
+    [:dep @analysis/reference [:digest "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]
+    [:dep @analysis/used [:digest "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"]]
+    [:dep @block/block [:digest "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"]]]]
+
+[:stamp [#analysis-resolve-local]
+  [:unfolds @analysis/resolve-local
+    [:digest "sha256:a50e3488723726da586dd4107f8e4999946cfc596281bc8befdb32d6840e4be1"]
+    [:dep @analysis/enclosing [:digest "sha256:2b0d8c2d3b20e370dcbace890b89f9e360c9879b1fc9eed60624af98aaf79cde"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/own-lookup [:digest "sha256:a261247ef85c031f5f7e2bbc0436ed2f2eabead49cc3911fa82dfb80f369578f"]]
+    [:dep @analysis/resolve-enclosing [:digest "sha256:a773bb23204a3f0d1b354f0e566f0dd636ce3f37082b573f824e7303cb6ccee9"]]]]
+
+[:stamp [#analysis-resolve-namespace-folder]
+  [:unfolds @analysis/resolve-namespace-folder
+    [:digest "sha256:59a04d1ad2793d9e2a59659ecfe9532bfadbe4b8cf266b335ee03257fba69a69"]]]
+
+[:stamp [#analysis-resolve-nearest]
+  [:unfolds @analysis/resolve-nearest
+    [:digest "sha256:40fc06debbefc02dfc4ba4f1a3513fae793b33f83dcbd72ab1d945bdd753e232"]
+    [:dep @analysis/folder-distance [:digest "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/own-lookup [:digest "sha256:a261247ef85c031f5f7e2bbc0436ed2f2eabead49cc3911fa82dfb80f369578f"]]
+    [:dep @analysis/used [:digest "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"]]
+    [:dep @analysis/workspace [:digest "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"]]
+    [:dep @block/block [:digest "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"]]]]
+
+[:stamp [#analysis-resolve-path]
+  [:unfolds @analysis/resolve-path
+    [:digest "sha256:eddb1916fc625b421ae33aecfab68170f4aebcaa8e8b4645e965211740334b6f"]
+    [:dep @analysis/lookup [:digest "sha256:2183a90c4a9b07bdef39098aac4ab10181bb5a4c424343c076e4c894d64da930"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]]]
+
+[:stamp [#analysis-resolve-path-empty]
+  [:unfolds @analysis/resolve-path-empty
+    [:digest "sha256:845ff6df1b64f5ac73ae9407b94660c044bfbf27a0690d482ee95032c175dabe"]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]
+    [:dep @analysis/segment [:digest "sha256:6cf66e8ceab74584afed281fcde45af5e0c950b5ed5b052342bfc10a04621196"]]]]
+
+[:stamp [#analysis-resolve-path-prefix]
+  [:unfolds @analysis/resolve-path-prefix
+    [:digest "sha256:236a8c25eb8db598d21dcc1c09c486da3544d43284fdd4a1c0d7c71251eb2042"]
+    [:dep @analysis/resolve-ambiguous [:digest "sha256:2135f88a1a51696f60a4f9443f6905ab5ef219361aae1161c838190eac96b8e5"]]]]
+
+[:stamp [#analysis-resolve-qualified]
+  [:unfolds @analysis/resolve-qualified
+    [:digest "sha256:62b2069de109aa5cd4e7bfe6e7868aaf2307bf3c92f846d4f51820f2ea0b69f6"]
+    [:dep @analysis/folder-distance [:digest "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/own-lookup [:digest "sha256:a261247ef85c031f5f7e2bbc0436ed2f2eabead49cc3911fa82dfb80f369578f"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]]]
+
+[:stamp [#analysis-resolve-qualified-document]
+  [:unfolds @analysis/resolve-qualified-document
+    [:digest "sha256:1850581cce7641811c5d5b9fd98f372453a7f44c9a0a1d894deb72866068341e"]
+    [:dep @analysis/document-name [:digest "sha256:e5990b9e48fff460cc8892ef1c09ea55e3bc4309ab3224b5ccfac832b9fac09d"]]
+    [:dep @analysis/folder-distance [:digest "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"]]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]]]
+
+[:stamp [#analysis-resolve-unresolved]
+  [:unfolds @analysis/resolve-unresolved
+    [:digest "sha256:1e602d3b54a4411858a661d6fae404e144d860599920c1063eb357b3299b6f08"]
+    [:dep @analysis/reference [:digest "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]]]
+
+[:stamp [#analysis-resolve-use]
+  [:unfolds @analysis/resolve-use
+    [:digest "sha256:30f611ee36066d97859dc64190f306dc280c2ce97cdacb1f163be2c4ebac5743"]
+    [:dep @analysis/reference [:digest "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"]]
+    [:dep @analysis/reference-group [:digest "sha256:69e63eb5aa624be6d7430f4d6c206fd090c9478fa601855077dec4f51cd1bc7a"]]
+    [:dep @analysis/used [:digest "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"]]
+    [:dep @block/children [:digest "sha256:8491ceaf49e7edb84e0225bf90c396d04a76f9970793a3366cb747259ce611fb"]]
+    [:dep @block/tag [:digest "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"]]]]
+
+[:stamp [#analysis-resolve-use-document]
+  [:unfolds @analysis/resolve-use-document
+    [:digest "sha256:0a1cf6aa5fac0ffe06ebc3ffe067594d668ffdcdd4300cc7c6822b9932a9531a"]
+    [:dep @analysis/id [:digest "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"]]
+    [:dep @analysis/own-lookup [:digest "sha256:a261247ef85c031f5f7e2bbc0436ed2f2eabead49cc3911fa82dfb80f369578f"]]
+    [:dep @analysis/used [:digest "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"]]
+    [:dep @block/block [:digest "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"]]]]
+
+[:stamp [#analysis-resolved-mark]
+  [:unfolds @analysis/resolved-mark
+    [:digest "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"]
+    [:dep @analysis/endpoint [:digest "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"]]
+    [:dep @analysis/reference [:digest "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"]]
+    [:dep @analysis/reference-target [:digest "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"]]
+    [:dep @analysis/resolved-workspace [:digest "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"]]
+    [:dep @analysis/workspace [:digest "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"]]]]
+
+[:stamp [#analysis-resolved-only]
+  [:unfolds @analysis/resolved-only
+    [:digest "sha256:b97789d9016633af4337de20e024d02124f97b9f4bc2a418056e0ae762c08408"]
+    [:dep @analysis/reporting [:digest "sha256:c885c0fb314d8910588f633911b080d9f6fc9bc656dc9908e972c019a5cfdbbd"]]
+    [:dep @analysis/resolved-mark [:digest "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"]]
+    [:dep @analysis/resolved-workspace [:digest "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"]]
+    [:dep @analysis/workspace [:digest "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"]]]]

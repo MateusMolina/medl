@@ -28,7 +28,7 @@
            "test/golden/b/lsp.edn"      "[{:name \"x\" :satisfy [:d/b]}]"
            "test/golden/c/commits.edn"  "[{:name \"x\" :satisfy [:d/c]}]"
            "test/golden/d/trace.edn"    "[{:name \"x\" :satisfy [:d/d]}]"
-           "test/golden/e/withdraw.edn" "[{:name \"x\" :satisfy [:d/e]}]"
+           "test/golden/e/fingerprint.edn" "[{:name \"x\" :satisfy [:d/e]}]"
            "test/golden/f/lint.edn"     "[{:name \"x\" :satisfy [:d/f]}]"
            "test/golden/g/indexer.edn"  "[{:name \"x\" :satisfy [:d/g]}]"
            "test/golden/h/report.edn"   "[{:name \"x\" :satisfy [:d/h]}]"

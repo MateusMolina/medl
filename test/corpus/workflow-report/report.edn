@@ -71,48 +71,31 @@
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]} :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
            "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect {:exit 1 :lines [["error" "@workflow/spec-human"]]}}
-  ;; the first unfold of a repository that has no commit yet: every requirement is open
-  {:name "an-unfold-missing-an-open-requirement" :satisfy [:workflow/check-report :workflow/unfold-names]
+  ;; @workflow/unfold-stamp checked at commit time
+  {:name "an-unfold-adding-a-stale-stamp-is-an-error" :satisfy [:workflow/check-report :workflow/unfold-stamp]
    :tool "check-commit"
    :message "unfold: x"
-   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
-           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
-   :expect {:exit 1 :lines [["error" "@workflow/unfold-names" "@a/r1"]]}}
-  ;; @a/old is a requirement only of the first unfold's specification, which the
-  ;; fix has in its history; the newest unfold's specification no longer holds it
-  {:name "a-fix-names-a-requirement-an-older-unfold-left" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
+   :commits [{:message "spec: add r1"
+              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/*.medl\"] :impl [\"src/**\"]}}"
+                      "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}}]
+   :files {"test/state/state-a.medl" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"sha256:bad\"]]]\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/unfold-stamp"]]}}
+  ;; @workflow/desc-names: a fix only names a requirement of the spec it leaves
+  {:name "a-fix-naming-a-removed-requirement-is-rejected" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
    :tool "check-commit"
-   :commits [{:message "unfold(a): old
-
-unfolded: @a/old @a/r
-"
+   :commits [{:message "spec(a): old"
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
-                      "spec/a.medl" "[:req [#old]]
-    It MUST hold.
-
-[:req [#r]]
-    It MUST pass.
-"}}
-             {:message "spec(a): drop old" :files {"spec/a.medl" "[:req [#r]]
-    It MUST pass.
-"}}
-             {:message "unfold(a): drop old
-
-unfolded: @a/old
-" :files {"src/a.clj" "(ns a)"}}]
+                      "spec/a.medl" "[:req [#old]]\n    It MUST hold.\n\n[:req [#r]]\n    It MUST pass.\n"}}
+             {:message "spec(a): drop old"
+              :files {"spec/a.medl" "[:req [#r]]\n    It MUST pass.\n"}}]
    :message "fix(a): restores @a/old"
    :files {"src/a.clj" "(ns a) ;; fixed" "test/golden/t.edn" "{}"}
-   :expect {:exit 0}}
-  {:name "a-fix-names-a-requirement-no-unfold-left" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
+   :expect {:exit 1 :lines [["error" "@workflow/kind-fix"]]}}
+  {:name "a-fix-naming-a-current-requirement-passes" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
    :tool "check-commit"
-   :commits [{:message "unfold(a): r
-
-unfolded: @a/r
-"
+   :commits [{:message "spec(a): r"
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
-                      "spec/a.medl" "[:req [#r]]
-    It MUST pass.
-"}}]
-   :message "fix(a): restores @a/never"
+                      "spec/a.medl" "[:req [#r]]\n    It MUST pass.\n"}}]
+   :message "fix(a): restores @a/r"
    :files {"src/a.clj" "(ns a) ;; fixed" "test/golden/t.edn" "{}"}
-   :expect {:exit 1 :lines [["error" "@workflow/kind-fix"]]}}]}
+   :expect {:exit 0}}]}

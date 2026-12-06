@@ -613,47 +613,79 @@
 
 ;; --- workflow cases --------------------------------------------------------
 
+(defn- expand-fps
+  "Replace `{{fp:key}}` placeholders in `docs` ({doc source}) with the
+  fingerprint of that block in `spec` ({doc source})."
+  [spec docs]
+  (if (empty? docs)
+    {}
+    (let [info (wf/spec-info spec)
+          by-k (into {} (for [[_ {:keys [key fingerprint]}] info]
+                          [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint]))]
+      (into {} (for [[d src] docs]
+                 [d (str/replace src #"\{\{fp:([^}]+)\}\}"
+                                 (fn [[_ k]] (or (get by-k k)
+                                                 (throw (ex-info (str "unknown fingerprint placeholder: " k) {:known (keys by-k)})))))])))))
+
+(defn- run-fingerprint [file]
+  (doseq [{:keys [name a b block same canonical sha256-format]} (:cases (read-cases file))]
+    (testing (str (.. file getParentFile getName) "/" name)
+      (let [pick (fn [src]
+                   (let [t (into [:doc [:path "spec/a.medl"]] (rest (p/parse src)))]
+                     (if block
+                       (first (filter #(= block (q/id %)) (q/blocks t)))
+                       t)))
+            ba (pick a)
+            fa (wf/fingerprint ba)]
+        (when sha256-format
+          (is (re-matches #"^sha256:[0-9a-f]{64}$" fa) (str "sha256 format, got " fa)))
+        (when canonical
+          (is (= canonical (wf/canonical-edn (wf/normalize-block ba)))
+              (str "canonical EDN for " name)))
+        (when (some? b)
+          (let [fb (wf/fingerprint (pick b))]
+            (if same
+              (is (= fa fb) (str "expected equal fingerprints for " name))
+              (is (not= fa fb) (str "expected different fingerprints for " name)))))))))
+
 (defn- run-commits [file]
   (let [{:keys [config reqs cases]} (read-cases file)]
-    (doseq [{:keys [name message files open stale-inspections expect] :as c} cases]
+    (doseq [{:keys [name message files spec state-before state-after escalations-before escalations-after expect] :as c} cases]
       (testing (str (.. file getParentFile getName) "/" name)
-        (let [got (set (map :req (wf/check {:message message :files files :reqs reqs :open open
-                                            :merge? (boolean (:merge c))
-                                            :stale-inspections stale-inspections}
+        (let [sb  (when state-before (expand-fps spec state-before))
+              sa  (when state-after (expand-fps spec state-after))
+              got (set (map :req (wf/check {:message message
+                                            :files files
+                                            :reqs reqs
+                                            :spec spec
+                                            :state-before sb
+                                            :state-after sa
+                                            :escalations-before escalations-before
+                                            :escalations-after escalations-after
+                                            :merge? (boolean (:merge c))}
                                            (merge config (:config c)))))]
-          (is (= expect got) (str "commit case " name)))))))
+          (is (= expect got) (str "commit case " name ", got " (pr-str got))))))))
 
 (defn- run-trace [file]
-  (doseq [{:keys [name spec index inspections expect holds]} (:cases (read-cases file))]
+  (doseq [{:keys [name spec index inspections state escalations expect holds]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [g   (wf/graph spec index (or inspections {}))
-            got (set (map (juxt :req :id) (wf/trace g)))]
+      (let [insps (expand-fps spec (or inspections {}))
+            st    (expand-fps spec (or state {}))
+            escs  (or escalations {})
+            g     (wf/graph spec index insps wf/default-index-path st escs)
+            got   (set (map (juxt :req :id) (wf/trace g (wf/spec-info spec))))]
         (is (= expect got) (str "trace case " name ", got " (pr-str got)))
         (when holds
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
-(defn- linear-history
-  "The history an open case without :history stands for: an unfold that left
-  `before` and named every requirement of it, then, when `last-unfold` is
-  given, a change of that message that left `before` too. [history head]."
-  [before last-unfold]
-  (let [reqs (for [[k {:keys [tag]}] (wf/spec-blocks before) :when (= :req tag)]
-               (str "@" (namespace k) "/" (name k)))
-        u0   {:parents [] :spec before
-              :message (str "unfold: all\n\nunfolded: " (str/join " " (sort reqs)) "\n")}]
-    (if last-unfold
-      [{"U0" u0 "U1" {:parents ["U0"] :message last-unfold :spec before}} ["U1"]]
-      [{"U0" u0} ["U0"]])))
-
 (defn- run-open [file]
-  (doseq [{:keys [name before after last-unfold former-names history head expect]} (:cases (read-cases file))]
+  (doseq [{:keys [name stamp-from spec state escalations expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [[h tips] (if history
-                       [(into {} (map (fn [c] [(:id c) (-> c (dissoc :id) (update :parents vec))])) history)
-                        (or head [(:id (last history))])]
-                       (linear-history before last-unfold))
+      (let [st  (if stamp-from
+                  (wf/stamp-docs stamp-from)
+                  (expand-fps spec (or state {})))
             got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
-                          (wf/open-in-history after h tips (or former-names {}))))]
+                          (wf/open-reqs spec st (or escalations {}))))]
         (is (= expect got) (str "open case " name ", got " (pr-str got)))))))
 
 (defn- run-lint [file]
@@ -704,12 +736,6 @@
             (doseq [needles (:lines expect)]
               (is (some (fn [l] (every? #(str/includes? l %) needles)) lines)
                   (str "a line holds " needles ", printed " out)))))))))
-
-(defn- run-withdraw [file]
-  (doseq [{:keys [name spec-before spec-after inspections-before inspections-after expect]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (is (= expect (set (wf/stale-inspections spec-before spec-after inspections-before inspections-after)))
-          (str "withdraw case " name)))))
 
 ;; --- highlighting (@highlight) ----------------------------------------------
 ;;
@@ -852,11 +878,11 @@
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))
-          (contains? files "commits.edn")   (run-commits (io/file dir "commits.edn"))
-          (contains? files "trace.edn")     (run-trace (io/file dir "trace.edn"))
-          (contains? files "open.edn")      (run-open (io/file dir "open.edn"))
-          (contains? files "withdraw.edn")  (run-withdraw (io/file dir "withdraw.edn"))
-          (contains? files "lint.edn")      (run-lint (io/file dir "lint.edn"))
+          (contains? files "commits.edn")     (run-commits (io/file dir "commits.edn"))
+          (contains? files "trace.edn")       (run-trace (io/file dir "trace.edn"))
+          (contains? files "open.edn")        (run-open (io/file dir "open.edn"))
+          (contains? files "fingerprint.edn") (run-fingerprint (io/file dir "fingerprint.edn"))
+          (contains? files "lint.edn")        (run-lint (io/file dir "lint.edn"))
           (contains? files "indexer.edn")   (run-indexer (io/file dir "indexer.edn"))
           (contains? files "report.edn")    (run-report (io/file dir "report.edn"))
           (and (contains? files "input.medl")

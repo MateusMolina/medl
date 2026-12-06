@@ -12,6 +12,8 @@
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
          :inspection ["test/inspections.medl"]
+         :state ["test/state/*.medl"]
+         :escalation ["escalations/*.medl"]
          :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".agents/skills/unfold/**" ".agents/skills/fix/**" ".agents/skills/spec/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs
  ;; its own tests, in its own language and framework (nil: none yet). A change
@@ -26,9 +28,6 @@
               ".agents/skills/spec/**"    nil}
  ;; how history marks a change made by an agent (@workflow/spec-human)
  :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com|Antigravity|Gemini|Codex|Copilot|Cursor)"
- ;; names a change kind went by before (@workflow/change-kind): history's
- ;; deflate commits are unfolds; a new commit declares the current name
- :former-names {"deflate" "unfold"}
  ;; the indexer (@workflow/indexer): a command, run from the root through the
  ;; shell, that prints the corpus's tests as medl text
  :indexer "bb corpus-index"}

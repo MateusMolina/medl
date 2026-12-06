@@ -14,7 +14,7 @@ Read before starting: `spec/workflow.medl` (Principles, Change kinds, Escalation
 
 1. **Collect the backlog.**
    - `gh issue list --state open --limit 200 --json number,title,labels,updatedAt`, narrowed to the issues or label given as argument. Then `gh issue view <n> --comments` for each, to read the report and what was said since.
-   - `bb open --edn`: the open requirements, each against its own last unfolds (`:since`). An `:escalated` one may have no issue; its witness is in the message of the unfold in `:since` (`git log -1 --format=%B <rev>`). Any other open requirement means a spec change waits for an unfold.
+   - `bb open --edn`: the open requirements from the working tree. An `:escalated` one may have no issue; its witness lives in its `:escalation` block in the `escalation` area (`escalations/*.medl`). Any other open requirement (including `:settled`) means work waits for an unfold.
    - `bb trace`: requirements no test or inspection covers.
    - `git log --oneline` since each issue was opened, for commits that name it (`#<n>`) or the requirements it concerns.
 

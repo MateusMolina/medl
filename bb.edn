@@ -90,6 +90,11 @@
              (System/exit (apply (resolve 'mutate/-main) *command-line-args*)))}
 
   open
-  {:doc "List the open requirements, each against its own last unfolds: bb open [--since <rev>] [--edn]"
+  {:doc "List the open requirements from the working tree (spec/workflow.medl): bb open [--edn]"
    :task (do (require 'medl.workflow)
-             (System/exit (apply (resolve 'medl.workflow/open-cmd) *command-line-args*)))}}}
+             (System/exit (apply (resolve 'medl.workflow/open-cmd) *command-line-args*)))}
+
+  stamp
+  {:doc "Write or update :stamp records in the state area (or print an inspection :satisfy): bb stamp --all | @doc/id ... | --inspection @doc/id ..."
+   :task (do (require 'medl.workflow)
+             (System/exit (apply (resolve 'medl.workflow/stamp-cmd) *command-line-args*)))}}}
