@@ -3,7 +3,7 @@
 Analysis reads the @block/document|pl of a @workspace together, and the language server builds on it (@lsp).
 This document specifies how a @reference-target resolves, and what analysis reports.
 
-[:component #analysis] Analysis
+[:component [:id :analysis]] Analysis
     [:input @workspace] its documents
     [:input] the glued names @parser reports for them (@parser/ref-glued-report)
     [:output @resolved-workspace] the @workspace, each @reference marked with what it resolves to (@resolution) and each fault with a @report (@reporting)
@@ -16,85 +16,85 @@ Requirements follow @workflow.
 ## Concepts
 [#concepts]
 
-[:def #id] Id
+[:def [:id :id]] Id
     The keyword without a namespace that a @block/block's child `[:id k]` holds: a name by which a @reference-target names the @block/block.
 
-[:def #document-name] Document Name
+[:def [:id :document-name]] Document Name
     The basename, without its extension, of the path `p` in the first child `[:path p]` of a @block/document of the @workspace: `"spec/block.medl"` is the document `block`.
 
-[:def #reference] Reference
+[:def [:id :reference]] Reference
     A @block/block of @block/tag `:ref`, holding exactly one keyword child, its @reference-target, that @block/lies-in a @block/document.
 
-[:def #reference-group] Reference Group
+[:def [:id :reference-group]] Reference Group
     A @block/block of @block/tag `:refs` holding @reference|pl, which point together.
 
-[:def #reference-target] Reference Target
+[:def [:id :reference-target]] Reference Target
     What a @reference points at: a keyword.
     It is simple when it has no namespace and its name holds no `.`, and namespaced as `:doc/id`, `doc` naming documents; a name that holds a `.` is a path `p.id`, split at its last `.` (@resolution).
 
-[:def #segment] Segment
+[:def [:id :segment]] Segment
     Each part of a @reference-target's name between its `.`s, the `@` or `:` written right before the name, if any, and the namespace written with the first: a segment names what the target that ends with it, in the same namespace, resolves to; its @parser/source-range is the characters that write it.
 
 In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `doc/fig.c` resolves to; a target with no `.` is one segment.
 
-[:def #last-name] Last Name
+[:def [:id :last-name]] Last Name
     Of a @reference-target, the name of its last @segment, without the `@` or a namespace.
 
-[:def #enclosing] Enclosing Block
+[:def [:id :enclosing]] Enclosing Block
     Of a value that @block/lies-in a @block/document, each of the @block/blocks-of the @block/document that it @block/lies-in; the nearest is the one that lies in all the others.
 
-[:def #scope] Scope
+[:def [:id :scope]] Scope
     Of a @block/block of a @block/document, the nearest of its @enclosing blocks that has an @id, or the @block/document when none has.
 
-[:def #in-scope] In Scope
+[:def [:id :in-scope]] In Scope
     The @block/block|pl among the @block/blocks-of a given block, other than itself, whose @scope is that block or one of its @enclosing blocks: those not inside a block with an @id inside it.
 
-[:def #lookup] Lookup
+[:def [:id :lookup]] Lookup
     The @block/block|pl with a given @id among the @block/blocks-of a given @block/block other than itself: those @in-scope of it, or, when none is, all of them.
 
-[:def #own-lookup] Own Lookup
+[:def [:id :own-lookup]] Own Lookup
     The @block/block|pl a given @id finds in a given @block/block, itself included: the block itself when it carries that @id and no block @in-scope of it does, and otherwise the @lookup of that @id in it.
 
-[:def #used] Used Block
+[:def [:id :used]] Used Block
     Of a @block/block, each block that a @reference resolves to, the @reference standing among the @block/children of a child of @block/tag `:use` of the @block/block, or among those of a @reference-group among them.
 
 A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
 A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those among the @block/children of its children build relations (@query/relations).
 A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
 
-[:def #workspace] Workspace
+[:def [:id :workspace]] Workspace
     The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds (@lsp/lsp-workspace), the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
     The blocks of a document are its @block/blocks-of.
 
-[:def #resolved-workspace] Resolved Workspace
+[:def [:id :resolved-workspace]] Resolved Workspace
     The @workspace as analysis gives it back.
 
-[:def #report] Report
+[:def [:id :report]] Report
     A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
 
-[:def #id-chain] Id Chain
+[:def [:id :id-chain]] Id Chain
     Of a @block/block with an @id, the first @id|pl of its @enclosing blocks that have one, outermost first, then its own first @id.
 
-[:def #endpoint] Endpoint
+[:def [:id :endpoint]] Endpoint
     A vector naming a @block/block of the @workspace: `[p & ks]`, `p` the path its document carries and `ks` the shortest final run of its @id-chain that ends the @id-chain of no other block of its document, or its whole @id-chain when every run does; or `[p]` when the block is a document.
 
-A block whose first @id no other block of its document has is `[p k]`; in a document with `[:fig #f1 [:comp #c]]` and `[:fig #f2 [:comp #c]]`, the two `c` are `[p :f1 :c]` and `[p :f2 :c]`.
+A block whose first @id no other block of its document has is `[p k]`; in a document with `[:fig [#f1] [:comp [#c]]]` and `[:fig [#f2] [:comp [#c]]]`, the two `c` are `[p :f1 :c]` and `[p :f2 :c]`.
 
-[:def #spelling] Spelling
+[:def [:id :spelling]] Spelling
     A @reference-target that resolves to a given block alone from a given place in a document, as a @reference standing there would, and whose @last-name is a given @id of that block, or its @document-name when the block is a document (@resolution).
     It is that name, bare or, for a block, after a path of an @id of each of some of the block's @enclosing blocks, outermost first; with no namespace, or after a namespace naming the block's document by its @document-name, before which stand the names of none, one or more of the folders that hold it, the innermost last.
     Spellings are ordered by their number of @segment|pl, then by the number of parts of their namespace, fewer first, then item by item by the blocks their paths name, a block before those that lie in it.
 
-[:def #shortest-spelling] Shortest Spelling
+[:def [:id :shortest-spelling]] Shortest Spelling
     Of a set of @spelling|pl, those with the fewest characters that come first in the order of @spelling: one, or several when that order does not tell them apart; a block's are those of all its @spelling|pl, and it has none when it has no @spelling.
 
-[:def #folder-distance] Folder Distance
+[:def [:id :folder-distance]] Folder Distance
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
 
-[:def #sequence-order] Sequence Order
+[:def [:id :sequence-order]] Sequence Order
     An order of sequences whose items are ordered: two sequences compare as their first items that differ do, and a sequence that begins another comes before it.
 
-[:def #string-order] String Order
+[:def [:id :string-order]] String Order
     The @sequence-order of strings as sequences of their Unicode code points, compared by value.
 
 ## Resolution
@@ -102,75 +102,75 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 
 A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, each but the document followed by the blocks it uses, the document last; then the document itself, by its own @id; then anywhere in its own document; then in the blocks its document uses, each in that same order (@own-lookup); then in the nearest other document with a block of that @id, and only then for a document of that name.
 
-[:req #resolve-enclosing]
+[:req [:id :resolve-enclosing]]
     A simple @reference-target MUST resolve, from the nearest @enclosing block of its @reference that has a @block/block with that @id @in-scope, or that is not its document and has a @used block whose @own-lookup of that @id gives a block, to those @in-scope of that block when it has one, and otherwise to the @own-lookup of that @id in each of its @used blocks.
 
-[:req #resolve-local]
+[:req [:id :resolve-local]]
     Otherwise, when @resolve-enclosing finds no such @enclosing block, it MUST resolve to the @own-lookup of that @id in its own document.
 
-[:req #resolve-use-document]
+[:req [:id :resolve-use-document]]
     Otherwise, when its own document has no @block/block of that @id, it MUST resolve to the @own-lookup of that @id in each @used block of its document.
 
-[:req #resolve-nearest]
+[:req [:id :resolve-nearest]]
     Otherwise, when its own document has no @block/block of that @id and the @own-lookup of that @id in no @used block of its document gives a block, it MUST resolve to the @own-lookup of that @id in each other document of the @workspace with a block of that @id at the smallest @folder-distance from its own.
 
-[:req #resolve-document]
+[:req [:id :resolve-document]]
     Otherwise, when no @block/block of the @workspace has that @id, it MUST resolve to each document whose @document-name it is at the smallest @folder-distance from its own.
 
-[:req #resolve-qualified]
+[:req [:id :resolve-qualified]]
     A namespaced @reference-target `:doc/id`, `id` holding no `.`, MUST resolve to the @own-lookup of `id` in each document named `doc` that has a block of that @id at the smallest @folder-distance from its own.
 
-[:req #resolve-qualified-document]
+[:req [:id :resolve-qualified-document]]
     Otherwise, when no document named `doc` has a block of that @id and `id` is `doc`'s @document-name, it MUST resolve to each document named `doc` at the smallest @folder-distance from its own.
 
-[:req #resolve-namespace-folder]
+[:req [:id :resolve-namespace-folder]]
     A namespace `d1.d2.….doc` MUST name only the documents `doc` whose folder is named by its last part before `doc`, that folder's parent by the part before it, and so on up to `d1`.
 
-[:req #resolve-path]
+[:req [:id :resolve-path]]
     A @reference-target whose name is a path `p.id` MUST resolve to the @lookup of `id` in the block that the target `p`, in the same namespace, resolves to, and to nothing when that target has no candidate.
 
-[:req #resolve-path-empty]
+[:req [:id :resolve-path-empty]]
     A @reference-target whose name has an empty @segment, as `.x` and `a..b` have, MUST resolve to nothing.
 
-[:req #resolve-path-prefix]
+[:req [:id :resolve-path-prefix]]
     When the target `p` of a path `p.id` has more than one candidate, its candidates MUST be the path's (@resolve-ambiguous).
 
-[:req #resolve-use]
+[:req [:id :resolve-use]]
     A @reference standing among the @block/children of a child of @block/tag `:use`, or among those of a @reference-group among them, MUST resolve as it would were no block to have a @used block.
 
-[:req #resolved-mark]
+[:req [:id :resolved-mark]]
     In the @resolved-workspace, each @reference whose @reference-target resolves MUST hold, after the children it has in the @workspace, `[:resolved & e]`, `e` the items of the @endpoint of the block it resolves to.
 
-[:req #resolved-only]
+[:req [:id :resolved-only]]
     The @resolved-workspace MUST differ from the @workspace only by the children @resolved-mark and @reporting add.
 
 A document is named by its @document-name, which is no @id: a nearer @block/block shadows a document of the same name, `@x/x` names the block `x` of the document `x` and the document only when it has no such block, and a dotted namespace tells apart two documents that share a name.
-So `[:component #analysis]` in `analysis.medl` is what `@analysis` names from any document with no nearer block `analysis`, and `@analysis/analysis` names it from anywhere.
+So `[:component [#analysis]]` in `analysis.medl` is what `@analysis` names from any document with no nearer block `analysis`, and `@analysis/analysis` names it from anywhere.
 
 A `.` means inside in both parts of a @reference-target: `dir.doc/fig.c` names the block `c` inside the block `fig` of the document `doc` in the folder `dir`.
 Blocks may share an @id when their @scope|pl differ, as the parts of two figures do; each is named by its own @id from inside the block that holds it, and by a path from outside.
 
 ```medl
-;; /glossary.medl  [:def #term] Term
+;; /glossary.medl  [:def [#term]] Term
 ;; /notes.medl     See @term.            → the block term of glossary
-;; /a.medl  [:def #block]   /b.medl  [:def #block]   /sub/c.medl
+;; /a.medl  [:def [#block]]   /b.medl  [:def [#block]]   /sub/c.medl
 @block                                   → ambiguous: @a/block, @b/block
 @a/block                                 → the block block of a
 ;; and a document /c.medl
 @sub.c/c                                 → the document c of sub
 @c, in a                                 → the document c, in the folder of a
 @c, in /sub/x.medl                       → the document c of sub
-;; and a document /t.medl whose first line is [#u] alone, holding [:fig #f [:def #u] Note]
+;; and a document /t.medl whose first line is [#u] alone, holding [:fig [#f] [:def [#u]] Note]
 @u or @t/u, in notes                     → the document t: its own @id comes before the u nested in f
 @t.u or @t/f.u, in notes                 → the u of f: a path names a block inside
-;; and /v.medl  [[:use @t/c]] See @c.  with [:fig #c [:part #c] P] in /t.medl
+;; and /v.medl  [:use @t/c] on its own line, then See @c., with [:fig [#c] [:part [#c]] P] in /t.medl
 @c, in v                                 → the part c: what is in scope of the used block comes before its own @id
 ```
 
 ```medl
 ;; another workspace
-;; /d.medl  [:fig #f1 [:comp #c [:out #r]] [:comp #e [:in #r]] [:conn @c.r @e.r]]
-;;          [:fig #f2 [:comp #c]]
+;; /d.medl  [:fig [#f1] [:comp [#c] [:out [#r]]] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+;;          [:fig [#f2] [:comp [#c]]]
 @c.r and @e.r, in f1                     → the block r of c, the block r of e: [:resolved "d.medl" :c :r], [:resolved "d.medl" :e :r]
 @c, in f1                                → the block c of f1
 @c, outside f1 and f2                    → ambiguous: the c of f1, the c of f2
@@ -183,44 +183,44 @@ The blocks it uses come right after the block's own, those @in-scope of it or, f
 A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every term of the glossary, and `[:use @glossary/token @glossary/lease]` lends those two terms.
 
 ```medl
-;; /glossary.medl  [:def #token] Token
-;; /notes.medl     [:def #token] A note on tokens
-;; /paper.medl     [[:use @glossary]]
+;; /glossary.medl  [:def [#token]] Token
+;; /notes.medl     [:def [#token]] A note on tokens
+;; /paper.medl     [:use @glossary]
 ;;                 See @token.
 @token, in paper                         → the block token of glossary: [:resolved "glossary.medl" :token]
 @token, in paper without its [:use]      → ambiguous: @glossary/token, @notes/token
 @token, in paper using @glossary/token   → the block token of glossary, lent by itself
-;; and /paper.medl holding [:fig #f [:def #token] Local] as well
+;; and /paper.medl holding [:fig [#f] [:def [#token]] Local] as well
 @token, in paper outside f               → the block token of f: [:resolved "paper.medl" :token]
-;; /d.medl  [:fig #f1 [:comp #c [:out #r]]]
-;;          [:fig #f2 [:use @f1] [:comp #e [:in #r]] [:conn @c.r @e.r]]
+;; /d.medl  [:fig [#f1] [:comp [#c] [:out [#r]]]]
+;;          [:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
 @c.r, in f2                              → the block r of the c of f1: [:resolved "d.medl" :c :r]
 ```
 
 ## Reporting
 [#reporting]
 
-[:req #resolve-ambiguous]
+[:req [:id :resolve-ambiguous]]
     When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate in @sequence-order, their paths and the names of their @id|pl compared in @string-order.
 
-[:req #resolve-unresolved]
+[:req [:id :resolve-unresolved]]
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
 
-[:req #report-duplicate]
+[:req [:id :report-duplicate]]
     Each of two or more of the @block/blocks-of one @block/document that share an @id and have the same @scope MUST hold `[:report :error :duplicate]`.
 
-[:req #report-dotted-id]
+[:req [:id :report-dotted-id]]
     Each of the @block/blocks-of a @block/document with an @id that holds a `.` MUST hold `[:report :error :dotted-id k]`, `k` that @id.
 
-[:req #report-dotted-name]
+[:req [:id :report-dotted-name]]
     Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
 
 A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names such a block or document by that name.
 
-[:req #report-order]
+[:req [:id :report-order]]
     In the @resolved-workspace, the @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
-[:req #report-glued]
+[:req [:id :report-glued]]
     A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be given back as that @parser/diagnostic with the severity `:warning` when `name` would resolve as a @reference-target where it stands, and MUST NOT be given back otherwise.
 
 `per-@a` is reported when `a` names a block; `user@example.com` is not, as `example` names no block whose @lookup of `com` gives one.
