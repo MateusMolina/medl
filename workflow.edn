@@ -12,7 +12,7 @@
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
          :inspection ["test/inspections.medl"]
-         :state ["test/state/*.medl"]
+         :state ["test/state/**/*.edn"]
          :escalation ["escalations/*.medl"]
          :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".agents/skills/unfold/**" ".agents/skills/fix/**" ".agents/skills/spec/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs

@@ -42,7 +42,7 @@
     (binding [*err* (java.io.StringWriter.)] (wf/check-commit (.getPath f)))))
 
 (def ^:private config
-  "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/*.medl\"] :escalation [\"escalations/*.medl\"] :impl [\"src/**\"]}}")
+  "{:areas {:spec [\"spec/**/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"] :impl [\"src/**\"]}}")
 
 (deftest a-merge-declares-no-kind
   (let [dir (temp-repo {"workflow.edn" config} ["tool: base"])]
@@ -67,8 +67,9 @@
                        ["spec(a): initial"])]
     (sh/with-sh-dir dir
       (is (= #{[:a/r1 :added] [:a/r2 :added]} (open-edn)))
-      (testing "scoped stamp stamps only the chosen requirement"
+      (testing "scoped stamp stamps only the chosen requirement as EDN"
         (is (= 0 (wf/stamp-cmd "@a/r1")))
+        (is (.exists (io/file dir "test/state/a.edn")))
         (is (= #{[:a/r2 :added]} (open-edn)))
         (sh/sh "git" "add" "-A" "--" ".")
         (is (= 0 (commit-msg "unfold(a): r1")))
@@ -85,7 +86,28 @@
       (testing "hook rejects unfold removing an unsettled escalation"
         (io/delete-file (io/file dir "escalations/esc-r2.medl"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 1 (commit-msg "unfold(a): drop unsettled")))))))
+        (is (= 1 (commit-msg "unfold(a): drop unsettled"))))
+      (testing "scoped stamp removes a removed requirement and deletes empty state file"
+        (spit (io/file dir "spec/a.medl") "Nothing left.\n")
+        (is (= 0 (wf/stamp-cmd "@a/r1")))
+        (is (not (.exists (io/file dir "test/state/a.edn"))))))))
+
+(deftest nested-spec-folders-sharing-basename-stamp-cleanly
+  (let [dir (temp-repo {"workflow.edn" config
+                        "spec/a/foo.medl" "[:req [#r]]\n    It MUST hold.\n"
+                        "spec/b/foo.medl" "[:req [#r]]\n    It MUST pass.\n"}
+                       ["spec: nested"])]
+    (sh/with-sh-dir dir
+      (testing "endpoint vector stamps one nested doc without touching the sibling"
+        (is (= 0 (wf/stamp-cmd "[\"spec/a/foo.medl\" :r]")))
+        (is (.exists (io/file dir "test/state/a/foo.edn")))
+        (is (not (.exists (io/file dir "test/state/b/foo.edn"))))
+        (let [open (read-string (with-out-str (wf/open-cmd "--edn")))]
+          (is (= [{:endpoint ["spec/b/foo.medl" :r] :id :foo/r :status :added}] open))))
+      (testing "stamp --all settles both nested docs cleanly"
+        (is (= 0 (wf/stamp-cmd "--all")))
+        (is (.exists (io/file dir "test/state/b/foo.edn")))
+        (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))))))
 
 (def ^:private parts
   [["src/**" "bb test"] ["test/medl/**" "bb test"]

@@ -11,7 +11,7 @@
 
     {:areas {:spec [\"spec/*.medl\"] :test [\"test/corpus/**\"]
              :inspection [\"test/inspections.medl\"]
-             :state [\"test/state/*.medl\"] :escalation [\"escalations/*.medl\"]
+             :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"]
              :impl [\"src/**\"]}
      :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"
      :indexer \"bb corpus-index\"}"
@@ -183,6 +183,56 @@
   (let [doc (a/basename p)]
     (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
 
+(defn endpoint-vector?
+  "True when `x` is a vector of a string followed by zero or more keywords
+  without a namespace (@workflow/state-format)."
+  [x]
+  (and (vector? x)
+       (pos? (count x))
+       (string? (first x))
+       (every? #(and (keyword? %) (nil? (namespace %))) (rest x))))
+
+(defn- compare-endpoints
+  "Compare two endpoint vectors by @analysis/sequence-order of their items
+  compared in @analysis/string-order, keywords without their `:`."
+  [a b]
+  (q/sequence-compare q/string-compare
+                      (cons (str (first a)) (map name (rest a)))
+                      (cons (str (first b)) (map name (rest b)))))
+
+(defn parse-state-file
+  "Read a `state` file's text as a single top-level EDN map whose keys are
+  endpoint vectors (@workflow/state-format). Returns `{:ok? true :map m}` or
+  `{:ok? false :reason str}`."
+  [src]
+  (try
+    (let [r   (java.io.PushbackReader. (java.io.StringReader. (str src)))
+          eof (Object.)
+          v1  (edn/read {:eof eof :default tagged-literal} r)]
+      (cond
+        (identical? v1 eof)
+        {:ok? false :reason "state file is empty; expected a single top-level EDN map"}
+
+        (not (identical? eof (edn/read {:eof eof :default tagged-literal} r)))
+        {:ok? false :reason "state file holds more than one top-level EDN form"}
+
+        (not (map? v1))
+        {:ok? false :reason "state file top-level form is not an EDN map"}
+
+        (not (every? endpoint-vector? (keys v1)))
+        {:ok? false :reason "state file map keys must be endpoint vectors [path & simple-keywords]"}
+
+        :else
+        {:ok? true :map v1}))
+    (catch Exception e
+      {:ok? false :reason (str "state file is not valid EDN: " (.getMessage e))})))
+
+(defn- doc-path
+  "Normalize a document map key `k` to a workspace path under `dir`, unless `k`
+  already ends in `.medl`."
+  [dir k]
+  (if (str/ends-with? k ".medl") k (str dir "/" k ".medl")))
+
 (defn- report-line
   "One violation as the workflow's tools report it (@workflow/check-report):
   its severity, the requirement it violates, the offending block or change,
@@ -224,12 +274,12 @@
 (defn spec-info
   "Map of {endpoint {:tag t :key kw :fingerprint s :deps #{endpoint …}}} for
   every block with an endpoint (and every document) in `spec-docs`
-  ({doc-name medl-source}). Fingerprints are computed before analysis adds
+  ({doc-or-path medl-source}). Fingerprints are computed before analysis adds
   children; `:deps` are the resolved endpoints of references in `@block/blocks-of`
   each `:req`, excluding itself."
   [spec-docs]
   (let [docs     (sort-by key spec-docs)
-        raw      (vec (for [[doc src] docs] (doc-tree (str "spec/" doc ".medl") src)))
+        raw      (vec (for [[doc src] docs] (doc-tree (doc-path "spec" doc) src)))
         raw-map  (into {} (mapcat keyed-endpoints raw))
         resolved (a/resolve-workspace raw)
         res-map  (into {} (mapcat keyed-endpoints resolved))]
@@ -250,6 +300,41 @@
              :when (= :req tag)]
          (key-str key))))
 
+(defn- valid-deps-map?
+  "True when `m` is a map from endpoint vectors to strings."
+  [m]
+  (and (map? m)
+       (every? (fn [[k v]] (and (endpoint-vector? k) (string? v))) m)))
+
+(defn stamp-current-status
+  "Check whether an EDN @workflow/stamp entry `[ep v]` is @workflow/current for
+  requirement endpoint `ep` under `sinfo` (`spec-info`).
+  Returns `{:ok? true}`, `{:ok? false :reason :changed}`, or
+  `{:ok? false :reason :ref :via endpoint}`."
+  [ep v sinfo]
+  (let [info (get sinfo ep)]
+    (cond
+      (or (nil? info)
+          (not= :req (:tag info))
+          (not (map? v))
+          (not= (:fingerprint info) (:digest v))
+          (and (contains? v :deps) (not (valid-deps-map? (:deps v)))))
+      {:ok? false :reason :changed}
+
+      :else
+      (let [expected (:deps info)
+            recorded (or (:deps v) {})
+            bad-exp  (for [dep expected
+                           :when (not= (:fingerprint (get sinfo dep)) (get recorded dep))]
+                       dep)
+            bad-rec  (for [[dep _] recorded
+                           :when (not (contains? expected dep))]
+                       dep)
+            failing  (distinct (concat bad-exp bad-rec))]
+        (if (seq failing)
+          {:ok? false :reason :ref :via (first (sort compare-endpoints failing))}
+          {:ok? true})))))
+
 (defn- digest-val
   "The string of a well-formed `[:digest s]` block, or nil."
   [b]
@@ -258,7 +343,7 @@
     (first (q/children b))))
 
 (defn- parse-dep
-  "Parse a `[:dep …]` child of a `[:unfolds …]` or `[:satisfy …]` block.
+  "Parse a `[:dep …]` child of an inspection's `[:satisfy …]` block.
   Returns {:ref r :target kw :resolved ep? :digest s} when well-formed (sole
   `:ref` child and sole valid `[:digest s]` child), or nil when malformed."
   [dep]
@@ -270,9 +355,9 @@
       (let [r (first refs)]
         {:ref r :target (second r) :resolved (q/resolved r) :digest dval}))))
 
-(defn current-status
-  "Check whether a `[:unfolds …]` or `[:satisfy …]` child `c` is @workflow/current
-  for requirement endpoint `req-ep` under `sinfo` (`spec-info`).
+(defn inspection-current-status
+  "Check whether a `[:satisfy …]` child `c` of an @workflow/inspection is
+  @workflow/current for requirement endpoint `req-ep` under `sinfo` (`spec-info`).
   Returns `{:ok? true}`, `{:ok? false :reason :changed}`, or
   `{:ok? false :reason :ref :via kw}`."
   [c req-ep sinfo]
@@ -338,17 +423,16 @@
 (defn graph
   "The documents of the @workflow/relation-graph resolved together
   (@analysis/resolved-workspace): `spec` at `spec/<doc>.medl`, `inspections` at
-  `test/<doc>.medl`, `state` at `test/state/<doc>.medl`, `escalations` at
-  `escalations/<doc>.medl`, and `index` (medl text, or nil) at `index-path`."
+  `test/<doc>.medl`, `escalations` at `escalations/<doc>.medl`, and `index`
+  (medl text, or nil) at `index-path`."
   ([docs index] (graph docs index {}))
   ([docs index inspections] (graph docs index inspections default-index-path))
-  ([docs index inspections index-path] (graph docs index inspections index-path {} {}))
-  ([docs index inspections index-path state escalations]
-   (let [at (fn [dir [doc src]] (doc-tree (str dir "/" doc ".medl") src))]
+  ([docs index inspections index-path] (graph docs index inspections index-path {}))
+  ([docs index inspections index-path escalations]
+   (let [at (fn [dir [doc src]] (doc-tree (doc-path dir doc) src))]
      (a/resolve-workspace
       (vec (concat (map #(at "spec" %) (sort-by key docs))
                    (map #(at "test" %) (sort-by key inspections))
-                   (map #(at "test/state" %) (sort-by key state))
                    (map #(at "escalations" %) (sort-by key escalations))
                    (when index [(doc-tree index-path index)])))))))
 
@@ -407,16 +491,17 @@
                   (= :req tag) (assoc :deps deps))]))))
 
 (defn trace
-  "Violations of @workflow/traceability and @workflow/esc-no-stamp in the
-  documents `g` of the @workflow/relation-graph, each {:req :id :message}."
-  ([g] (trace g (spec-info-from-graph g)))
-  ([g sinfo]
+  "Violations of @workflow/traceability, @workflow/state-format and
+  @workflow/esc-no-stamp over the documents `g` of the @workflow/relation-graph,
+  `sinfo` (`spec-info`), and EDN `state` ({path edn-source}), each {:req :id :message}."
+  ([g] (trace g (spec-info-from-graph g) {}))
+  ([g sinfo] (trace g sinfo {}))
+  ([g sinfo state]
    (let [eps-of    (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
                                            :when (and (some #{(q/tag b)} tags) (q/id b))]
                                        e)))
          test-eps  (eps-of :test)
          insp-eps  (eps-of :inspection)
-         stamp-eps (eps-of :stamp)
          esc-eps   (eps-of :escalation)
          shown     #(display-id test-eps %)
          reqs      (eps-of :req)
@@ -424,10 +509,8 @@
          es        (mapcat q/edges g)
          sat       (filter #(= :satisfy (:type %)) es)
          refs      (filter #(= :refines (:type %)) es)
-         unfolds   (filter #(= :unfolds (:type %)) es)
          escs      (filter #(= :escalates (:type %)) es)
          all-insps (mapcat #(blocks-with-where % test-eps #{:inspection}) g)
-         all-stamps (mapcat #(blocks-with-where % test-eps #{:stamp}) g)
          all-escs  (mapcat #(blocks-with-where % test-eps #{:escalation}) g)
          all-tests (mapcat #(blocks-with-where % test-eps #{:test}) g)
          ;; current :satisfy targets from inspections
@@ -438,7 +521,7 @@
                     :when (= :satisfy (q/tag c))
                     r (filter #(= :ref (q/tag %)) (q/child-blocks c))
                     :let [to (q/resolved r)]
-                    :when (and to (:ok? (current-status c to sinfo)))]
+                    :when (and to (:ok? (inspection-current-status c to sinfo)))]
                 to))
          satisfied (into (set (for [{:keys [from to]} sat :when (test-eps from)] to))
                          curr-insp-sat)
@@ -454,9 +537,13 @@
                              (or (= to target)
                                  (and (not (seen to)) (reach to target (conj seen to)))))
                            (parents from)))
-         sat-from     (set (map :from sat))
-         unfolds-from (set (map :from unfolds))
-         escs-from    (set (map :from escs))
+         sat-from  (set (map :from sat))
+         escs-from (set (map :from escs))
+         ;; EDN state files (@workflow/state-format) and current stamps
+         parsed-state (for [[path src] (sort-by key state)]
+                        [path (parse-state-file src)])
+         bad-state    (for [[path res] parsed-state :when (not (:ok? res))]
+                        [path (:reason res)])
          ;; unsettled escalations and current stamps (@workflow/esc-no-stamp)
          unsettled-eps (set (for [{:keys [block endpoint]} all-escs
                                   :when (and endpoint (not (settled-escalation? block)))]
@@ -465,13 +552,11 @@
                                    :when (and (unsettled-eps from) (reqs to))]
                                to))
          curr-stamped-reqs
-         (set (for [{:keys [block]} all-stamps
-                    c (q/child-blocks block)
-                    :when (= :unfolds (q/tag c))
-                    r (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                    :let [to (q/resolved r)]
-                    :when (and to (:ok? (current-status c to sinfo)))]
-                to))
+         (set (for [[_ res] parsed-state
+                    :when (:ok? res)
+                    [ep v] (:map res)
+                    :when (and (reqs ep) (:ok? (stamp-current-status ep v sinfo)))]
+                ep))
          stale-insps
          (distinct
           (for [{:keys [block where]} all-insps
@@ -479,7 +564,7 @@
                 :when (= :satisfy (q/tag c))
                 :let [rs (filter #(= :ref (q/tag %)) (q/child-blocks c))
                       to (when (= 1 (count rs)) (q/resolved (first rs)))]
-                :when (not (and to (:ok? (current-status c to sinfo))))]
+                :when (not (and to (:ok? (inspection-current-status c to sinfo))))]
             where))
          v (fn [req id msg] {:req req :id id :message msg})]
      (vec
@@ -492,21 +577,18 @@
          (v :trace-endpoints (shown from) (str "satisfies " (shown to) ", which is not a requirement")))
        (for [{:keys [from to]} refs :when (not (and (reqs from) (reqs to)))]
          (v :trace-endpoints (shown from) (str "refines " (shown to) "; both ends must be requirements")))
-       (for [{:keys [from to]} unfolds :when (not (and (stamp-eps from) (reqs to)))]
-         (v :trace-endpoints (shown from) (str "unfolds " (shown to) ", which is not a requirement")))
        (for [{:keys [from to]} escs :when (not (and (esc-eps from) (reqs to)))]
          (v :trace-endpoints (shown from) (str "escalates " (shown to) ", which is not a requirement")))
        (for [{:keys [endpoint where]} (sort-by :where (concat all-tests all-insps))
              :when (not (and endpoint (sat-from endpoint)))]
          (v :trace-orphan where "this test or inspection satisfies no requirement"))
-       (for [{:keys [endpoint where]} (sort-by :where all-stamps)
-             :when (not (and endpoint (unfolds-from endpoint)))]
-         (v :trace-orphan where "this stamp unfolds no requirement"))
        (for [{:keys [endpoint where]} (sort-by :where all-escs)
              :when (not (and endpoint (escs-from endpoint)))]
          (v :trace-orphan where "this escalation escalates no requirement"))
        (for [where (sort-by key-str q/string-compare stale-insps)]
          (v :trace-inspection-current where "this inspection's :satisfy record is not current"))
+       (for [[path reason] bad-state]
+         (v :state-format path reason))
        (for [r (sort-by shown (filter curr-stamped-reqs unsettled-reqs))]
          (v :esc-no-stamp (shown r) "an unsettled escalation cannot coexist with a current stamp")))))))
 
@@ -514,34 +596,32 @@
 
 (defn open-reqs
   "The open requirements (@workflow/open, @workflow/open-report) of the working
-  tree holding `spec`, `state`, and `escalations` (each {doc-name medl-source}).
-  Returns [{:id kw :status :removed|:escalated|:changed|:ref|:added|:settled
-  :via kw?} …], sorted by @analysis/string-order of id."
+  tree holding `spec` ({doc-or-path medl-source}), `state` ({path edn-source}),
+  and `escalations` ({doc-or-path medl-source}).
+  Returns [{:endpoint ep :id kw :status :removed|:escalated|:changed|:ref|:added|:settled
+  :via kw? :via-endpoint ep?} …], ordered by @analysis/sequence-order of `:endpoint`."
   ([spec state] (open-reqs spec state {}))
   ([spec state escalations]
    (let [sinfo (spec-info spec)
          reqs  (set (for [[ep {:keys [tag]}] sinfo :when (= :req tag)] ep))
-         g     (graph spec nil {} default-index-path state escalations)
-         ;; Collect [:unfolds …] children from all :stamp blocks
-         stamps (mapcat #(q/blocks % :stamp) g)
+         ;; Collect EDN stamp entries across all valid state files
          {:keys [by-req removed]}
-         (reduce (fn [acc stamp]
-                   (reduce (fn [acc c]
-                             (if (not= :unfolds (q/tag c))
-                               acc
-                               (let [rs (filter #(= :ref (q/tag %)) (q/child-blocks c))]
-                                 (reduce (fn [acc r]
-                                           (let [to (q/resolved r)]
-                                             (if (reqs to)
-                                               (update-in acc [:by-req to] (fnil conj []) c)
-                                               (update acc :removed conj (second r)))))
-                                         acc rs))))
-                           acc (q/child-blocks stamp)))
-                 {:by-req {} :removed #{}} stamps)
+         (reduce (fn [acc [_ src]]
+                   (let [res (parse-state-file src)]
+                     (if-not (:ok? res)
+                       acc
+                       (reduce (fn [acc [k v]]
+                                 (if (reqs k)
+                                   (update-in acc [:by-req k] (fnil conj []) v)
+                                   (update acc :removed conj k)))
+                               acc (:map res)))))
+                 {:by-req {} :removed #{}}
+                 (sort-by key state))
          ;; Collect unsettled & settled :escalates edges from :escalation blocks
-         escs (for [d g, [b ep] (map vector (q/blocks d) (q/endpoints d))
-                    :when (and (= :escalation (q/tag b)) (q/id b))]
-                [ep (settled-escalation? b)])
+         g     (graph spec nil {} default-index-path escalations)
+         escs  (for [d g, [b ep] (map vector (q/blocks d) (q/endpoints d))
+                     :when (and (= :escalation (q/tag b)) (q/id b))]
+                 [ep (settled-escalation? b)])
          esc-map (into {} escs)
          all-edges (mapcat q/edges g)
          unsettled-reqs (set (for [{:keys [from to type]} all-edges
@@ -552,23 +632,34 @@
                                    :when (and (= :escalates type) (reqs to)
                                               (true? (esc-map from)))]
                                to))
-         removed-entries (for [t removed] {:id t :status :removed})
+         removed-entries (for [ep removed]
+                           {:endpoint ep :id (endpoint-key ep) :status :removed})
          req-entries
          (for [ep reqs
                :let [k        (:key (sinfo ep))
-                     cs       (get by-req ep)
-                     statuses (map #(current-status % ep sinfo) cs)
+                     vs       (get by-req ep)
+                     statuses (map #(stamp-current-status ep % sinfo) vs)
                      ref-vias (keep #(when (= :ref (:reason %)) (:via %)) statuses)
                      entry    (cond
-                                (unsettled-reqs ep)                        {:id k :status :escalated}
-                                (some #(= :changed (:reason %)) statuses)  {:id k :status :changed}
-                                (seq ref-vias)                             {:id k :status :ref
-                                                                            :via (first (sort-by key-str q/string-compare ref-vias))}
-                                (empty? cs)                                {:id k :status :added}
-                                (settled-reqs ep)                          {:id k :status :settled})]
+                                (unsettled-reqs ep)
+                                {:endpoint ep :id k :status :escalated}
+
+                                (some #(= :changed (:reason %)) statuses)
+                                {:endpoint ep :id k :status :changed}
+
+                                (seq ref-vias)
+                                (let [via-ep (first (sort compare-endpoints ref-vias))]
+                                  {:endpoint ep :id k :status :ref
+                                   :via (endpoint-key via-ep) :via-endpoint via-ep})
+
+                                (empty? vs)
+                                {:endpoint ep :id k :status :added}
+
+                                (settled-reqs ep)
+                                {:endpoint ep :id k :status :settled})]
                :when entry]
            entry)]
-     (vec (sort-by (comp key-str :id) q/string-compare (concat removed-entries req-entries))))))
+     (vec (sort-by :endpoint compare-endpoints (concat removed-entries req-entries))))))
 
 ;; --- stamp generation ------------------------------------------------------
 
@@ -580,36 +671,56 @@
       (str "@" doc "/" (str/join "." (map name ks)))
       (str "@" doc "/" doc))))
 
-(defn- stamp-id [doc-name req-id]
-  (str doc-name "-" (name req-id)))
-
-(defn format-stamp
-  "Render a single `@current` `:stamp` block for requirement endpoint `ep`
-  under `sinfo`."
+(defn stamp-entry
+  "The `@current` EDN stamp value map `{:digest … :deps {…}}` for requirement
+  endpoint `ep` under `sinfo`."
   [ep sinfo]
-  (let [{:keys [key fingerprint deps]} (sinfo ep)
-        doc   (namespace key)
-        sid   (stamp-id doc (name key))
-        sdeps (sort-by #(key-str (:key (sinfo %))) q/string-compare deps)]
-    (str "[:stamp [#" sid "]\n"
-         "  [:unfolds " (spell-endpoint ep) "\n"
-         "    [:digest \"" fingerprint "\"]"
-         (apply str (for [dep sdeps]
-                      (str "\n    [:dep " (spell-endpoint dep) " [:digest \"" (:fingerprint (sinfo dep)) "\"]]")))
-         "]]\n")))
+  (let [{:keys [fingerprint deps]} (sinfo ep)]
+    (if (seq deps)
+      {:digest fingerprint
+       :deps   (into {} (for [dep deps] [dep (:fingerprint (sinfo dep))]))}
+      {:digest fingerprint})))
+
+(defn format-state-map
+  "Render a state map `{endpoint value}` as deterministic, diff-friendly EDN
+  sorted by endpoint."
+  [m]
+  (if (empty? m)
+    "{}\n"
+    (let [fmt-entry
+          (fn [[ep v]]
+            (if (and (map? v)
+                     (string? (:digest v))
+                     (or (not (contains? v :deps)) (valid-deps-map? (:deps v)))
+                     (every? #{:digest :deps} (keys v)))
+              (let [d    (:digest v)
+                    deps (sort-by key compare-endpoints (:deps v))]
+                (if (seq deps)
+                  (str (pr-str ep) "\n {:digest " (pr-str d)
+                       "\n  :deps {"
+                       (str/join "\n         " (for [[dk dv] deps] (str (pr-str dk) " " (pr-str dv))))
+                       "}}")
+                  (str (pr-str ep) "\n {:digest " (pr-str d) "}")))
+              (str (pr-str ep) "\n " (pr-str v))))]
+      (str "{" (str/join "\n\n " (map fmt-entry (sort-by key compare-endpoints m))) "}\n"))))
+
+(defn- state-path-for-spec [sdir spec-path]
+  (let [rel (-> spec-path
+                (str/replace #"^spec/" "")
+                (str/replace #"\.medl$" ""))]
+    (str sdir "/" rel ".edn")))
 
 (defn stamp-docs
-  "Generate `{state-doc-name medl-source}` containing `@current` `:stamp` blocks
-  for every requirement in `spec-docs` ({doc-name medl-source})."
+  "Generate `{state-path edn-source}` containing `@current` EDN stamps for
+  every requirement in `spec-docs` ({doc-or-path medl-source})."
   [spec-docs]
   (let [sinfo  (spec-info spec-docs)
-        by-doc (group-by (fn [[_ {:keys [key]}]] (namespace key))
+        by-doc (group-by (fn [[ep _]] (first ep))
                          (filter (fn [[_ {:keys [tag]}]] (= :req tag)) sinfo))]
     (into {}
-          (for [[doc entries] (sort-by key by-doc)]
-            [(str "state-" doc)
-             (str/join "\n" (for [[ep _] (sort-by (fn [[_ {:keys [key]}]] (key-str key)) q/string-compare entries)]
-                              (format-stamp ep sinfo)))]))))
+          (for [[spec-path entries] (sort-by key by-doc)]
+            [(state-path-for-spec "test/state" spec-path)
+             (format-state-map (into {} (for [[ep _] entries] [ep (stamp-entry ep sinfo)])))]))))
 
 (defn format-inspection-satisfy
   "Render a `@current` `[:satisfy …]` child snippet for requirement endpoint `ep`
@@ -623,51 +734,41 @@
                       (str "\n  [:dep " (spell-endpoint dep) " [:digest \"" (:fingerprint (sinfo dep)) "\"]]")))
          "]")))
 
-;; --- commit checks (@workflow/kinds, @workflow/unfold-stamp, @workflow/esc-transition)
+;; --- commit checks (@workflow/kinds, @workflow/state-format, @workflow/unfold-stamp, @workflow/esc-transition)
 
-(defn- unfold-children-raw
-  "Set of parsed `[:unfolds …]` children across all `:stamp` blocks in `state-docs`."
+(defn- state-format-violations
+  "Violations of @workflow/state-format in `state-docs` ({path edn-source})."
   [state-docs]
-  (set (for [[_ src] state-docs
-             st (q/blocks (p/parse src) :stamp)
-             c  (q/child-blocks st)
-             :when (= :unfolds (q/tag c))]
-         c)))
+  (vec
+   (for [[path src] (sort-by key state-docs)
+         :let [res (parse-state-file src)]
+         :when (not (:ok? res))]
+     (violation :state-format (str path ": " (:reason res))))))
 
 (defn- invalid-added-stamps
-  "For an `unfold`, return non-current `[:unfolds …]` children added or modified
-  between `state-before` and `state-after` against `spec` (@workflow/unfold-stamp)."
+  "For an `unfold`, return endpoint keys of non-current EDN stamps added or
+  updated between `state-before` and `state-after` against `spec`
+  (@workflow/unfold-stamp)."
   [spec state-before state-after]
   (when (and spec (seq state-after))
-    (let [before-raw (unfold-children-raw (or state-before {}))
-          sinfo      (spec-info spec)
-          reqs       (set (for [[ep {:keys [tag]}] sinfo :when (= :req tag)] ep))
-          g          (graph spec nil {} default-index-path state-after {})
-          ;; map each stamp document's parsed [:unfolds …] children alongside resolved ones
-          raw-by-doc (into {} (for [[d src] state-after]
-                                [(str "test/state/" d ".medl")
-                                 (vec (for [st (q/blocks (p/parse src) :stamp)
-                                            c  (q/child-blocks st)
-                                            :when (= :unfolds (q/tag c))]
-                                        c))]))]
+    (let [sinfo (spec-info spec)
+          reqs  (set (for [[ep {:keys [tag]}] sinfo :when (= :req tag)] ep))
+          before-maps (into {} (for [[path src] (or state-before {})
+                                     :let [res (parse-state-file src)]
+                                     :when (:ok? res)]
+                                 [path (:map res)]))]
       (vec
-       (for [doc g
-             :let [path (q/path doc)
-                   raws (get raw-by-doc path)]
-             :when raws
-             :let [res  (vec (for [st (q/blocks doc :stamp)
-                                   c  (q/child-blocks st)
-                                   :when (= :unfolds (q/tag c))]
-                               c))]
-             [rc c] (map vector raws res)
-             :when (not (contains? before-raw rc))
-             :let [rs (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                   to (when (= 1 (count rs)) (q/resolved (first rs)))]
-             :when (not (and to (reqs to) (:ok? (current-status c to sinfo))))]
-         (or (when (seq rs) (second (first rs))) :unknown))))))
+       (for [[path src] (sort-by key state-after)
+             :let [res (parse-state-file src)]
+             :when (:ok? res)
+             :let [bmap (get before-maps path {})]
+             [ep v] (sort-by key compare-endpoints (:map res))
+             :when (not (and (contains? bmap ep) (= (get bmap ep) v)))
+             :when (not (and (reqs ep) (:ok? (stamp-current-status ep v sinfo))))]
+         ep)))))
 
 (defn- escalation-entries
-  "Map of {[doc key] {:block b :settled? bool}} for every `:escalation` block
+  "Map of {[path key] {:block b :settled? bool}} for every `:escalation` block
   in `esc-docs`."
   [esc-docs]
   (into {}
@@ -699,8 +800,8 @@
   [spec state-after esc-after]
   (when (and (seq spec) (seq state-after) (seq esc-after))
     (let [sinfo (spec-info spec)
-          g     (graph spec nil {} default-index-path state-after esc-after)
-          vs    (filter #(= :esc-no-stamp (:req %)) (trace g sinfo))]
+          g     (graph spec nil {} default-index-path esc-after)
+          vs    (filter #(= :esc-no-stamp (:req %)) (trace g sinfo state-after))]
       (mapv #(violation :esc-no-stamp (str (fmt-id (:id %)) ": " (:message %))) vs))))
 
 (defn check
@@ -734,7 +835,9 @@
                                      (not (and (= kind "chore") (pure-rename? f))))]
                       [p area])
             agent?  (and agent-pattern (re-find (re-pattern agent-pattern) message))
-            refs    (message-refs message)
+            refs       (message-refs message)
+            fmt-vs     (when (= kind "unfold")
+                         (state-format-violations (or state-after {})))
             bad-stamps (when (= kind "unfold")
                          (invalid-added-stamps spec state-before state-after))
             esc-vs     (when (= kind "unfold")
@@ -759,10 +862,13 @@
                          files))
           (conj (violation :kind-fix "a fix must add or strengthen a test"))
 
+          (seq fmt-vs)
+          (into fmt-vs)
+
           (seq bad-stamps)
           (conj (violation :unfold-stamp
-                           (str "every added or updated :unfolds child must be current: "
-                                (str/join " " (map fmt-id bad-stamps)))))
+                           (str "every added or updated stamp must be current: "
+                                (str/join " " (map pr-str bad-stamps)))))
 
           (seq esc-vs)
           (into esc-vs)
@@ -800,11 +906,12 @@
 
 (defn spec-lint
   "Violations of @workflow/req-id and @workflow/req-normative in `docs`
-  ({doc-name medl-source}), each {:req :where :severity :message}."
+  ({doc-or-path medl-source}), each {:req :where :severity :message}."
   [docs]
   (vec
-   (for [[doc src] (sort-by key docs)
-         :let [tree (p/parse src)]
+   (for [[k src] (sort-by key docs)
+         :let [doc  (a/basename k)
+               tree (p/parse src)]
          v (concat
             (for [b (q/blocks tree :req)
                   :let [id (q/id b)
@@ -877,21 +984,19 @@
         :let [[status a b] (str/split line #"\t")]]
     (if b {:status status :from a :path b} {:status status :path a})))
 
-(defn- doc-name [path] (str/replace (last (str/split path #"/")) #"\.[^.]+$" ""))
-
 (defn docs-now
-  "The documents of `area` in the working tree, as {doc-name source}."
+  "The files of `area` in the working tree, as {rel-path source}."
   [root areas area]
   (let [rootp (.toPath (io/file root))]
     (into {} (for [f (file-seq (io/file root))
                    :when (.isFile f)
                    :let [rel (str/replace (str (.relativize rootp (.toPath f))) "\\" "/")]
                    :when (= area (area-of areas rel))]
-               [(doc-name rel) (slurp f)]))))
+               [rel (slurp f)]))))
 
 (defn docs-at
-  "The documents of `area` at git revision `rev` (\":\" for the index), as
-  {doc-name source}; {} when `rev` is nil."
+  "The files of `area` at git revision `rev` (\":\" for the index), as
+  {rel-path source}; {} when `rev` is nil."
   [rev areas area]
   (if (nil? rev)
     {}
@@ -900,7 +1005,7 @@
                   (git "ls-tree" "-r" "--name-only" rev))]
       (into {} (for [path (str/split-lines paths)
                      :when (= area (area-of areas path))]
-                 [(doc-name path) (git "show" (str (if (= rev ":") "" rev) ":" path))])))))
+                 [path (git "show" (str (if (= rev ":") "" rev) ":" path))])))))
 
 (defn- head-rev []
   (try (str/trim (git "rev-parse" "--verify" "-q" "HEAD")) (catch Exception _ nil)))
@@ -977,7 +1082,6 @@
          (run-indexer proj)
          (docs-now root areas :inspection)
          index
-         (docs-now root areas :state)
          (docs-now root areas :escalation)))
 
 (defn index-cmd
@@ -996,15 +1100,16 @@
     0))
 
 (defn trace-cmd
-  "Report @workflow/traceability and @workflow/esc-no-stamp violations, all
-  errors, and the errors and warnings of `spec-lint`, one line each
-  (@workflow/check-report); exit 1 when there is an error."
+  "Report @workflow/traceability, @workflow/state-format and @workflow/esc-no-stamp
+  violations, all errors, and the errors and warnings of `spec-lint`, one line
+  each (@workflow/check-report); exit 1 when there is an error."
   [& args]
   (let [{:keys [root areas] :as proj} (project)
-        spec (docs-now root areas :spec)
-        vs   (trace (project-graph proj) (spec-info spec))
-        lint (spec-lint spec)
-        all  (into (mapv (fn [{:keys [id] :as v}] (assoc v :where id :severity :error)) vs) lint)]
+        spec  (docs-now root areas :spec)
+        state (docs-now root areas :state)
+        vs    (trace (project-graph proj) (spec-info spec) state)
+        lint  (spec-lint spec)
+        all   (into (mapv (fn [{:keys [id] :as v}] (assoc v :where id :severity :error)) vs) lint)]
     (if (some #{"--edn"} args)
       (prn all)
       (doseq [v all] (println (report-line v))))
@@ -1031,6 +1136,12 @@
       (println "impl-test: no part of the impl area changed"))
     (if (every? zero? results) 0 1)))
 
+(defn- fmt-endpoint [ep]
+  (let [p (first ep)]
+    (if (and (re-matches #"^spec/[^/]+\.medl$" p) (<= (count ep) 2))
+      (fmt-id (endpoint-key ep))
+      (pr-str ep))))
+
 (defn open-cmd
   "List the open requirements (@workflow/open-report) from the working tree.
   `--edn` prints them as data."
@@ -1043,38 +1154,55 @@
     (if (some #{"--edn"} args)
       (prn open)
       (do (println (str "open: " (count open)))
-          (doseq [{:keys [id status via]} open]
-            (println (str "  " (name status) "  " (fmt-id id) (when via (str "  via " (fmt-id via))))))))
+          (doseq [{:keys [endpoint status via-endpoint]} open]
+            (println (str "  " (name status) "  " (fmt-endpoint endpoint)
+                          (when via-endpoint (str "  via " (fmt-endpoint via-endpoint))))))))
     0))
 
 (defn- state-dir [areas]
   (if-let [pat (first (:state areas))]
-    (let [i (str/last-index-of pat "/")]
-      (if i (subs pat 0 i) "."))
+    (let [pre (first (str/split pat #"[\*\?]"))
+          i   (str/last-index-of pre "/")]
+      (if i (subs pre 0 i) "."))
     "test/state"))
 
-(defn- write-state-doc! [dir doc-name blocks]
-  (let [f (io/file dir (str "state-" doc-name ".medl"))]
-    (if (empty? blocks)
+(defn- write-state-file! [root rel-path m]
+  (let [f (io/file root rel-path)]
+    (if (empty? m)
       (when (.exists f) (.delete f))
       (do (io/make-parents f)
-          (spit f (str/join "\n" (map second (sort-by first q/string-compare blocks))))))))
+          (spit f (format-state-map m))))))
 
-(defn- render-preserved-child [x]
-  (if (and (q/block? x) (= :dep (q/tag x)))
-    (let [r (first (filter #(= :ref (q/tag %)) (q/child-blocks x)))
-          d (first (filter #(= :digest (q/tag %)) (q/child-blocks x)))]
-      (if (and r d)
-        (str "[:dep @" (key-str (second r)) " " (canonical-edn d) "]")
-        (canonical-edn x)))
-    (canonical-edn x)))
+(defn- parse-stamp-target
+  "Resolve a CLI target string (`@doc/id`, `doc/id`, or an EDN endpoint vector
+  like `[\"spec/a/foo.medl\" :r]`) against `by-k` ({key-str [ep …]}).
+  Returns {:ep ep} when it names a current requirement, {:remove-ep ep} when it
+  is an endpoint vector not in the spec, or {:remove-key key-str} when it is a
+  name not in the spec."
+  [arg by-k]
+  (let [s (str/trim arg)]
+    (if (str/starts-with? s "[")
+      (let [ep (edn/read-string s)]
+        (when-not (endpoint-vector? ep)
+          (throw (ex-info (str "invalid endpoint vector: " arg) {})))
+        {:ep-exact ep})
+      (let [k   (str/replace s #"^@" "")
+            eps (get by-k k)]
+        (cond
+          (> (count eps) 1)
+          (throw (ex-info (str "ambiguous requirement " arg "; pass its endpoint vector instead: "
+                               (str/join ", " (map pr-str eps))) {}))
+          (= 1 (count eps))
+          {:ep-exact (first eps)}
+          :else
+          {:remove-key k})))))
 
 (defn stamp-cmd
-  "Write or update `@current` `:stamp` blocks in the `state` area:
+  "Write or update `@current` EDN stamps in the `state` area:
   - `bb stamp --all` stamps every requirement without an unsettled escalation
     (and removes stamps for removed requirements).
-  - `bb stamp @doc/id ...` stamps only the named requirements (or removes a
-    stale stamp if `@doc/id` is no longer in the spec).
+  - `bb stamp @doc/id ...` (or endpoint vectors) stamps only the named
+    requirements (or removes a stale stamp if no longer in the spec).
   - `bb stamp --inspection @doc/id` prints a ready-to-paste `[:satisfy …]`
     child for an inspection."
   [& args]
@@ -1083,62 +1211,68 @@
         state (docs-now root areas :state)
         escs  (docs-now root areas :escalation)
         sinfo (spec-info spec)
-        sdir  (io/file root (state-dir areas))
-        by-k  (into {} (for [[ep {:keys [tag key]}] sinfo :when (= :req tag)] [(key-str key) ep]))
-        clean-arg #(str/replace % #"^@" "")]
+        sdir  (state-dir areas)
+        reqs  (set (for [[ep {:keys [tag]}] sinfo :when (= :req tag)] ep))
+        by-k  (group-by #(key-str (:key (sinfo %))) reqs)]
     (cond
       (= "--inspection" (first args))
       (do (doseq [a (rest args)
-                  :let [k  (clean-arg a)
-                        ep (get by-k k)]]
-            (if ep
-              (println (format-inspection-satisfy ep sinfo))
+                  :let [{:keys [ep-exact]} (parse-stamp-target a by-k)]]
+            (if (and ep-exact (reqs ep-exact))
+              (println (format-inspection-satisfy ep-exact sinfo))
               (throw (ex-info (str "no requirement " a) {}))))
           0)
 
       (= "--all" (first args))
-      (let [escalated (set (keep #(when (= :escalated (:status %)) (key-str (:id %)))
+      (let [escalated (set (keep #(when (= :escalated (:status %)) (:endpoint %))
                                  (open-reqs spec state escs)))
-            by-doc    (group-by (fn [[k _]] (first (str/split k #"/")))
-                                (remove (fn [[k _]] (escalated k)) by-k))
-            existing  (if (.exists sdir)
-                        (set (for [f (file-seq sdir) :when (.isFile f)
-                                   :let [n (.getName f)] :when (str/starts-with? n "state-")]
-                               (subs n 6 (- (count n) 5))))
-                        #{})]
-        (doseq [d (into existing (keys by-doc))]
-          (write-state-doc! sdir d
-                            (for [[k ep] (get by-doc d)]
-                              [k (format-stamp ep sinfo)])))
+            by-file   (group-by #(state-path-for-spec sdir (first %))
+                                (remove escalated reqs))
+            all-paths (into (set (keys state)) (keys by-file))]
+        (doseq [path (sort all-paths)
+                :let [eps (get by-file path)]]
+          (write-state-file! root path
+                             (into {} (for [ep eps] [ep (stamp-entry ep sinfo)]))))
         0)
 
       (seq args)
-      (let [targets (map clean-arg args)
-            existing-by-doc
-            (into {}
-                  (for [[d src] state
-                        :let [spec-doc (if (str/starts-with? d "state-") (subs d 6) d)
-                              tree     (p/parse src)]]
-                    [spec-doc
-                     (into {}
-                           (for [st (q/blocks tree :stamp)
-                                 c  (q/child-blocks st)
-                                 :when (= :unfolds (q/tag c))
-                                 r  (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                                 :let [tk (key-str (second r))]]
-                             [tk (str "[:stamp [#" (name (q/id st)) "]\n  [:unfolds @" tk
-                                      (apply str (for [x (remove #(= :ref (q/tag %)) (q/children c))]
-                                                   (str "\n    " (render-preserved-child x))))
-                                      "]]\n")]))]))
-            updated
-            (reduce (fn [acc k]
-                      (let [doc (first (str/split k #"/"))]
-                        (if-let [ep (get by-k k)]
-                          (assoc-in acc [doc k] (format-stamp ep sinfo))
-                          (update acc doc dissoc k))))
-                    existing-by-doc targets)]
-        (doseq [doc (distinct (map #(first (str/split % #"/")) targets))]
-          (write-state-doc! sdir doc (seq (get updated doc))))
+      (let [existing (into {} (for [[path src] state
+                                    :let [res (parse-state-file src)]]
+                                (if (:ok? res)
+                                  [path (:map res)]
+                                  (throw (ex-info (str "malformed state file " path ": " (:reason res)) {})))))
+            {:keys [files dirty]}
+            (reduce (fn [acc arg]
+                      (let [{:keys [ep-exact remove-key]} (parse-stamp-target arg by-k)]
+                        (cond
+                          (and ep-exact (reqs ep-exact))
+                          (let [target-path (state-path-for-spec sdir (first ep-exact))]
+                            (-> acc
+                                (assoc-in [:files target-path ep-exact] (stamp-entry ep-exact sinfo))
+                                (update :dirty conj target-path)))
+
+                          ep-exact
+                          (reduce (fn [acc [path m]]
+                                    (if (contains? m ep-exact)
+                                      (-> acc
+                                          (update-in [:files path] dissoc ep-exact)
+                                          (update :dirty conj path))
+                                      acc))
+                                  acc (:files acc))
+
+                          :else
+                          (reduce (fn [acc [path m]]
+                                    (let [drop-ks (filter #(= remove-key (key-str (endpoint-key %))) (keys m))]
+                                      (if (seq drop-ks)
+                                        (-> acc
+                                            (update-in [:files path] #(apply dissoc % drop-ks))
+                                            (update :dirty conj path))
+                                        acc)))
+                                  acc (:files acc)))))
+                    {:files existing :dirty #{}}
+                    args)]
+        (doseq [path (sort dirty)]
+          (write-state-file! root path (get files path)))
         0)
 
       :else

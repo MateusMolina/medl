@@ -1,0 +1,29 @@
+{["spec/editor.medl" :editor-answers]
+ {:digest "sha256:aa798f09efda5ca75e3c7905187f5e032a2346fab80e7d78599a66b7a6598273"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}
+
+ ["spec/editor.medl" :editor-files]
+ {:digest "sha256:398d14409fb480f3cd6d2373de3b264a4f04ed9e5f27a01ac13104aafb22cee9"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"}}
+
+ ["spec/editor.medl" :editor-highlight]
+ {:digest "sha256:a7e43f8d443792791ab62f0598cea167fdf02d8b0994e059e7e2ddf0e7b021e7"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
+         ["spec/highlight.medl" :highlighter] "sha256:4847c41c84a3d3cbdc3a04f83a6421c1524be8988578742e0013c8e0fab83ffd"}}
+
+ ["spec/editor.medl" :editor-options]
+ {:digest "sha256:1badf67ee9fef5449ff6ba14c7fbbcf3b5226a953a2f4ffedd365420b75e1977"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}
+
+ ["spec/editor.medl" :editor-preview]
+ {:digest "sha256:9ffdf6ff0c8e97804deb5b1483db28d8ffdfc4f50c882e9c4fba62aeedeba9a1"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/highlight.medl" :classes] "sha256:d3eddcce60a22d11d8f34b14e2c7193a733562e8bf5e249c048c295283b571c8"}}
+
+ ["spec/editor.medl" :editor-server]
+ {:digest "sha256:8e02b5205033af153e5d4b54031bba7c6b61ed8bc39faa6279b71e54ef33a3b6"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}}

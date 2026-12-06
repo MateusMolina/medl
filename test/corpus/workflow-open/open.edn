@@ -1,25 +1,38 @@
 ;; @workflow/open-report — working-tree open requirements: :spec ({doc source}),
-;; :state ({doc source}, or generated from :stamp-from {doc source}), and
-;; :escalations ({doc source}) -> set of [id status] or [id :ref via] entries.
-;; Inside :state strings, {{fp:doc/id}} or {{fp:doc}} expands to the fingerprint
-;; of that block in :spec (or :fp-spec when provided).
+;; :state ({path edn-source}, or generated from :stamp-from {doc source}), and
+;; :escalations ({doc source}) -> set of [endpoint status] or
+;; [endpoint :ref via-endpoint] entries.
+;; Inside :state strings, {{fp:doc/id}}, {{fp:doc}}, or {{fp:["path" :id]}}
+;; expands to the fingerprint of that block in :spec.
 {:cases
  [{:name "added" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :state {}
-   :expect #{[:a/r1 :added]}}
+   :expect #{[["spec/a.medl" :r1] :added]}}
   {:name "matching-stamp-is-not-open" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#a-r1]\n  [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :expect #{}}
+  {:name "matching-stamp-with-empty-deps-map" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {}}}\n"}
+   :expect #{}}
+  {:name "matching-stamp-with-extra-metadata" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :note \"v1\"}}\n"}
    :expect #{}}
   {:name "removed" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :spec {"a" "Nothing left.\n"}
-   :expect #{[:a/r1 :removed]}}
+   :expect #{[["spec/a.medl" :r1] :removed]}}
+  {:name "removed-key-for-non-req-block" :satisfy [:workflow/open-report]
+   :spec {"a" "[:def [#d]] Thing\n    A thing.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :d] {:digest \"{{fp:a/d}}\"}}\n"}
+   :expect #{[["spec/a.medl" :d] :removed]}}
   {:name "changed" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :spec {"a" "[:req [#r1]]\n    It MUST always hold.\n"}
-   :expect #{[:a/r1 :changed]}}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
   {:name "unchanged-with-added-rationale" :satisfy [:workflow/open-report :workflow/fingerprint-normalize]
    :stamp-from {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :spec {"a" "Some new rationale.\n\n[:req [#r1]]\n    It MUST hold.\n"}
@@ -31,48 +44,56 @@
   {:name "where-an-id-is-written-is-a-change" :satisfy [:workflow/open-report :workflow/fingerprint-normalize]
    :stamp-from {"a" "[:req [#r1]] R\n    It MUST hold.\n"}
    :spec {"a" "[:req] R\n    [#r1]\n    It MUST hold.\n"}
-   :expect #{[:a/r1 :changed]}}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
   {:name "via-changed-def" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:def [#d]] Thing\n    A thing.\n\n[:req [#r1]]\n    Every @d MUST hold.\n\n[:req [#r2]]\n    It MUST hold.\n"}
    :spec {"a" "[:def [#d]] Thing\n    A thing that holds.\n\n[:req [#r1]]\n    Every @d MUST hold.\n\n[:req [#r2]]\n    It MUST hold.\n"}
-   :expect #{[:a/r1 :ref :a/d]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :d]]}}
   {:name "changed-wins-over-def" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:def [#d]] Thing\n    A thing.\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
    :spec {"a" "[:def [#d]] Thing\n    A thing that holds.\n\n[:req [#r1]]\n    Every @d MUST hold, always.\n"}
-   :expect #{[:a/r1 :changed]}}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
   {:name "one-reference-deep" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:def [#d]] Thing\n    A thing.\n\n[:req [#r1]]\n    Every @d MUST hold.\n\n[:req [#r2]]\n    @r1 MUST be checked.\n"}
    :spec {"a" "[:def [#d]] Thing\n    A thing that holds.\n\n[:req [#r1]]\n    Every @d MUST hold.\n\n[:req [#r2]]\n    @r1 MUST be checked.\n"}
-   :expect #{[:a/r1 :ref :a/d]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :d]]}}
   {:name "via-changed-table" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:kinds [#t]]\n  [:kind] one\n\n[:req [#r1]]\n    Each of @t MUST hold.\n"}
    :spec {"a" "[:kinds [#t]]\n  [:kind] one\n  [:kind] two\n\n[:req [#r1]]\n    Each of @t MUST hold.\n"}
-   :expect #{[:a/r1 :ref :a/t]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :t]]}}
   {:name "via-changed-requirement" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    @r1 MUST be checked.\n"}
    :spec {"a" "[:req [#r1]]\n    It MUST always hold.\n\n[:req [#r2]]\n    @r1 MUST be checked.\n"}
-   :expect #{[:a/r1 :changed] [:a/r2 :ref :a/r1]}}
+   :expect #{[["spec/a.medl" :r1] :changed] [["spec/a.medl" :r2] :ref ["spec/a.medl" :r1]]}}
   {:name "via-changed-document" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    Every line of @b MUST hold.\n" "b" "# B\n\nOne line.\n"}
    :spec {"a" "[:req [#r1]]\n    Every line of @b MUST hold.\n" "b" "# B\n\nOne line.\nAnother.\n"}
-   :expect #{[:a/r1 :ref :b]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/b.medl"]]}}
   {:name "via-block-of-another-document" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    Every @d MUST hold.\n" "b" "[:def [#d]] Thing\n    A thing.\n"}
    :spec {"a" "[:req [#r1]]\n    Every @d MUST hold.\n" "b" "[:def [#d]] Thing\n    A thing that holds.\n"}
-   :expect #{[:a/r1 :ref :b/d]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/b.medl" :d]]}}
   {:name "via-removed-block" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:def [#d]] Thing\n    A thing.\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
    :spec {"a" "[:req [#r1]]\n    Every @d MUST hold.\n"}
-   :expect #{[:a/r1 :ref :a/d]}}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :d]]}}
   {:name "via-newly-resolved-block" :satisfy [:workflow/open-report]
    :stamp-from {"a" "[:req [#r1]]\n    Every @d MUST hold.\n"}
    :spec {"a" "[:def [#d]] Thing\n    A thing.\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
-   :expect #{[:a/r1 :ref :a/d]}}
-  {:name "via-first-in-string-order-when-several-differ" :satisfy [:workflow/open-report]
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :d]]}}
+  {:name "via-first-in-sequence-order-when-several-differ" :satisfy [:workflow/open-report]
    :spec {"a" "[:def [#z]] Z\n\n[:req [#r]]\n    It MUST satisfy @z and @c/a.\n"
           "c" "[:def [#a]] A\n"}
-   :state {"state-a" "[:stamp [#a-r]\n  [:unfolds @a/r [:digest \"{{fp:a/r}}\"]]]\n"}
-   :expect #{[:a/r :ref :a/z]}}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r] {:digest \"{{fp:a/r}}\"}}\n"}
+   :expect #{[["spec/a.medl" :r] :ref ["spec/a.medl" :z]]}}
+  {:name "via-sequence-order-doc-before-block-in-same-doc" :satisfy [:workflow/open-report]
+   :spec {"a" "# A\n\n[:def [#z]] Z\n\n[:req [#r]]\n    It MUST satisfy @a and @z.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r] {:digest \"{{fp:a/r}}\"}}\n"}
+   :expect #{[["spec/a.medl" :r] :ref ["spec/a.medl"]]}}
+  {:name "via-extra-dep-in-stamp" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {[\"spec/a.medl\" :old] \"sha256:00\"}}}\n"}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :old]]}}
   {:name "referenced-block-layout-only" :satisfy [:workflow/open-report :workflow/fingerprint-normalize]
    :stamp-from {"a" "[:def [#d]] Thing\n    A thing\n    that holds.\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
    :spec {"a" "[:def [#d]] Thing\n    A thing   that holds.\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
@@ -86,87 +107,90 @@
    :spec {"a" "## A\n[#sa]\n\n## B\n[#sb]\n\n[:req [#x]]\n    It MUST hold.\n"}
    :expect #{}}
   {:name "ref-inside-edn-map-is-not-a-dep" :satisfy [:workflow/open-report]
-   ;; @block/blocks-of excludes references inside EDN maps (Decision 3)
    :spec {"a" "[:def [#x]] X\n\n[:req [#r] [:meta {:see @x}]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#a-r]\n  [:unfolds @a/r [:digest \"{{fp:a/r}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r] {:digest \"{{fp:a/r}}\"}}\n"}
    :expect #{}}
-  {:name "extra-metadata-block-inside-unfolds-is-current" :satisfy [:workflow/open-report]
-   ;; Decision 4: non-string metadata block beside ref and digest is allowed
-   :spec {"a" "[:req [#r]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#a-r]\n  [:unfolds @a/r [:note \"v1\"] [:digest \"{{fp:a/r}}\"]]]\n"}
+  {:name "two-docs-sharing-basename-settle-cleanly" :satisfy [:workflow/open-report]
+   :spec {"spec/a/foo.medl" "[:req [#r]]\n    It MUST hold.\n"
+          "spec/b/foo.medl" "[:req [#r]]\n    It MUST pass.\n"}
+   :state {"test/state/a/foo.edn" "{[\"spec/a/foo.medl\" :r] {:digest \"{{fp:[\"spec/a/foo.medl\" :r]}}\"}}\n"
+           "test/state/b/foo.edn" "{[\"spec/b/foo.medl\" :r] {:digest \"{{fp:[\"spec/b/foo.medl\" :r]}}\"}}\n"}
    :expect #{}}
-  {:name "bare-ref-in-stamp-resolves" :satisfy [:workflow/open-report]
-   ;; Decision 2: no namespacing rule on stamp; relies on analysis resolution
-   :spec {"a" "[:req [#r]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#a-r]\n  [:unfolds @r [:digest \"{{fp:a/r}}\"]]]\n"}
-   :expect #{}}
-  {:name "id-less-stamp-still-checked-by-open" :satisfy [:workflow/open-report]
-   ;; Decision 1: open checks [:unfolds …] children even on id-less stamp (trace-orphan flags it)
-   :spec {"a" "[:req [#r]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp\n  [:unfolds @a/r [:digest \"{{fp:a/r}}\"]]]\n"}
-   :expect #{}}
+  {:name "two-docs-sharing-basename-partial-stamp" :satisfy [:workflow/open-report]
+   :spec {"spec/a/foo.medl" "[:req [#r]]\n    It MUST hold.\n"
+          "spec/b/foo.medl" "[:req [#r]]\n    It MUST pass.\n"}
+   :state {"test/state/a/foo.edn" "{[\"spec/a/foo.medl\" :r] {:digest \"{{fp:[\"spec/a/foo.medl\" :r]}}\"}}\n"}
+   :expect #{[["spec/b/foo.medl" :r] :added]}}
 
-  ;; --- malformed stamps fall under changed ---------------------------------
-  {:name "unfolds-with-two-refs-marks-both-changed" :satisfy [:workflow/open-report]
-   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST hold too.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1 @a/r2 [:digest \"{{fp:a/r1}}\"]]]\n"}
-   :expect #{[:a/r1 :changed] [:a/r2 :changed]}}
-  {:name "unfolds-with-string-child-marks-changed" :satisfy [:workflow/open-report]
+  ;; --- malformed stamp values fall under changed ---------------------------
+  {:name "stamp-value-not-a-map-marks-changed" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1 \"note\" [:digest \"{{fp:a/r1}}\"]]]\n"}
-   :expect #{[:a/r1 :changed]}}
-  {:name "unfolds-missing-digest-marks-changed" :satisfy [:workflow/open-report]
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] \"sha256:00\"}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "stamp-missing-digest-marks-changed" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1]]\n"}
-   :expect #{[:a/r1 :changed]}}
-  {:name "unfolds-with-malformed-dep-marks-changed" :satisfy [:workflow/open-report]
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "stamp-with-nil-deps-marks-changed" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"] [:dep [:digest \"sha256:00\"]]]]\n"}
-   :expect #{[:a/r1 :changed]}}
-  {:name "duplicate-dep-marks-ref" :satisfy [:workflow/open-report]
-   :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]\n    [:dep @a/d [:digest \"{{fp:a/d}}\"]]\n    [:dep @a/d [:digest \"{{fp:a/d}}\"]]]]\n"}
-   :expect #{[:a/r1 :ref :a/d]}}
-  {:name "multi-child-stamp-partial-update" :satisfy [:workflow/open-report]
-   ;; Decision 7: multi-child stamp allows partial update of @a/r1 while @a/r2 stays changed
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps nil}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "stamp-with-non-endpoint-dep-key-marks-changed" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {\"a/d\" \"sha256:00\"}}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "stamp-with-namespaced-kw-dep-key-marks-changed" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {[\"spec/a.medl\" :a/d] \"sha256:00\"}}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "stamp-with-non-string-dep-value-marks-changed" :satisfy [:workflow/open-report]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {[\"spec/a.medl\" :d] 123}}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "partial-update-in-single-map" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"}
-   :state {"state-a" "[:stamp [#s]\n  [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]\n  [:unfolds @a/r2 [:digest \"sha256:old\"]]]\n"}
-   :expect #{[:a/r2 :changed]}}
-  {:name "duplicate-stamps-one-stale-keeps-open" :satisfy [:workflow/open-report]
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}\n [\"spec/a.medl\" :r2] {:digest \"sha256:old\"}}\n"}
+   :expect #{[["spec/a.medl" :r2] :changed]}}
+  {:name "duplicate-stamps-across-files-one-stale-keeps-open" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s1] [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n[:stamp [#s2] [:unfolds @a/r1 [:digest \"sha256:old\"]]]\n"}
-   :expect #{[:a/r1 :changed]}}
+   :state {"test/state/a1.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"
+           "test/state/a2.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:old\"}}\n"}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
+  {:name "duplicate-stamps-across-files-one-stale-dep-keeps-open" :satisfy [:workflow/open-report]
+   :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    Every @d MUST hold.\n"}
+   :state {"test/state/a1.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {[\"spec/a.medl\" :d] \"{{fp:a/d}}\"}}}\n"
+           "test/state/a2.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\" :deps {[\"spec/a.medl\" :d] \"sha256:old\"}}}\n"}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/a.medl" :d]]}}
 
   ;; --- escalations in the working tree -------------------------------------
   {:name "unsettled-escalation-on-unstamped-req-is-escalated" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :state {}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/r1 :escalated]}}
+   :expect #{[["spec/a.medl" :r1] :escalated]}}
   {:name "unsettled-escalation-wins-over-changed" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST always hold.\n"}
-   :state {"state-a" "[:stamp [#s1] [:unfolds @a/r1 [:digest \"sha256:old\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:old\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/r1 :escalated]}}
+   :expect #{[["spec/a.medl" :r1] :escalated]}}
   {:name "settled-escalation-on-current-req-is-settled" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
-   :state {"state-a" "[:stamp [#s1] [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] [:settled \"Use reading 1.\"]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/r1 :settled]}}
+   :expect #{[["spec/a.medl" :r1] :settled]}}
   {:name "changed-wins-over-settled-escalation" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST always hold.\n"}
-   :state {"state-a" "[:stamp [#s1] [:unfolds @a/r1 [:digest \"sha256:old\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:old\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] [:settled \"Settled.\"]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/r1 :changed]}}
+   :expect #{[["spec/a.medl" :r1] :changed]}}
   {:name "added-wins-over-settled-escalation" :satisfy [:workflow/open-report]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :state {}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] [:settled \"Settled.\"]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/r1 :added]}}
+   :expect #{[["spec/a.medl" :r1] :added]}}
   {:name "parallel-branch-merge-keeps-both-unfolded-and-escalated" :satisfy [:workflow/open-report]
-   ;; Branch A escalated @a/q; Branch B added & stamped @b/s; merged tree holds both
    :spec {"a" "[:req [#q]]\n    It MUST hold.\n"
           "b" "[:req [#s]]\n    It MUST pass.\n"}
-   :state {"state-b" "[:stamp [#b-s] [:unfolds @b/s [:digest \"{{fp:b/s}}\"]]]\n"}
+   :state {"test/state/b.edn" "{[\"spec/b.medl\" :s] {:digest \"{{fp:b/s}}\"}}\n"}
    :escalations {"esc-q" "[:escalation [#eq] [:escalates @a/q]\n  \"Witness: x\"]\n"}
-   :expect #{[:a/q :escalated]}}]}
+   :expect #{[["spec/a.medl" :q] :escalated]}}]}

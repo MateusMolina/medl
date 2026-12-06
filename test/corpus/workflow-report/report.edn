@@ -76,10 +76,17 @@
    :tool "check-commit"
    :message "unfold: x"
    :commits [{:message "spec: add r1"
-              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/*.medl\"] :impl [\"src/**\"]}}"
+              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]}}"
                       "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}}]
-   :files {"test/state/state-a.medl" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"sha256:bad\"]]]\n"}
+   :files {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:bad\"}}\n"}
    :expect {:exit 1 :lines [["error" "@workflow/unfold-stamp"]]}}
+  {:name "a-malformed-state-file-is-an-error" :satisfy [:workflow/check-report :workflow/state-format]
+   :tool "trace"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"]} :indexer \"cat index.txt\"}"
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"
+           "test/state/a.edn" "[:not-a-map]\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/state-format" "test/state/a.edn"]]}}
   ;; @workflow/desc-names: a fix only names a requirement of the spec it leaves
   {:name "a-fix-naming-a-removed-requirement-is-rejected" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix]
    :tool "check-commit"

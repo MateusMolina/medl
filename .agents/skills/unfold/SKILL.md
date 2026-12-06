@@ -1,12 +1,12 @@
 ---
 name: unfold
-description: Unfold a medl specification - turn open requirements (all of them, or a chosen subset) into conformance tests, implementation and current :stamp records, record escalations as :escalation blocks in the workspace, and commit as an unfold. Use when the user says /unfold, after a spec commit, or asks to implement the specification or the open requirements.
+description: Unfold a medl specification - turn open requirements (all of them, or a chosen subset) into conformance tests, implementation and current EDN stamps in the state area, record escalations as :escalation blocks in the workspace, and commit as an unfold. Use when the user says /unfold, after a spec commit, or asks to implement the specification or the open requirements.
 argument-hint: "[@doc/id ...]"
 ---
 
 # /unfold: from approved requirements to tests, code and stamps
 
-Every requirement in the committed specification is approved (`@workflow/spec-human`). Your job is to bring the conformance corpus, the implementation, and the working-tree `:stamp` records into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's `:stamp` blocks.
+Every requirement in the committed specification is approved (`@workflow/spec-human`). Your job is to bring the conformance corpus, the implementation, and the working-tree EDN stamps (`test/state/**/*.edn`) into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's stamps.
 
 Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
 
@@ -18,7 +18,7 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 1. The work list
 
-`bb open --edn` gives the open requirements from the working tree (`spec/`, `test/state/`, `escalations/`). Each is `:removed` (a `:stamp` names a target no longer in `spec/`), `:escalated` (an unsettled `:escalation` links to it — waiting on a person), `:changed`, `:ref` (opened by the changed block in `:via`), `:added`, or `:settled` (a settled `:escalation` with `[:settled …]` awaits its witness test and removal).
+`bb open --edn` gives the open requirements from the working tree (`spec/`, `test/state/`, `escalations/`). Each is `:removed` (an EDN stamp key is the endpoint of no requirement in `spec/`), `:escalated` (an unsettled `:escalation` links to it — waiting on a person), `:changed`, `:ref` (opened by the changed block in `:via` / `:via-endpoint`), `:added`, or `:settled` (a settled `:escalation` with `[:settled …]` awaits its witness test and removal).
 
 If the user named specific `@doc/id` requirements (or a document/subset), scope this unfold to those; otherwise handle all open requirements except `:escalated` ones. Nothing actionable open means nothing to unfold: say so and stop.
 
@@ -26,7 +26,7 @@ If the user named specific `@doc/id` requirements (or a document/subset), scope 
 
 Handle `:removed` first, so you work in a smaller codebase.
 
-- **Removed:** remove the stale `[:unfolds …]` child (and any `:stamp` left with none) via `bb stamp @doc/old`, and for each `@test`'s `:satisfy` entry pointing to that removed requirement, point it at the requirements that now ask what the case checks, or drop it when none does (`@workflow/unfold-remove`). Delete every test case left with no `:satisfy` entry, then delete implementation that only those cases needed. Leave stale `@inspection`s for an `inspect` change (never touch the `inspection` area).
+- **Removed:** remove every EDN stamp whose key was that requirement's endpoint via `bb stamp @doc/old` (or the endpoint vector `'["spec/a/old.medl" :r]'`), and for each `@test`'s `:satisfy` entry pointing to that removed requirement, point it at the requirements that now ask what the case checks, or drop it when none does (`@workflow/unfold-remove`). Delete every test case left with no `:satisfy` entry, then delete implementation that only those cases needed. Leave stale `@inspection`s for an `inspect` change (never touch the `inspection` area).
 
 - **Added, changed, opened by a reference, or settled:**
   1. Read the requirement and every block it references. For `:settled` (or any requirement linked to a settled `:escalation` in `escalations/`), read the `:escalation` file directly: it holds the witness and the person's `[:settled …]` decision.
@@ -45,7 +45,7 @@ Handle `:removed` first, so you work in a smaller codebase.
      Run the implementation tests of every part of the `impl` area you touched: `bb impl-test` runs the commands `:impl-tests` in `workflow.edn` declares for the files you changed (`@workflow/impl-test-run`). Code that no conformance case can reach (protocol plumbing, file and git I/O, an invariant over every input) gets an implementation test there (`@workflow/impl-test-reach`), in that part's own language and framework, in the same unfold. A part with no test command (`nil`; `bb impl-test` names it) gets a line in the commit body saying what went untested. Implementation tests never count towards coverage; they guard what the corpus cannot.
   6. For a changed requirement, check every case that already satisfies it (`bb index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/unfold-complete`).
   7. For a settled `:escalation` with a witness, leave a conformance test built on that witness expecting the settled result (`@workflow/esc-resolve`), then delete the settled `:escalation` file.
-  8. Stamp each requirement you unfolded with `bb stamp @doc/id ...` (or `bb stamp --all` when unfolding everything open). Every added or updated `[:unfolds …]` child MUST be `@current` (`@workflow/unfold-stamp`).
+  8. Stamp each requirement you unfolded with `bb stamp @doc/id ...` (or endpoint vectors `'["spec/path.medl" :id]'`; use `bb stamp --all` only when unfolding every open requirement). Every added or updated stamp MUST be `@current` (`@workflow/unfold-stamp`), and every file in the `state` area MUST read as a single top-level EDN map keyed by endpoint vectors (`@workflow/state-format`).
 
 A case that contradicts the text of a requirement it satisfies is wrong, whichever requirement is open: correct or delete it, and name the case and the requirement in the commit (`@workflow/unfold-test-wrong`). Never keep a case to defend a reading its requirement does not state.
 
@@ -66,14 +66,14 @@ Record each escalation as a new unsettled `:escalation` file in the `escalation`
   "Witness: <input>. Reading 1 (followed): <result>. Reading 2: <result>."]
 ```
 
-Never leave an escalated requirement with a `@current` `[:unfolds …]` child (`@workflow/esc-no-stamp`): do not stamp it, and remove any existing current stamp for it. Never modify any existing `:escalation`, add a settled `:escalation`, or remove an unsettled `:escalation` (`@workflow/esc-transition`).
+Never leave an escalated requirement with a `@current` stamp (`@workflow/esc-no-stamp`): do not stamp it, and remove any existing current stamp for it. Never modify any existing `:escalation`, add a settled `:escalation`, or remove an unsettled `:escalation` (`@workflow/esc-transition`).
 
 An issue is optional. When the session ends with escalations the person has not settled, offer to draft them as issues (title `escalation: @doc/id <one line>`, the same body); file them with `gh issue create` once they agree.
 
 ## 4. Finish
 
 - `bb test` passes, and so does `bb impl-test` (the tests of every part you touched).
-- `bb trace`: no violation for the requirements you unfolded (no orphan stamps/escalations, no `@esc-no-stamp` violations). Report any remaining violations (uncovered inspection-only requirements, other open work) without fixing unrelated ones in this unfold.
+- `bb trace`: no violation for the requirements you unfolded (no malformed `state` files under `@workflow/state-format`, no orphan escalations, no `@esc-no-stamp` violations). Report any remaining violations (uncovered inspection-only requirements, other open work) without fixing unrelated ones in this unfold.
 - `bb open`: none of the requirements you unfolded remain open (only escalated requirements and any out-of-scope subset remain).
 
 ## 5. Commit

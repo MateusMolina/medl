@@ -1,0 +1,275 @@
+{["spec/workflow.medl" :check-report]
+ {:digest "sha256:ef4a22daec34064b402eb3b8ff909e4c160ef2608d3e3bbd84b247146a16cb57"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"}}
+
+ ["spec/workflow.medl" :desc-kind]
+ {:digest "sha256:476e42b38be925d31ad061bfd4f7f7e25f89e0f4ebededf454f57a7bc2fa40bd"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :description] "sha256:0ebf16471ba4c5cfd170d9b619da232f7daf9f68c463e5b5d39bfcc0eb7c219e"}}
+
+ ["spec/workflow.medl" :desc-names]
+ {:digest "sha256:f94732e954ae9c5c2c7ff74e9b62be1044177e2e9fe243fbeb881a094b9cc4bc"
+  :deps {["spec/analysis.medl" :document-name] "sha256:e5990b9e48fff460cc8892ef1c09ea55e3bc4309ab3224b5ccfac832b9fac09d"
+         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
+         ["spec/parser.medl" :parser] "sha256:dc59a0ec3969f078593f7aad04a06b3220d085dc3a5dbc0172ac5410668ed620"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :description] "sha256:0ebf16471ba4c5cfd170d9b619da232f7daf9f68c463e5b5d39bfcc0eb7c219e"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"}}
+
+ ["spec/workflow.medl" :esc-budget]
+ {:digest "sha256:f05a052a3b2b4ea89b930146242333d7d412641da8340274195b70a08cae0c9f"
+  :deps {["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"
+         ["spec/workflow.medl" :unfold] "sha256:9e7f63ffe45ea6321880e535c904e8c2075f44b7848a35fc28e7dbf4aa5968d3"}}
+
+ ["spec/workflow.medl" :esc-inconsistent]
+ {:digest "sha256:873368979be943e615bcd038103b03ae66bc972afe20b56274063b5a56ff362b"
+  :deps {["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"
+         ["spec/workflow.medl" :unfold] "sha256:9e7f63ffe45ea6321880e535c904e8c2075f44b7848a35fc28e7dbf4aa5968d3"
+         ["spec/workflow.medl" :unfold-test-wrong] "sha256:6fb77bcc780fe7863cd364c8210851564d229055e0bf89ea42f574aa93b85eef"
+         ["spec/workflow.medl" :witness] "sha256:d1897dc3798e78dafea2a874817b718943ffba1f4522f484cc9b93fe9e878f4c"}}
+
+ ["spec/workflow.medl" :esc-no-stamp]
+ {:digest "sha256:3973938c149ff3dbf65e6963ebf61393dd3e9347db8a1f02ee3ee24a55b866c8"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :current] "sha256:774d6188a240c9fe639c62672bc82cc502f225b006956294d7536f5a2490894b"
+         ["spec/workflow.medl" :escalates] "sha256:b1b38ebf2714ccf280d6b55a35f55b7f3e5e27d8bf204edb61ed001e317e116c"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"}}
+
+ ["spec/workflow.medl" :esc-record]
+ {:digest "sha256:8b037501df852b59b871540f263e1ad28ec386aab4b5dbf94e94e351e0283538"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :escalates] "sha256:b1b38ebf2714ccf280d6b55a35f55b7f3e5e27d8bf204edb61ed001e317e116c"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :unfold] "sha256:9e7f63ffe45ea6321880e535c904e8c2075f44b7848a35fc28e7dbf4aa5968d3"
+         ["spec/workflow.medl" :witness] "sha256:d1897dc3798e78dafea2a874817b718943ffba1f4522f484cc9b93fe9e878f4c"}}
+
+ ["spec/workflow.medl" :esc-resolve]
+ {:digest "sha256:5729e4396c4c76ee9d49dfc000775a048729860645e29f42f542aa04b67a2269"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"
+         ["spec/workflow.medl" :unfold] "sha256:9e7f63ffe45ea6321880e535c904e8c2075f44b7848a35fc28e7dbf4aa5968d3"
+         ["spec/workflow.medl" :witness] "sha256:d1897dc3798e78dafea2a874817b718943ffba1f4522f484cc9b93fe9e878f4c"}}
+
+ ["spec/workflow.medl" :esc-transition]
+ {:digest "sha256:ecd97addde2155b7b42e64015179b97e016711200147eb310c6024e6208debed"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"}}
+
+ ["spec/workflow.medl" :esc-underspecified]
+ {:digest "sha256:c6c9bacad2e9868efab11b1c3014d2daa0490d9763416c37c2dfc37cd006e402"
+  :deps {["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :unfold] "sha256:9e7f63ffe45ea6321880e535c904e8c2075f44b7848a35fc28e7dbf4aa5968d3"
+         ["spec/workflow.medl" :witness] "sha256:d1897dc3798e78dafea2a874817b718943ffba1f4522f484cc9b93fe9e878f4c"}}
+
+ ["spec/workflow.medl" :fingerprint-digest]
+ {:digest "sha256:e5709ef9ccf2b81de82552f7bf22b5f8221d99ebd792a93a09b225977859f45c"
+  :deps {["spec/analysis.medl" :string-order] "sha256:d1a1e0624d992ad15ddbc3e0f46173d1d970f77514d064c79d4c042d4778e45c"
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"
+         ["spec/block.medl" :edn-value] "sha256:003698f71782377cf552a8b33331f459a03fa53887fa8e27db8fe5cd4ef232e8"
+         ["spec/workflow.medl" :fingerprint] "sha256:2cd1570df5f19f4c1f521eade3c66e0edfb1528673f32670a9733986591c1be3"
+         ["spec/workflow.medl" :fingerprint-normalize] "sha256:68d90e9f8ebb8bbb267523b45b6b05854413e03ab0d8a6270f20a252d8dc6b9b"}}
+
+ ["spec/workflow.medl" :fingerprint-normalize]
+ {:digest "sha256:68d90e9f8ebb8bbb267523b45b6b05854413e03ab0d8a6270f20a252d8dc6b9b"
+  :deps {["spec/analysis.medl" :analysis] "sha256:2b8860545e3e08178c210351b8e7c345071f8ad2756966b58db64c63fcdd2e90"
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"
+         ["spec/block.medl" :children] "sha256:8491ceaf49e7edb84e0225bf90c396d04a76f9970793a3366cb747259ce611fb"
+         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"
+         ["spec/workflow.medl" :fingerprint] "sha256:2cd1570df5f19f4c1f521eade3c66e0edfb1528673f32670a9733986591c1be3"}}
+
+ ["spec/workflow.medl" :impl-test-reach]
+ {:digest "sha256:d17d96412f8380f2cedf0548b9c64e85a79fa04ba3e97a895854bf6235f680b9"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :impl-test] "sha256:7e4b106515c46e0e4d0ce256940e67fe6149ecfb64426be00ade41ce67a8f0f5"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :impl-test-run]
+ {:digest "sha256:412279ff17852c27dca5f85d9fcd3f0dd5a293fb9b06417dfc44afde72e25a24"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :impl-test] "sha256:7e4b106515c46e0e4d0ce256940e67fe6149ecfb64426be00ade41ce67a8f0f5"}}
+
+ ["spec/workflow.medl" :kind-chore]
+ {:digest "sha256:5f12baca95cd2d50897c8deecbee9cf76544dd7f847b1b515e50d377ee19fd10"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"}}
+
+ ["spec/workflow.medl" :kind-declared]
+ {:digest "sha256:645e3c1a7aa8b7ed53e0881a3fa65bb738248346995f939a594ec82146a7cae4"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :change-kind] "sha256:19048f8a6cc99a0346370446651184461d75ba8457bd6f630111ed508860dc89"
+         ["spec/workflow.medl" :desc-kind] "sha256:476e42b38be925d31ad061bfd4f7f7e25f89e0f4ebededf454f57a7bc2fa40bd"}}
+
+ ["spec/workflow.medl" :kind-fix]
+ {:digest "sha256:aa90a296ceabf45a8e5de51d6c49c1546670394d63764a96ae957c21b75c84ad"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :desc-names] "sha256:f94732e954ae9c5c2c7ff74e9b62be1044177e2e9fe243fbeb881a094b9cc4bc"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :kind-inspect]
+ {:digest "sha256:acafb014905a554e460a72195025405ea441035443d305f119f77b3e08e8b107"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :inspection] "sha256:505271633d390f1b70e23bbfb01e61d8ecb9ebf9ac0c1271b631694395011755"}}
+
+ ["spec/workflow.medl" :kind-refactor]
+ {:digest "sha256:73b534bbb4a1c1d7224941b0eb97c1a664ee83caaeb65a9ac8734e8687c7bad2"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :kind-spec]
+ {:digest "sha256:66c51a84de169d3cf45d740989e35b9162fb3a75b4264d8d85d042cffd542fc2"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :rationale] "sha256:0806fbfc314a241bea6421e72a4d0096721c5228c25b0d6f067eef500a39f016"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"}}
+
+ ["spec/workflow.medl" :kind-test]
+ {:digest "sha256:a85a79e6f9f5b06ec7be2dfa0a0f9304926d73e7da08f77588e192447ef61a96"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :kind-tool]
+ {:digest "sha256:477ffecf21b69bc7ca62e3b5a551d8a5d0681402f2607a2cf5fefda68bab37c5"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"}}
+
+ ["spec/workflow.medl" :kind-unfold]
+ {:digest "sha256:89d5055da5051ca68427ee9f1754b6306520dc147940e3ff99081bfd9271a69a"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :open-report]
+ {:digest "sha256:f9f20e10c35df1419c9d6deb995b3be932d73fbf690e7b220c864ea33b3163e9"
+  :deps {["spec/analysis.medl" :endpoint] "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"
+         ["spec/analysis.medl" :sequence-order] "sha256:4ca4f20867c2f51c93e3e9fa632c6f8ec5ba072fce1c65689acefaf93a393890"
+         ["spec/analysis.medl" :string-order] "sha256:d1a1e0624d992ad15ddbc3e0f46173d1d970f77514d064c79d4c042d4778e45c"
+         ["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :current] "sha256:774d6188a240c9fe639c62672bc82cc502f225b006956294d7536f5a2490894b"
+         ["spec/workflow.medl" :escalates] "sha256:b1b38ebf2714ccf280d6b55a35f55b7f3e5e27d8bf204edb61ed001e317e116c"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :fingerprint] "sha256:2cd1570df5f19f4c1f521eade3c66e0edfb1528673f32670a9733986591c1be3"
+         ["spec/workflow.medl" :open] "sha256:4c74e5593bfd3bc1b08cc0fc2fbb8c3fc52f5d79c5e2a30bb27c57ca09b735ba"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"}}
+
+ ["spec/workflow.medl" :req-id]
+ {:digest "sha256:ce87c67d97ab38ef400e33299482e450a79a1a1285771a9de27a481f994e205f"
+  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"}}
+
+ ["spec/workflow.medl" :req-normative]
+ {:digest "sha256:5df4325f3e29703e066bdc28852541c493101ec0d409a6a2ddf62be7b03aeec5"
+  :deps {["spec/block.medl" :blocks-of] "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"
+         ["spec/block.medl" :children] "sha256:8491ceaf49e7edb84e0225bf90c396d04a76f9970793a3366cb747259ce611fb"
+         ["spec/parser.medl" :inline-notations] "sha256:76f6aad790f39910906fd088785e0078e780a61d6224cf1fd78db01a5d2074df"
+         ["spec/workflow.medl" :rationale] "sha256:0806fbfc314a241bea6421e72a4d0096721c5228c25b0d6f067eef500a39f016"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"}}
+
+ ["spec/workflow.medl" :spec-human]
+ {:digest "sha256:b4e4f045c556e4a540f46fbbe97f68acf148f9d32bbb6b0ea46b7b4d5cc63eb1"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"}}
+
+ ["spec/workflow.medl" :spec-review]
+ {:digest "sha256:aff77865b621b76268a35e5fcb0aac5f4c91831bac093ecb52204afd6d7f6571"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :principles] "sha256:41e0f7949d5f0b576196879703c033b06b43d6c16e04ba96c3e5e0b716a234a4"}}
+
+ ["spec/workflow.medl" :state-format]
+ {:digest "sha256:ebf62c18e6b8fb8d09026bc1407d98368727ac3a089a39343b59432bc7d456b3"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"}}
+
+ ["spec/workflow.medl" :trace-acyclic]
+ {:digest "sha256:b13b33aaff2d52a0bf2d98c3c35b8a27222a1ea0e6d1876dd4e72cdc912cd8fc"
+  :deps {["spec/workflow.medl" :refines] "sha256:bd89e68d7ea1cfc5bb600cd7100b000def9906974d6c16a595ed944745639f95"}}
+
+ ["spec/workflow.medl" :trace-covered]
+ {:digest "sha256:b517ba7a74e1d3cc4c69c8ab77eb9efda07491ca694cc421f0381230c077e684"
+  :deps {["spec/workflow.medl" :covered] "sha256:a58c9e15865a52161fd837b431899e25c1d16a3d71d12388705e34cbe946505c"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"}}
+
+ ["spec/workflow.medl" :trace-endpoints]
+ {:digest "sha256:456e8f02d80d113d78a88c5029e0fd4cda9deae6b53d3baaad8c68246bb48514"
+  :deps {["spec/workflow.medl" :escalates] "sha256:b1b38ebf2714ccf280d6b55a35f55b7f3e5e27d8bf204edb61ed001e317e116c"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :inspection] "sha256:505271633d390f1b70e23bbfb01e61d8ecb9ebf9ac0c1271b631694395011755"
+         ["spec/workflow.medl" :refines] "sha256:bd89e68d7ea1cfc5bb600cd7100b000def9906974d6c16a595ed944745639f95"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :satisfy] "sha256:8ca278d4c381cb359164bb42586f0bef94ec54fff20d2f6ac6b739c5b9b719c1"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :trace-indexer]
+ {:digest "sha256:72ddd7f596a7c4e84bbbed460f37f72e5b54b3ce4195e82b2f87008b39e24940"
+  :deps {["spec/workflow.medl" :indexer] "sha256:6120fbed4519be2d7ad2cdcc7f0b018c286b689f8177a1fd541228ddf4b82b22"
+         ["spec/workflow.medl" :satisfy] "sha256:8ca278d4c381cb359164bb42586f0bef94ec54fff20d2f6ac6b739c5b9b719c1"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :trace-inspection-current]
+ {:digest "sha256:e1870a8006a964c303277ba1978bf7c6a57bbbe9fa410d60874aeaa9104b2a7d"
+  :deps {["spec/workflow.medl" :current] "sha256:774d6188a240c9fe639c62672bc82cc502f225b006956294d7536f5a2490894b"
+         ["spec/workflow.medl" :inspection] "sha256:505271633d390f1b70e23bbfb01e61d8ecb9ebf9ac0c1271b631694395011755"}}
+
+ ["spec/workflow.medl" :trace-orphan]
+ {:digest "sha256:228a95bc4332fc40c3538a418180f6698039b64a01ee6dd60f36d1172945d6d1"
+  :deps {["spec/workflow.medl" :escalates] "sha256:b1b38ebf2714ccf280d6b55a35f55b7f3e5e27d8bf204edb61ed001e317e116c"
+         ["spec/workflow.medl" :escalation] "sha256:d522db9d7fe7495e8aee31b69663ab25124fa1872cedbf4c1a09efb9f123b0c6"
+         ["spec/workflow.medl" :inspection] "sha256:505271633d390f1b70e23bbfb01e61d8ecb9ebf9ac0c1271b631694395011755"
+         ["spec/workflow.medl" :satisfy] "sha256:8ca278d4c381cb359164bb42586f0bef94ec54fff20d2f6ac6b739c5b9b719c1"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :unfold-complete]
+ {:digest "sha256:1e8c3044b616f451e4210047992a9656cba96574f2717bad4a9aad4a821c8158"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :covered] "sha256:a58c9e15865a52161fd837b431899e25c1d16a3d71d12388705e34cbe946505c"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :unfold-remove]
+ {:digest "sha256:6f3964412a4c035fdbf880c1caafa33bc4644a0520f167876ba220852228ab47"
+  :deps {["spec/analysis.medl" :endpoint] "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :satisfy] "sha256:8ca278d4c381cb359164bb42586f0bef94ec54fff20d2f6ac6b739c5b9b719c1"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}
+
+ ["spec/workflow.medl" :unfold-stamp]
+ {:digest "sha256:7cbdcbf0d862182ed0573cd92d59ee2e9a4ff25252e37025ebb48c12468ad4b4"
+  :deps {["spec/workflow.medl" :area] "sha256:cde00e1cd516b3251aa59da7ca5c2062ce32e7ebc5d842e568cce505f2d8efbd"
+         ["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :current] "sha256:774d6188a240c9fe639c62672bc82cc502f225b006956294d7536f5a2490894b"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :specification] "sha256:0b6b6f0ea45255cecd37596976a809ef7c8d60bb05ca9640f660ceea02365cd9"
+         ["spec/workflow.medl" :stamp] "sha256:5e9c8bf759ea68408e696d2e95f7fdea00bbedd26185f1caf335970c5d786674"}}
+
+ ["spec/workflow.medl" :unfold-test-wrong]
+ {:digest "sha256:6fb77bcc780fe7863cd364c8210851564d229055e0bf89ea42f574aa93b85eef"
+  :deps {["spec/workflow.medl" :change] "sha256:04ebce6823eabea482c7ff865b0c77ac81dcd2b5f4418b396a78aee6a759da53"
+         ["spec/workflow.medl" :desc-names] "sha256:f94732e954ae9c5c2c7ff74e9b62be1044177e2e9fe243fbeb881a094b9cc4bc"
+         ["spec/workflow.medl" :requirement] "sha256:da8e281d252d9582677f4b3b4ea9cb84c372678724e335f30a273c6bb4650eed"
+         ["spec/workflow.medl" :test] "sha256:0056913d2e9bcb8633e86d377e220bdf4d03042d4114220b88babd82c9f5eb5b"}}}

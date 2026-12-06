@@ -1,7 +1,6 @@
-;; @workflow/traceability — a spec ({doc source}), its tests, inspections,
-;; stamps and escalations -> the traceability violations, as
-;; [requirement-id offending-id] pairs, over the relation graph of their
-;; documents resolved together (@workflow/relation-graph).
+;; @workflow/traceability, @workflow/state-format, @workflow/esc-no-stamp —
+;; a spec ({doc source}), its tests, inspections, EDN state files and
+;; escalations -> violations, as [requirement-id offending-id] pairs.
 ;; Inside :inspections/:state strings, {{fp:doc/id}} expands to the fingerprint
 ;; of that block in :spec.
 {:cases
@@ -59,7 +58,6 @@
    :inspections {"inspections" "[:inspection [#rv]\n  [:satisfy @a/r1 [:digest \"{{fp:a/r1}}\"] [:dep @a/d [:digest \"{{fp:a/d}}\"]]]\n  \"Checked by hand.\"]\n"}
    :expect #{}}
   {:name "current-inspection-allows-extra-metadata-block" :satisfy [:workflow/trace-covered :workflow/trace-inspection-current]
-   ;; Decision 4: non-string metadata block inside :satisfy is allowed
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index ""
    :inspections {"inspections" "[:inspection [#rv]\n  [:satisfy @a/r1 [:note \"v1\"] [:digest \"{{fp:a/r1}}\"]]\n  \"Checked by hand.\"]\n"}
@@ -104,28 +102,59 @@
    :index "[:test [#t] [:satisfy @a/r1]]\n[:test [#t2]]\n"
    :expect #{[:trace-orphan :t2]}}
 
-  ;; --- stamps & escalations in the relation graph --------------------------
-  {:name "valid-stamp-has-no-violation" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan]
+  ;; --- EDN state file format (@workflow/state-format) ----------------------
+  {:name "state-format-valid-edn-map" :satisfy [:workflow/state-format]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
    :expect #{}}
-  {:name "stamp-unfolding-non-requirement" :satisfy [:workflow/trace-endpoints]
-   :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    It MUST hold.\n"}
-   :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#s1] [:unfolds @a/d [:digest \"{{fp:a/d}}\"]]]\n"}
-   :expect #{[:trace-endpoints :state-a/s1]}}
-  {:name "orphan-stamp" :satisfy [:workflow/trace-orphan]
+  {:name "state-format-empty-edn-map" :satisfy [:workflow/state-format]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#s1]]\n"}
-   :expect #{[:trace-orphan :state-a/s1]}}
-  {:name "id-less-stamp-is-an-orphan" :satisfy [:workflow/trace-orphan]
-   ;; Decision 1: id-less stamp yields no :unfolds edge so trace-orphan flags it
+   :state {"test/state/a.edn" "{}\n"}
+   :expect #{}}
+  {:name "state-format-doc-endpoint-key" :satisfy [:workflow/state-format]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
-   :expect #{[:trace-orphan :state-a]}}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\"] {:digest \"sha256:00\"}}\n"}
+   :expect #{}}
+  {:name "state-format-non-map" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "[:x]\n"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-empty-file" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" ""}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-multiple-top-level-maps" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{} {}\n"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-non-endpoint-string-key" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{\"a/r1\" {:digest \"sha256:00\"}}\n"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-namespaced-keyword-key" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :a/r1] {:digest \"sha256:00\"}}\n"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-empty-vector-key" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[] {:digest \"sha256:00\"}}\n"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+  {:name "state-format-invalid-edn" :satisfy [:workflow/state-format]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1]"}
+   :expect #{[:state-format "test/state/a.edn"]}}
+
+  ;; --- escalations in the relation graph & @workflow/esc-no-stamp ----------
   {:name "valid-escalation-without-stamp" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan :workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
@@ -149,19 +178,19 @@
   {:name "unsettled-escalation-with-current-stamp-violates-esc-no-stamp" :satisfy [:workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
    :expect #{[:esc-no-stamp :a/r1]}}
   {:name "settled-escalation-may-coexist-with-current-stamp" :satisfy [:workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"{{fp:a/r1}}\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] [:settled \"Use reading 1.\"] \"Witness: x\"]\n"}
    :expect #{}}
   {:name "unsettled-escalation-may-coexist-with-stale-stamp" :satisfy [:workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :state {"state-a" "[:stamp [#a-r1] [:unfolds @a/r1 [:digest \"sha256:old\"]]]\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:old\"}}\n"}
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
    :expect #{}}
 

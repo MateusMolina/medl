@@ -615,13 +615,17 @@
 
 (defn- expand-fps
   "Replace `{{fp:key}}` placeholders in `docs` ({doc source}) with the
-  fingerprint of that block in `spec` ({doc source})."
+  fingerprint of that block in `spec` ({doc source}). `key` may be `doc/id`,
+  `doc`, or a printed endpoint vector like `[\"spec/a/foo.medl\" :r]`."
   [spec docs]
   (if (empty? docs)
     {}
     (let [info (wf/spec-info spec)
-          by-k (into {} (for [[_ {:keys [key fingerprint]}] info]
-                          [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint]))]
+          by-k (into {} (concat
+                         (for [[_ {:keys [key fingerprint]}] info]
+                           [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint])
+                         (for [[ep {:keys [fingerprint]}] info]
+                           [(pr-str ep) fingerprint])))]
       (into {} (for [[d src] docs]
                  [d (str/replace src #"\{\{fp:([^}]+)\}\}"
                                  (fn [[_ k]] (or (get by-k k)
@@ -672,8 +676,8 @@
       (let [insps (expand-fps spec (or inspections {}))
             st    (expand-fps spec (or state {}))
             escs  (or escalations {})
-            g     (wf/graph spec index insps wf/default-index-path st escs)
-            got   (set (map (juxt :req :id) (wf/trace g (wf/spec-info spec))))]
+            g     (wf/graph spec index insps wf/default-index-path escs)
+            got   (set (map (juxt :req :id) (wf/trace g (wf/spec-info spec) st)))]
         (is (= expect got) (str "trace case " name ", got " (pr-str got)))
         (when holds
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
@@ -684,7 +688,8 @@
       (let [st  (if stamp-from
                   (wf/stamp-docs stamp-from)
                   (expand-fps spec (or state {})))
-            got (set (map (fn [{:keys [id status via]}] (if via [id status via] [id status]))
+            got (set (map (fn [{:keys [endpoint status via-endpoint]}]
+                            (if via-endpoint [endpoint status via-endpoint] [endpoint status]))
                           (wf/open-reqs spec st (or escalations {}))))]
         (is (= expect got) (str "open case " name ", got " (pr-str got)))))))
 
