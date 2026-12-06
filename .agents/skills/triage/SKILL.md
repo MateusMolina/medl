@@ -6,7 +6,7 @@ argument-hint: "[issue numbers or a label to narrow the scan]"
 
 # /triage: from the backlog to the next session's goal
 
-The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's change kinds (`spec/workflow.medl`, Change kinds): a `fix` an agent can make alone, a `spec` change a person must lead (`@workflow/spec-human`), or an `unfold` of what a person already approved. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
+The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's change kinds (`spec/workflow.medl`, Change kinds): a `fix` an agent can make alone, a `spec` (or `spec+unfold`) change a person leads, or an `unfold` of what is already in `spec/`. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
 
 Read before starting: `spec/workflow.medl` (Principles, Change kinds, Escalation) and `workflow.edn`.
 

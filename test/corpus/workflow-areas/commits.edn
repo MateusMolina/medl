@@ -4,8 +4,7 @@
 {:config {:areas {:spec ["spec/*.medl"]
                   :test ["test/**/golden/*.edn"]
                   :inspection ["test/inspections.medl"]
-                  :impl ["src/**" "x?.clj"]}
-          :agent-pattern "(?im)^Co-Authored-By:.*Claude"}
+                  :impl ["src/**" "x?.clj"]}}
  :reqs #{}
  :cases
  [{:name "trailing-globstar-takes-every-path-below" :satisfy [:workflow/kind-spec]

@@ -109,6 +109,45 @@
         (is (.exists (io/file dir "test/state/b/foo.edn")))
         (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))))))
 
+(deftest check-change-over-pr-range-and-indexer-diff
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+                        "index.txt" "[:test [#t-orphan]]\n"}
+                       ["tool: base"])]
+    (sh/with-sh-dir dir
+      (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+      (let [tf (io/file dir "test/golden/t.edn")]
+        (io/make-parents tf)
+        (spit tf "{}"))
+      (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:satisfy @a/r2]]\n")
+      (is (= 0 (wf/stamp-cmd "@a/r2")))
+      (sh/sh "git" "add" "-A" "--" ".")
+      (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: partial")
+      (testing "valid spec+unfold PR range ignores untouched orphan test"
+        (is (= 0 (binding [*err* (java.io.StringWriter.)]
+                   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message" "spec+unfold(a): add r2")))))
+      (testing "adding a new orphan test fails check-change-trace"
+        (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:satisfy @a/r2]]\n[:test [#t-new-orphan]]\n")
+        (sh/sh "git" "add" "-A" "--" ".")
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: orphan")
+        (is (= 1 (binding [*err* (java.io.StringWriter.)]
+                   (wf/check-change-cmd "--base" "HEAD~2" "--head" "HEAD" "--message" "spec+unfold(a): add r2"))))))))
+
+(deftest external-spec-excluded-from-stamp-and-complete-check
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"]} :external-spec [\"spec/ext.medl\"] :indexer \"cat index.txt\"}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+                        "spec/ext.medl" "[:req [#e1]]\n    It MUST hold externally.\n"
+                        "index.txt" "[:test [#t1] [:satisfy @a/r1]]\n"}
+                       ["spec: init"])]
+    (sh/with-sh-dir dir
+      (is (= 0 (wf/stamp-cmd "--all")))
+      (is (.exists (io/file dir "test/state/a.edn")))
+      (is (not (.exists (io/file dir "test/state/ext.edn"))))
+      (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))
+      (is (= 0 (binding [*out* (java.io.StringWriter.)] (wf/check-complete-cmd)))))))
+
 (def ^:private parts
   [["src/**" "bb test"] ["test/medl/**" "bb test"]
    ["tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test"] ["editors/**" nil]])

@@ -63,6 +63,16 @@
    :task (do (require 'medl.workflow)
              (System/exit ((resolve 'medl.workflow/check-commit) (first *command-line-args*))))}
 
+  check-change
+  {:doc "Check a commit or PR change range (spec/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
+   :task (do (require 'medl.workflow)
+             (System/exit (apply (resolve 'medl.workflow/check-change-cmd) *command-line-args*)))}
+
+  check-complete
+  {:doc "Check workspace completeness (traceability, lint, state-format, state-complete, esc-no-stamp): bb check-complete [--edn]"
+   :task (do (require 'medl.workflow)
+             (System/exit (apply (resolve 'medl.workflow/check-complete-cmd) *command-line-args*)))}
+
   index
   {:doc "Print the relation graph of the specification and the corpus as EDN: bb index"
    :task (do (require 'medl.workflow)

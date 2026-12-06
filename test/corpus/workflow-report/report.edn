@@ -65,12 +65,37 @@
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
            "README.md" "x"}
    :expect {:exit 0}}
-  {:name "an-agent-line-after-the-header" :satisfy [:workflow/check-report :workflow/spec-human]
+  {:name "check-commit-spec-warning-alone-exits-zero" :satisfy [:workflow/check-report :workflow/check-change-spec]
    :tool "check-commit"
-   :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
-   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]} :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
-           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
-   :expect {:exit 1 :lines [["error" "@workflow/spec-human"]]}}
+   :message "spec(a): add intro"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
+           "spec/a.medl" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n[:req [#r1]]\n    It MUST hold.\n"}
+   :expect {:exit 0 :lines [["warning" "@workflow/req-normative" "@a/intro"]]}}
+  {:name "check-commit-spec-missing-keyword-exits-one" :satisfy [:workflow/check-report :workflow/check-change-spec]
+   :tool "check-commit"
+   :message "spec(a): add r1"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
+           "spec/a.medl" "[:req [#r1]]\n    It holds.\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/req-normative" "@a/r1"]]}}
+  {:name "check-complete-reports-open-requirement" :satisfy [:workflow/check-report :workflow/check-complete :workflow/state-complete]
+   :tool "check-complete"
+   :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"]} :indexer \"cat index.txt\"}"
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"}
+   :expect {:exit 1 :lines [["error" "@workflow/state-complete" "@a/r1"]]}}
+  {:name "check-change-range-checks-pr-net-diff" :satisfy [:workflow/check-report :workflow/check-change :workflow/check-change-spec :workflow/kind-spec-unfold]
+   :tool "check-change"
+   :message "spec+unfold(a): add r1"
+   :commits [{:message "tool: init"
+              :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
+                      "index.txt" ""}}
+             {:message "wip"
+              :files {"spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+                      "test/golden/t.edn" "{}"
+                      "index.txt" "[:test [#t1] [:satisfy @a/r1]]\n"
+                      "src/a.clj" "(ns a)"}}]
+   :files {}
+   :expect {:exit 0}}
   ;; @workflow/unfold-stamp checked at commit time
   {:name "an-unfold-adding-a-stale-stamp-is-an-error" :satisfy [:workflow/check-report :workflow/unfold-stamp]
    :tool "check-commit"

@@ -614,22 +614,31 @@
 ;; --- workflow cases --------------------------------------------------------
 
 (defn- expand-fps
-  "Replace `{{fp:key}}` placeholders in `docs` ({doc source}) with the
-  fingerprint of that block in `spec` ({doc source}). `key` may be `doc/id`,
-  `doc`, or a printed endpoint vector like `[\"spec/a/foo.medl\" :r]`."
-  [spec docs]
-  (if (empty? docs)
-    {}
-    (let [info (wf/spec-info spec)
-          by-k (into {} (concat
-                         (for [[_ {:keys [key fingerprint]}] info]
-                           [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint])
-                         (for [[ep {:keys [fingerprint]}] info]
-                           [(pr-str ep) fingerprint])))]
-      (into {} (for [[d src] docs]
-                 [d (str/replace src #"\{\{fp:([^}]+)\}\}"
-                                 (fn [[_ k]] (or (get by-k k)
-                                                 (throw (ex-info (str "unknown fingerprint placeholder: " k) {:known (keys by-k)})))))])))))
+  "Replace `{{fp:key}}` (against `spec`) and `{{fp-before:key}}` (against
+  `spec-before`) placeholders in `docs` ({doc source}) with the fingerprint of
+  that block."
+  ([spec docs] (expand-fps spec nil docs))
+  ([spec spec-before docs]
+   (if (empty? docs)
+     {}
+     (let [mk-map (fn [s]
+                    (when (seq s)
+                      (let [info (wf/spec-info s)]
+                        (into {} (concat
+                                  (for [[_ {:keys [key fingerprint]}] info]
+                                    [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint])
+                                  (for [[ep {:keys [fingerprint]}] info]
+                                    [(pr-str ep) fingerprint]))))))
+           by-k   (mk-map spec)
+           by-b   (mk-map (or spec-before spec))]
+       (into {} (for [[d src] docs]
+                  [d (-> src
+                         (str/replace #"\{\{fp:([^}]+)\}\}"
+                                      (fn [[_ k]] (or (get by-k k)
+                                                      (throw (ex-info (str "unknown fingerprint placeholder: " k) {:known (keys by-k)})))))
+                         (str/replace #"\{\{fp-before:([^}]+)\}\}"
+                                      (fn [[_ k]] (or (get by-b k)
+                                                      (throw (ex-info (str "unknown before fingerprint placeholder: " k) {:known (keys by-b)}))))))]))))))
 
 (defn- run-fingerprint [file]
   (doseq [{:keys [name a b block same canonical sha256-format]} (:cases (read-cases file))]
@@ -654,14 +663,24 @@
 
 (defn- run-commits [file]
   (let [{:keys [config reqs cases]} (read-cases file)]
-    (doseq [{:keys [name message files spec state-before state-after escalations-before escalations-after expect] :as c} cases]
+    (doseq [{:keys [name message files spec spec-before
+                    index-before index-after
+                    inspections-before inspections-after
+                    state-before state-after
+                    escalations-before escalations-after expect] :as c} cases]
       (testing (str (.. file getParentFile getName) "/" name)
-        (let [sb  (when state-before (expand-fps spec state-before))
-              sa  (when state-after (expand-fps spec state-after))
+        (let [sb  (when state-before (expand-fps (or spec-before spec) spec-before state-before))
+              sa  (when state-after (expand-fps spec spec-before state-after))
+              ib  (when inspections-before (expand-fps (or spec-before spec) spec-before inspections-before))
+              ia  (when inspections-after (expand-fps spec spec-before inspections-after))
               got (set (map :req (wf/check {:message message
                                             :files files
                                             :reqs reqs
                                             :spec spec
+                                            :index-before index-before
+                                            :index-after index-after
+                                            :inspections-before ib
+                                            :inspections-after ia
                                             :state-before sb
                                             :state-after sa
                                             :escalations-before escalations-before
@@ -671,26 +690,30 @@
           (is (= expect got) (str "commit case " name ", got " (pr-str got))))))))
 
 (defn- run-trace [file]
-  (doseq [{:keys [name spec index inspections state escalations expect holds]} (:cases (read-cases file))]
+  (doseq [{:keys [name spec index inspections state escalations external-spec complete expect holds]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [insps (expand-fps spec (or inspections {}))
             st    (expand-fps spec (or state {}))
             escs  (or escalations {})
             g     (wf/graph spec index insps wf/default-index-path escs)
-            got   (set (map (juxt :req :id) (wf/trace g (wf/spec-info spec) st)))]
+            vs    (if complete
+                    (wf/complete-check {:spec spec :index index :inspections insps
+                                        :state st :escalations escs :external-spec external-spec})
+                    (wf/trace g (wf/spec-info spec) st external-spec))
+            got   (set (map (juxt :req #(or (:id %) (:where %))) vs))]
         (is (= expect got) (str "trace case " name ", got " (pr-str got)))
         (when holds
           (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
 
 (defn- run-open [file]
-  (doseq [{:keys [name stamp-from spec state escalations expect]} (:cases (read-cases file))]
+  (doseq [{:keys [name stamp-from spec state escalations external-spec expect]} (:cases (read-cases file))]
     (testing (str (.. file getParentFile getName) "/" name)
       (let [st  (if stamp-from
-                  (wf/stamp-docs stamp-from)
+                  (wf/stamp-docs stamp-from external-spec)
                   (expand-fps spec (or state {})))
             got (set (map (fn [{:keys [endpoint status via-endpoint]}]
                             (if via-endpoint [endpoint status via-endpoint] [endpoint status]))
-                          (wf/open-reqs spec st (or escalations {}))))]
+                          (wf/open-reqs spec st (or escalations {}) external-spec)))]
         (is (= expect got) (str "open case " name ", got " (pr-str got)))))))
 
 (defn- run-lint [file]
@@ -733,8 +756,10 @@
           (let [out  (java.io.StringWriter.)
                 code (binding [*out* out *err* out]
                        (case tool
-                         "trace"        (wf/trace-cmd)
-                         "check-commit" (wf/check-commit (.getPath msg))))
+                         "trace"          (wf/trace-cmd)
+                         "check-complete" (wf/check-complete-cmd)
+                         "check-commit"   (wf/check-commit (.getPath msg))
+                         "check-change"   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message-file" (.getPath msg))))
                 lines (str/split-lines (str out))]
             (when (contains? expect :exit)
               (is (= (:exit expect) code) (str "exit code; printed " out)))

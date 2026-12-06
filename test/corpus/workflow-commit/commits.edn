@@ -8,8 +8,7 @@
                   :inspection ["test/inspections.medl"]
                   :state ["test/state/**/*.edn"]
                   :escalation ["escalations/*.medl"]
-                  :impl ["src/**" "test/medl/**"]}
-          :agent-pattern "(?im)^Co-Authored-By:.*Claude"}
+                  :impl ["src/**" "test/medl/**"]}}
  :reqs #{"workflow/kind-fix" "proposal/refs" "a/r1" "a/r2" "b/r1"}
  :cases
  [{:name "undeclared" :satisfy [:workflow/kind-declared]
@@ -62,6 +61,22 @@
    :message "unfold(): " :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
   {:name "two-scopes-declare-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
    :message "unfold(a)(b): x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "plus-joined-kind-declared" :satisfy [:workflow/desc-kind :workflow/kind-declared :workflow/kind-spec-unfold]
+   :message "spec+unfold(a): x"
+   :files [{:status "M" :path "spec/a.medl"}
+           {:status "M" :path "test/golden/c/cases.edn"}
+           {:status "M" :path "test/state/a.edn"}
+           {:status "A" :path "escalations/e1.medl"}
+           {:status "M" :path "src/a.clj"}]
+   :expect #{}}
+  {:name "plus-joined-unknown-kind-rejected" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "spec+unfold+test: x" :files [{:status "M" :path "src/a.clj"}] :expect #{:kind-declared}}
+  {:name "trailing-plus-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "spec+: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-declared}}
+  {:name "leading-plus-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "+spec: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-declared}}
+  {:name "double-plus-declares-none" :satisfy [:workflow/desc-kind :workflow/kind-declared]
+   :message "spec++unfold: x" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-declared}}
 
   ;; --- footprints across all six areas ------------------------------------
   {:name "spec-in-spec" :satisfy [:workflow/kind-spec]
@@ -81,9 +96,14 @@
   {:name "spec-touches-state" :satisfy [:workflow/kind-spec]
    :message "spec: x" :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/state/a.edn"}]
    :expect #{:kind-spec}}
-  {:name "spec-by-agent" :satisfy [:workflow/spec-human]
+  {:name "spec-by-agent-is-allowed" :satisfy [:workflow/kind-spec :workflow/check-change]
    :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
-   :files [{:status "M" :path "spec/a.medl"}] :expect #{:spec-human}}
+   :files [{:status "M" :path "spec/a.medl"}] :expect #{}}
+
+  {:name "spec-unfold-touches-inspection" :satisfy [:workflow/kind-spec-unfold :workflow/check-change]
+   :message "spec+unfold(a): x"
+   :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/inspections.medl"}]
+   :expect #{:kind-spec-unfold}}
 
   {:name "unfold-test-state-escalation-impl" :satisfy [:workflow/kind-unfold]
    :message "unfold: x"
@@ -199,11 +219,11 @@
    :message "fix(a): x\n\n@a.r1"
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
 
-  {:name "inspection-by-person" :satisfy [:workflow/kind-inspect :workflow/spec-human]
+  {:name "inspection-in-inspection" :satisfy [:workflow/kind-inspect :workflow/check-change]
    :message "inspect: escalation rules" :files [{:status "M" :path "test/inspections.medl"}] :expect #{}}
-  {:name "inspection-by-agent" :satisfy [:workflow/spec-human]
+  {:name "inspection-by-agent-is-allowed" :satisfy [:workflow/kind-inspect :workflow/check-change]
    :message "inspect: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
-   :files [{:status "M" :path "test/inspections.medl"}] :expect #{:spec-human}}
+   :files [{:status "M" :path "test/inspections.medl"}] :expect #{}}
   {:name "inspection-touches-spec" :satisfy [:workflow/kind-inspect]
    :message "inspect: x" :files [{:status "M" :path "test/inspections.medl"} {:status "M" :path "spec/a.medl"}]
    :expect #{:kind-inspect}}
@@ -262,13 +282,119 @@
    :state-before {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}\n [\"spec/a.medl\" :old] {:digest \"sha256:old\"}}\n"}
    :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
    :expect #{}}
-  {:name "unfold-writes-malformed-state-file-is-rejected" :satisfy [:workflow/state-format]
+  {:name "unfold-writes-malformed-state-file-is-rejected" :satisfy [:workflow/state-format :workflow/check-change-state]
    :message "unfold(a): bad edn"
    :files [{:status "A" :path "test/state/a.edn"}]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :state-before {}
    :state-after {"test/state/a.edn" "[:not-a-map]\n"}
    :expect #{:state-format}}
+  {:name "unfold-adds-stamp-for-external-spec-is-rejected" :satisfy [:workflow/unfold-stamp :workflow/check-change-state]
+   :config {:external-spec ["spec/ext.medl"]}
+   :message "unfold(ext): stamp external"
+   :files [{:status "A" :path "test/state/ext.edn"}]
+   :spec {"ext" "[:req [#e1]]\n    It MUST hold.\n"}
+   :state-before {}
+   :state-after {"test/state/ext.edn" "{[\"spec/ext.medl\" :e1] {:digest \"{{fp:ext/e1}}\"}}\n"}
+   :expect #{:unfold-stamp}}
+  {:name "spec-unfold-adds-current-stamp-for-new-req" :satisfy [:workflow/unfold-stamp :workflow/kind-spec-unfold :workflow/check-change-state]
+   :message "spec+unfold(a): add r1"
+   :files [{:status "M" :path "spec/a.medl"} {:status "A" :path "test/state/a.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state-before {}
+   :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :expect #{}}
+  {:name "spec-unfold-adds-stale-stamp-is-rejected" :satisfy [:workflow/unfold-stamp :workflow/check-change-state]
+   :message "spec+unfold(a): stale stamp"
+   :files [{:status "M" :path "spec/a.medl"} {:status "A" :path "test/state/a.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state-before {}
+   :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"sha256:wrong\"}}\n"}
+   :expect #{:unfold-stamp}}
+  {:name "spec-unfold-removes-unsettled-escalation-directly" :satisfy [:workflow/kind-spec-unfold :workflow/check-change]
+   :message "spec+unfold(a): resolve r1 directly"
+   :files [{:status "M" :path "spec/a.medl"} {:status "D" :path "escalations/esc-r1.medl"} {:status "A" :path "test/state/a.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state-before {}
+   :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :escalations-before {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
+   :escalations-after {}
+   :expect #{}}
+
+  ;; --- change-level gate (@workflow/check-change-*) ------------------------
+  {:name "check-change-spec-checks-lint-cycles-and-spec-relations" :satisfy [:workflow/check-change-spec]
+   :message "spec(a): broken spec"
+   :files [{:status "M" :path "spec/a.medl"}]
+   :spec {"a" "[:req [#r1] [:refines @r2]]\n    It holds.\n\n[:req [#r2] [:refines @r1] [:satisfy @r1]]\n    It MUST hold.\n"}
+   :expect #{:req-normative :trace-acyclic :trace-endpoints}}
+  {:name "check-change-spec-checks-duplicate-id" :satisfy [:workflow/check-change-spec]
+   :message "spec(a): dup id"
+   :files [{:status "M" :path "spec/a.medl"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:def [#r1]] Dup\n"}
+   :expect #{:req-id}}
+  {:name "check-change-spec-does-not-deadlock-on-uncovered-open-or-untouched-stale" :satisfy [:workflow/check-change-spec :workflow/check-change-scope]
+   :message "spec(a): edit r1, add r2, drop old"
+   :files [{:status "M" :path "spec/a.medl"}]
+   :spec-before {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#old]]\n    It MUST pass.\n"}
+   :spec {"a" "[:req [#r1]]\n    It MUST always hold.\n\n[:req [#r2]]\n    It MUST also hold.\n"}
+   :index-before "[:test [#t-old] [:satisfy @a/old]]\n"
+   :index-after "[:test [#t-old] [:satisfy @a/old]]\n"
+   :inspections-before {"inspections" "[:inspection [#i1] [:satisfy @a/r1 [:digest \"{{fp:a/r1}}\"]] \"Checked.\"]\n"}
+   :inspections-after {"inspections" "[:inspection [#i1] [:satisfy @a/r1 [:digest \"{{fp-before:a/r1}}\"]] \"Checked.\"]\n"}
+   :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :old] {:digest \"sha256:old\"}}\n"}
+   :expect #{}}
+  {:name "check-change-escalation-catches-esc-no-stamp-without-state-touch" :satisfy [:workflow/check-change-escalation :workflow/esc-no-stamp]
+   :message "unfold(a): add escalation while stamped"
+   :files [{:status "A" :path "escalations/esc-r1.medl"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :state-after {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :escalations-before {}
+   :escalations-after {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
+   :expect #{:esc-no-stamp}}
+  {:name "check-change-trace-catches-added-orphan-test" :satisfy [:workflow/check-change-trace]
+   :message "test(a): add orphan"
+   :files [{:status "A" :path "test/golden/t.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index-before "[:test [#t1] [:satisfy @a/r1]]\n"
+   :index-after "[:test [#t1] [:satisfy @a/r1]]\n[:test [#t2]]\n"
+   :expect #{:trace-orphan}}
+  {:name "check-change-trace-catches-added-bad-test-endpoint" :satisfy [:workflow/check-change-trace]
+   :message "test(a): bad target"
+   :files [{:status "A" :path "test/golden/t.edn"}]
+   :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    It MUST hold.\n"}
+   :index-before ""
+   :index-after "[:test [#t1] [:satisfy @a/d]]\n"
+   :expect #{:trace-endpoints}}
+  {:name "check-change-trace-ignores-untouched-orphan-test" :satisfy [:workflow/check-change-trace :workflow/check-change-scope]
+   :message "test(a): add valid t2"
+   :files [{:status "M" :path "test/golden/t.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index-before "[:test [#t-orphan]]\n"
+   :index-after "[:test [#t-orphan]]\n[:test [#t2] [:satisfy @a/r1]]\n"
+   :expect #{}}
+  {:name "check-change-trace-catches-added-stale-inspection" :satisfy [:workflow/check-change-trace]
+   :message "inspect(a): stale"
+   :files [{:status "M" :path "test/inspections.medl"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :inspections-before {}
+   :inspections-after {"inspections" "[:inspection [#i1] [:satisfy @a/r1 [:digest \"sha256:wrong\"]] \"Checked.\"]\n"}
+   :expect #{:trace-inspection-current}}
+  {:name "check-change-trace-catches-added-orphan-escalation" :satisfy [:workflow/check-change-trace]
+   :message "unfold(a): empty esc"
+   :files [{:status "A" :path "escalations/esc-empty.medl"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :escalations-before {}
+   :escalations-after {"esc-empty" "[:escalation [#e1] \"No target.\"]\n"}
+   :expect #{:trace-orphan}}
+  {:name "check-change-scope-ignores-untouched-broken-spec-and-state" :satisfy [:workflow/check-change-scope]
+   :message "test(b): add valid test"
+   :files [{:status "A" :path "test/golden/b.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It holds without keyword.\n"
+          "b" "[:req [#r2]]\n    It MUST hold.\n"}
+   :state-after {"test/state/a.edn" "[:not-a-map]\n"}
+   :index-before ""
+   :index-after "[:test [#tb] [:satisfy @b/r2]]\n"
+   :expect #{}}
 
   ;; --- escalation transitions (@workflow/esc-transition) -------------------
   {:name "unfold-adds-unsettled-escalation" :satisfy [:workflow/esc-transition]

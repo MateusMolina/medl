@@ -6,7 +6,7 @@ argument-hint: "<topic | issue number | escalation>"
 
 # /spec: the person decides, you draft and challenge
 
-A `spec` change is the one change a person leads (`@workflow/spec-human`). You help them state it well; they approve it by committing it. You never commit a spec change, and a commit you made would be rejected by the hook anyway.
+A `spec` (or `spec+unfold`) change alters the contract, so in this repository a person leads and approves it. You help them state it well; they approve it by committing or merging it. Never commit a spec change unless explicitly asked.
 
 Read before starting:
 - `spec/workflow.medl`: the workflow, its principles, concepts and requirements. Follow it.
@@ -40,7 +40,7 @@ Read before starting:
    - every reference resolves (the language server's diagnostics, or check each `@id` names a block that carries `#id`).
    - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed block opens every requirement that references it, a definition, another requirement, a table or a document alike; say so when that happens.
 
-8. **Independent review** (`@workflow/spec-review`). Before the person sees the draft, have an agent that did not draft it review it: a fresh subagent with no inherited conversation context (never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
+8. **Independent review** (`@workflow/spec-review`). Before handing a drafted `spec` or `spec+unfold` change to the person, have an agent that did not draft it review its edits to the `spec` area: a fresh subagent with no inherited conversation context (never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
 
    > Review this draft of a medl specification change; do not edit any file. Read `spec/workflow.medl` (Principles, Writing requirements) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ escalations/`) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, definitions define and requirements require, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), for each `:def` the diff touches that still holds a rule, for any two requirements of the draft that demand different results on one input, and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. For a decision, give its witness: a concrete medl input, and for each option the output, report or edit it gives. Report nothing else.
 

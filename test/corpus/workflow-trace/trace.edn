@@ -194,6 +194,62 @@
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
    :expect #{}}
 
+  ;; --- external specifications (@workflow/external-spec) -------------------
+  {:name "external-spec-req-exempt-from-trace-covered" :satisfy [:workflow/trace-covered]
+   :external-spec ["spec/ext.medl"]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
+          "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :expect #{}}
+  {:name "escalation-targeting-external-spec-violates-trace-endpoints" :satisfy [:workflow/trace-endpoints]
+   :external-spec ["spec/ext.medl"]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
+          "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :escalations {"esc-e" "[:escalation [#ee] [:escalates @ext/e1] \"Ambiguous.\"]\n"}
+   :expect #{[:trace-endpoints :esc-e/ee]}}
+  {:name "test-and-refines-may-target-external-spec-req" :satisfy [:workflow/trace-endpoints :workflow/trace-covered]
+   :external-spec ["spec/ext.medl"]
+   :spec {"a" "[:req [#r1] [:refines @ext/e1]]\n    It MUST hold.\n"
+          "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :index "[:test [#t] [:satisfy @a/r1] [:satisfy @ext/e1]]\n"
+   :expect #{}}
+
+  ;; --- completeness check (@workflow/state-complete, @workflow/check-complete)
+  {:name "complete-check-passes-when-covered-and-stamped" :satisfy [:workflow/state-complete :workflow/check-complete]
+   :complete true
+   :external-spec ["spec/ext.medl"]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
+          "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :expect #{}}
+  {:name "complete-check-reports-unstamped-open-req" :satisfy [:workflow/state-complete :workflow/check-complete]
+   :complete true
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {}
+   :expect #{[:state-complete :a/r1]}}
+  {:name "complete-check-reports-removed-stamp-key" :satisfy [:workflow/state-complete :workflow/check-complete]
+   :complete true
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}\n [\"spec/a.medl\" :old] {:digest \"sha256:00\"}}\n"}
+   :expect #{[:state-complete :a/old]}}
+  {:name "complete-check-reports-settled-escalation-as-state-complete" :satisfy [:workflow/state-complete :workflow/check-complete]
+   :complete true
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] [:settled \"Done.\"] \"Witness: x\"]\n"}
+   :expect #{[:state-complete :a/r1]}}
+  {:name "complete-check-reports-lint-trace-and-state-together" :satisfy [:workflow/check-complete]
+   :complete true
+   :spec {"a" "[:req [#r1]]\n    It holds.\n"}
+   :index ""
+   :state {"test/state/a.edn" "[:bad]\n"}
+   :expect #{[:req-normative :a/r1] [:trace-covered :a/r1] [:state-format "test/state/a.edn"] [:state-complete :a/r1]}}
+
   ;; the document the parser compiles from the medl text the indexer prints, at
   ;; the index path (@workflow/indexer, @workflow/relation-graph)
   {:name "the-indexers-document" :satisfy [:workflow/trace-covered :workflow/trace-indexer]

@@ -26,8 +26,6 @@
               ".agents/skills/unfold/**" nil
               ".agents/skills/fix/**"     nil
               ".agents/skills/spec/**"    nil}
- ;; how history marks a change made by an agent (@workflow/spec-human)
- :agent-pattern "(?im)^Co-Authored-By:.*(Claude|noreply@anthropic[.]com|Antigravity|Gemini|Codex|Copilot|Cursor)"
  ;; the indexer (@workflow/indexer): a command, run from the root through the
  ;; shell, that prints the corpus's tests as medl text
  :indexer "bb corpus-index"}

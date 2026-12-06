@@ -193,4 +193,24 @@
           "b" "[:req [#s]]\n    It MUST pass.\n"}
    :state {"test/state/b.edn" "{[\"spec/b.medl\" :s] {:digest \"{{fp:b/s}}\"}}\n"}
    :escalations {"esc-q" "[:escalation [#eq] [:escalates @a/q]\n  \"Witness: x\"]\n"}
-   :expect #{[["spec/a.medl" :q] :escalated]}}]}
+   :expect #{[["spec/a.medl" :q] :escalated]}}
+
+  ;; --- external specifications (@workflow/external-spec) -------------------
+  {:name "external-spec-unstamped-is-not-open" :satisfy [:workflow/open-report]
+   :external-spec ["spec/ext.medl"]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
+          "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :expect #{}}
+  {:name "stamp-for-external-spec-req-is-open-as-removed" :satisfy [:workflow/open-report]
+   :external-spec ["spec/ext.medl"]
+   :spec {"ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
+   :state {"test/state/ext.edn" "{[\"spec/ext.medl\" :e1] {:digest \"{{fp:ext/e1}}\"}}\n"}
+   :expect #{[["spec/ext.medl" :e1] :removed]}}
+  {:name "internal-req-referencing-external-spec-tracks-its-fingerprint" :satisfy [:workflow/open-report]
+   :external-spec ["spec/ext.medl"]
+   :stamp-from {"a" "[:req [#r1]]\n    Every @ext/d MUST hold.\n"
+                "ext" "[:def [#d]] Thing\n    A thing.\n\n[:req [#e1]]\n    It MUST hold.\n"}
+   :spec {"a" "[:req [#r1]]\n    Every @ext/d MUST hold.\n"
+          "ext" "[:def [#d]] Thing\n    A changed thing.\n\n[:req [#e1]]\n    It MUST hold.\n"}
+   :expect #{[["spec/a.medl" :r1] :ref ["spec/ext.medl" :d]]}}]}

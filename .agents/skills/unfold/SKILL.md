@@ -6,7 +6,7 @@ argument-hint: "[@doc/id ...]"
 
 # /unfold: from approved requirements to tests, code and stamps
 
-Every requirement in the committed specification is approved (`@workflow/spec-human`). Your job is to bring the conformance corpus, the implementation, and the working-tree EDN stamps (`test/state/**/*.edn`) into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's stamps.
+Every requirement already in the specification is part of the agreed contract. Your job is to bring the conformance corpus, the implementation, and the working-tree EDN stamps (`test/state/**/*.edn`) into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's stamps.
 
 Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
 
@@ -44,7 +44,7 @@ Handle `:removed` first, so you work in a smaller codebase.
   5. Implement until `bb test` passes. Prefer the general rule over a special case, and delete code that the change makes unnecessary.
      Run the implementation tests of every part of the `impl` area you touched: `bb impl-test` runs the commands `:impl-tests` in `workflow.edn` declares for the files you changed (`@workflow/impl-test-run`). Code that no conformance case can reach (protocol plumbing, file and git I/O, an invariant over every input) gets an implementation test there (`@workflow/impl-test-reach`), in that part's own language and framework, in the same unfold. A part with no test command (`nil`; `bb impl-test` names it) gets a line in the commit body saying what went untested. Implementation tests never count towards coverage; they guard what the corpus cannot.
   6. For a changed requirement, check every case that already satisfies it (`bb index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/unfold-complete`).
-  7. For a settled `:escalation` with a witness, leave a conformance test built on that witness expecting the settled result (`@workflow/esc-resolve`), then delete the settled `:escalation` file.
+  7. For a settled `:escalation` with a witness (or an unsettled `:escalation` resolved directly in a `spec+unfold` change), leave a conformance test built on that witness expecting the settled/resolved result (`@workflow/esc-resolve`), then delete the `:escalation` file.
   8. Stamp each requirement you unfolded with `bb stamp @doc/id ...` (or endpoint vectors `'["spec/path.medl" :id]'`; use `bb stamp --all` only when unfolding every open requirement). Every added or updated stamp MUST be `@current` (`@workflow/unfold-stamp`), and every file in the `state` area MUST read as a single top-level EDN map keyed by endpoint vectors (`@workflow/state-format`).
 
 A case that contradicts the text of a requirement it satisfies is wrong, whichever requirement is open: correct or delete it, and name the case and the requirement in the commit (`@workflow/unfold-test-wrong`). Never keep a case to defend a reading its requirement does not state.
@@ -78,7 +78,7 @@ An issue is optional. When the session ends with escalations the person has not 
 
 ## 5. Commit
 
-Commit tests, implementation, `state` stamps, `escalation` changes and free files (runner, tooling) together; never files in the `spec` or `inspection` area (`@workflow/kind-unfold`). Include a `Co-Authored-By:` trailer matching `:agent-pattern` in `workflow.edn`.
+Commit tests, implementation, `state` stamps, `escalation` changes and free files (runner, tooling) together; never files in the `spec` or `inspection` area (`@workflow/kind-unfold`). Include a `Co-Authored-By:` trailer for attribution on agent commits.
 
 ```
 unfold(<scope>): <what>

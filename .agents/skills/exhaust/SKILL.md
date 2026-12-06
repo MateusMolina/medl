@@ -55,7 +55,7 @@ Offer to file the escalations and witnesses as issues; file them only on agreeme
 
 ## Do not
 
-- commit a `spec` or `inspection` change, start `/spec`, or write an inspection: a person makes those (`@workflow/spec-human`);
+- commit a `spec` or `inspection` change, start `/spec`, or write an inspection: those alter the contract or human verdicts and stay with the person;
 - bypass the hook with `--no-verify`, push, or close, comment on or file issues without the person's agreement;
 - fold one change kind into another's commit: a fix found during an unfold is its own `fix`, a case for a gap is its own `test`;
 - keep going past a round that changed nothing.
