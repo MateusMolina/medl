@@ -59,6 +59,11 @@
   :adds [[[:result [[:scope [:ref :a [:resolved "a.medl"]]] [:block [:item [:status :open] "milk"]]]
                    [[:scope [:ref :s [:resolved "a.medl" :s]]] [:block [:item [:status :open] "bread"]]]]]
          [[:result [] []]]]}
+ {:name "missing-ref-cell-omitted" :satisfy [:query/result-shape]
+  :files {"a.medl" "[:item \"milk\"]\n[:item [#b] \"bread\"]\n[:query [:select [:tag :item]] [:pull [:ref] [:scope]]]\n[:query [:select [:tag :item]]]"}
+  :adds [[[:result [[:scope [:ref :a [:resolved "a.medl"]]]]
+                   [[:ref :b [:resolved "a.medl" :b]] [:scope [:ref :a [:resolved "a.medl"]]]]]]
+         [[:result [] [[:ref :b [:resolved "a.medl" :b]]]]]]}
  {:name "spelled-from-inside-the-query" :satisfy [:query/result-shape]
   :files {"glossary.medl" "[:def [#token]] Token"
           "notes.medl" "[:def [#token]] Note\n\n[:query [:use @glossary] [:select [:tag :def]]]"}
