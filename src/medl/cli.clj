@@ -214,39 +214,15 @@
 (defn- blank-run? [^String s] (every? #{\space \tab} s))
 
 (defn- removal
-  "[start end], the indices of `src` that removing the block at `k` of `doc`
-  deletes: its own run (@cli/remove), widened to the attachment it alone fills
-  with the whitespace @parser/attach-space drops before it (@cli/remove-attachment),
-  and then to the lines it leaves blank (@cli/remove-line)."
-  [src doc k [from to]]
-  (let [s     (offset src from)
-        e     (offset src to)
-        n     (count src)
-        line-start (fn [i] (if-let [nl (when (pos? i) (str/last-index-of src "\n" (dec i)))] (inc nl) 0))
-        line-end   (fn [i] (or (str/index-of src "\n" i) n))
-        ;; an attachment this block alone fills: a [ before it and a ] after, with
-        ;; nothing but blanks between
-        a     (loop [j (dec s)] (cond (neg? j) nil
-                                      (#{\space \tab} (.charAt ^String src j)) (recur (dec j))
-                                      (= \[ (.charAt ^String src j)) j))
-        b     (loop [j e] (cond (>= j n) nil
-                                (#{\space \tab} (.charAt ^String src j)) (recur (inc j))
-                                (= \] (.charAt ^String src j)) (inc j)))
-        [s e] (if (and a b)
-                (let [alone? (and (blank-run? (subs src (line-start a) a))
-                                  (blank-run? (subs src b (line-end b))))
-                      ws     (count (take-while #{\space \tab} (reverse (subs src (line-start a) a))))
-                      parent (get-in doc (vec (butlast k)))
-                      in-head? (some (fn [h] (when (and (block? h) (= :h (first h)))
-                                               ;; written within the head's line, after its text begins
-                                               (when-let [[hs he] (::p/range (meta h))]
-                                                 (<= (offset src hs) a (line-end (offset src he))))))
-                                     (rest parent))
-                      keeps? (and (not in-head?) (#{\@ \$ \`} (.charAt ^String src s)))]
-                  [(if (or alone? keeps?) a (- a ws)) b])
-                [s e])
-        ls    (line-start s)
-        le    (line-end e)]
+  "[start end], the indices of `src` that removing the block at `[from to]`
+  deletes: its own run (@cli/remove), extended to the lines it leaves blank
+  (@cli/remove-line)."
+  [src [from to]]
+  (let [s  (offset src from)
+        e  (offset src to)
+        n  (count src)
+        ls (if-let [nl (when (pos? s) (str/last-index-of src "\n" (dec s)))] (inc nl) 0)
+        le (or (str/index-of src "\n" e) n)]
     (if (and (blank-run? (subs src ls s)) (blank-run? (subs src e le)))
       [ls (min n (inc le))]
       [s e])))
@@ -266,7 +242,7 @@
     (if-not rng
       (fail usage)
       (let [src    (:src doc)
-            [s e]  (removal src (:doc doc) k rng)
+            [s e]  (removal src rng)
             after  (str (subs src 0 s) (subs src e))
             again  (into [:doc [:path f]] (rest (p/parse after)))]
         (if (not= again (without (:doc doc) k))

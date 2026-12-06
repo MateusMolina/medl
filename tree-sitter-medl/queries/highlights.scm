@@ -5,34 +5,31 @@
 
 (head) @markup.heading
 
-; a block of a classed tag: the block, with its glued attachment, or its whole line
-((opener_line (block (tag) @_t)) @markup.strong (#match? @_t "^:b$"))
+; a block of a classed tag: the block, with its glued brackets, or its whole line
+((opener_line (inline_block (block (tag) @_t))) @markup.strong (#match? @_t "^:b$"))
 ((inline_block (block (tag) @_t)) @markup.strong (#match? @_t "^:b$"))
 ((block (tag) @_t) @markup.strong (#match? @_t "^:b$"))
-((opener_line (block (tag) @_t)) @markup.italic (#match? @_t "^:i$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.italic (#match? @_t "^:i$"))
 ((inline_block (block (tag) @_t)) @markup.italic (#match? @_t "^:i$"))
 ((block (tag) @_t) @markup.italic (#match? @_t "^:i$"))
-((opener_line (block (tag) @_t)) @markup.strikethrough (#match? @_t "^:s$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.strikethrough (#match? @_t "^:s$"))
 ((inline_block (block (tag) @_t)) @markup.strikethrough (#match? @_t "^:s$"))
 ((block (tag) @_t) @markup.strikethrough (#match? @_t "^:s$"))
-((opener_line (block (tag) @_t)) @markup.raw (#match? @_t "^:code(-block)?$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.raw (#match? @_t "^:code(-block)?$"))
 ((inline_block (block (tag) @_t)) @markup.raw (#match? @_t "^:code(-block)?$"))
 ((block (tag) @_t) @markup.raw (#match? @_t "^:code(-block)?$"))
-((opener_line (block (tag) @_t)) @markup.link.url (#match? @_t "^:link$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.link.url (#match? @_t "^:link$"))
 ((inline_block (block (tag) @_t)) @markup.link.url (#match? @_t "^:link$"))
 ((block (tag) @_t) @markup.link.url (#match? @_t "^:link$"))
-((opener_line (block (tag) @_t)) @comment (#match? @_t "^:comment$"))
-((inline_block (block (tag) @_t)) @comment (#match? @_t "^:comment$"))
-((block (tag) @_t) @comment (#match? @_t "^:comment$"))
-((opener_line (block (tag) @_t)) @markup.heading (#match? @_t "^:h$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.heading (#match? @_t "^:h$"))
 ((inline_block (block (tag) @_t)) @markup.heading (#match? @_t "^:h$"))
 ((block (tag) @_t) @markup.heading (#match? @_t "^:h$"))
-((opener_line (block (tag) @_t)) @markup.link (#match? @_t "^:refs?$"))
+((opener_line (inline_block (block (tag) @_t))) @markup.link (#match? @_t "^:refs?$"))
 ((inline_block (block (tag) @_t)) @markup.link (#match? @_t "^:refs?$"))
 ((block (tag) @_t) @markup.link (#match? @_t "^:refs?$"))
 ((block (tag) @_t (block (tag) @_l (datum) @_m)) @markup.math
   (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
-((opener_line (block (tag) @_t (block (tag) @_l (datum) @_m))) @markup.math
+((opener_line (inline_block (block (tag) @_t (block (tag) @_l (datum) @_m)))) @markup.math
   (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
 ((inline_block (block (tag) @_t (block (tag) @_l (datum) @_m))) @markup.math
   (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
@@ -41,15 +38,14 @@
 ; children (@parser/source-range), which take its class
 (held_block (fence)) @markup.raw
 (held_block (math_fence)) @markup.math
-((held_block (opener_line (block (tag) @_t))) @markup.strong (#match? @_t "^:b$"))
-((held_block (opener_line (block (tag) @_t))) @markup.italic (#match? @_t "^:i$"))
-((held_block (opener_line (block (tag) @_t))) @markup.strikethrough (#match? @_t "^:s$"))
-((held_block (opener_line (block (tag) @_t))) @markup.raw (#match? @_t "^:code(-block)?$"))
-((held_block (opener_line (block (tag) @_t))) @markup.link.url (#match? @_t "^:link$"))
-((held_block (opener_line (block (tag) @_t))) @comment (#match? @_t "^:comment$"))
-((held_block (opener_line (block (tag) @_t))) @markup.heading (#match? @_t "^:h$"))
-((held_block (opener_line (block (tag) @_t))) @markup.link (#match? @_t "^:refs?$"))
-((held_block (opener_line (block (tag) @_t (block (tag) @_l (datum) @_m)))) @markup.math
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.strong (#match? @_t "^:b$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.italic (#match? @_t "^:i$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.strikethrough (#match? @_t "^:s$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.raw (#match? @_t "^:code(-block)?$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.link.url (#match? @_t "^:link$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.heading (#match? @_t "^:h$"))
+((held_block (opener_line (inline_block (block (tag) @_t)))) @markup.link (#match? @_t "^:refs?$"))
+((held_block (opener_line (inline_block (block (tag) @_t (block (tag) @_l (datum) @_m))))) @markup.math
   (#match? @_t "^:code(-block)?$") (#eq? @_l ":lang") (#eq? @_m ":math"))
 
 (strong) @markup.strong
@@ -62,21 +58,15 @@
 (link) @markup.link.url
 (reference) @markup.link
 (group) @markup.link
-(comment) @comment
 
 (heading_marker) @punctuation.special
 (list_marker) @punctuation.special
-(task_box) @punctuation.special
-(quote_marker) @punctuation.special
-(separator_row) @punctuation.special
-(table_row "|" @punctuation.special)
 
 (data_vector) @constant
 (data_map) @constant
 (data_list) @constant
 (data_set) @constant
 (datum) @constant
-(tagged) @constant
 ((block (tag) @_t (datum) @label) (#eq? @_t ":id"))
 (tag) @tag
 (id) @label

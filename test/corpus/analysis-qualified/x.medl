@@ -1,2 +1,2 @@
-[:def #k] K
-[:def #k] K again
+[:def [#k]] K
+[:def [#k]] K again

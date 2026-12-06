@@ -1,4 +1,4 @@
-[:fig #f1 [:comp #k]]
-[:fig #f2 [:comp #k]]
+[:fig [#f1] [:comp [#k]]]
+[:fig [#f2] [:comp [#k]]]
 
 per-@k at the top.

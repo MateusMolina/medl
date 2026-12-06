@@ -1,9 +1,9 @@
-[:fig #f1
-    [:comp #c [:out #r]]
-    [:comp #e [:in #r]]
+[:fig [#f1]
+    [:comp [#c] [:out [#r]]]
+    [:comp [#e] [:in [#r]]]
     [:conn @c.r @e.r]
     [:p "see " @c]]
-[:fig #f2
-    [:comp #c]]
+[:fig [#f2]
+    [:comp [#c]]]
 
 See @f2.c, @c, @r and @c.r.

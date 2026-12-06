@@ -1,14 +1,14 @@
 ;; @parser/reading — the parser reads every input, and reports what it cannot.
 ;; An `:error` block's message is the implementation's own (`_`).
 [{:name "unreadable-block" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "[:def #a :symbol \\pi]\n\nStill here."
-  :doc [:doc [:error [:message _] "[:def #a :symbol \\pi]"] [:p "Still here."]]
+  :input "[:def [#a] :symbol \\pi]\n\nStill here."
+  :doc [:doc [:error [:message _] "[:def [#a] :symbol \\pi]"] [:p "Still here."]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
  {:name "unclosed-block" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "[:def #b\n\nAfter."
-  :doc [:doc [:error [:message _] "[:def #b"] [:p "After."]]
+  :input "[:def [#b]\n\nAfter."
+  :doc [:doc [:error [:message _] "[:def [#b]"] [:p "After."]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
- {:name "unreadable-attachment-in-prose" :satisfy [:parser/parse-total :parser/error-diagnostic]
+ {:name "unreadable-bracket-in-prose" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "text [[:a 1x]] more\n\nnext"
   :doc [:doc [:p "text " [:error [:message _] "[[:a 1x]]"] " more"] [:p "next"]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
@@ -16,24 +16,23 @@
   :input "a [:x {1}] b [:y 1x] c"
   :doc [:doc [:p "a " [:error [:message _] "[:x {1}]"] " b " [:error [:message _] "[:y 1x]"] " c"]]
   :diagnostics [{:line 1 :col 3 :severity :error :kind :unreadable} {:line 1 :col 14 :severity :error :kind :unreadable}]}
- {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/error-diagnostic :parser/medn-content]
-  ;; `a`b` starts no code span, and EDN refuses it
+ {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/error-diagnostic :parser/medn-edn]
   :input "[:x a`b]" :doc [:doc [:error [:message _] "[:x a`b]"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
  {:name "reads-on-after-each" :satisfy [:parser/parse-total :parser/error-diagnostic]
-  :input "[:a #x\n\n[:b #y\n\nend"
-  :doc [:doc [:error [:message _] "[:a #x"] [:error [:message _] "[:b #y"] [:p "end"]]
+  :input "[:a [#x]\n\n[:b [#y]\n\nend"
+  :doc [:doc [:error [:message _] "[:a [#x]"] [:error [:message _] "[:b [#y]"] [:p "end"]]
   :diagnostics [{:line 1 :col 1 :kind :unreadable} {:line 3 :col 1 :kind :unreadable}]}
  {:name "unreadable-fence-language" :satisfy [:parser/parse-total :parser/error-diagnostic]
   ;; `::x` does not read back as EDN
   :input "```:x\nbody\n```"
   :doc [:doc [:code-block [:error [:message _] ":x"] "body"]]
   :diagnostics [{:line 1 :col 4 :severity :error :kind :unreadable}]}
- {:name "unreadable-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
+ {:name "unreadable-fence-bracket" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "```clj [[:a 1x]]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[[:a 1x]]"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
- {:name "unreadable-value-in-a-fence-attachment" :satisfy [:parser/parse-total :parser/error-diagnostic]
+ {:name "unreadable-value-in-a-fence-bracket" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "```clj [#a 1x]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[#a 1x]"] "x"]]
   :diagnostics [{:line 1 :col 8 :severity :error :kind :unreadable}]}
@@ -64,11 +63,11 @@
   :doc [:doc [:p "see " [:error [:message _] "@[a|:k b]"] "."]]
   :diagnostics [{:line 1 :severity :error :kind :unreadable}]}
  {:name "no-error-no-diagnostic" :satisfy [:parser/error-diagnostic]
-  :input "[:def #a] A\n\ntext"
+  :input "[:def [#a]] A\n\ntext"
   :no-diagnostics true}
 
- ;; @parser/delim-unclosed-silent — what has no closing partner is no diagnostic,
- ;; and a diagnostic of another part stays
+ ;; @parser/delim-unclosed-silent — what has no closing partner is no diagnostic
+ ;; when it reads without producing an error block, and a diagnostic of another part stays
  {:name "emphasis-left-open" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a _b c." :doc [:doc [:p "a _b c."]] :no-diagnostics true}
  {:name "math-left-open" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
@@ -76,28 +75,28 @@
  {:name "left-open-before-a-paragraph" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a _b c.\n\nNext _p_." :doc [:doc [:p "a _b c."] [:p "Next " [:i "p"] "."]] :no-diagnostics true}
  {:name "left-open-beside-an-unreadable-part" :satisfy [:parser/delim-unclosed-silent :parser/error-diagnostic]
-  :input "a *b @a|:k c" :doc [:doc [:p "a *b " [:error [:message _] "@a|:k"] " c"]]
-  :diagnostics [{:line 1 :col 6 :severity :error :kind :unreadable}] :no-other-diagnostics true}
- {:name "star" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "an *open delimiter" :doc [:doc [:p "an *open delimiter"]]
+  :input "a **b @a|:k c" :doc [:doc [:p "a **b " [:error [:message _] "@a|:k"] " c"]]
+  :diagnostics [{:line 1 :col 7 :severity :error :kind :unreadable}] :no-other-diagnostics true}
+ {:name "stars" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
+  :input "an **open delimiter" :doc [:doc [:p "an **open delimiter"]]
   :no-diagnostics true}
  {:name "backtick-on-a-later-line" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "first line\nsecond `open" :doc [:doc [:p "first line second `open"]]
   :no-diagnostics true}
  {:name "dollar" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "costs $5" :expect [:p "costs $5"] :no-diagnostics true}
- {:name "double-underscore" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "a __b" :expect [:p "a __b"] :no-diagnostics true}
  {:name "tildes" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a ~~b" :expect [:p "a ~~b"] :no-diagnostics true}
+ {:name "brace-left-open" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
+  :input "a {b" :doc [:doc [:p "a {b"]] :no-diagnostics true}
  {:name "a-parenthesis-is-no-delimiter" :satisfy [:parser/delim-unclosed]
   :input "x !(f" :expect [:p "x !(f"] :no-diagnostics true}
  {:name "in-an-item" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "- a *b" :expect [:item "a *b"] :no-diagnostics true}
+  :input "- a _b" :expect [:item "a _b"] :no-diagnostics true}
  {:name "backtick-inside-emphasis" :satisfy [:parser/delim-unclosed :parser/partner-delimiters :parser/delim-unclosed-silent]
-  :input "*a `b*" :expect [:p [:i "a `b"]] :no-diagnostics true}
+  :input "_a `b_" :expect [:p [:i "a `b"]] :no-diagnostics true}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
-  :input "a *b* c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
+  :input "a _b_ c" :expect [:p "a " [:i "b"] " c"] :no-diagnostics true}
  {:name "block-bracket-in-prose" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a [:b \"x" :doc [:doc [:p "a [:b \"x"]]
   :no-diagnostics true}
@@ -107,24 +106,24 @@
  {:name "group-bracket" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "see [@a @b" :doc [:doc [:p "see [" [:ref :a] " " [:ref :b]]]
   :no-diagnostics true}
- {:name "attachment-bracket" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
+ {:name "id-bracket-unclosed" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a [#x .y" :doc [:doc [:p "a [#x .y"]]
   :no-diagnostics true}
- {:name "attachment-bracket-of-a-reference" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
+ {:name "bracket-of-a-reference-unclosed" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a [@x y" :doc [:doc [:p "a [" [:ref :x] " y"]]
   :no-diagnostics true}
  {:name "reference-bracket" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "a @[b c" :doc [:doc [:p "a @[b c"]]
   :no-diagnostics true}
- {:name "a-brace-is-never-watched" :satisfy [:parser/delim-unclosed :parser/edn-text]
+ {:name "brace-unclosed-with-hash" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent :parser/edn-text]
   :input "a {#x .y" :doc [:doc [:p "a {#x .y"]] :no-diagnostics true}
  {:name "bracket-in-an-item" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "- x [:b" :expect [:item "x [:b"]
   :no-diagnostics true}
  {:name "bracket-closing-on-a-later-line" :satisfy [:parser/delim-unclosed :parser/partner-delimiters]
   :input "a [:b\n\"x\"] c" :doc [:doc [:p "a " [:b "x"] " c"]] :no-diagnostics true}
- {:name "brackets-that-would-open-nothing" :satisfy [:parser/delim-unclosed :parser/edn-text]
-  :input "a [b c and {x, y and {} and [1" :doc [:doc [:p "a [b c and {x, y and {} and [1"]] :no-diagnostics true}
+ {:name "unclosed-brackets-and-braces-are-text" :satisfy [:parser/delim-unclosed :parser/edn-text]
+  :input "a [b c and {x, y and [1" :doc [:doc [:p "a [b c and {x, y and [1"]] :no-diagnostics true}
  {:name "block-bracket-closed-by-the-wrong-bracket" :satisfy [:parser/delim-unclosed :parser/edn-text :parser/delim-unclosed-silent]
   :input "a [:x (1] 2] b" :doc [:doc [:p "a [:x (1] 2] b"]]
   :no-diagnostics true}
@@ -137,55 +136,35 @@
  ;; a document is a block of tag :doc (@block/document), whatever the text
  {:name "empty-text" :satisfy [:parser/parse-total]
   :input "" :doc [:doc]}
- {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/edn-block]
+ {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/bracket-gives :parser/line-marker]
   :input "[:doc [:k 1]\n [:p \"x\"]]" :doc [:doc [:doc [:k 1] [:p "x"]]]}
- {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-edn :parser/medn-content]
-  :input "[:doc\n [:x #a .f {:n 1} $m$]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
+ {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-edn :parser/medn-prose]
+  :input "[:doc\n [:x [#a] .f {:n 1} {{$m$}}]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
  {:name "a-keyword-ending-in-a-colon-does-not-read" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "[:x :k: 1]\n\nafter"
   :doc [:doc [:error [:message _] "[:x :k: 1]"] [:p "after"]]
   :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
 
  ;; a delimiter with no closing partner reads as if it were none, text in prose
- ;; and EDN in medn, and nothing is reported for it
- {:name "what-an-opening-run-is-left-with" :satisfy [:parser/delim-unclosed :parser/partner-runs :parser/run-opens :parser/delim-unclosed-silent]
-  :input "**a*" :expect [:p "*" [:i "a"]]
-  :no-diagnostics true}
- {:name "a-run-left-whole-is-text" :satisfy [:parser/delim-unclosed :parser/run-opens :parser/delim-unclosed-silent]
+ ;; and EDN in medn, and nothing is reported for it when no error block is made
+ {:name "opening-emphasis-left-unclosed" :satisfy [:parser/delim-unclosed :parser/partner-emphasis :parser/delim-unclosed-silent]
   :input "***a" :expect [:p "***a"]
   :no-diagnostics true}
- {:name "a-run-opened-inside-a-pair-closes-before-it-or-never" :satisfy [:parser/delim-unclosed :parser/inline-pairs :parser/partner-nesting :parser/delim-unclosed-silent]
-  :input "*a _b* c_" :expect [:p [:i "a _b"] " c_"]
+ {:name "emphasis-opened-inside-a-pair-closes-before-it-or-never" :satisfy [:parser/delim-unclosed :parser/inline-pairs :parser/partner-nesting :parser/delim-unclosed-silent]
+  :input "**a _b** c_" :expect [:p [:b "a _b"] " c_"]
   :no-diagnostics true}
  {:name "a-tilde-left-alone-is-no-delimiter" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent]
   :input "~~a~" :expect [:p "~~a~"]
   :no-diagnostics true}
- {:name "a-closing-run-with-nothing-open-is-not-reported" :satisfy [:parser/delim-unclosed :parser/run-opens]
-  :input "a* b" :expect [:p "a* b"] :no-diagnostics true}
- {:name "an-unclosed-dollar-in-medn-reads-as-edn" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/delim-unclosed-silent]
+ {:name "unclosed-medn-prose-reads-as-edn-map-silently" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent :parser/medn-edn]
+  :input "[:x {{:a 1} :v}]" :doc [:doc [:x {{:a 1} :v}]]
+  :no-diagnostics true}
+ {:name "unclosed-medn-prose-that-is-invalid-edn-reports-error" :satisfy [:parser/delim-unclosed :parser/delim-unclosed-silent :parser/error-diagnostic]
+  :input "[:x {{:a} 1}]" :doc [:doc [:error [:message _] "[:x {{:a} 1}]"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}] :no-other-diagnostics true}
+ {:name "a-dollar-in-medn-is-plain-edn" :satisfy [:parser/medn-edn]
   :input "[:x $a b]" :doc [:doc [:x $a b]]
   :no-diagnostics true}
- {:name "a-dollar-in-a-medn-string-is-no-partner" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-escaped :parser/delim-unclosed-silent]
-  :input "[:x $set \"a$\"]" :doc [:doc [:x $set "a$"]]
-  :no-diagnostics true}
- {:name "a-medn-string-in-a-math-span-hides-a-dollar" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-escaped]
-  :input "[:x $a \"b$ c\" d$]" :doc [:doc [:x [:code [:lang :math] "a \"b$ c\" d"]]] :no-diagnostics true}
- {:name "a-medn-math-span-shields-a-bracket" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-spans]
-  :input "[:x $a]b$]" :doc [:doc [:x [:code [:lang :math] "a]b"]]] :no-diagnostics true}
- {:name "a-medn-string-hides-no-backtick" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/partner-escaped]
-  ;; the code span ends at the backtick in the string, and the string after it never closes
-  :input "[:x `a \"b` c\"]" :doc [:doc [:error [:message _] "[:x `a \"b` c\"]"]]
-  :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
- {:name "a-later-dollar-in-medn-is-the-partner" :satisfy [:parser/delim-unclosed :parser/medn-content :parser/partner-delimiters]
-  :input "[:x $a b $c]" :doc [:doc [:x [:code [:lang :math] "a b "] c]] :no-diagnostics true}
- {:name "an-unclosed-backtick-in-medn-is-no-edn" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/delim-unclosed-silent :parser/error-diagnostic]
+ {:name "a-backtick-in-medn-is-no-edn" :satisfy [:parser/parse-total :parser/error-diagnostic]
   :input "[:x `a]" :doc [:doc [:error [:message _] "[:x `a]"]]
-  :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
-
- ;; found by bb mutate: a marker whose text is a comment alone
- {:name "a-quote-of-a-comment-alone" :satisfy [:parser/comment-open :parser/parse-total]
-  :input "> ;;" :doc [:doc [:quote [:comment ""]]] :no-diagnostics true}
- {:name "a-quote-of-a-math-fence-alone" :satisfy [:parser/code-fence :parser/parse-total]
-  :input "> $$" :doc [:doc [:quote [:code-block [:lang :math] ""]]] :no-diagnostics true}
- {:name "a-heading-of-a-comment-alone" :satisfy [:parser/heading :parser/comment-open]
-  :input "## ;; c" :doc [:doc [:sec [:comment "c"]]]}]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}] :no-other-diagnostics true}]

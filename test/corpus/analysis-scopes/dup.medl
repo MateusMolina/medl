@@ -1,12 +1,12 @@
-[:fig #f [:comp #c] [:comp #d [:id :c]]]
+[:fig [#f] [:comp [#c]] [:comp [#d] [:id :c]]]
 
 ## A
-[:def #k] One
+[:def [#k]] One
 
 ## B
-[:def #k] Two
+[:def [#k]] Two
 
-[:fig #f1 [:comp #x]]
-[:fig #f2 [:comp #x]]
+[:fig [#f1] [:comp [#x]]]
+[:fig [#f2] [:comp [#x]]]
 
-[:def #v1.2] Version
+[:def [#v1.2]] Version

@@ -6,44 +6,44 @@
  [{:name "uncovered-requirement-is-an-error" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect {:exit 1 :lines [["error" "@workflow/trace-covered" "@a/r1"]]}}
   {:name "requirement-without-keyword-is-an-error" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
-           "spec/a.medl" "[:req #r1]\n    It holds.\n"
-           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
+           "spec/a.medl" "[:req [#r1]]\n    It holds.\n"
+           "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"}
    :expect {:exit 1 :lines [["error" "@workflow/req-normative" "@a/r1"]]}}
   {:name "keyword-in-rationale-is-only-a-warning" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
-           "spec/a.medl" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n[:req #r1]\n    It MUST hold.\n"
-           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
+           "spec/a.medl" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"}
    :expect {:exit 0 :lines [["warning" "@workflow/req-normative" "@a/intro"]]}}
   {:name "conforming-specification" :satisfy [:workflow/check-report]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
-           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"
-           "index.txt" "[:test #one [:satisfy @a/r1]]\n"}
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"}
    :expect {:exit 0}}
   ;; the tests are those the declared indexer prints as medl text (@workflow/indexer)
   {:name "the-declared-indexer-gives-the-tests" :satisfy [:workflow/trace-indexer :workflow/trace-covered]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"cat index.txt\"}"
-           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"
-           "index.txt" "[:test #t [:satisfy @d/r1]]\n"}
+           "spec/d.medl" "[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#t] [:satisfy @d/r1]]\n"}
    :expect {:exit 0}}
   {:name "with-no-indexer-declared-no-test-is-read" :satisfy [:workflow/trace-indexer :workflow/trace-covered]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]}}"
-           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
            "test/golden/t/cases.edn" "[{:name \"one\" :satisfy [:a/r1]}]"}
    :expect {:exit 1 :lines [["error" "@workflow/trace-covered" "@a/r1"]]}}
   {:name "a-printed-test-with-no-relation-is-an-orphan" :satisfy [:workflow/trace-indexer :workflow/trace-orphan]
    :tool "trace"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"cat index.txt\"}"
-           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"
-           "index.txt" "[:test #t [:satisfy @d/r1]]\n[:test #t2]\n"}
+           "spec/d.medl" "[:req [#r1]]\n    It MUST hold.\n"
+           "index.txt" "[:test [#t] [:satisfy @d/r1]]\n[:test [#t2]]\n"}
    :expect {:exit 1 :lines [["error" "@workflow/trace-orphan" "@t2"]]}}
   {:name "commit-violation-is-an-error" :satisfy [:workflow/check-report]
    :tool "check-commit"
@@ -69,14 +69,14 @@
    :tool "check-commit"
    :message "spec: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]} :agent-pattern \"(?im)^Co-Authored-By:.*Claude\"}"
-           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect {:exit 1 :lines [["error" "@workflow/spec-human"]]}}
   ;; the first unfold of a repository that has no commit yet: every requirement is open
   {:name "an-unfold-missing-an-open-requirement" :satisfy [:workflow/check-report :workflow/unfold-names]
    :tool "check-commit"
    :message "unfold: x"
    :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :impl [\"src/**\"]}}"
-           "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
+           "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect {:exit 1 :lines [["error" "@workflow/unfold-names" "@a/r1"]]}}
   ;; @a/old is a requirement only of the first unfold's specification, which the
   ;; fix has in its history; the newest unfold's specification no longer holds it
@@ -87,13 +87,13 @@
 unfolded: @a/old @a/r
 "
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
-                      "spec/a.medl" "[:req #old]
+                      "spec/a.medl" "[:req [#old]]
     It MUST hold.
 
-[:req #r]
+[:req [#r]]
     It MUST pass.
 "}}
-             {:message "spec(a): drop old" :files {"spec/a.medl" "[:req #r]
+             {:message "spec(a): drop old" :files {"spec/a.medl" "[:req [#r]]
     It MUST pass.
 "}}
              {:message "unfold(a): drop old
@@ -110,7 +110,7 @@ unfolded: @a/old
 unfolded: @a/r
 "
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
-                      "spec/a.medl" "[:req #r]
+                      "spec/a.medl" "[:req [#r]]
     It MUST pass.
 "}}]
    :message "fix(a): restores @a/never"

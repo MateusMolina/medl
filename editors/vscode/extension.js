@@ -54,17 +54,17 @@ function mathParts(text) {
   for (const line of lines) {
     const trimmed = line.trim();
     if (fence) {
-      if (fence.kind === "$$" && trimmed === "$$") {
+      if (fence.kind === "$$" && /^\$\$(?:\[[^\]]*\])*$/.test(trimmed)) {
         parts.push({ tex: fence.body.join("\n").trim(), display: true, start: fence.start, end: offset + line.length });
         fence = null;
-      } else if (fence.kind === "```" && trimmed.startsWith("```")) {
+      } else if (fence.kind === "```" && /^```(?:\[[^\]]*\])*$/.test(trimmed)) {
         fence = null;
       } else {
         fence.body.push(line);
       }
-    } else if (trimmed === "$$") {
+    } else if (/^\$\$(?:\s*\[.*\])?$/.test(trimmed)) {
       fence = { kind: "$$", start: offset, body: [] };
-    } else if (trimmed.startsWith("```")) {
+    } else if (/^```[^\s`\[]*(?:\s*\[.*\])?$/.test(trimmed)) {
       fence = { kind: "```", body: [] };
     } else {
       inlineMath(line, offset, parts);

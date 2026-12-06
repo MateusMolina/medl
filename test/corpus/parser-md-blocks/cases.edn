@@ -14,12 +14,12 @@
   :input "# T\n\n## A\nx" :doc [:doc [:h "T"] [:sec [:h "A"] [:p "x"]]]}
  {:name "document-head-at-its-position" :satisfy [:parser/heading]
   :input "text\n# Title" :doc [:doc [:p "text"] [:h "Title"]]}
- {:name "document-head-after-the-first-line-attachment" :satisfy [:parser/heading :parser/attached]
+ {:name "document-head-after-the-first-line-id" :satisfy [:parser/heading :parser/medn-id]
   :input "[#x]\n# T" :doc [:doc [:id :x] [:h "T"]]}
  {:name "two-document-heads" :satisfy [:parser/heading]
   :input "# A\n\n# B" :doc [:doc [:h "A"] [:h "B"]]}
- {:name "heading-attachment-follows-the-head" :satisfy [:parser/heading :parser/attach-enclosing]
-  :input "## Methods [#methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
+ {:name "section-id-on-line-below-heading" :satisfy [:parser/heading :parser/medn-id]
+  :input "## Methods\n[#methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
 
  {:name "start-three" :satisfy [:parser/list-start]
   :input "3. three\n4. four" :expect [:list [:ordered] [:start 3] [:item "three"] [:item "four"]]}
@@ -30,59 +30,16 @@
  {:name "unordered-has-no-start" :satisfy [:parser/list-start]
   :input "- a" :expect [:list [:item "a"]]}
 
- {:name "open" :satisfy [:parser/task-item]
-  :input "- [ ] buy milk" :expect [:item [:status :open] "buy milk"]}
- {:name "closed" :satisfy [:parser/task-item]
-  :input "- [x] done" :expect [:item [:status :closed] "done"]}
- {:name "closed-capital" :satisfy [:parser/task-item]
-  :input "1. [X] Done" :expect [:item [:status :closed] "Done"]}
- {:name "not-a-box" :satisfy [:parser/task-item]
-  :input "- [y] maybe" :expect [:item "[y] maybe"]}
-
- {:name "head-and-body" :satisfy [:parser/table-rows]
-  :input "| a | b |\n|---|:-:|\n| 1 | **2** |"
-  :doc [:doc [:table [:row [:header] [:cell "a"] [:cell "b"]] [:row [:cell "1"] [:cell [:b "2"]]]]]}
- {:name "no-separator" :satisfy [:parser/table-rows]
-  :input "| a |\n| b |" :doc [:doc [:table [:row [:cell "a"]] [:row [:cell "b"]]]]}
- {:name "cells-read-in-prose" :satisfy [:parser/table-rows]
-  :input "| *a* | @r |" :expect [:row [:cell [:i "a"]] [:cell [:ref :r]]]}
- {:name "a-bar-alone-is-no-row" :satisfy [:parser/table-rows]
-  :input "|" :doc [:doc [:p "|"]]}
- {:name "two-bars-are-a-row" :satisfy [:parser/table-rows]
-  :input "||" :doc [:doc [:table [:row [:cell]]]]}
- {:name "separator-row-only-of-dashes" :satisfy [:parser/table-rows]
-  :input "| a | b |\n|---| x |" :doc [:doc [:table [:row [:cell "a"] [:cell "b"]] [:row [:cell "---"] [:cell "x"]]]]}
- {:name "escaped-bar-in-a-cell" :satisfy [:parser/table-rows]
-  :input "| a \\| b |" :doc [:doc [:table [:row [:cell "a | b"]]]]}
- {:name "escaped-backslash-before-a-bar" :satisfy [:parser/table-rows]
-  :input "| a \\\\| b |" :doc [:doc [:table [:row [:cell "a \\"] [:cell "b"]]]]}
- {:name "escaped-bar-in-a-code-span" :satisfy [:parser/table-rows]
-  :input "| `a\\|b` | c |" :doc [:doc [:table [:row [:cell [:code "a\\|b"]] [:cell "c"]]]]}
- {:name "escaped-bar-in-math" :satisfy [:parser/table-rows :parser/math-escape]
-  :input "| $a\\|b$ |" :doc [:doc [:table [:row [:cell [:code [:lang :math] "a\\|b"]]]]]}
- {:name "bar-in-a-code-span-splits-the-row" :satisfy [:parser/table-rows :parser/delim-unclosed-silent]
-  :input "| `a|b` | c |" :doc [:doc [:table [:row [:cell "`a"] [:cell "b`"] [:cell "c"]]]]
-  :no-diagnostics true}
- {:name "the-row-before-a-separator-past-an-attached-line" :satisfy [:parser/table-rows :parser/attached]
-  ;; an attached line is no row: the row before the separator row is the header
-  :input "| a |\n;; c\n|---|\n| b |\n\n| d |\n[#t]\n|---|"
-  :doc [:doc [:table [:row [:header] [:cell "a"]] [:comment "c"] [:row [:cell "b"]]]
-             [:table [:row [:header] [:cell "d"]] [:id :t]]]}
- {:name "escaped-last-bar-is-no-row" :satisfy [:parser/table-rows]
-  :input "| a \\|" :doc [:doc [:p "| a |"]]}
- {:name "escaped-bar-in-a-separator-row" :satisfy [:parser/table-rows]
-  :input "| a |\n|-\\|-|" :doc [:doc [:table [:row [:cell "a"]] [:row [:cell "-|-"]]]]}
-
+ ;; @parser/code-fence
  {:name "language-and-body" :satisfy [:parser/code-fence]
   :input "```clj\n(f 1)\n```" :doc [:doc [:code-block [:lang :clj] "(f 1)"]]}
  {:name "no-language" :satisfy [:parser/code-fence]
   :input "```\nx\n```" :doc [:doc [:code-block "x"]]}
  {:name "a-line-of-another-form-opens-no-fence" :satisfy [:parser/code-fence]
-  ;; three backticks open a fence only before a language and an optional attachment (@parser/fence)
   :input "```a``` b\n\n```clj {\"x\"}```" :doc [:doc [:p [:code "a"] " b"] [:p [:code "clj {\"x\"}"]]]
   :no-diagnostics true}
- {:name "a-brace-that-is-no-attachment-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "```clj {x}" :doc [:doc [:p "```clj {x}"]]
+ {:name "a-brace-on-opening-line-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed :parser/delim-unclosed-silent]
+  :input "```clj {x}" :doc [:doc [:p "```clj " [:span "x"]]]
   :no-diagnostics true}
  {:name "only-the-three-backticks-close" :satisfy [:parser/code-fence]
   :input "```\nx\n```medl\ny\n```" :doc [:doc [:code-block "x\n```medl\ny"]]}
@@ -90,8 +47,27 @@
   :input "```$$\nx\n```" :doc [:doc [:code-block [:lang :$$] "x"]]}
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
- {:name "attachment-on-the-opening-line" :satisfy [:parser/code-fence]
-  :input "```clj [#c [:x]]\n(f)\n```" :doc [:doc [:code-block [:lang :clj] [:id :c] [:x] "(f)"]]}
+ {:name "brackets-on-the-opening-line" :satisfy [:parser/code-fence]
+  :input "```clj [#ex][:wide]\n(+ 1 2)\n```"
+  :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
+ {:name "brackets-on-opening-line-with-space" :satisfy [:parser/code-fence]
+  :input "```clj [#ex] [:wide]\n(+ 1 2)\n```"
+  :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
+ {:name "brackets-on-closing-line-of-math" :satisfy [:parser/code-fence]
+  :input "$$\nE = mc^2\n$$[#eq][:numbered]"
+  :doc [:doc [:code-block [:lang :math] "E = mc^2" [:id :eq] [:numbered]]]}
+ {:name "brackets-on-both-opening-and-closing-lines" :satisfy [:parser/code-fence]
+  :input "```clj [#ex]\n(+ 1 2)\n```[:wide]"
+  :doc [:doc [:code-block [:lang :clj] [:id :ex] "(+ 1 2)" [:wide]]]}
+ {:name "brackets-on-opening-line-of-math" :satisfy [:parser/code-fence]
+  :input "$$ [#eq]\nE = mc^2\n$$"
+  :doc [:doc [:code-block [:lang :math] [:id :eq] "E = mc^2"]]}
+ {:name "space-before-closing-bracket-does-not-close-fence" :satisfy [:parser/code-fence]
+  :input "```\na\n``` [:wide]\nb\n```"
+  :doc [:doc [:code-block "a\n``` [:wide]\nb"]]}
+ {:name "space-between-closing-brackets-does-not-close-fence" :satisfy [:parser/code-fence]
+  :input "```\na\n```[#x] [:wide]\nb\n```"
+  :doc [:doc [:code-block "a\n```[#x] [:wide]\nb"]]}
  {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc [:code-block [:lang :math] "x^2 + y^2"]]}
  {:name "several-lines" :satisfy [:parser/code-fence]

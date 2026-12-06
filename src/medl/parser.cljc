@@ -4,14 +4,15 @@
 (ns medl.parser
   "Compile medl text into its document (spec: @parser, @block).
 
-  Three passes. The line pass classifies every line (@parser/concepts): a block
-  line, an attached line or a prose line; fences and bracketed forms that span
-  lines are one record. The structure pass nests records by indentation
+  Three passes. The line pass classifies every line (@parser/concepts): a fence,
+  a heading, an opener (a bracket that is a block at the start of a line, with
+  any brackets glued to it), an item, or a prose line; fences and openers that
+  span lines are one record. The structure pass nests records by indentation
   (@parser/nest-parent) and groups headings into sections. The block pass joins
-  adjacent sibling lines (@parser/join), adds attached lines to their block
-  (@parser/attached), makes a line's text its block's head or content
-  (@parser/line-marker) and reads text in its environment: prose for running
-  text, and medn inside brackets and attachments.
+  continued lines (@parser/continue) and adjacent sibling lines (@parser/join),
+  makes a line's text its block's head or content (@parser/line-marker) and
+  reads text in its environment: prose for running text, and medn inside
+  brackets.
 
   A block is `[tag & children]`: ids, flags and properties are children
   (`[:id :x]`, `[:wide]`, `[:src \"x\"]`), in the order written.
@@ -20,8 +21,7 @@
   each diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions,
   and each unclosed delimiter {:line :col :delimiter}."
   (:require #?(:clj [clojure.edn :as edn] :cljs [cljs.reader :as edn])
-            [clojure.string :as str]
-            [clojure.walk :as walk])
+            [clojure.string :as str])
   #?(:cljs (:import [goog.string StringBuffer])))
 
 ;; ---------------------------------------------------------------------------
@@ -37,9 +37,9 @@
 ;; Where a block was read from rides on the document as metadata, which leaves
 ;; its value unchanged: `::range` [[line col] [line col]], its
 ;; @parser/source-range, on every block, and on an `[:id k]` child (the token
-;; that names it); a reference's `::targets`, the range of its target; and a
-;; block written in brackets `::block-range`, its own run, which differs from
-;; `::range` for an `[:id k]` written out.
+;; that names it: `#k` of `[#k]`, or `:k` of `[:id :k]`); a reference's
+;; `::targets`, the range of its target; and `::block-range` on `[:id k]`, the
+;; run that writes the block itself (`[#k]` or `[:id :k]`).
 
 (defn- diag!
   "Report a @parser/diagnostic at `[line col]`."
@@ -103,8 +103,8 @@
 ;; Character/isWhitespace and String interop are slow under babashka's
 ;; interpreter, and these run for every character: ASCII is looked up.
 (def ^:private ascii-ws
-  "For each ASCII character, by its code, whether it separates tokens: Java's
-  whitespace, and `,`."
+  "For each ASCII character, by its code, whether it separates tokens in EDN:
+  Java's whitespace, and `,`."
   (mapv #(or (whitespace? (char %)) (= \, (char %))) (range 128)))
 
 (defn- ws? [c]
@@ -161,85 +161,25 @@
 
 (defn- ascii-punct? [c] (and c (re-matches #"[!-/:-@\[-`{-~]" (str c))))
 
-(defn- math-span-end
-  "Index after a medn `$…$` opening at `i`: its @parser/closing-partner is the
-  next `$` that is not part of an @parser/escape or of a string; nil when there
-  is none."
+(defn- math-close
+  "Index of the `$` that closes a `$…$` span of prose opening at `i`: the first
+  that is not part of an @parser/escape, read in pairs (@parser/math-escape)."
   [^String s i]
   (loop [k (inc i)]
     (when-let [c (char-at s k)]
       (cond (and (= c \\) (ascii-punct? (char-at s (inc k)))) (recur (+ k 2))
-            (= c \") (recur (or (string-end s k) (inc k)))
-            (= c \$) (inc k)
+            (= c \$) k
             :else (recur (inc k))))))
 
-(declare scheme-re trim-url)
-
-(defn- balanced-end
-  "Index after the bracket that closes the one at `i`, honouring strings,
-  character literals, `;` comments read in medn, code and math spans, and URLs,
-  which hold no closing partner (@parser/partner-escaped, @parser/partner-refs);
-  nil when it never closes or closes with the wrong bracket. Within an `@[…]`,
-  whose items are no medn, a `;` is a character of an item (@parser/ref-bracket);
-  `ref?` says the bracket at `i` is the `[` of an `@[`."
-  ([s i] (balanced-end s i false))
-  ([^String s i ref?]
-  (let [n (count s)]
-    (loop [j i, stack (), refs ()]
-      (when (< j n)
-        (let [c (nth s j)]
-          (cond
-            (= c \") (when-let [e (string-end s j)] (recur e stack refs))
-            (and (= c \@) (re-find scheme-re (subs s (inc j))))
-            (recur (+ j 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc j)))))) stack refs)
-            (and (= c \@) (= \[ (char-at s (inc j))))
-            (recur (+ j 2) (conj stack \]) (conj refs true))
-            (= c \\) (recur (+ j 2) stack refs)
-            (and (= c \;) (not (first refs))) (recur (or (str/index-of s "\n" j) n) stack refs)
-            (= c \`) (recur (or (code-span-end s j) (inc j)) stack refs)
-            (and (= c \$) (token-start? s j)) (recur (or (math-span-end s j) (inc j)) stack refs)
-            (#{\( \[ \{} c) (recur (inc j) (conj stack ({\( \) \[ \] \{ \}} c))
-                                   (conj refs (or (and ref? (= j i)) (boolean (first refs)))))
-            (#{\) \] \}} c) (cond (not= c (first stack)) nil
-                                  (= 1 (count stack)) (inc j)
-                                  :else (recur (inc j) (rest stack) (rest refs)))
-            :else (recur (inc j) stack refs))))))))
-
-(defn- skip-ws [^String s i]
+(defn- skip-ws
+  "Skip EDN whitespace and `;` line comments from `i`."
+  [^String s i]
   (let [n (count s)]
     (loop [j i]
       (cond (>= j n) j
             (ws? (nth s j)) (recur (inc j))
-            ;; `;;` at the start or after whitespace is a medl comment, an item
-            ;; (@parser/comment-open); any other `;` is an EDN comment
-            (and (= \; (nth s j))
-                 (not (and (< (inc j) n) (= \; (nth s (inc j)))
-                           (or (zero? j) (whitespace? (nth s (dec j)))))))
-            (recur (or (str/index-of s "\n" j) n))
+            (= \; (nth s j)) (recur (or (str/index-of s "\n" j) n))
             :else j))))
-
-(defn- form-end
-  "Index after the one form starting at `i`, read lexically as EDN; nil when it
-  does not end."
-  [^String s i]
-  (let [n (count s)]
-    (when (< i n)
-      (let [c (nth s i)]
-        (cond
-          (#{\( \[ \{} c) (balanced-end s i)
-          (= c \") (string-end s i)
-          (= c \\) (token-end s (min n (+ i 2)))
-          (= c \#) (let [d (when (< (inc i) n) (nth s (inc i)))]
-                     (cond
-                       ;; `#_` discards the form after it: the form is the next one
-                       (= d \_) (when-let [k (form-end s (skip-ws s (+ i 2)))]
-                                  (form-end s (skip-ws s k)))
-                       (#{\' \?} d) (form-end s (skip-ws s (+ i 2)))
-                       (= d \#) (token-end s (+ i 2))
-                       ;; `#tag form`, and `#{…}`, `#(…)` and `#"…"`, whose tag is empty
-                       :else (form-end s (skip-ws s (token-end s (inc i))))))
-          (#{\' \@ \^} c) (form-end s (skip-ws s (inc i)))
-          :else (let [e (token-end s i)] (when (> e i) e)))))))
 
 (defn- read-edn [s]
   (edn/read-string {:default tagged-literal} s))
@@ -363,19 +303,52 @@
           [(error-block (pos i) "the display does not read back as EDN" (subs s i e)) e]
           [(link-block u display [(pos i) (pos e)] (pos ue)) e])))))
 
+(defn- ref-bracket-end
+  "Index after the `]` that balances the `[` of `@[…]` at `i`, honouring
+  display strings `|\"…\"` and escapes (@parser/partner-escaped,
+  @parser/partner-refs); nil when it never closes."
+  [^String s i]
+  (let [n (count s)]
+    (loop [j (inc i), depth 1]
+      (when (< j n)
+        (let [c (nth s j)]
+          (cond
+            (and (= c \\) (ascii-punct? (char-at s (inc j)))) (recur (+ j 2) depth)
+            (and (= c \") (= \| (char-at s (dec j))))
+            (if-let [e (string-end s j)] (recur e depth) (recur (inc j) depth))
+            (= c \[) (recur (inc j) (inc depth))
+            (= c \]) (if (= depth 1) (inc j) (recur (inc j) (dec depth)))
+            :else (recur (inc j) depth)))))))
+
+(defn- after-display
+  "Index after any display selector starting at `k`."
+  [^String s k]
+  (try (second (read-display s k)) (catch #?(:clj Exception :cljs :default) _ k)))
+
+(defn- ref-end
+  "Index after the reference or link an `@` at `i` writes, its display
+  included, as `inline` reads it but without making it; nil when it writes
+  none."
+  [^String s i]
+  (cond
+    (= \[ (char-at s (inc i))) (some-> (ref-bracket-end s (inc i)) (->> (after-display s)))
+    (not (ref-start? s i)) nil
+    (re-find scheme-re (subs s (inc i)))
+    (after-display s (+ i 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc i)))))))
+    :else (when-let [nm (bare-name s i)] (after-display s (+ i 1 (count nm))))))
+
 (defn- read-ref-bracket
   "`@[…]` at `i` (@parser/ref-bracket): [node end]. One item gives the
   reference or the link itself, more a `:refs` group; a display after the `]`
-  belongs to what it gives (@parser/ref-display). Its items are separated by
-  whitespace alone: no medn, so no comment (@parser/comment-open). Throws
-  ex-info on what @parser/ref-error makes an error block."
+  belongs to what it gives (@parser/ref-display). Throws ex-info on what
+  @parser/ref-error makes an error block."
   [^String s i pos]
   (let [n (count s)
         item-end (fn [k] (loop [k k] (if (and (< k n) (let [ch (nth s k)]
                                                         (not (or (whitespace? ch) (#{\| \]} ch)))))
                                          (recur (inc k)) k)))
-        skip-ws  (fn [k] (loop [k k] (if (and (< k n) (ws? (nth s k))) (recur (inc k)) k)))]
-    (loop [j (skip-ws (+ i 2)), items []]
+        skip-sp  (fn [k] (loop [k k] (if (and (< k n) (whitespace? (nth s k))) (recur (inc k)) k)))]
+    (loop [j (skip-sp (+ i 2)), items []]
       (when (>= j n) (throw (ex-info "unclosed @[" {})))
       (if (= \] (nth s j))
         (let [[display e] (read-display s (inc j))
@@ -397,7 +370,16 @@
                        (when-not (edn-value? t) (throw (ex-info "the target does not read back as EDN" {})))
                        (ref-block t display [(pos j) (pos e)] [(pos j) (pos te)]))
                      :else (throw (ex-info (str "@[…] holds " item ", neither a name nor a URL") {})))]
-          (recur (skip-ws e) (conj items node)))))))
+          (recur (skip-sp e) (conj items node)))))))
+
+(defn- read-ref-bracket-or-error
+  "`@[…]` at `i`: [node end], an error block in its place when it cannot be
+  read (@parser/ref-error); throws when it never closes."
+  [^String s i pos]
+  (let [e (or (ref-bracket-end s (inc i)) (throw (ex-info "unclosed @[" {})))]
+    (try (read-ref-bracket s i pos)
+         (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
+           [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
 
 (def ^:private glued-name-re #"^[A-Za-z][A-Za-z0-9.*+!_?$%&=<>:#/'-]*")
 
@@ -408,45 +390,133 @@
   (some-> (re-find glued-name-re (subs s (inc i))) (str/replace trailing-punct "") not-empty))
 
 ;; ---------------------------------------------------------------------------
+;; balanced spans and brackets (@parser/delimiters)
+;; ---------------------------------------------------------------------------
+
+(declare balanced-end)
+
+(defn- brace-span-end
+  "Index after the `}` that balances the `{` of prose at `i`, honouring
+  verbatim spans, escapes, nested brackets, nested `{…}`, and references
+  (@parser/partner-delimiters, @parser/partner-spans); nil when unclosed."
+  [^String s i]
+  (let [n (count s)]
+    (loop [j (inc i), depth 1]
+      (when (< j n)
+        (let [c (nth s j)]
+          (cond
+            (and (= c \\) (ascii-punct? (char-at s (inc j)))) (recur (+ j 2) depth)
+            (= c \`) (recur (or (code-span-end s j) (+ j (run-length s j \`))) depth)
+            (= c \$) (recur (if-let [k (math-close s j)] (inc k) (inc j)) depth)
+            (= c \@) (recur (or (ref-end s j) (if (= \[ (char-at s (inc j))) (+ j 2) (inc j))) depth)
+            (= c \[) (recur (or (balanced-end s j) (inc j)) depth)
+            (= c \{) (recur (inc j) (inc depth))
+            (= c \}) (if (= depth 1) (inc j) (recur (inc j) (dec depth)))
+            :else (recur (inc j) depth)))))))
+
+(defn- medn-prose-end
+  "Index after the `}}` that closes a `{{…}}` prose span opening at `i` in
+  medn (@parser/medn-prose, @parser/partner-delimiters); nil when unclosed."
+  [^String s i]
+  (let [n (count s)]
+    (loop [j (+ i 2)]
+      (when (< j n)
+        (let [c (nth s j)]
+          (cond
+            (and (= c \\) (ascii-punct? (char-at s (inc j)))) (recur (+ j 2))
+            (= c \`) (recur (or (code-span-end s j) (+ j (run-length s j \`))))
+            (= c \$) (recur (if-let [k (math-close s j)] (inc k) (inc j)))
+            (= c \@) (recur (or (ref-end s j) (if (= \[ (char-at s (inc j))) (+ j 2) (inc j))))
+            (= c \[) (recur (or (balanced-end s j) (inc j)))
+            (and (= c \}) (= \} (char-at s (inc j)))) (+ j 2)
+            (= c \{) (when-let [e (brace-span-end s j)] (recur e))
+            :else (recur (inc j))))))))
+
+(defn- dec-pending
+  "Consume one pending `#_` or `#tag` prefix on the top stack frame."
+  [stack]
+  (let [top (first stack)]
+    (if (and top (pos? (:pending top)))
+      (conj (rest stack) (update top :pending dec))
+      stack)))
+
+(defn- inc-pending [stack]
+  (let [top (first stack)]
+    (if top (conj (rest stack) (update top :pending inc)) stack)))
+
+(defn- balanced-end
+  "Index after the bracket that closes the `[`, `(` or `{` at `i` in medn,
+  honouring strings, character literals, `;` comments, `{{…}}` prose spans
+  directly in a vector or list, and `@` references (@parser/partner-escaped,
+  @parser/partner-spans, @parser/partner-refs); nil when unclosed or
+  mismatched."
+  [^String s i]
+  (let [n (count s)
+        open-frame (fn [c] (case c \[ {:close \] :kind :vec :pending 0}
+                                   \( {:close \) :kind :list :pending 0}
+                                   \{ {:close \} :kind :map :pending 0}
+                                   nil))]
+    (when-let [f0 (open-frame (char-at s i))]
+      (loop [j (inc i), stack (list f0)]
+        (when (< j n)
+          (let [c   (nth s j)
+                top (first stack)]
+            (cond
+              (ws? c) (recur (inc j) stack)
+              (= c \;) (recur (or (str/index-of s "\n" j) n) stack)
+              (= c \") (when-let [e (string-end s j)] (recur e (dec-pending stack)))
+              (= c \\) (recur (token-end s (min n (+ j 2))) (dec-pending stack))
+              (= c \@)
+              (cond
+                (= \[ (char-at s (inc j)))
+                (when-let [e (ref-bracket-end s (inc j))]
+                  (recur (after-display s e) (dec-pending stack)))
+                (token-start? s j)
+                (if-let [e (ref-end s j)]
+                  (recur e (dec-pending stack))
+                  (recur (inc j) (dec-pending stack)))
+                :else (recur (token-end s j) (dec-pending stack)))
+              (= c \#)
+              (let [d (char-at s (inc j))]
+                (cond
+                  (= d \{) (recur (+ j 2) (conj (dec-pending stack) {:close \} :kind :set :pending 0}))
+                  (= d \_) (recur (+ j 2) (inc-pending stack))
+                  (= d \#) (recur (token-end s (+ j 2)) (dec-pending stack))
+                  :else (let [te (token-end s (inc j))]
+                          (if (> te (inc j))
+                            (recur te (inc-pending stack))
+                            (recur (inc j) stack)))))
+              (and (= c \{) (= \{ (char-at s (inc j)))
+                   (#{:vec :list} (:kind top)) (zero? (:pending top)))
+              (if-let [e (medn-prose-end s j)]
+                (recur e stack)
+                (recur (inc j) (conj (dec-pending stack) {:close \} :kind :map :pending 0})))
+              (#{\( \[ \{} c)
+              (recur (inc j) (conj (dec-pending stack) (open-frame c)))
+              (#{\) \] \}} c)
+              (cond (not= c (:close top)) nil
+                    (= 1 (count stack)) (inc j)
+                    :else (recur (inc j) (rest stack)))
+              :else
+              (recur (token-end s j) (dec-pending stack)))))))))
+
+;; ---------------------------------------------------------------------------
 ;; medn (@parser/medn-rules)
 ;; ---------------------------------------------------------------------------
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
-(defn- role-of
-  "An item's role, by its kind alone (@parser/roles)."
-  [v]
-  (if (or (string? v) (block? v)) :content :data))
-
-(defn- id-name? [nm]
-  (and (re-matches #"[A-Za-z][A-Za-z0-9._*+!?-]*" nm) (not (#{"inst" "uuid"} nm))))
-
-(declare read-block-or-vector read-item)
-
-(defn- read-ref-bracket-or-error
-  "`@[…]` at `i`: [node end], an error block in its place when it cannot be
-  read (@parser/ref-error); throws when it never closes."
-  [^String s i pos]
-  (let [e (or (balanced-end s (inc i) true) (throw (ex-info "unclosed @[" {})))]
-    (try (read-ref-bracket s i pos)
-         (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
-           [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
-
-(defn- read-items
-  "Items from `i` up to the closing `close`: [[item …] end]."
-  [^String s i close pos]
-  (loop [j (skip-ws s i), items []]
-    (cond
-      (>= j (count s)) (throw (ex-info (str "unclosed, expected " close) {}))
-      (= close (nth s j)) [items (inc j)]
-      :else (let [[item e] (read-item s j pos)]
-              (recur (skip-ws s e) (conj items (assoc item :at j :src (subs s j e))))))))
-
-(defn- misplaced
-  "A shorthand that stands neither directly in a block nor in an attachment
-  (@parser/medn-unreadable)."
-  [pos {:keys [at src]}]
-  (error-block (pos at) "a shorthand belongs directly in a block or an attachment" src))
+(defn- id-name?
+  "Is `nm` a keyword name with no `/` that is not `_` and does not start with
+  `#` (@parser/medn-id)?"
+  [^String nm]
+  (and (seq nm)
+       (not= nm "_")
+       (not (str/starts-with? nm "#"))
+       (not (str/includes? nm "/"))
+       (boolean (try (let [k (read-edn (str ":" nm))]
+                       (and (keyword? k) (nil? (namespace k)) (= nm (name k))))
+                     (catch #?(:clj Exception :cljs :default) _ false)))))
 
 (defn- slashed-name?
   "Is the token `t` a keyword or a symbol that holds more than one `/`
@@ -454,398 +524,278 @@
   [^String t]
   (boolean (and (re-matches #":?[^0-9\\\"].*" t) (slashes? t))))
 
-(defn- slashed-tokens
-  "The keywords and symbols of more than one `/` in the EDN text `s` from `i`
-  to `e`, outside strings, characters and comments: [[start token] …]."
-  [^String s i e]
-  (loop [j i, out []]
-    (if (>= j e)
-      out
-      (let [c (nth s j)]
-        (cond
-          (= c \") (recur (or (string-end s j) e) out)
-          (= c \\) (recur (token-end s (min e (+ j 2))) out)
-          (= c \;) (recur (or (str/index-of s "\n" j) e) out)
-          (or (ws? c) (terminators c) (#{\# \' \^ \@ \`} c)) (recur (inc j) out)
-          :else (let [k (min e (token-end s j)), t (subs s j k)]
-                  (recur k (cond-> out (slashed-name? t) (conj [j t])))))))))
+(declare read-item inline)
 
-(defn- read-edn-checked
-  "The EDN text of `s` from `i` to `e`, read by a plain EDN reader, with an
-  error block in place of each keyword or symbol of more than one `/`
-  (@parser/medn-unreadable, @parser/medn-quote)."
+(defn- read-medn-prose
+  "Read the `{{…}}` prose span from `i` to `e` of `s` (@parser/medn-prose,
+  @parser/medn-prose-lines): vector of produced items."
   [^String s i e pos]
-  (let [bad (slashed-tokens s i e)]
-    (if (empty? bad)
-      (read-edn (subs s i e))
-      (let [holder (fn [k] (symbol (str "medl__unreadable__" k)))
-            text   (loop [[[at t] & more] bad, k 0, from i, sb []]
-                     (if at
-                       (recur more (inc k) (+ at (count t)) (conj sb (subs s from at) (str (holder k))))
-                       (apply str (conj sb (subs s from e)))))
-            blocks (into {} (map-indexed (fn [k [at t]] [(holder k) (error-block (pos at) two-slashes t)]) bad))]
-        (walk/postwalk #(get blocks % %) (read-edn text))))))
+  (let [start (+ i 2)
+        raw   (subs s start (- e 2))]
+    (if-not (str/includes? raw "\n")
+      (inline raw (shift-pos pos start))
+      (let [parts (str/split raw #"\n" -1)
+            k     (count parts)
+            ;; start offset of each line part in `s`
+            offs  (loop [ps parts, off start, acc []]
+                    (if-let [p (first ps)]
+                      (recur (rest ps) (+ off (count p) 1) (conj acc off))
+                      acc))
+            kept  (for [idx (range k)
+                        :let [p (nth parts idx)]
+                        :when (not (and (or (zero? idx) (= idx (dec k))) (str/blank? p)))
+                        :let [p1   (if (< idx (dec k)) (str/trimr p) p)
+                              lead (if (pos? idx) (- (count p1) (count (str/triml p1))) 0)
+                              p2   (subs p1 lead)]]
+                    [p2 (+ (nth offs idx) lead)])
+            sb    #?(:clj (StringBuilder.) :cljs (StringBuffer.))
+            spans (loop [ks kept, acc []]
+                    (if-let [[p off] (first ks)]
+                      (do (when (pos? (count acc)) (.append sb " "))
+                          (let [at #?(:clj (.length sb) :cljs (.getLength sb))]
+                            (.append sb p)
+                            (recur (rest ks) (conj acc [at off]))))
+                      acc))
+            sub-pos (fn [idx]
+                      (if-let [[at off] (last (filter #(<= (first %) idx) spans))]
+                        (pos (+ off (- idx at)))
+                        (pos start)))]
+        (inline (.toString sb) sub-pos)))))
 
-(defn- elements
-  "The elements of a vector, list, set or map: a shorthand among them produces
-  an `:error` block in its place (@parser/medn-unreadable)."
-  [items pos]
-  (vec (for [{:keys [role v short] :as it} items
-             :when (not= role :discard)]
-         (if short (misplaced pos it) v))))
+(defn- read-items
+  "Read medn items from `i` up to `close`: [[{:v :at :src :splice?} …] end].
+  When `allow-prose?` is true (vectors and lists), `{{…}}` enters prose and
+  splices its items (@parser/medn-prose)."
+  [^String s i close pos allow-prose?]
+  (loop [j (skip-ws s i), items []]
+    (cond
+      (>= j (count s)) (throw (ex-info (str "unclosed, expected " close) {}))
+      (= close (nth s j)) [items (inc j)]
+      (and allow-prose? (= \{ (nth s j)) (= \{ (char-at s (inc j))))
+      (if-let [e (medn-prose-end s j)]
+        (let [vs (read-medn-prose s j e pos)]
+          (recur (skip-ws s e) (into items (map (fn [v] {:v v :at j :src (subs s j e) :prose true}) vs))))
+        (do (unclosed! (pos j) "{{")
+            (let [[item e] (read-item s j pos)]
+              (recur (skip-ws s e) (conj items (assoc item :at j :src (subs s j e)))))))
+      :else
+      (let [[item e] (read-item s j pos)]
+        (recur (skip-ws s e)
+               (if (= :discard (:role item))
+                 items
+                 (conj items (assoc item :at j :src (subs s j e)))))))))
 
-(defn- children-of
-  "The children items give a block or an attachment, in the order written:
-  every item but a discarded one."
-  [items]
-  (vec (for [{:keys [role v]} items :when (not= role :discard)] v)))
+(defn- read-medn-id
+  "If the bracket `[…]` at `i` is `[#name]` (@parser/medn-id), return
+  `[[:id :name] end]` with `::range` on `#name` and `::block-range` on `[…]`;
+  else nil."
+  [^String s i pos]
+  (let [n (count s)
+        skip-sp (fn [k] (loop [k k] (if (and (< k n) (whitespace? (nth s k))) (recur (inc k)) k)))
+        h (skip-sp (inc i))]
+    (when (and (< h n) (= \# (nth s h)))
+      (let [te (token-end s (inc h))
+            nm (subs s (inc h) te)
+            c  (skip-sp te)]
+        (when (and (< c n) (= \] (nth s c)) (id-name? nm))
+          [(with-meta [:id (keyword nm)]
+             {::range [(pos h) (pos te)]
+              ::block-range [(pos i) (pos (inc c))]})
+           (inc c)])))))
+
+(defn- read-bracket-vec
+  "Read the `[…]` vector at `i` in medn: [{:v value} end]."
+  [^String s i pos]
+  (if-let [[id-blk e] (read-medn-id s i pos)]
+    [{:v id-blk} e]
+    (let [[items e] (read-items s (inc i) \] pos true)
+          vs (mapv :v items)
+          [head & more] items]
+      (if (and head (not (:prose head)) (keyword? (:v head)))
+        [{:v (with-meta vs
+               (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
+                                                      (not (:prose (first more)))
+                                                      (keyword? (:v (first more))) (first more))]
+                         ;; an id written out: the keyword that names it (@parser/source-range),
+                         ;; and the run that writes the block (@cli/analyze)
+                         {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
+                         {::range [(pos i) (pos e)]})
+                 ;; a reference written in medn: its target is its keyword
+                 (= :ref (:v head))
+                 (assoc ::targets (vec (for [{:keys [v at src prose]} more
+                                             :when (and (not prose) (keyword? v))]
+                                         [(pos at) (pos (+ at (count src)))])))))}
+         e]
+        [{:v vs} e]))))
+
+(defn- read-next-non-discard
+  "Read the next non-discarded medn item starting at `i` (skipping `#_`
+  forms): [item end]."
+  [^String s i pos]
+  (loop [j (skip-ws s i)]
+    (when (>= j (count s)) (throw (ex-info "unexpected end of input" {})))
+    (let [[item e] (read-item s j pos)]
+      (if (= :discard (:role item))
+        (recur (skip-ws s e))
+        [item e]))))
 
 (defn- read-item
-  "One medn item at `i`: [{:role :content|:data|:discard, :v value, :short?} end]."
+  "One medn item at `i`: [{:role :discard? :v value} end]."
   [^String s i pos]
   (let [n (count s)
         c (nth s i)
         d (when (< (inc i) n) (nth s (inc i)))]
     (cond
       (= c \") (let [e (or (string-end s i) (throw (ex-info "unclosed string" {})))]
-                 [{:role :content :v (read-edn (subs s i e))} e])
-      (= c \[) (read-block-or-vector s i pos)
-      (= c \() (let [[items e] (read-items s (inc i) \) pos)]
-                 [{:role :data :v (apply list (elements items pos))} e])
-      (= c \{) (let [[items e] (read-items s (inc i) \} pos)
-                     vs (elements items pos)]
+                 [{:v (read-edn (subs s i e))} e])
+      (= c \\) (let [e (token-end s (min n (+ i 2)))]
+                 [{:v (read-edn (subs s i e))} e])
+      (= c \[) (read-bracket-vec s i pos)
+      (= c \() (let [[items e] (read-items s (inc i) \) pos true)]
+                 [{:v (apply list (map :v items))} e])
+      (= c \{) (let [[items e] (read-items s (inc i) \} pos false)
+                     vs (mapv :v items)]
                  (when (odd? (count vs)) (throw (ex-info "a map needs a value for every key" {})))
-                 [{:role :data :v (apply hash-map vs)} e])
+                 [{:v (apply hash-map vs)} e])
       (= c \#)
       (cond
-        (= d \{) (let [[items e] (read-items s (+ i 2) \} pos)]
-                   [{:role :data :v (set (elements items pos))} e])
-        (= d \_) (let [j (skip-ws s (+ i 2))
-                       [_ e] (read-item s j pos)]
+        (= d \{) (let [[items e] (read-items s (+ i 2) \} pos false)]
+                   [{:v (set (map :v items))} e])
+        (= d \_) (let [[_ e] (binding [*diags* nil *unclosed* nil]
+                               (read-next-non-discard s (+ i 2) pos))]
                    [{:role :discard} e])
-        (= d \#) (let [e (token-end s i)] [{:role :data :v (read-edn (subs s i e))} e])
+        (= d \#) (let [e (token-end s i)] [{:v (read-edn (subs s i e))} e])
         :else
         (let [t  (token-end s (inc i))
               nm (subs s (inc i) t)]
-          (cond
-            (and (seq nm) (not (str/includes? nm "/")) (id-name? nm))
-            [{:role :content :short true
-              :v (with-meta [:id (keyword nm)] {::range [(pos i) (pos t)]})} t]
-            (seq nm)
-            (let [e (or (form-end s i) (throw (ex-info (str "#" nm " needs a form") {})))]
-              [{:role :data :v (read-edn (subs s i e))} e])
-            :else (throw (ex-info "unreadable #" {})))))
-      (= c \') (let [j (skip-ws s (inc i))
-                     e (or (form-end s j) (throw (ex-info "' needs a form" {})))
-                     v (read-edn-checked s j e pos)]
-                 [{:role (role-of v) :v v} e])
-      ;; a `$` or a backtick run with no closing partner reads as if it were
-      ;; no delimiter, as EDN (@parser/delim-unclosed)
-      (= c \$)
-      (if-let [e (math-span-end s i)]
-        [{:role :content :v [:code [:lang :math] (subs s (inc i) (dec e))]} e]
-        (let [e (form-end s i)]
-          (unclosed! (pos i) "$")
-          [{:role :data :v (read-edn (subs s i e))} e]))
-      (= c \`) (let [m (run-length s i \`)
-                     e (or (code-span-end s i)
-                           (do (unclosed! (pos i) (apply str (repeat m \`)))
-                               (throw (ex-info "unclosed code span" {}))))]
-                 [{:role :content :v [:code (code-body (subs s (+ i m) (- e m)))]} e])
+          (if (or (empty? nm) (slashes? nm))
+            (throw (ex-info (str "unreadable #" nm) {}))
+            (let [[item e] (read-next-non-discard s t pos)
+                  v (:v item)]
+              (if (and (#{"inst" "uuid"} nm) (string? v))
+                [{:v (read-edn (str "#" nm " " (pr-str v)))} e]
+                (let [sym (read-edn nm)]
+                  (when-not (symbol? sym) (throw (ex-info (str "unreadable #" nm) {})))
+                  [{:v (tagged-literal sym v)} e]))))))
       (= c \@) (if-let [[r e] (or (when (= d \[) (read-ref-bracket-or-error s i pos))
                                   (read-url s i pos)
                                   (read-bare-ref s i pos))]
-                 [{:role :content :v r} e]
+                 [{:v r} e]
                  (throw (ex-info "a reference needs a name after @" {})))
-      (and (= c \;) (= d \;))
-      (let [e (or (str/index-of s "\n" i) n)]
-        [{:role :content :v [:comment (str/trim (subs s (+ i 2) e))]} e])
       (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {}))
-      :else (let [e (form-end s i)]
-              (when (or (nil? e) (= e i)) (throw (ex-info (str "unreadable " c) {})))
-              (if (slashed-name? (subs s i e))
-                [{:role :content :v (error-block (pos i) two-slashes (subs s i e))} e]
-                [{:role :data :v (read-edn (subs s i e))} e])))))
-
-(defn- read-block-or-vector [^String s i pos]
-  (let [[items e] (read-items s (inc i) \] pos)
-        [head & more] items]
-    (if (and head (= :data (:role head)) (keyword? (:v head)))
-      [{:role :content
-        :v (with-meta (into [(:v head)] (children-of more))
-             (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
-                                                    (keyword? (:v (first more))) (first more))]
-                       ;; an id written out: the keyword that names it (@parser/source-range),
-                       ;; and the run that writes the block (@cli/analyze)
-                       {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
-                       {::range [(pos i) (pos e)]})
-               ;; a reference written in medn: its target is its keyword
-               (= :ref (:v head))
-               (assoc ::targets (vec (for [{:keys [role v at src]} more
-                                           :when (and (= :data role) (keyword? v))]
-                                       [(pos at) (pos (+ at (count src)))])))))}
-       e]
-      [{:role :data :v (elements items pos)} e])))
-
-(defn- read-medn
-  "Read the medn form at `i` of `s`: [value role end]; throws ex-info on a form
-  it cannot read."
-  [s i pos]
-  (let [[{:keys [role v]} e] (read-item s i pos)] [v role e]))
-
-(defn- read-attachment
-  "The children of the @parser/attachment `[…]` at `i`, read in medn:
-  [kids end text?], `text?` when one of its items is written as a string,
-  `$…$`, `` `…` `` or `@…` (@parser/attach-space)."
-  [s i pos]
-  (let [[items e] (read-items s (inc i) \] pos)]
-    [(children-of items) e (boolean (some #(#{\" \$ \` \@} (first (:src %))) items))]))
+      :else (let [e (token-end s i)
+                  tok (subs s i e)]
+              (when (= e i) (throw (ex-info (str "unreadable " c) {})))
+              (if (slashed-name? tok)
+                [{:v (error-block (pos i) two-slashes tok)} e]
+                [{:v (read-edn tok)} e])))))
 
 (defn- error-message [e]
   (or (ex-message e) (str e)))
 
-;; ---------------------------------------------------------------------------
-;; comments (@parser/comments)
-;; ---------------------------------------------------------------------------
-
-(declare block-bracket? attachment-start?)
-
-(defn- display-quote?
-  "Does the `\"` at `i` open a display's string (@parser/ref-display): does the
-  `|` before it end a reference, an `@` that follows no letter or digit and
-  the name or URL after it, or an `@[…]`?"
-  [^String s i]
-  (and (= \| (char-at s (dec i)))
-       (boolean (re-find #"(?:^|[^\p{L}\p{N}])@(?:[^\s|@\[]+|\[[^\]]*\])$" (subs s 0 (dec i))))))
-
-(defn- comment-start
-  "Index of the `;;` opening a comment on line `s`, or nil: at the line start or
-  after whitespace, never in @parser/verbatim text: a code span, a `$…$` span,
-  a string read in medn (in a block or an attachment) or a display's string."
-  [^String s]
-  ;; most lines hold no `;;`: they are not scanned
-  (when (str/includes? s ";;")
-    (let [n (count s)]
-      (loop [i 0, code false, math false, in-str false, depth 0]
-        (when (< (inc i) n)
-          (let [c (nth s i)]
-            (cond
-              in-str (cond (= c \\) (recur (+ i 2) code math true depth)
-                           (= c \") (recur (inc i) code math false depth)
-                           :else (recur (inc i) code math true depth))
-              code (recur (inc i) (not= c \`) math false depth)
-              (= c \`) (recur (inc i) true math false depth)
-              (and math (= c \\) (ascii-punct? (nth s (inc i)))) (recur (+ i 2) false true false depth)
-              math (recur (inc i) false (not= c \$) false depth)
-              (= c \$) (recur (inc i) false true false depth)
-              ;; an `@[…]` holds no comment (@parser/comment-open)
-              (and (= c \@) (= \[ (nth s (inc i))) (balanced-end s (inc i) true))
-              (recur (balanced-end s (inc i) true) false false false depth)
-              (and (= c \") (or (pos? depth) (display-quote? s i)))
-              (recur (inc i) false false true depth)
-              ;; medn starts at a `[` of a block or an attachment, and nests
-              (or (and (= c \[) (or (pos? depth) (block-bracket? s i) (attachment-start? s i)))
-                  (and (pos? depth) (#{\{ \(} c)))
-              (recur (inc i) false false false (inc depth))
-              (and (pos? depth) (#{\] \} \)} c)) (recur (inc i) false false false (dec depth))
-              (and (= c \;) (= (nth s (inc i)) \;)
-                   (or (zero? i) (whitespace? (nth s (dec i)))))
-              i
-              :else (recur (inc i) false false false depth))))))))
-
-(defn- split-comment
-  "[text comment] of a line: the text before a `;;` comment, right-trimmed, and
-  the comment's text, or [s nil]."
-  [s]
-  (if-let [k (comment-start s)]
-    [(str/trimr (subs s 0 k)) (str/trim (subs s (+ k 2)))]
-    [s nil]))
+(defn- read-bracket-safe
+  "Read the balanced `[…]` bracket from `i` to `e` in medn, returning its value
+  or an `:error` block when unreadable (@parser/parse-total)."
+  [^String s i e pos]
+  (try (first (let [[item end] (read-bracket-vec s i pos)]
+                (when (not= end e) (throw (ex-info "bracket ended early" {})))
+                [(:v item) end]))
+       (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
+         (error-block (pos i) (error-message ex) (subs s i e)))
+       (catch #?(:clj Exception :cljs :default) ex
+         (error-block (pos i) (error-message ex) (subs s i e)))))
 
 ;; ---------------------------------------------------------------------------
 ;; prose (@parser/inlines, @parser/edn-in-prose)
 ;; ---------------------------------------------------------------------------
 
-(defn- math-close
-  "Index of the `$` that closes a `$…$` span of prose opening at `i`: the first
-  that is not part of an @parser/escape, read in pairs (@parser/math-escape)."
-  [^String s i]
-  (loop [k (inc i)]
-    (when-let [c (char-at s k)]
-      (cond (and (= c \\) (ascii-punct? (char-at s (inc k)))) (recur (+ k 2))
-            (= c \$) k
-            :else (recur (inc k))))))
-
-(defn- attachment-start?
-  "Does the `[` at `i` open a @parser/attachment: is its first item a `#name`,
-  a block (a `[` whose first item is a keyword) or an `@`?"
-  [^String s i]
-  (let [j (skip-ws s (inc i))]
-    (boolean (re-find #"^(?:#[A-Za-z]|\[\s*:[^\s\[\]{}()\"]+|@)" (subs s j)))))
-
-(defn- block-bracket?
-  "Does the `[` at `i` open a block of @parser/edn-block: is its first item a
-  keyword?"
-  [^String s i]
-  (let [j (loop [j (inc i)] (if (= \space (char-at s j)) (recur (inc j)) j))]
-    (boolean (and (= \: (char-at s j)) (char-at s (inc j))
-                  (re-matches #"[A-Za-z]" (str (char-at s (inc j))))))))
-
-;; --- delimiter runs (@parser/delimiter-run, @parser/closing-partner) --------
-
-(defn- ref-end
-  "Index after the reference or link an `@` at `i` writes, its display
-  included, as `inline` reads it but without making it; nil when it writes
-  none."
-  [^String s i]
-  (let [after-display (fn [k] (try (second (read-display s k)) (catch #?(:clj Exception :cljs :default) _ k)))]
-    (cond
-      (= \[ (char-at s (inc i))) (some-> (balanced-end s (inc i) true) after-display)
-      (not (ref-start? s i)) nil
-      (re-find scheme-re (subs s (inc i)))
-      (after-display (+ i 1 (count (trim-url (re-find #"^[^\s|\[]*" (subs s (inc i)))))))
-      :else (when-let [nm (bare-name s i)] (after-display (+ i 1 (count nm)))))))
-
 (defn- unit-end
-  "Index after the part of prose starting at `i` that is read whole, so that
-  no closing partner lies inside it (@parser/closing-partner): a comment or
-  attached-line marker, an @parser/escape, a code or math span, a block, an
-  attachment, a reference or a link. The delimiter of a span or bracket with no
-  partner is text, and ends there. nil when `i` starts none of them."
+  "Index after the part of prose starting at `i` that is read whole, so that no
+  emphasis delimiter or closing partner lies inside it
+  (@parser/partner-verbatim, @parser/partner-escaped, @parser/partner-spans,
+  @parser/partner-refs). nil when `i` starts none of them."
   [^String s i]
   (case (nth s i)
-    \u0001 (inc (str/index-of s "\u0002" i))
-    \u0003 (inc (str/index-of s "\u0004" i))
     \\ (when (ascii-punct? (char-at s (inc i))) (+ i 2))
     \` (or (code-span-end s i) (+ i (run-length s i \`)))
     \$ (if-let [k (math-close s i)] (inc k) (inc i))
-    \[ (when (or (block-bracket? s i) (attachment-start? s i)) (or (balanced-end s i) (inc i)))
+    \{ (or (brace-span-end s i) (inc i))
+    \[ (or (balanced-end s i) (inc i))
     \@ (or (ref-end s i) (when (= \[ (char-at s (inc i))) (+ i 2)))
     nil))
 
-(def ^:private run-tags
-  "The block each delimiter of @parser/inline-notations a run can write gives,
-  by its character and width."
-  {[\* 2] :b [\_ 2] :b [\~ 2] :s [\* 1] :i [\_ 1] :i})
+(def ^:private emph-tags
+  {"**" :b "_" :i "~~" :s})
 
-(defn- pair-width
-  "The longest delimiter of @parser/inline-notations that two runs of `c`,
-  holding `a` and `b` characters, both still hold; nil when there is none."
-  [c a b]
-  (first (filter #(and (<= % a) (<= % b) (run-tags [c %])) [2 1])))
-
-(defn- run-flanks
-  "[can-open can-close] of the @parser/delimiter-run of `len` characters at
-  `i`: it opens before a character other than whitespace and closes after one;
-  a run of `_` between two letters or digits does neither."
-  [^String s i len]
-  (let [prv (char-at s (dec i))
-        nxt (char-at s (+ i len))
-        word? #(and % (letter-or-digit? %))]
-    (if (and (= \_ (nth s i)) (word? prv) (word? nxt))
-      [false false]
-      [(boolean (and nxt (not (whitespace? nxt))))
-       (boolean (and prv (not (whitespace? prv))))])))
+(defn- emph-at
+  "The emphasis delimiter at `i` (`**`, `_`, `~~`), or nil."
+  [^String s i]
+  (let [c (nth s i)]
+    (cond
+      (and (= c \*) (= \* (char-at s (inc i)))) "**"
+      (= c \_) "_"
+      (and (= c \~) (= \~ (char-at s (inc i)))) "~~"
+      :else nil)))
 
 (defn- delimiter-pairs
-  "How the delimiter runs of prose `s` pair (@parser/closing-partner):
-  {:pairs {open-start {:oe :cs :ce :tag}} :unclosed {start chars}}, indices
-  into `s`. A run that can close pairs with the innermost open run of its
-  character, from the inside out, by the longest delimiter both still hold,
-  then on outward; runs opened inside a pair that closes are left unclosed.
-  What a run has left it opens with, if it can open. :unclosed holds, at its
-  first character, what each run that opened is left with, when that writes a
-  delimiter (@parser/delim-unclosed)."
+  "How the emphasis delimiters (`**`, `_`, `~~`) of prose `s` pair
+  (@parser/partner-emphasis, @parser/partner-nesting):
+  {:pairs {open-start {:oe :cs :ce :tag}} :unclosed {start delim}}, indices
+  into `s`."
   [^String s]
-  (let [n        (count s)
-        writes?  (fn [{:keys [ch len]}] (pair-width ch len len))
-        left     (fn [unclosed runs]
-                   (into unclosed (for [o runs :when (writes? o)]
-                                    [(:pos o) (subs s (:pos o) (+ (:pos o) (:len o)))])))
-        innermost (fn [stack c] (last (keep-indexed #(when (= c (:ch %2)) %1) stack)))]
+  (let [n         (count s)
+        word?     #(and % (letter-or-digit? %))
+        innermost (fn [stack d] (last (keep-indexed #(when (= d (:d %2)) %1) stack)))
+        mark-left (fn [unclosed entries]
+                    (into unclosed (for [{:keys [pos d]} entries] [pos d])))]
     (loop [i 0, stack [], pairs {}, unclosed {}]
       (if (>= i n)
-        {:pairs pairs :unclosed (left unclosed stack)}
+        {:pairs pairs :unclosed (mark-left unclosed stack)}
         (if-let [e (unit-end s i)]
           (recur e stack pairs unclosed)
-          (let [c (nth s i)]
-            (if-not (#{\* \_ \~} c)
-              (recur (inc i) stack pairs unclosed)
-              (let [len (run-length s i c)
-                    [open? close?] (run-flanks s i len)
-                    [stack pairs unclosed cpos rem]
-                    (loop [stack stack, pairs pairs, unclosed unclosed, cpos i, rem len]
-                      (let [k (when close? (innermost stack c))
-                            o (when k (stack k))
-                            w (when (and o (pos? rem)) (pair-width c (:len o) rem))]
-                        (if-not w
-                          [stack pairs unclosed cpos rem]
-                          (let [oe (+ (:pos o) (:len o))
-                                o' (update o :len - w)]
-                            (recur (cond-> (subvec stack 0 k) (pos? (:len o')) (conj o'))
-                                   (assoc pairs (- oe w) {:oe oe :cs cpos :ce (+ cpos w) :tag (run-tags [c w])})
-                                   (left unclosed (subvec stack (inc k)))
-                                   (+ cpos w) (- rem w))))))]
-                (recur (+ i len)
-                       (cond-> stack (and open? (pos? rem)) (conj {:pos cpos :len rem :ch c}))
-                       pairs unclosed)))))))))
-
-(defn- fence-open?
-  "Does line text `t` open a fence (@parser/fence): three backticks, a language
-  holding no space, backtick or bracket, and an optional attachment, alone?"
-  [^String t]
-  ;; anchored: ClojureScript's re-matches takes the first match and checks that
-  ;; it spans `t`, which the lazy group alone would not make it do
-  (when-let [[_ _ r] (re-matches #"^```([^\s`\[]*)[ \t]*(.*?)[ \t]*$" t)]
-    ;; an attachment is balanced from its `[` (balanced-end) and opens like one
-    (or (empty? r) (and (attachment-start? r 0) (= (count r) (balanced-end r 0))))))
-
-(defn- attached
-  "A placeholder, among prose children, for the children an attachment gives
-  the block it is written in (@parser/attach-enclosing); `text?` when the
-  whitespace before it was kept (@parser/attach-space)."
-  ([kids] {::attached kids})
-  ([kids at text?] {::attached kids ::at at ::text text?}))
-
-(defn- attached? [x] (and (map? x) (contains? x ::attached)))
-
-(defn- splice
-  "Prose children with each attachment's children in its place: the block it is
-  written in takes them at their position."
-  [kids]
-  (vec (mapcat #(if (attached? %) (::attached %) [%]) kids)))
-
-(declare inline)
+          (if-let [d (emph-at s i)]
+            (let [w       (count d)
+                  prv     (char-at s (dec i))
+                  nxt     (char-at s (+ i w))
+                  intra?  (and (= d "_") (word? prv) (word? nxt))
+                  close?  (and (not intra?) (boolean prv) (not (whitespace? prv)))
+                  open?   (and (not intra?) (boolean nxt) (not (whitespace? nxt)))
+                  k       (when close? (innermost stack d))
+                  o       (when k (stack k))]
+              (if (and o (> i (+ (:pos o) w)))
+                (recur (+ i w)
+                       (subvec stack 0 k)
+                       (assoc pairs (:pos o) {:oe (+ (:pos o) w) :cs i :ce (+ i w) :tag (emph-tags d)})
+                       (mark-left unclosed (subvec stack (inc k))))
+                (recur (+ i w)
+                       (cond-> stack open? (conj {:pos i :d d}))
+                       pairs
+                       unclosed)))
+            (recur (inc i) stack pairs unclosed)))))))
 
 (def ^:private prose-special
   "The characters a branch of `inline` other than plain text may start at."
-  #"[\u0001\u0003\\`$*_~\[@]")
+  #"[\\`$*_~\[{@]")
 
 (defn- sb-length [sb]
   #?(:clj (.length ^StringBuilder sb) :cljs (.getLength ^StringBuffer sb)))
 
 (defn- flush-text [sb out]
   (if (pos? (sb-length sb))
-    (let [t #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb))] #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb)) (conj out t))
+    (let [t #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb))]
+      #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb))
+      (conj out t))
     out))
 
-(defn- drop-trailing-space
-  "Before an attachment is taken out, the whitespace that led to it goes too."
-  [sb out]
-  (if (pos? (sb-length sb))
-    (let [t (str/trimr #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb)))] #?(:clj (doto ^StringBuilder sb (.setLength 0) (.append t)) :cljs (.set ^StringBuffer sb t)) out)
-    (if (string? (peek out)) (conj (pop out) (str/trimr (peek out))) out)))
-
 (defn- tidy
-  "Merge adjacent strings and trim the ends of an inline run."
+  "Merge adjacent strings and drop empty ones."
   [kids]
-  (let [merged (reduce (fn [acc k]
+  (vec (remove #(= "" %)
+               (reduce (fn [acc k]
                          (if (and (string? k) (string? (peek acc)))
                            (conj (pop acc) (str (peek acc) k))
                            (conj acc k)))
-                       [] kids)
-        merged (if (string? (first merged)) (assoc merged 0 (str/triml (first merged))) merged)
-        merged (if (string? (peek merged)) (conj (pop merged) (str/trimr (peek merged))) merged)]
-    (vec (remove #(= "" %) merged))))
+                       [] kids))))
 
 (declare indent-of)
 
@@ -866,20 +816,19 @@
 (defn- widen
   "Block `b` with its @parser/source-range running to `end`."
   [b end]
-  (cond-> b (::range (meta b)) (vary-meta assoc-in [::range 1] end)))
+  (let [m (meta b)]
+    (cond
+      (::block-range m) (vary-meta b assoc-in [::block-range 1] end)
+      (::range m)       (vary-meta b assoc-in [::range 1] end)
+      :else             b)))
 
 (defn- inline
-  "Read prose `s` (@parser/prose): its children, with a placeholder for the
-  children of each attachment that is not glued to an inline block
-  (`attached`). `comments` are the comment texts `s` holds as \\u0001k\\u0002
-  markers, `attachments` the children of attached lines it holds as
-  \\u0003k\\u0004 markers. `pos` maps an index of `s` to [line col]."
-  ([s pos] (inline s pos [] []))
-  ([^String s pos comments attachments]
+  "Read prose `s` (@parser/prose): its children. `pos` maps an index of `s` to
+  [line col]."
+  ([s pos]
    (let [{:keys [pairs unclosed]} (delimiter-pairs s)]
-     (inline s pos comments attachments pairs unclosed 0)))
-  ;; `pairs` and `unclosed` are those of the prose `s` is part of, at offset `off`
-  ([^String s pos comments attachments pairs unclosed off]
+     (inline s pos pairs unclosed 0)))
+  ([^String s pos pairs unclosed off]
    (let [n  (count s)
          sb #?(:clj (StringBuilder.) :cljs (StringBuffer.))
          #?(:clj ^java.util.regex.Matcher special :cljs special)
@@ -890,29 +839,19 @@
          (let [c (nth s i)
                emit (fn [node e] [(conj (flush-text sb out) (ranged node (pos i) (pos e))) e])]
            (cond
-             ;; a comment marker left by the line pass (@parser/comment-place)
-             (= c \u0001)
-             (let [k (str/index-of s "\u0002" i)]
-               (recur (inc k) (conj (flush-text sb out) [:comment (nth comments (parse-long (subs s (inc i) k)))]) -1))
-
-             ;; an attached line's children, at its position (@parser/attached)
-             (= c \u0003)
-             (let [k (str/index-of s "\u0004" i)]
-               (recur (inc k) (conj (flush-text sb out) (attached (nth attachments (parse-long (subs s (inc i) k))))) -1))
-
              ;; an escape: the character alone, as text (@parser/edn-escape)
              (and (= c \\) (ascii-punct? (char-at s (inc i))))
-             (do (.append sb (char-at s (inc i))) (recur (+ i 2) out glue))
+             (do (.append sb (char-at s (inc i))) (recur (+ i 2) out -1))
 
              (= c \`)
              (if-let [e (code-span-end s i)]
-               (let [m    (run-length s i \`)
+               (let [m (run-length s i \`)
                      [out e] (emit [:code (code-body (subs s (+ i m) (- e m)))] e)]
                  (recur e out e))
                (let [m (run-length s i \`)]
                  (unclosed! (pos i) (apply str (repeat m \`)))
                  (.append sb (subs s i (+ i m)))
-                 (recur (+ i m) out glue)))
+                 (recur (+ i m) out -1)))
 
              (= c \$)
              (if-let [k (math-close s i)]
@@ -920,89 +859,72 @@
                  (recur e out e))
                (do (unclosed! (pos i) "$")
                    (.append sb c)
-                   (recur (inc i) out glue)))
+                   (recur (inc i) out -1)))
 
-             ;; a delimiter run's characters: a pair, what a run that opened is
-             ;; left with (@parser/delim-unclosed), or text (@parser/closing-partner)
+             ;; `{…}` span (@parser/inline-pairs)
+             (= c \{)
+             (if-let [e (brace-span-end s i)]
+               (let [inner (inline (subs s (inc i) (dec e)) (shift-pos pos (inc i)))
+                     [out e] (emit (into [:span] inner) e)]
+                 (recur e out e))
+               (do (unclosed! (pos i) "{")
+                   (.append sb c)
+                   (recur (inc i) out -1)))
+
+             ;; emphasis delimiters (`**`, `_`, `~~`)
              (#{\* \_ \~} c)
              (if-let [{:keys [oe cs ce tag]} (get pairs (+ off i))]
                (let [lo    (- oe off)
-                     inner (inline (subs s lo (- cs off)) (shift-pos pos lo) comments attachments pairs unclosed oe)
-                     [out e] (emit (into [tag] (splice inner)) (- ce off))]
+                     inner (inline (subs s lo (- cs off)) (shift-pos pos lo) pairs unclosed oe)
+                     [out e] (emit (into [tag] inner) (- ce off))]
                  (recur e out e))
                (if-let [d (get unclosed (+ off i))]
                  (do (unclosed! (pos i) d)
                      (.append sb ^String d)
-                     (recur (+ i (count d)) out glue))
-                 (do (.append sb c) (recur (inc i) out glue))))
+                     (recur (+ i (count d)) out -1))
+                 (do (.append sb c) (recur (inc i) out -1))))
 
+             ;; a bracket `[…]` (@parser/bracket-gives, @parser/bracket-glued, @parser/bracket-place)
              (= c \[)
-             (cond
-               ;; a block, read in medn (@parser/edn-block)
-               (block-bracket? s i)
-               (if-let [e (balanced-end s i)]
-                 (let [node (try (first (read-medn s i pos))
-                                 (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
-                                   (error-block (pos i) (error-message ex) (subs s i e)))
-                                 (catch #?(:clj Exception :cljs :default) ex
-                                   (error-block (pos i) (error-message ex) (subs s i e))))
-                       [out e] (emit node e)]
-                   (recur e out e))
-                 (do (when-not (starts-line? (pos i)) (unclosed! (pos i) "["))
-                     (.append sb c) (recur (inc i) out glue)))
-
-               ;; an attachment (@parser/attachment)
-               (attachment-start? s i)
-               (if-let [e (balanced-end s i)]
-                 (let [res (try (let [[kids _ text?] (read-attachment s i pos)] {:kids kids :text? text?})
-                                (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))]
-                   (cond
-                     (:error res)
-                     (let [[out e'] (emit (error-block (pos i) (:error res) (subs s i e)) e)]
-                       (recur e' out e'))
-                     ;; glued to the inline block before it (@parser/attach-glued)
-                     (and (= glue i) (block? (peek out)))
-                     (recur e (conj (pop out) (widen (with-meta (into (peek out) (:kids res)) (meta (peek out))) (pos e))) e)
-                     ;; the whitespace before it stays when it holds text (@parser/attach-space)
-                     :else
-                     (let [out (flush-text sb (if (:text? res) out (drop-trailing-space sb out)))]
-                       (recur e (conj out (attached (:kids res) i (:text? res))) -1))))
-                 (do (when-not (starts-line? (pos i)) (unclosed! (pos i) "["))
-                     (.append sb c) (recur (inc i) out glue)))
-
-               ;; any other bracket stays text (@parser/edn-text)
-               :else (do (.append sb c) (recur (inc i) out glue)))
+             (if-let [e (balanced-end s i)]
+               (let [v (read-bracket-safe s i e pos)]
+                 (if (and (= glue i) (block? (peek out)))
+                   (let [prev (peek out)]
+                     (recur e (conj (pop out) (widen (with-meta (conj prev v) (meta prev)) (pos e))) e))
+                   (let [out (conj (flush-text sb out) (ranged v (pos i) (pos e)))]
+                     (recur e out (if (block? v) e -1)))))
+               (do (when-not (starts-line? (pos i)) (unclosed! (pos i) "["))
+                   (.append sb c)
+                   (recur (inc i) out -1)))
 
              ;; a reference or link written `@[…]` (@parser/ref-bracket)
              (and (= c \@) (= \[ (char-at s (inc i))))
-             (if (balanced-end s (inc i) true)
+             (if (ref-bracket-end s (inc i))
                (let [[node e] (read-ref-bracket-or-error s i pos)
                      [out e] (emit node e)]
                  (recur e out e))
                (do (unclosed! (pos i) "@[")
                    (.append sb "@[")
-                   (recur (+ i 2) out glue)))
+                   (recur (+ i 2) out -1)))
 
-             ;; a link (@parser/ref-url) or a bare reference (@parser/ref-at), each
-             ;; read once: reading reports what cannot be made
+             ;; a link (@parser/ref-url) or a bare reference (@parser/ref-at)
              (= c \@)
              (if (ref-start? s i)
                (if-let [[node e] (or (read-url s i pos) (read-bare-ref s i pos))]
                  (let [[out e] (emit node e)]
                    (recur e out e))
-                 (do (.append sb c) (recur (inc i) out glue)))
+                 (do (.append sb c) (recur (inc i) out -1)))
                ;; a glued `@name` stays text, and is reported (@parser/ref-glued-report)
                (do (when-let [nm (glued-name s i)] (diag! (pos i) :info :glued nm))
                    (.append sb c)
-                   (recur (inc i) out glue)))
+                   (recur (inc i) out -1)))
 
-             ;; text up to the next character a branch above may take, at once
+             ;; text up to the next special character
              :else (let [e #?(:clj (if (.find special (int (inc i))) (.start special) n)
                               :cljs (do (set! (.-lastIndex special) (inc i))
                                         (if-let [m (.exec special s)] (.-index m) n)))]
                      #?(:clj (.append ^StringBuilder sb s (int i) (int e)) :cljs (.append sb (subs s i e)))
-                     (recur e out glue)))))))))
-
+                     (recur e out -1)))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; the line pass
@@ -1022,43 +944,105 @@
         [col i])
       [col i])))
 
-(defn- extend-form
-  "Join lines from `i` until the bracket opening at column `c0` of line `i`
-  closes: [text end-index last-line], or nil when it never closes."
-  [lines i c0]
+(defn- parse-fence-brackets
+  "Parse zero or more balanced brackets from `start` to the end of trimmed line
+  `t`: [[b-start b-end] …], or nil if anything else stands there. When
+  `allow-ws?` is false (closing fence line), no whitespace may appear before or
+  between brackets (@parser/fence)."
+  [^String t start allow-ws?]
+  (let [n (count t)
+        skip (fn [k] (if allow-ws?
+                       (loop [k k] (if (and (< k n) (#{\space \tab} (nth t k))) (recur (inc k)) k))
+                       k))]
+    (loop [j (skip start), acc []]
+      (cond
+        (>= j n) acc
+        (= \[ (nth t j)) (when-let [e (balanced-end t j)]
+                           (recur (skip e) (conj acc [j e])))
+        :else nil))))
+
+(defn- fence-open
+  "If trimmed line `tt` opens a fence (@parser/fence), return
+  {:delim :lang :lang-src :lang-off :brackets}; else nil."
+  [^String tt]
+  (cond
+    (str/starts-with? tt "```")
+    (when-let [[_ lang] (re-find #"^```([^\s`\[]*)" tt)]
+      (when-let [bs (parse-fence-brackets tt (+ 3 (count lang)) true)]
+        {:delim "```" :lang (when (seq lang) (keyword lang))
+         :lang-src (when (seq lang) lang) :lang-off 0 :brackets bs}))
+
+    (str/starts-with? tt "$$")
+    (when-let [bs (parse-fence-brackets tt 2 true)]
+      {:delim "$$" :lang :math :lang-src nil :lang-off nil :brackets bs})
+
+    :else nil))
+
+(defn- fence-close
+  "If line `l` closes a fence opened by `delim` (@parser/fence), return
+  {:col :text :brackets}; else nil."
+  [^String l ^String delim]
+  (let [[_ c0] (indent-of l)
+        tt (str/trimr (subs l c0))]
+    (when (str/starts-with? tt delim)
+      (when-let [bs (parse-fence-brackets tt (count delim) false)]
+        {:col c0 :text tt :brackets bs}))))
+
+(defn- extend-from
+  "Extend `text` (starting at line `i0` col `c0`, currently ending at line `j`)
+  with subsequent lines until the bracket at index `at` in `text` balances:
+  [text end-index last-line], or nil when it never closes."
+  [lines j text at]
   (let [n (count lines)]
-    (loop [j i, text (subs (nth lines i) c0)]
-      (if-let [e (balanced-end text 0)]
+    (loop [j j, text text]
+      (if-let [e (balanced-end text at)]
         [text e j]
         (when (< (inc j) n)
           (recur (inc j) (str text "\n" (nth lines (inc j)))))))))
 
-(defn- bars
-  "The indices of the `|` of `t` that are not part of an @parser/escape, read
-  from left to right."
-  [^String t]
-  (let [n (count t)]
-    (loop [j 0, out []]
-      (cond
-        (>= j n) out
-        (and (= \\ (nth t j)) (ascii-punct? (char-at t (inc j)))) (recur (+ j 2) out)
-        (= \| (nth t j)) (recur (inc j) (conj out j))
-        :else (recur (inc j) out)))))
+(defn- silent-opener?
+  "Does the balanced bracket from 0 to `e` of `text` read as a @block/block
+  (or fail to read when written `[:keyword …]`)?"
+  [^String text e]
+  (let [pos (text-pos text [0 0])]
+    (binding [*diags* nil *unclosed* nil]
+      (let [v (try (first (let [[item end] (read-bracket-vec text 0 pos)]
+                            (when (= end e) [(:v item)])))
+                   (catch #?(:clj Exception :cljs :default) _
+                     (when (re-find #"^\[\s*:[A-Za-z]" text) ::error)))]
+        (or (= v ::error) (block? v))))))
 
-(defn- table-row?
-  "A @parser/table-row: starts with `|` and ends with a `|` that is not part
-  of an escape."
-  [^String t]
-  (and (str/starts-with? t "|") (> (count t) 1) (= (dec (count t)) (peek (bars t)))))
+(defn- extend-opener
+  "If line `i` (at col `c0`) starts with an @parser/opener (a bracket that is a
+  @block/block, plus any brackets glued to it across lines), return
+  {:raw-text :trail :trail-off :last}; else nil."
+  [lines i c0]
+  (when-let [[text e j] (extend-from lines i (subs (nth lines i) c0) 0)]
+    (when (silent-opener? text e)
+      (loop [text text, e e, j j]
+        (if (and (< e (count text)) (= \[ (nth text e)))
+          (if-let [[text' e' j'] (extend-from lines j text e)]
+            (recur text' e' j')
+            {:raw-text (subs text 0 e) :trail (str/trimr (subs text e)) :trail-off e :last j :full text})
+          {:raw-text (subs text 0 e) :trail (str/trimr (subs text e)) :trail-off e :last j :full text})))))
 
-(defn- row-cells
-  "The cells of a table row: the texts between consecutive bars (@parser/table-row)."
-  [^String t]
-  (vec (for [[a b] (partition 2 1 (bars t))] [(inc a) (subs t (inc a) b)])))
+(defn- read-opener
+  "Read the opener (first bracket and all glued brackets) in `raw-text`,
+  starting at `[line col]`: the resulting block."
+  [^String raw-text pos]
+  (let [n (count raw-text)
+        e0 (balanced-end raw-text 0)
+        b0 (read-bracket-safe raw-text 0 e0 pos)]
+    (loop [b b0, at e0]
+      (if (< at n)
+        (let [e (balanced-end raw-text at)
+              v (read-bracket-safe raw-text at e pos)]
+          (recur (widen (with-meta (conj b v) (meta b)) (pos e)) e))
+        b))))
 
 (defn- classify
   "Records for `lines`: the kind of each line, with what it carries.
-  Multi-line records (fences, `$$`, forms, attachments) consume their lines."
+  Multi-line records (fences, openers) consume their lines."
   [lines]
   (let [n (count lines)]
     (loop [i 0, out []]
@@ -1067,109 +1051,57 @@
         (let [l (nth lines i)
               [indent c0] (indent-of l)
               t   (subs l c0)
-              ;; what a marker reads: the line without the whitespace that ends
-              ;; it (@parser/line-end); a quote's and a prose line's text keep it
-              ;; until it is known whether it is verbatim
               tt  (str/trimr t)
               rec {:indent indent :line i :col c0}]
           (cond
             (str/blank? l) (recur (inc i) (conj out {:kind :blank :line i}))
 
-            ;; a fence: three backticks and a language, or `$$` alone (@parser/fence)
-            (or (fence-open? t) (= "$$" (str/trimr t)))
-            (let [math? (str/starts-with? t "$$")
-                  delim (if math? "$$" "```")
-                  info  (if math? "" (str/trim (subs t 3)))
-                  brace (str/index-of info "[")
-                  lang  (if math? "math" (str/trim (if brace (subs info 0 brace) info)))
-                  closes? (fn [l] (= delim (str/trim l)))
-                  close (or (some #(when (closes? (nth lines %)) %) (range (inc i) n)) n)
+            ;; a fence (@parser/fence)
+            (fence-open tt)
+            (let [{:keys [delim lang lang-src lang-off brackets]} (fence-open tt)
+                  found (some (fn [k] (when-let [cl (fence-close (nth lines k) delim)] [k cl]))
+                              (range (inc i) n))
+                  [close cl] (or found [n nil])
                   strip (fn [bl] (let [[_ k] (indent-of bl)] (subs bl (min k c0))))
                   body  (str/join "\n" (map strip (subvec lines (inc i) (min close n))))]
               (recur (inc close)
-                     (conj out (assoc rec :kind :fence :lang (when (seq lang) (keyword lang))
-                                      :lang-src (when-not math? lang) :lang-off (when-not math? (- (count (subs t 3)) (count (str/triml (subs t 3)))))
-                                      :info (when brace (subs info brace)) :info-col (when brace (+ c0 3 (str/index-of (subs t 3) "[")))
-                                      :body body :last close))))
+                     (conj out (assoc rec :kind :fence :lang lang :lang-src lang-src :lang-off lang-off
+                                      :open-text tt :open-brackets brackets
+                                      :close-line (when cl close) :close-col (:col cl)
+                                      :close-text (:text cl) :close-brackets (:brackets cl)
+                                      :body body :last (min close (dec n))))))
 
             ;; `#` characters, and whitespace or the end of the line (@parser/markers)
             (re-matches #"(#+)(?:\s+.*)?" tt)
-            (let [[_ hashes title] (re-matches #"(#+)(?:\s+(.*))?" tt)
-                  [title note] (split-comment (or title ""))]
-              (recur (inc i) (conj out (assoc rec :kind :heading :level (count hashes) :text title
-                                              :text-col (+ c0 (- (count tt) (count (str/triml (subs tt (count hashes))))))
-                                              :comment note))))
+            (let [[_ hashes title] (re-matches #"(#+)(?:\s+(.*))?" tt)]
+              (recur (inc i) (conj out (assoc rec :kind :heading :level (count hashes) :text (or title "")
+                                              :text-col (+ c0 (- (count tt) (count (str/triml (subs tt (count hashes))))))))))
 
-            (str/starts-with? t ";;")
-            (recur (inc i) (conj out (assoc rec :kind :comment :text (str/trim (subs t 2)))))
+            ;; a bracket at the start of a line: an opener, or an unclosed `[:…`, or prose
+            (str/starts-with? t "[")
+            (if-let [{:keys [raw-text trail trail-off last full]} (extend-opener lines i c0)]
+              (if (str/blank? trail)
+                (recur (inc last) (conj out (assoc rec :kind :form :raw-text raw-text :last last)))
+                (let [lead (- (count trail) (count (str/triml trail)))
+                      [tl tc] ((text-pos full [i c0]) (+ trail-off lead))]
+                  (recur (inc last) (conj out (assoc rec :kind :opener :raw-text raw-text
+                                                     :text (str/triml trail) :text-line tl :text-col tc
+                                                     :last last)))))
+              (if (and (nil? (extend-from lines i t 0)) (re-find #"^\[\s*:[A-Za-z]" t))
+                (recur (inc i) (conj out (assoc rec :kind :error :message "unclosed bracket" :source t)))
+                (recur (inc i) (conj out (assoc rec :kind :prose :text t)))))
 
-            ;; a balanced attachment alone is an attached line (@parser/attached-line)
-            (and (str/starts-with? t "[") (attachment-start? t 0) (extend-form lines i c0)
-                 (let [[text e] (extend-form lines i c0)]
-                   (str/blank? (first (split-comment (subs text e))))))
-            (let [[text e j] (extend-form lines i c0)
-                  pos (text-pos text [i c0])
-                  res (try {:kids (first (read-attachment text 0 pos))}
-                           (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))
-                  note (second (split-comment (subs text e)))]
-              (recur (inc j)
-                     (cond-> (conj out (if (:kids res)
-                                         (assoc rec :kind :attach :kids-of (:kids res) :last j)
-                                         (assoc rec :kind :error :message (:error res) :source (subs text 0 e)
-                                                :at (pos 0) :last j)))
-                       note (conj (assoc rec :kind :comment :text note :line j)))))
-
-            ;; a bracketed block: alone on its line(s), or an opener
-            (re-find #"^\[\s*:[A-Za-z]" t)
-            (if-let [[text e j] (extend-form lines i c0)]
-              (let [[trail note] (split-comment (subs text e))
-                    pos  (text-pos text [i c0])
-                    read (try {:v (first (read-medn text 0 pos))}
-                              (catch #?(:clj Exception :cljs :default) ex {:error (error-message ex)}))]
-                (cond
-                  (:error read)
-                  (recur (inc j) (conj out (assoc rec :kind :error :message (:error read) :source (subs text 0 e)
-                                                  :at (pos 0) :last j)))
-                  ;; the pattern above makes every form read here a block
-                  (str/blank? trail)
-                  (recur (inc j) (conj out (assoc rec :kind :form :form (:v read) :comment note :last j)))
-                  ;; text after the block on the line where it closes: an opener
-                  ;; (@parser/opener)
-                  :else
-                  (let [[tl tc] ((text-pos text [i c0]) (+ e (- (count trail) (count (str/triml trail)))))]
-                    (recur (inc j) (conj out (assoc rec :kind :opener :form (:v read) :comment note
-                                                    :text (str/trim trail) :text-line tl :text-col tc
-                                                    :last j))))))
-              (recur (inc i) (conj out (assoc rec :kind :error :message "unclosed bracket" :source t))))
-
-            (re-matches #"([-*]|\d+\.)\s+.*" tt)
-            (let [[_ _ num body] (re-matches #"([-*]|(\d+)\.)\s+(.*)" tt)
-                  [body note] (split-comment body)
-                  [_ box after] (re-matches #"\[([ xX])\](?:\s+(.*)|$)" body)
-                  text (if box (or after "") body)
-                  lead (count (re-find #"^(?:[-*]|\d+\.)\s+" tt))]
+            ;; `-` or `n.` and whitespace (@parser/markers)
+            (re-matches #"(-|\d+\.)\s+.*" tt)
+            (let [[_ _ num body] (re-matches #"(-|(\d+)\.)\s+(.*)" tt)
+                  lead (count (re-find #"^(?:-|\d+\.)\s+" tt))]
               (recur (inc i) (conj out (assoc rec :kind :item :ordered (some? num)
                                               :start (some-> num parse-long)
-                                              :status (when box (if (= box " ") :open :closed))
-                                              :box-col (when box (+ c0 lead))
-                                              :text text
-                                              :text-col (+ c0 lead (if box (- (count body) (count text)) 0))
-                                              :comment note))))
-
-            (table-row? (first (split-comment tt)))
-            (let [[rt note] (split-comment tt)
-                  cells (row-cells rt)]
-              (recur (inc i) (conj out (assoc rec :kind :row :cells cells :comment note
-                                              :sep (every? #(re-matches #"\s*:?-+:?\s*" (second %)) cells)))))
-
-            (re-matches #">(?:\s.*)?" t)
-            (recur (inc i) (conj out (assoc rec :kind :quote
-                                            :text (if (> (count t) 1) (subs t 2) "")
-                                            :text-col (+ c0 2))))
+                                              :text body
+                                              :text-col (+ c0 lead)))))
 
             :else
-            (let [[pt note] (split-comment t)]
-              (recur (inc i) (conj out (assoc rec :kind :prose :text pt :comment note))))))))))
+            (recur (inc i) (conj out (assoc rec :kind :prose :text t)))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; the structure pass
@@ -1211,22 +1143,20 @@
 ;; the block pass
 ;; ---------------------------------------------------------------------------
 
-(def ^:private ^:dynamic *map-pos*
-  "[line col] in a quote's text → [line col] in the source."
-  identity)
+(defn- line-pos [rec text-col] (fn [i] [(or (:text-line rec) (:line rec)) (+ text-col i)]))
 
-(defn- at [line col] (*map-pos* [line col]))
+(declare build-kids node-range)
 
-(defn- line-pos [rec text-col] (fn [i] (at (or (:text-line rec) (:line rec)) (+ text-col i))))
+(defn- last-line
+  "The last line a node and the nodes nested in it were read from."
+  [nd]
+  (reduce max (or (:last nd) (:line nd)) (map last-line (:kids nd))))
 
-(def ^:private join-tag {:prose :p :item :list :quote :quote :row :table})
-
-(declare build-kids parse-lines node-range)
-
-(defn- with-node
-  "The open join `g`, having taken the line node `nd`."
-  [g nd]
-  (update g :nodes (fnil conj []) nd))
+(defn- node-range
+  "The source range a line node and its nested lines were read from."
+  [nd]
+  (let [l (last-line nd)]
+    [[(:line nd) (:col nd)] [l (count (nth *src-lines* l ""))]]))
 
 (defn- group-range
   "The @parser/source-range of the lines `nodes` join into one block."
@@ -1235,33 +1165,14 @@
 
 (defn- head-block
   "What a line's text gives the block it opens when the text is its head
-  (@parser/line-marker): [head after], `head` the `[:h …]` holding the line's
-  comment at its position (@parser/comment-place), or the comment alone when
-  the line has no text, and `after` the children of the attachments in the
-  text, which follow the head (@parser/attach-enclosing)."
+  (@parser/line-marker): `[[:h …]]`, or `[]` when empty."
   [rec]
-  (let [pos   (line-pos rec (:text-col rec))
-        kids  (if (seq (:text rec)) (inline (:text rec) pos) [])
-        after (vec (mapcat ::attached (filter attached? kids)))
-        ;; an attachment's children leave the head, and the whitespace before
-        ;; it goes with them (@parser/attach-space)
-        text  (tidy (reduce (fn [acc k]
-                              (cond (not (attached? k)) (conj acc k)
-                                    (and (::text k) (string? (peek acc))) (conj (pop acc) (str/trimr (peek acc)))
-                                    :else acc))
-                            [] kids))
-        note  (when (:comment rec) [:comment (:comment rec)])
-        ;; the head runs to its last character: a comment, which runs to the
-        ;; end of the line, or else the text before the attachments that end it
-        trail (::at (last (take-while attached? (reverse kids))))
-        end   (if note
-                (let [[l] (pos 0)] [l (count (nth *src-lines* l ""))])
-                (pos (count (str/trimr (subs (:text rec) 0 (or trail (count (:text rec))))))))]
-    [(cond (seq text) [(with-meta (into [:h] (cond-> text note (conj note)))
-                         {::range [(pos 0) end]})]
-           note       [note]
-           :else      [])
-     after]))
+  (if (seq (:text rec))
+    (let [pos  (line-pos rec (:text-col rec))
+          kids (inline (:text rec) pos)
+          end  (pos (count (:text rec)))]
+      [(with-meta (into [:h] kids) {::range [(pos 0) end]})])
+    []))
 
 (defn- without-tags
   "The children `given` less each whose tag one of `have` already has
@@ -1277,83 +1188,81 @@
   [tag marker lead {:keys [kids given]}]
   (into [tag] (concat marker (without-tags given marker) lead kids)))
 
-(defn- item-block [rec]
-  (let [kids   (splice (inline (:text rec) (line-pos rec (:text-col rec))))
-        marker (if (:status rec)
-                 (let [p (line-pos rec (:box-col rec))] [(ranged [:status (:status rec)] (p 0) (p 3))])
-                 [])
-        kids   (cond-> kids (:comment rec) (conj [:comment (:comment rec)]))]
-    (ranged (finish :item marker kids (build-kids (:kids rec) {:tag :item}))
-            (first (node-range rec)) (second (node-range rec)))))
-
-(defn- row-block
-  "A table row; `sep`, the separator row after it when it is a header, writes
-  its `[:header]`, so the row's range runs to the end of that line."
-  [rec sep]
-  (let [cells (for [[k text] (:cells rec)
-                    :let [t   (str/trim text)
-                          pos (line-pos rec (+ (:col rec) k (- (count text) (count (str/triml text)))))]]
-                (ranged (into [:cell] (splice (inline t pos))) (pos 0) (pos (count t))))]
-    (ranged (finish :row (if sep [(apply ranged [:header] (node-range sep))] []) (cond-> (vec cells) (:comment rec) (conj [:comment (:comment rec)]))
-                    (build-kids (:kids rec) {:tag :row}))
-            (first (node-range rec)) (second (node-range (or sep rec))))))
-
-(defn- held-runs
-  "[start end] of each part of prose `s` read whole (`unit-end`): a code or
-  math span, a block, an attachment or what an `@` reads, where whitespace is
-  kept as written (@parser/verbatim, @parser/line-end)."
+(defn- verbatim-runs
+  "[start end] of each part of prose `s` where line-ending whitespace is kept
+  verbatim (@parser/verbatim, @parser/line-end): code spans, math spans,
+  brackets (which may hold medn strings), and references (display strings)."
   [^String s]
   (let [n (count s)]
     (loop [i 0, out []]
       (if (>= i n)
         out
-        (let [e (unit-end s i)]
+        (let [c (nth s i)
+              e (case c
+                  \\ (when (ascii-punct? (char-at s (inc i))) (+ i 2))
+                  \` (or (code-span-end s i) (+ i (run-length s i \`)))
+                  \$ (if-let [k (math-close s i)] (inc k) nil)
+                  \[ (balanced-end s i)
+                  \@ (ref-end s i)
+                  nil)]
           (if (and e (> e (inc i)))
-            (recur e (conj out [i e]))
+            (recur e (cond-> out (not= c \\) (conj [i e])))
             (recur (inc i) out)))))))
 
 (defn- drop-line-ends
   "`segs` with the whitespace that ends each prose line dropped, unless the
-  text joined as `prose-joined` joins it holds it in a part read whole
-  (@parser/line-end)."
+  text joined with spaces holds it in a verbatim part (@parser/line-end)."
   [segs]
-  (let [ends (reduce (fn [[at out] {:keys [text comment attach]}]
-                       (let [at (cond-> at (and (pos? at) (not comment) (not attach)) inc)
-                             w  (cond comment 3 attach 3 :else (count text))]
-                         [(+ at w) (conj out (when-not (or comment attach) (+ at w)))]))
+  (let [ends (reduce (fn [[at out] {:keys [text]}]
+                       (let [at (cond-> at (pos? at) inc)
+                             w  (count text)]
+                         [(+ at w) (conj out (+ at w))]))
                      [0 []] segs)
-        joined (str/join (map (fn [{:keys [text comment attach]} i]
-                                (cond comment "\u0001x\u0002" attach "\u0003x\u0004"
-                                      :else (str (when (pos? i) " ") text)))
-                              segs (range)))
-        runs (held-runs joined)]
+        joined (str/join " " (map :text segs))
+        runs (verbatim-runs joined)]
     (mapv (fn [seg end]
-            (if (and end (not (some (fn [[a b]] (and (<= a (dec end)) (< (dec end) b))) runs)))
+            (if (not (some (fn [[a b]] (and (<= a (dec end)) (< (dec end) b))) runs))
               (update seg :text str/trimr)
               seg))
           segs (second ends))))
 
 (defn- prose-joined
-  "The text of a run of prose lines, joined with a space, comments and attached
-  lines as markers: [text pos comments attachments]."
+  "The text of a run of continued lines `segs` ({:text :line :col}), joined
+  with a space: [text pos]."
   [segs]
-  (loop [segs (drop-line-ends segs), sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans [], comments [], atts []]
-    (if-let [{:keys [text rec comment attach]} (first segs)]
-      (cond
-        comment (do (.append sb (str "\u0001" (count comments) "\u0002"))
-                    (recur (rest segs) sb spans (conj comments comment) atts))
-        attach  (do (.append sb (str "\u0003" (count atts) "\u0004"))
-                    (recur (rest segs) sb spans comments (conj atts attach)))
-        :else   (do (when (pos? (sb-length sb)) (.append sb " "))
-                    (let [start (sb-length sb)]
-                      (.append sb text)
-                      (recur (rest segs) sb (conj spans [start rec]) comments atts))))
+  (loop [segs (drop-line-ends segs), sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans []]
+    (if-let [{:keys [text line col]} (first segs)]
+      (do (when (pos? (sb-length sb)) (.append sb " "))
+          (let [start (sb-length sb)
+                seg-pos (if (str/includes? text "\n")
+                          (text-pos text [line col])
+                          (fn [k] [line (+ col k)]))]
+            (.append sb text)
+            (recur (rest segs) sb (conj spans [start seg-pos]))))
       [(.toString sb)
        (fn [i]
-         (if-let [[start rec] (last (filter #(<= (first %) i) spans))]
-           (at (:line rec) (+ (:col rec) (- i start)))
-           (at 0 0)))
-       comments atts])))
+         (if-let [[start seg-pos] (last (filter #(<= (first %) i) spans))]
+           (seg-pos (- i start))
+           [0 0]))])))
+
+(defn- seg-of
+  "The segment {:text :line :col} of a `:prose`, `:form`, or `:item` node."
+  [nd]
+  (case (:kind nd)
+    :item  {:text (:text nd) :line (:line nd) :col (:text-col nd)}
+    :form  {:text (:raw-text nd) :line (:line nd) :col (:col nd)}
+    :prose {:text (:text nd) :line (:line nd) :col (:col nd)}))
+
+(defn- item-block
+  "Build an `:item` block from `nd` and its continuation siblings `conts`
+  (@parser/continue)."
+  [nd conts]
+  (let [all   (cons nd conts)
+        last* (last all)
+        [text pos] (prose-joined (mapv seg-of all))
+        kids  (inline text pos)]
+    (ranged (finish :item [] kids (build-kids (:kids last*) {:tag :item}))
+            (first (node-range nd)) (second (node-range last*)))))
 
 (defn- close-group
   "Realize the open join `g`: its block, or, when it joins into its parent
@@ -1361,8 +1270,8 @@
   parent: {:kids [...] :given [...]}."
   [g]
   (case (:type g)
-    :prose (let [[text pos comments atts] (prose-joined (:segs g))
-                 kids (concat (splice (inline text pos comments atts)) (:after g))]
+    :prose (let [[text pos] (prose-joined (:segs g))
+                 kids (concat (inline text pos) (:after g))]
              (if (:into g)
                {:kids (vec kids)}
                {:kids [(apply ranged (into [:p] kids) (group-range (:nodes g)))]}))
@@ -1370,109 +1279,75 @@
                          (and (:ordered g) (not= 1 (:start g 1))) (conj [:start (:start g)]))]
              (if (:into g)
                {:kids (:items g) :given given}
-               {:kids [(apply ranged (into [:list] (concat given (:items g))) (group-range (:nodes g)))]}))
-    :quote (let [qlines (:lines g)
-                 body   (str/join "\n" (map :text qlines))
-                 res    (binding [*map-pos* (let [outer *map-pos*]
-                                              (fn [[l c]] (let [{:keys [line col]} (nth qlines (min l (dec (count qlines))))]
-                                                            (outer [line (+ col c)]))))]
-                          (parse-lines (str/split-lines body) :quote))
-                 kids   (concat (:kids res) (:after g))]
-             (if (:into g)
-               {:kids (vec kids) :given (:given res)}
-               {:kids [(apply ranged (into [:quote] (concat (:given res) kids)) (group-range (:nodes g)))]}))
-    :row   (let [rows (loop [rs (:rows g), out []]
-                        ;; the row before a separator row is a header (@parser/table-rows),
-                        ;; past the attached lines between them, which are no rows
-                        (if-let [r (first rs)]
-                          (cond
-                            (:sep r) (recur (rest rs) out)
-                            (map? r) (recur (rest rs) (conj out (row-block (:rec r) (:sep (first (filter map? (rest rs)))))))
-                            :else (recur (rest rs) (into out r)))
-                          out))]
-             (if (:into g)
-               {:kids rows}
-               {:kids [(apply ranged (into [:table] rows) (group-range (:nodes g)))]}))))
+               {:kids [(apply ranged (into [:list] (concat given (:items g))) (group-range (:nodes g)))]}))))
 
-(defn- attach-to-group
-  "Add an attached line to the block the open join `g` makes, at its position
-  (@parser/attached): a comment joins a quote's text as a line of it."
-  [g nd]
-  (let [g (with-node g nd)]
-  (if (= :attach (:kind nd))
-    (case (:type g)
-      :prose (update g :segs conj {:attach (:kids-of nd)})
-      :quote (update g :after into (:kids-of nd))
-      :item  (update g :items into (:kids-of nd))
-      :row   (update g :rows conj (:kids-of nd)))
-    (let [c [:comment (:text nd)]]
-      (case (:type g)
-        :prose (update g :segs conj {:comment (:text nd)})
-        :quote (update g :lines conj {:text (str ";; " (:text nd)) :line (:line nd) :col (:col nd)})
-        :item  (update g :items conj c)
-        :row   (update g :rows conj [c]))))))
-
-(defn- last-line
-  "The last line a node and the nodes nested in it were read from."
-  [nd]
-  (reduce max (or (:last nd) (:line nd)) (map last-line (:kids nd))))
-
-(defn- node-range
-  "The source range a block line and its nested lines were read from."
-  [nd]
-  (let [[l] (at (last-line nd) 0)]
-    [(at (:line nd) (:col nd)) [l (count (nth *src-lines* l ""))]]))
+(defn- fence-brackets
+  "Read the brackets `bs` (`[[start end] …]`) on fence line `line-text` at
+  `[line col]`."
+  [line-text line col bs]
+  (let [pos (fn [i] [line (+ col i)])]
+    (mapv (fn [[a b]] (read-bracket-safe line-text a b pos)) bs)))
 
 (defn- block-of
-  "The blocks a block line makes, with its kids."
+  "The blocks a standalone block line makes, with its kids."
   [nd]
   (case (:kind nd)
-    :heading (let [[lead after] (head-block nd)]
-               [(ranged (finish :sec [] (concat lead after) (build-kids (:kids nd) {:tag :sec}))
+    :heading (let [lead (head-block nd)]
+               [(ranged (finish :sec [] lead (build-kids (:kids nd) {:tag :sec}))
                         (first (node-range nd)) (second (node-range nd)))])
-    :opener  (let [form (:form nd)
+    :opener  (let [form (read-opener (:raw-text nd) (text-pos (:raw-text nd) [(:line nd) (:col nd)]))
+                   m    (meta form)
                    tag  (first form)
-                   [lead after] (head-block nd)]
-               [(with-meta (finish tag (vec (rest form)) (concat lead after) (build-kids (:kids nd) {:tag tag :block-line true}))
-                  (assoc (meta form) ::range (node-range nd)))])
-    :form    (let [form (:form nd)]
-               (if (block? form)
-                 [(with-meta (finish (first form) (vec (cond-> (vec (rest form)) (:comment nd) (conj [:comment (:comment nd)])))
-                                     [] (build-kids (:kids nd) {:tag (first form) :block-line true}))
-                    (assoc (meta form) ::range (node-range nd)))]
-                 (into [form] (:kids (build-kids (:kids nd) {:tag :doc})))))
-    :fence   (let [info (when-let [info (:info nd)]
-                          (let [pos (fn [i] (at (:line nd) (+ (:info-col nd) i)))]
-                            (try (first (read-attachment info 0 pos))
-                                 (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
-                                   [(error-block (pos 0) (error-message ex) info)])
-                                 (catch #?(:clj Exception :cljs :default) ex [(error-block (pos 0) (error-message ex) info)]))))]
-               ;; its child lines are its children (@parser/nest-parent), except
-               ;; that a comment follows it as its sibling (@parser/attached)
-               (let [{notes true owned false} (group-by #(= :comment (:kind %)) (:kids nd))
-                     kids   (:kids (build-kids owned {:tag :code-block}))
-                     [start] (node-range nd)
-                     end    (second (node-range (assoc nd :kids owned)))]
-                 (into [(ranged
-                         (into [:code-block]
-                               (concat (when-let [k (:lang nd)]
-                                         [(if (edn-value? k)
-                                            (if-let [src (:lang-src nd)]
-                                              (let [p (line-pos nd (+ (:col nd) 3 (:lang-off nd)))]
-                                                (ranged [:lang k] (p 0) (p (count src))))
-                                              [:lang k])
-                                            (error-block (at (:line nd) (+ (:col nd) 3)) "the language does not read back as EDN" (name k)))])
-                                       info [(:body nd)] kids))
-                         start end)]
-                       (:kids (build-kids notes {:tag :doc})))))
-    :error   (into [(error-block (or (:at nd) (at (:line nd) (:col nd))) (:message nd) (:source nd))]
+                   lead (head-block nd)]
+               [(with-meta (finish tag (vec (rest form)) lead (build-kids (:kids nd) {:tag tag :block-line true}))
+                  (if (::block-range m)
+                    (assoc m ::block-range (node-range nd))
+                    (assoc m ::range (node-range nd))))])
+    :form    (let [form (read-opener (:raw-text nd) (text-pos (:raw-text nd) [(:line nd) (:col nd)]))
+                   m    (meta form)]
+               [(with-meta (finish (first form) (vec (rest form)) [] (build-kids (:kids nd) {:tag (first form) :block-line true}))
+                  (if (::block-range m)
+                    (assoc m ::block-range (node-range nd))
+                    (assoc m ::range (node-range nd))))])
+    :fence   (let [open-vals  (fence-brackets (:open-text nd) (:line nd) (:col nd) (:open-brackets nd))
+                   close-vals (when (:close-brackets nd)
+                                (fence-brackets (:close-text nd) (:close-line nd) (:close-col nd) (:close-brackets nd)))
+                   kids       (:kids (build-kids (:kids nd) {:tag :code-block}))
+                   [start end] (node-range nd)]
+               [(ranged
+                 (into [:code-block]
+                       (concat (when-let [k (:lang nd)]
+                                 [(if (edn-value? k)
+                                    (if-let [src (:lang-src nd)]
+                                      (let [p (line-pos nd (+ (:col nd) 3 (:lang-off nd)))]
+                                        (ranged [:lang k] (p 0) (p (count src))))
+                                      [:lang k])
+                                    (error-block [(:line nd) (+ (:col nd) 3)] "the language does not read back as EDN" (name k)))])
+                               open-vals [(:body nd)] close-vals kids))
+                 start end)])
+    :error   (into [(error-block (or (:at nd) [(:line nd) (:col nd)]) (:message nd) (:source nd))]
                    (:kids (build-kids (:kids nd) {:tag :doc})))))
+
+(defn- take-continuations
+  "Collect sibling `:prose` or `:form` lines immediately continuing `nd`
+  (@parser/continue): [conts remaining-nodes]."
+  [nd more]
+  (if (seq (:kids nd))
+    [[] more]
+    (loop [more more, conts []]
+      (if-let [nx (first more)]
+        (if (and (not (:gap nx)) (#{:prose :form} (:kind nx)))
+          (if (seq (:kids nx))
+            [(conj conts nx) (next more)]
+            (recur (next more) (conj conts nx)))
+          [conts more])
+        [conts more]))))
 
 (defn- build-kids
   "The blocks of sibling nodes under a parent `{:tag t :block-line b}`:
   {:kids [...] :given [...]}, `given` the children its joins give the parent."
   [nodes {:keys [tag block-line]}]
-  (loop [nodes (seq nodes), out [], g nil, prev nil, given []]
+  (loop [nodes (seq nodes), out [], g nil, given []]
     (let [close (fn [out g]
                   (if g
                     (let [r (close-group g)] [(into out (:kids r)) (:given r)])
@@ -1480,72 +1355,50 @@
       (if-let [nd (first nodes)]
         (let [gap  (:gap nd)
               kind (:kind nd)
-              [out g prev given] (if (and gap g)
-                                   (let [[out a] (close out g)] [out nil nil (into given a)])
-                                   [out g (if gap nil prev) given])]
-          (case kind
-            (:comment :attach)
-            (let [kids (if (= kind :attach) (:kids-of nd) [[:comment (:text nd)]])
-                  ;; the block the nearest previous sibling that is no attached
-                  ;; line is: the last one out, past the comments that left a
-                  ;; code block to follow it (@parser/attached)
-                  ti   (when (= prev :block)
-                         (last (keep-indexed (fn [i b] (when-not (::left (meta b)) i)) out)))
-                  tb   (when ti (nth out ti))
-                  [out g]
-                  (cond
-                    (= prev :group) [out (attach-to-group g nd)]
-                    (and (block? tb) (= kind :comment) (= :code-block (first tb)))
-                    [(conj out (with-meta [:comment (:text nd)] {::left true})) g]
-                    (block? tb)
-                    [(assoc out ti (widen (with-meta (into tb kids) (meta tb)) (second (node-range nd)))) g]
-                    ;; else to the parent's block, at its position
-                    :else [(into out kids) g])
-                  more (:kids (build-kids (:kids nd) {:tag tag}))]
-              (recur (next nodes) (into out more) g prev given))
+              [out g given] (if (and gap g)
+                              (let [[out a] (close out g)] [out nil (into given a)])
+                              [out g given])]
+          (cond
+            ;; `:prose`, or a `:form` continuing an open `:prose` group (@parser/continue)
+            (or (= kind :prose) (and (= kind :form) g (= :prose (:type g))))
+            (let [[out g given] (if (and g (not= :prose (:type g)))
+                                  (let [[out a] (close out g)] [out nil (into given a)])
+                                  [out g given])
+                  g    (or g {:type :prose :into (and block-line (= tag :p)) :segs [] :after [] :nodes []})
+                  g    (-> g (update :nodes conj nd) (update :segs conj (seg-of nd)))
+                  kids (:kids nd)]
+              (if (seq kids)
+                ;; a child of the joined block ends the join (@parser/join-break)
+                (let [r (build-kids kids {:tag :p})
+                      g (update g :after into (:kids r))
+                      [out a] (close out g)]
+                  (recur (next nodes) out nil (into given a)))
+                (recur (next nodes) out g given)))
 
-            (:prose :item :quote :row)
-            (let [jt     (join-tag kind)
-                  same?  (and g (= (:type g) kind) (or (not= kind :item) (= (:ordered g) (:ordered nd))))
+            ;; `:item`, with any immediately following continuation lines (@parser/continue)
+            (= kind :item)
+            (let [same? (and g (= :item (:type g)) (= (:ordered g) (:ordered nd)))
                   [out g given] (if (and g (not same?))
                                   (let [[out a] (close out g)] [out nil (into given a)])
                                   [out g given])
-                  into?  (and block-line (= tag jt))
-                  g      (or g (cond-> {:type kind :into into?}
-                                 (= kind :prose) (assoc :segs [] :after [])
-                                 (= kind :item)  (assoc :items [] :ordered (:ordered nd) :start (:start nd))
-                                 (= kind :quote) (assoc :lines [] :after [])
-                                 (= kind :row)   (assoc :rows [])))
-                  g      (with-node g nd)
-                  kids   (:kids nd)]
-              (case kind
-                :prose (let [g (update g :segs conj {:text (:text nd) :rec nd})
-                             g (cond-> g (:comment nd) (update :segs conj {:comment (:comment nd)}))]
-                         (if (seq kids)
-                           ;; a child of the joined block ends the join (@parser/join-break)
-                           (let [r (build-kids kids {:tag :p})
-                                 g (update g :after into (:kids r))
-                                 [out a] (close out g)]
-                             (recur (next nodes) out nil (if (:into g) prev :block) (into given a)))
-                           (recur (next nodes) out g :group given)))
-                :quote (let [g (update g :lines conj {:text (:text nd) :line (:line nd) :col (:text-col nd)})]
-                         (if (seq kids)
-                           (let [r (build-kids kids {:tag :quote})
-                                 g (update g :after into (:kids r))
-                                 [out a] (close out g)]
-                             (recur (next nodes) out nil :block (into given a)))
-                           (recur (next nodes) out g :group given)))
-                :item  (recur (next nodes) out (update g :items conj (item-block nd)) :group given)
-                :row   (recur (next nodes) out (update g :rows conj (if (:sep nd) {:sep nd} {:rec nd})) :group given)))
+                  g     (or g {:type :item :into (and block-line (= tag :list))
+                               :items [] :ordered (:ordered nd) :start (:start nd) :nodes []})
+                  [conts more] (take-continuations nd (next nodes))
+                  g     (-> g
+                            (update :nodes into (cons nd conts))
+                            (update :items conj (item-block nd conts)))]
+              (recur more out g given))
 
+            ;; any other block line closes an open join
+            :else
             (let [[out a] (close out g)
                   given (into given a)]
               (if (and (= kind :heading) (= 1 (:level nd)))
                 ;; `#` heads the document, wherever it stands (@parser/heading)
-                (let [[lead after] (head-block nd)]
-                  (recur (next nodes) (-> out (into lead) (into after) (into (:kids (build-kids (:kids nd) {:tag :doc}))))
-                         nil :doc given))
-                (recur (next nodes) (into out (block-of nd)) nil :block given)))))
+                (let [lead (head-block nd)]
+                  (recur (next nodes) (-> out (into lead) (into (:kids (build-kids (:kids nd) {:tag :doc}))))
+                         nil given))
+                (recur (next nodes) (into out (block-of nd)) nil given)))))
         (let [[out a] (close out g)]
           {:kids out :given (into given a)})))))
 
@@ -1563,8 +1416,8 @@
   :unclosed [{:line :col :delimiter} …]}: the @block/document, the
   @parser/diagnostic|pl, and the opening delimiters with no closing partner,
   each once, at the first character it is left with. The document's blocks
-  carry where they were read from as metadata (`::range`, `::targets`);
-  positions count from 0."
+  carry where they were read from as metadata (`::range`, `::targets`,
+  `::block-range`); positions count from 0."
   [src]
   (binding [*diags*     (atom [])
             *unclosed*  (atom [])

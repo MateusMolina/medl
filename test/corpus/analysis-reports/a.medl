@@ -1,10 +1,10 @@
-[:def #t] T
+[:def [#t]] T
 
 See @t|pl, @[t nowhere], and @t[#r].
 
 [:x [:id :a] {:k @t} [1 @t]]
-[:y #a]
-[:z #r]
-[:w #c #c]
+[:y [#a]]
+[:z [#r]]
+[:w [#c] [#c]]
 
 See @c and @a.

@@ -1,10 +1,10 @@
-[:fig #f [:row [:comp #c]] [:comp #g [:comp #c]]]
+[:fig [#f] [:row [:comp [#c]]] [:comp [#g] [:comp [#c]]]]
 
 See @f.c and @g.c.
 
-[:fig #f3 [:comp #k]]
-[:fig #f4 [:comp #k]]
-[:sec #z [:def #y [:id :k]]]
+[:fig [#f3] [:comp [#k]]]
+[:fig [#f4] [:comp [#k]]]
+[:sec [#z] [:def [#y] [:id :k]]]
 
 See @k.
 

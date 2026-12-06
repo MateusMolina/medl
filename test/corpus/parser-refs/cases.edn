@@ -19,8 +19,8 @@
   :input "@a..b" :expect [:ref :a..b]}
  {:name "trailing-underscore-closes-emphasis" :satisfy [:parser/ref-punctuation :parser/ref-at]
   :input "_see @a_" :expect [:p [:i "see " [:ref :a]]]}
- {:name "trailing-star-closes-emphasis" :satisfy [:parser/ref-punctuation :parser/ref-at]
-  :input "*see @a*" :expect [:p [:i "see " [:ref :a]]]}
+ {:name "trailing-stars-close-emphasis" :satisfy [:parser/ref-punctuation :parser/ref-at]
+  :input "**see @a**" :expect [:p [:b "see " [:ref :a]]]}
  {:name "trailing-underscore-stays-text" :satisfy [:parser/ref-punctuation]
   :input "@a_ and @b~" :expect [:p [:ref :a] "_ and " [:ref :b] "~"]}
  {:name "an-inner-underscore-is-part-of-the-name" :satisfy [:parser/ref-at]
@@ -39,7 +39,7 @@
   :input "@https://w.org/Foo_(bar)." :expect [:p [:link [:href "https://w.org/Foo_(bar)"] "https://w.org/Foo_(bar)"] "."]}
  {:name "url-in-parentheses" :satisfy [:parser/ref-url :parser/ref-punctuation]
   :input "(@https://w.org)" :expect [:p "(" [:link [:href "https://w.org"] "https://w.org"] ")"]}
- {:name "url-ends-at-a-bracket" :satisfy [:parser/ref-url :parser/attach-glued]
+ {:name "url-ends-at-a-bracket" :satisfy [:parser/ref-url :parser/bracket-glued]
   :input "@https://x.org[#site]" :expect [:link [:href "https://x.org"] "https://x.org" [:id :site]]}
  {:name "url-in-medn" :satisfy [:parser/ref-url :parser/medn-content]
   :input "[:see @https://medl.dev]" :expect [:see [:link [:href "https://medl.dev"] "https://medl.dev"]]}
@@ -63,16 +63,16 @@
   :input "[:satisfy @[a b]]" :expect [:satisfy [:refs [:ref :a] [:ref :b]]]}
  {:name "bracket-of-one-url" :satisfy [:parser/ref-bracket :parser/ref-url]
   :input "@[https://en.wikipedia.org/wiki/Foo_(bar).]" :expect [:link [:href "https://en.wikipedia.org/wiki/Foo_(bar)."] "https://en.wikipedia.org/wiki/Foo_(bar)."]}
- {:name "attachment-glued-to-a-group" :satisfy [:parser/ref-bracket :parser/attach-glued]
-  :input "@[a b][[:pages \"3\"]]" :expect [:refs [:ref :a] [:ref :b] [:pages "3"]]}
- {:name "attachment-glued-to-a-reference" :satisfy [:parser/ref-at :parser/attach-glued]
-  :input "@a[[:locator \"S\"]]" :expect [:ref :a [:locator "S"]]}
+ {:name "bracket-glued-to-a-group" :satisfy [:parser/ref-bracket :parser/bracket-glued]
+  :input "@[a b][:pages \"3\"]" :expect [:refs [:ref :a] [:ref :b] [:pages "3"]]}
+ {:name "bracket-glued-to-a-reference" :satisfy [:parser/ref-at :parser/bracket-glued]
+  :input "@a[:locator \"S\"]" :expect [:ref :a [:locator "S"]]}
  {:name "bracket-in-a-string" :satisfy [:parser/medn-content]
   :input "[:cite @a [:locator \"Table [3]\"]]" :expect [:cite [:ref :a] [:locator "Table [3]"]]}
  {:name "references-in-a-block-are-not-a-group" :satisfy [:parser/ref-at]
   :input "[:cite @a @b [:pages \"3\"]]" :expect [:cite [:ref :a] [:ref :b] [:pages "3"]]}
- {:name "a-bracket-of-references-is-an-attachment" :satisfy [:parser/attach-enclosing]
-  :input "see [@a @b]." :expect [:p "see " [:ref :a] [:ref :b] "."]}
+ {:name "a-bracket-of-references-is-a-vector" :satisfy [:parser/bracket-gives :parser/bracket-place]
+  :input "see [@a @b]." :expect [:p "see " [[:ref :a] [:ref :b]] "."]}
  {:name "a-bracket-of-references-in-medn-is-data" :satisfy [:parser/medn-content :parser/ref-at]
   :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
 
@@ -87,6 +87,10 @@
   :input "@[https://a https://b]" :expect [:error [:message "a URL stands beside another item in @[…]"] "@[https://a https://b]"]}
  {:name "bracket-error-in-medn" :satisfy [:parser/ref-error]
   :input "[:x @[]]" :expect [:x [:error [:message "@[…] holds no item"] "@[]"]]}
+ {:name "no-comment-in-a-ref-bracket" :satisfy [:parser/ref-error]
+  :input "@[a ;; b]" :expect [:error [:message _] "@[a ;; b]"] :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
+ {:name "no-comment-in-a-ref-bracket-in-medn" :satisfy [:parser/ref-error :parser/medn-content]
+  :input "[:x @[a ;; b]]" :doc [:doc [:x [:error [:message _] "@[a ;; b]"]]] :diagnostics [{:line 1 :col 5 :kind :unreadable}]}
 
  {:name "word" :satisfy [:parser/ref-display]
   :input "@aref|pl" :expect [:ref :aref [:display :pl]]}
@@ -159,6 +163,12 @@
   :input "## see per-@a" :glued [{:line 1 :col 12 :name "a"}]}
  {:name "glued-report-inline-code" :satisfy [:parser/ref-glued-report]
   :input "`per-@a`" :glued [] :no-diagnostics true}
+ {:name "glued-report-math" :satisfy [:parser/ref-glued-report]
+  :input "$per-@a$" :glued [] :no-diagnostics true}
+ {:name "glued-report-medn-string-and-comment" :satisfy [:parser/ref-glued-report]
+  :input "[:x \"user@example.com\" ; per-@a\n]" :glued [] :no-diagnostics true}
+ {:name "glued-report-in-medn-prose" :satisfy [:parser/ref-glued-report :parser/medn-prose]
+  :input "[:x {{per-@a}}]" :glued [{:line 1 :col 11 :name "a"}]}
  {:name "glued-report-fence" :satisfy [:parser/ref-glued-report]
   :input "```text\nper-@a\n```" :glued [] :no-diagnostics true}
  {:name "glued-report-no-name" :satisfy [:parser/ref-glued-report]

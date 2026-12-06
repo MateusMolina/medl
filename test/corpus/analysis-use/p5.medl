@@ -1,3 +1,3 @@
-[[:use @[glossary terms]]]
+[:use @[glossary terms]]
 
 See @token and @term.

@@ -1,11 +1,8 @@
-;; @parser/structure, @parser/comments — indentation, joins and comment lines
-;; (:expect is the first block of its tag).
-[{:name "C1-prose-joins" :satisfy [:parser/join] :input "a\nb"                        :expect [:p "a b"]}
- {:name "C2-deeper-prose-child" :satisfy [:parser/nest-parent] :input "a\n    b"                    :expect [:p "a" [:p "b"]]}
- {:name "C9-opener-then-prose" :satisfy [:parser/join] :input "[:fig #f] Caption\nmore"   :expect [:fig [:id :f] [:h "Caption"]]}
- {:name "C10-opener-body" :satisfy [:parser/nest-parent :parser/line-marker] :input "[:def #a] A\n    body\nafter" :expect [:def [:id :a] [:h "A"] [:p "body"]]}
- {:name "C11-indented-display" :satisfy [:parser/nest-parent] :input "text\n    [:fig] Cap\nmore"   :expect [:p "text" [:fig [:h "Cap"]]]}
+;; @parser/structure — indentation and joins (:expect is the first block of its tag).
+[{:name "C1-prose-joins" :satisfy [:parser/join :parser/continue] :input "a\nb" :expect [:p "a b"]}
+ {:name "C2-deeper-prose-child" :satisfy [:parser/nest-parent] :input "a\n    b" :expect [:p "a" [:p "b"]]}
+ {:name "C9-opener-then-prose" :satisfy [:parser/join] :input "[:fig [#f]] Caption\nmore" :expect [:fig [:id :f] [:h "Caption"]]}
+ {:name "C10-opener-body" :satisfy [:parser/nest-parent :parser/line-marker] :input "[:def [#a]] A\n    body\nafter" :expect [:def [:id :a] [:h "A"] [:p "body"]]}
+ {:name "C11-indented-display" :satisfy [:parser/nest-parent] :input "text\n    [:fig] Cap\nmore" :expect [:p "text" [:fig [:h "Cap"]]]}
  {:name "C14-in-between-dedent" :satisfy [:parser/nest-parent] :input "[:sec] S\n    [:def] D\n        body\n  odd" :expect [:sec [:h "S"] [:def [:h "D"] [:p "body"]] [:p "odd"]]}
- {:name "C17-nested-list" :satisfy [:parser/nest-parent :parser/join] :input "- a\n    - a1\n- b"           :expect [:list [:item "a" [:list [:item "a1"]]] [:item "b"]]}
- {:name "comment-inline" :satisfy [:parser/attached :parser/attached-place :parser/join-break] :input "Text one\n;; note\ntext two" :expect [:p "Text one" [:comment "note"] " text two"]}
- {:name "comment-opener-line" :satisfy [:parser/comment-open :parser/comment-place] :input "[:def #a] A ;; note"       :expect [:def [:id :a] [:h "A" [:comment "note"]]]}]
+ {:name "C17-nested-list" :satisfy [:parser/nest-parent :parser/join] :input "- a\n    - a1\n- b" :expect [:list [:item "a" [:list [:item "a1"]]] [:item "b"]]}]

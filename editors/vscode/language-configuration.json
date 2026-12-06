@@ -1,6 +1,4 @@
 {
-  // the line comment of medl (@editor/editor-comment, @parser/comment-open)
-  "comments": { "lineComment": ";;" },
   "brackets": [
     ["[", "]"],
     ["{", "}"],

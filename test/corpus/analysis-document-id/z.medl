@@ -1,4 +1,4 @@
 [#u]
-[:fig #f [:x #u]]
+[:fig [#f] [:x [#u]]]
 
 See @u and @f.u.

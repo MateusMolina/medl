@@ -5,57 +5,56 @@
 [;; @cli/query-run
  {:name "query-prints-the-result" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :req]]]]
-  :files {"a.medl" "[:req #r] R\n    It …"}
+  :files {"a.medl" "[:req [#r]] R\n    It …"}
   :expect {:exit 0 :err-empty true
-           :out [:result [:list [:item [:ref :r [:resolved "a.medl" :r]]]]]}}
+           :out [:result [[:ref :r [:resolved "a.medl" :r]]]]}}
  {:name "query-fails-an-expectation" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :req]] [:expect :empty]]]
-  :files {"a.medl" "[:req #r] R\n    It …"}
-  :expect {:exit 1 :out [:result [:list [:item [:ref :r [:resolved "a.medl" :r]]]]]}}
+  :files {"a.medl" "[:req [#r]] R\n    It …"}
+  :expect {:exit 1 :out [:result [[:ref :r [:resolved "a.medl" :r]]]]}}
  {:name "query-meets-an-expectation" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :nothing]] [:expect :empty]]]
-  :files {"a.medl" "[:req #r] R\n    It …"}
-  :expect {:exit 0 :out [:result [:list]]}}
- {:name "query-a-table" :satisfy [:cli/query-run]
+  :files {"a.medl" "[:req [#r]] R\n    It …"}
+  :expect {:exit 0 :out [:result]}}
+ {:name "query-with-pull-and-order" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :req]] [:pull [:ref] :h] [:order [:desc :h]]]]
-  :files {"a.medl" "[:req #r] R\n[:req #s] S" "b/c.medl" "[:req #t] T"}
+  :files {"a.medl" "[:req [#r]] R\n[:req [#s]] S" "b/c.medl" "[:req [#t]] T"}
   :expect {:exit 0
-           :out [:result [:table [:row [:header] [:cell "ref"] [:cell "h"]]
-                          [:row [:cell [:ref :t [:resolved "b/c.medl" :t]]] [:cell "T"]]
-                          [:row [:cell [:ref :s [:resolved "a.medl" :s]]] [:cell "S"]]
-                          [:row [:cell [:ref :r [:resolved "a.medl" :r]]] [:cell "R"]]]]}}
+           :out [:result [[:ref :t [:resolved "b/c.medl" :t]] [:h "T"]]
+                         [[:ref :s [:resolved "a.medl" :s]] [:h "S"]]
+                         [[:ref :r [:resolved "a.medl" :r]] [:h "R"]]]}}
  {:name "the-imagined-document-is-never-selected" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :doc]]]]
   :files {"a.medl" "# A"}
-  :expect {:exit 0 :out [:result [:list [:item [:ref :a [:resolved "a.medl"]]]]]}}
+  :expect {:exit 0 :out [:result [[:ref :a [:resolved "a.medl"]]]]}}
  {:name "the-imagined-document-takes-no-name-of-the-workspace" :satisfy [:cli/query-run]
   ;; a document named query, and a block of that id: neither is shadowed
   :args ["query" "." [:query [:select [:tag :doc]]]]
-  :files {"query.medl" "# Q" "sub/query1.medl" "[:x #query2]"}
-  :expect {:exit 0 :out [:result [:list [:item [:ref :query [:resolved "query.medl"]]]
-                                        [:item [:ref :query1 [:resolved "sub/query1.medl"]]]]]}}
+  :files {"query.medl" "# Q" "sub/query1.medl" "[:x [#query2]]"}
+  :expect {:exit 0 :out [:result [[:ref :query [:resolved "query.medl"]]]
+                                 [[:ref :query1 [:resolved "sub/query1.medl"]]]]}}
  {:name "the-query-is-resolved-where-it-stands" :satisfy [:cli/query-run]
   :args ["query" "." [:query [:select [:tag :x] [:has [:ref :x]]]]]
-  :files {"a.medl" "[:def #x] X\n[:x #s @x]\n[:x #t @y]\n[:def #y] Y"}
-  :expect {:exit 0 :out [:result [:list [:item [:ref :s [:resolved "a.medl" :s]]]]]}}
+  :files {"a.medl" "[:def [#x]] X\n[:x [#s] @x]\n[:x [#t] @y]\n[:def [#y]] Y"}
+  :expect {:exit 0 :out [:result [[:ref :s [:resolved "a.medl" :s]]]]}}
  {:name "query-of-a-malformed-query-is-a-usage-error" :satisfy [:cli/query-run :cli/usage]
   :args ["query" "." [:query [:pull :h]]]
-  :files {"a.medl" "[:req #r] R"}
+  :files {"a.medl" "[:req [#r]] R"}
   :expect {:exit-not 0 :out-empty true :err-some true}}
  {:name "query-of-what-is-no-query-is-a-usage-error" :satisfy [:cli/usage]
   :args ["query" "." [:select [:tag :x]]]
-  :files {"a.medl" "[:req #r] R"}
+  :files {"a.medl" "[:req [#r]] R"}
   :expect {:exit-not 0 :out-empty true :err-some true}}
 
  ;; @cli/analyze over queries
  {:name "analyze-writes-the-queried-workspace" :satisfy [:cli/analyze]
   :args ["analyze" "."]
-  :files {"a.medl" "[:x #a]\n[:query [:select [:tag :x]] [:pull [:block]]]"}
+  :files {"a.medl" "[:x [#a]]\n[:query [:select [:tag :x]] [:pull [:block]]]"}
   :expect {:exit 0 :err-empty true
            :out {"a.medl" {:document [:doc [:path "a.medl"] [:x [:id :a]]
                                       [:query [:select [:tag :x]] [:pull [:block]]
-                                       [:result [:table [:row [:header] [:cell "block"]] [:row [:cell [:x [:id :a]]]]]]]]
-                           :ranges {[] [[0 0] [1 45]], [2] [[0 0] [0 7]], [2 1] [[0 4] [0 6]],
+                                       [:result [[:block [:x [:id :a]]]]]]]
+                           :ranges {[] [[0 0] [1 45]], [2] [[0 0] [0 9]], [2 1] [[0 4] [0 8]],
                                     [3] [[1 0] [1 45]], [3 1] [[1 8] [1 27]], [3 1 1] [[1 17] [1 26]],
                                     [3 2] [[1 28] [1 44]], [3 2 1] [[1 35] [1 43]]}}}}}
  {:name "analyze-reports-a-malformed-query" :satisfy [:cli/analyze-diagnostics]
@@ -65,7 +64,7 @@
  {:name "analyze-reports-a-failed-expectation" :satisfy [:cli/analyze-diagnostics]
   ;; no diagnostic of the language server, and still a message
   :args ["analyze" "."]
-  :files {"a.medl" "[:x #a]\n[:query [:select [:tag :x]] [:expect :empty]]"}
+  :files {"a.medl" "[:x [#a]]\n[:query [:select [:tag :x]] [:expect :empty]]"}
   :expect {:exit 0 :err-some true}}
  {:name "analyze-is-silent-on-a-met-expectation" :satisfy [:cli/analyze-diagnostics]
   :args ["analyze" "."]
@@ -74,17 +73,17 @@
  {:name "analyze-is-silent-on-a-copy-in-a-result" :satisfy [:cli/analyze-diagnostics]
   ;; the result copies a block holding a report: the report itself gives the one message
   :args ["analyze" "."]
-  :files {"a.medl" "[:x #a [:rel @nowhere]]" "b.medl" "[:query [:select [:tag :x]] [:pull [:block]]]"}
+  :files {"a.medl" "[:x [#a] [:rel @nowhere]]" "b.medl" "[:query [:select [:tag :x]] [:pull [:block]]]"}
   :expect {:exit 0 :err-some true :err-lines 1}}
  {:name "analyze-reports-in-a-result-the-text-writes" :satisfy [:cli/analyze-diagnostics]
   ;; a @query/result is what the query pass gives, so this report is outside every one
   :args ["analyze" "."]
-  :files {"a.medl" "[:result [:list [:item See @nowhere.]]]"}
+  :files {"a.medl" "[:result [[:item \"See \" @nowhere]]]"}
   :expect {:exit 0 :err-some true}}
  ;; @cli/rename: an edit list in string order
  {:name "rename-orders-paths-by-code-point" :satisfy [:cli/rename]
-  :args ["rename" "." x.medl 0 6 z]
-  :files {"x.medl" "[:def #a] A" "｡.medl" "See @a." "😀.medl" "See @a."}
-  :expect {:exit 0 :out [{:path "x.medl" :range [[0 6] [0 8]] :text "#z"}
+  :args ["rename" "." x.medl 0 7 z]
+  :files {"x.medl" "[:def [#a]] A" "｡.medl" "See @a." "😀.medl" "See @a."}
+  :expect {:exit 0 :out [{:path "x.medl" :range [[0 7] [0 9]] :text "#z"}
                          {:path "｡.medl" :range [[0 4] [0 6]] :text "@z"}
                          {:path "😀.medl" :range [[0 4] [0 6]] :text "@z"}]}}]

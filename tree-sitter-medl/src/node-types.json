@@ -1,76 +1,5 @@
 [
   {
-    "type": "attachment",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "block",
-          "named": true
-        },
-        {
-          "type": "code",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "data_list",
-          "named": true
-        },
-        {
-          "type": "data_map",
-          "named": true
-        },
-        {
-          "type": "data_set",
-          "named": true
-        },
-        {
-          "type": "data_vector",
-          "named": true
-        },
-        {
-          "type": "datum",
-          "named": true
-        },
-        {
-          "type": "group",
-          "named": true
-        },
-        {
-          "type": "id",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "tagged",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "block",
     "named": true,
     "fields": {},
@@ -83,14 +12,6 @@
           "named": true
         },
         {
-          "type": "code",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
           "type": "data_list",
           "named": true
         },
@@ -111,11 +32,15 @@
           "named": true
         },
         {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
-          "type": "id",
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -123,7 +48,7 @@
           "named": true
         },
         {
-          "type": "math",
+          "type": "medn_prose",
           "named": true
         },
         {
@@ -136,10 +61,6 @@
         },
         {
           "type": "tag",
-          "named": true
-        },
-        {
-          "type": "tagged",
           "named": true
         }
       ]
@@ -154,11 +75,15 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
-          "type": "quote_marker",
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         }
       ]
@@ -173,7 +98,7 @@
       "required": false,
       "types": [
         {
-          "type": "comment",
+          "type": "block",
           "named": true
         },
         {
@@ -197,11 +122,23 @@
           "named": true
         },
         {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "link",
+          "named": true
+        },
+        {
+          "type": "medn_prose",
           "named": true
         },
         {
@@ -210,10 +147,6 @@
         },
         {
           "type": "string",
-          "named": true
-        },
-        {
-          "type": "tagged",
           "named": true
         }
       ]
@@ -228,7 +161,7 @@
       "required": false,
       "types": [
         {
-          "type": "comment",
+          "type": "block",
           "named": true
         },
         {
@@ -252,7 +185,15 @@
           "named": true
         },
         {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
           "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -265,10 +206,6 @@
         },
         {
           "type": "string",
-          "named": true
-        },
-        {
-          "type": "tagged",
           "named": true
         }
       ]
@@ -283,7 +220,7 @@
       "required": false,
       "types": [
         {
-          "type": "comment",
+          "type": "block",
           "named": true
         },
         {
@@ -307,7 +244,15 @@
           "named": true
         },
         {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
           "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -320,10 +265,6 @@
         },
         {
           "type": "string",
-          "named": true
-        },
-        {
-          "type": "tagged",
           "named": true
         }
       ]
@@ -338,7 +279,7 @@
       "required": false,
       "types": [
         {
-          "type": "comment",
+          "type": "block",
           "named": true
         },
         {
@@ -362,11 +303,23 @@
           "named": true
         },
         {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "link",
+          "named": true
+        },
+        {
+          "type": "medn_prose",
           "named": true
         },
         {
@@ -375,10 +328,6 @@
         },
         {
           "type": "string",
-          "named": true
-        },
-        {
-          "type": "tagged",
           "named": true
         }
       ]
@@ -394,15 +343,11 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
-          "named": true
-        },
-        {
           "type": "code",
           "named": true
         },
         {
-          "type": "comment",
+          "type": "data_vector",
           "named": true
         },
         {
@@ -426,6 +371,10 @@
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "inline_block",
           "named": true
         },
@@ -442,15 +391,11 @@
           "named": true
         },
         {
-          "type": "quote_line",
-          "named": true
-        },
-        {
           "type": "reference",
           "named": true
         },
         {
-          "type": "separator_row",
+          "type": "span",
           "named": true
         },
         {
@@ -459,10 +404,6 @@
         },
         {
           "type": "strong",
-          "named": true
-        },
-        {
-          "type": "table_row",
           "named": true
         },
         {
@@ -481,11 +422,15 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
           "type": "code",
+          "named": true
+        },
+        {
+          "type": "data_vector",
           "named": true
         },
         {
@@ -501,6 +446,10 @@
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "inline_block",
           "named": true
         },
@@ -513,11 +462,11 @@
           "named": true
         },
         {
-          "type": "quote_marker",
+          "type": "reference",
           "named": true
         },
         {
-          "type": "reference",
+          "type": "span",
           "named": true
         },
         {
@@ -544,7 +493,11 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "data_vector",
           "named": true
         },
         {
@@ -552,15 +505,15 @@
           "named": true
         },
         {
+          "type": "fence_close",
+          "named": true
+        },
+        {
           "type": "fence_open",
           "named": true
         },
         {
-          "type": "fence_rest",
-          "named": true
-        },
-        {
-          "type": "quote_marker",
+          "type": "id_bracket",
           "named": true
         }
       ]
@@ -575,15 +528,23 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
-          "type": "comment",
+          "type": "data_vector",
           "named": true
         },
         {
           "type": "display",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -602,11 +563,11 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "code",
           "named": true
         },
         {
-          "type": "code",
+          "type": "data_vector",
           "named": true
         },
         {
@@ -619,6 +580,10 @@
         },
         {
           "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -635,6 +600,10 @@
         },
         {
           "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
           "named": true
         },
         {
@@ -661,14 +630,6 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
           "type": "head",
           "named": true
         },
@@ -688,15 +649,11 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
-          "named": true
-        },
-        {
           "type": "code",
           "named": true
         },
         {
-          "type": "comment",
+          "type": "data_vector",
           "named": true
         },
         {
@@ -724,6 +681,10 @@
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "inline_block",
           "named": true
         },
@@ -748,15 +709,11 @@
           "named": true
         },
         {
-          "type": "quote_line",
-          "named": true
-        },
-        {
           "type": "reference",
           "named": true
         },
         {
-          "type": "separator_row",
+          "type": "span",
           "named": true
         },
         {
@@ -768,11 +725,26 @@
           "named": true
         },
         {
-          "type": "table_row",
+          "type": "word",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "id_bracket",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "edn_comment",
           "named": true
         },
         {
-          "type": "word",
+          "type": "id",
           "named": true
         }
       ]
@@ -787,11 +759,15 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
-          "type": "block",
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         }
       ]
@@ -806,15 +782,23 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
-          "type": "comment",
+          "type": "data_vector",
           "named": true
         },
         {
           "type": "display",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -837,15 +821,11 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
-          "named": true
-        },
-        {
           "type": "code",
           "named": true
         },
         {
-          "type": "comment",
+          "type": "data_vector",
           "named": true
         },
         {
@@ -858,6 +838,10 @@
         },
         {
           "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -881,15 +865,15 @@
           "named": true
         },
         {
+          "type": "span",
+          "named": true
+        },
+        {
           "type": "strikethrough",
           "named": true
         },
         {
           "type": "strong",
-          "named": true
-        },
-        {
-          "type": "task_box",
           "named": true
         },
         {
@@ -908,11 +892,15 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
-          "type": "quote_marker",
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         }
       ]
@@ -924,14 +912,97 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
-          "type": "fence_body",
+          "type": "block",
           "named": true
         },
         {
-          "type": "quote_marker",
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
+          "type": "math_body",
+          "named": true
+        },
+        {
+          "type": "math_close",
+          "named": true
+        },
+        {
+          "type": "math_open",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "medn_prose",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "word",
           "named": true
         }
       ]
@@ -946,118 +1017,11 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
-          "named": true
-        },
-        {
-          "type": "block",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
           "type": "head",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "quote_line",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "attachment",
-          "named": true
-        },
-        {
-          "type": "code",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "emphasis",
-          "named": true
-        },
-        {
-          "type": "escape",
-          "named": true
-        },
-        {
-          "type": "fence",
-          "named": true
-        },
-        {
-          "type": "group",
-          "named": true
-        },
-        {
-          "type": "heading_line",
           "named": true
         },
         {
           "type": "inline_block",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "list_item_line",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "math_fence",
-          "named": true
-        },
-        {
-          "type": "opener_line",
-          "named": true
-        },
-        {
-          "type": "quote_line",
-          "named": true
-        },
-        {
-          "type": "quote_marker",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "separator_row",
-          "named": true
-        },
-        {
-          "type": "strikethrough",
-          "named": true
-        },
-        {
-          "type": "strong",
-          "named": true
-        },
-        {
-          "type": "table_row",
-          "named": true
-        },
-        {
-          "type": "word",
           "named": true
         }
       ]
@@ -1072,11 +1036,19 @@
       "required": true,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "data_vector",
           "named": true
         },
         {
           "type": "display",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -1087,7 +1059,7 @@
     }
   },
   {
-    "type": "strikethrough",
+    "type": "span",
     "named": true,
     "fields": {},
     "children": {
@@ -1095,11 +1067,15 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
           "type": "code",
+          "named": true
+        },
+        {
+          "type": "data_vector",
           "named": true
         },
         {
@@ -1115,6 +1091,10 @@
           "named": true
         },
         {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
           "type": "inline_block",
           "named": true
         },
@@ -1127,11 +1107,82 @@
           "named": true
         },
         {
-          "type": "quote_marker",
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "strikethrough",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id_bracket",
+          "named": true
+        },
+        {
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "math",
           "named": true
         },
         {
           "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
           "named": true
         },
         {
@@ -1158,11 +1209,15 @@
       "required": false,
       "types": [
         {
-          "type": "attachment",
+          "type": "block",
           "named": true
         },
         {
           "type": "code",
+          "named": true
+        },
+        {
+          "type": "data_vector",
           "named": true
         },
         {
@@ -1178,66 +1233,7 @@
           "named": true
         },
         {
-          "type": "inline_block",
-          "named": true
-        },
-        {
-          "type": "link",
-          "named": true
-        },
-        {
-          "type": "math",
-          "named": true
-        },
-        {
-          "type": "quote_marker",
-          "named": true
-        },
-        {
-          "type": "reference",
-          "named": true
-        },
-        {
-          "type": "strikethrough",
-          "named": true
-        },
-        {
-          "type": "strong",
-          "named": true
-        },
-        {
-          "type": "word",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "table_row",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "attachment",
-          "named": true
-        },
-        {
-          "type": "code",
-          "named": true
-        },
-        {
-          "type": "emphasis",
-          "named": true
-        },
-        {
-          "type": "escape",
-          "named": true
-        },
-        {
-          "type": "group",
+          "type": "id_bracket",
           "named": true
         },
         {
@@ -1254,6 +1250,10 @@
         },
         {
           "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
           "named": true
         },
         {
@@ -1308,10 +1308,6 @@
     "named": false
   },
   {
-    "type": ">",
-    "named": false
-  },
-  {
     "type": "@",
     "named": false
   },
@@ -1332,19 +1328,15 @@
     "named": false
   },
   {
-    "type": "__",
-    "named": false
-  },
-  {
-    "type": "comment",
-    "named": true
-  },
-  {
     "type": "datum",
     "named": true
   },
   {
     "type": "display",
+    "named": true
+  },
+  {
+    "type": "edn_comment",
     "named": true
   },
   {
@@ -1356,11 +1348,11 @@
     "named": true
   },
   {
-    "type": "fence_open",
+    "type": "fence_close",
     "named": true
   },
   {
-    "type": "fence_rest",
+    "type": "fence_open",
     "named": true
   },
   {
@@ -1376,15 +1368,19 @@
     "named": true
   },
   {
-    "type": "quote_marker",
+    "type": "math_body",
+    "named": true
+  },
+  {
+    "type": "math_close",
+    "named": true
+  },
+  {
+    "type": "math_open",
     "named": true
   },
   {
     "type": "ref_name",
-    "named": true
-  },
-  {
-    "type": "separator_row",
     "named": true
   },
   {
@@ -1393,14 +1389,6 @@
   },
   {
     "type": "tag",
-    "named": true
-  },
-  {
-    "type": "tagged",
-    "named": true
-  },
-  {
-    "type": "task_box",
     "named": true
   },
   {
@@ -1420,11 +1408,19 @@
     "named": false
   },
   {
+    "type": "{{",
+    "named": false
+  },
+  {
     "type": "|",
     "named": false
   },
   {
     "type": "}",
+    "named": false
+  },
+  {
+    "type": "}}",
     "named": false
   },
   {

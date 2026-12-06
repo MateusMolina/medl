@@ -1,5 +1,5 @@
-[:fig #f1 [:comp #c]]
+[:fig [#f1] [:comp [#c]]]
 
-[:fig #f3 [:comp #c]]
+[:fig [#f3] [:comp [#c]]]
 
-[:fig #f2 [:use @f1 {:k @c}]]
+[:fig [#f2] [:use @f1 {:k @c}]]

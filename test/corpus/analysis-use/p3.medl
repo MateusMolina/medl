@@ -1,5 +1,5 @@
-[[:use @glossary]]
+[:use @glossary]
 
-[:fig #f [:def #token] Local]
+[:fig [#f] [:def [#token]] Local]
 
 See @token.

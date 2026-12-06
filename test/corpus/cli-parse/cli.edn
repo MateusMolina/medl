@@ -8,11 +8,11 @@
   :expect {:exit 0 :out [:doc [:h "T"]] :err-empty true}}
  {:name "any-name-is-parsed-as-medl" :satisfy [:cli/parse]
   :args ["parse" "notes.txt"]
-  :files {"notes.txt" "a *b*"}
+  :files {"notes.txt" "a _b_"}
   :expect {:exit 0 :out [:doc [:p "a " [:i "b"]]]}}
  {:name "a-doc-form-file-is-medl-too" :satisfy [:cli/parse]
   :args ["parse" "doc.edn"]
-  :files {"doc.edn" "[:doc [:title \"T\"] [:p \"x\" $m$]]"}
+  :files {"doc.edn" "[:doc [:title \"T\"] [:p \"x\" {{$m$}}]]"}
   :expect {:exit 0 :out [:doc [:doc [:title "T"] [:p "x" [:code [:lang :math] "m"]]]]}}
  {:name "diagnostics-go-to-stderr" :satisfy [:cli/parse :cli/diagnostics]
   :args ["parse" "doc.medl"]
@@ -20,8 +20,8 @@
   :expect {:exit 0 :out [:doc [:p "a " [:error [:message "the display does not read back as EDN"] "@b|:k"]]] :err-some true}}
  {:name "an-unclosed-delimiter-writes-nothing" :satisfy [:cli/diagnostics :parser/delim-unclosed-silent]
   :args ["parse" "doc.medl"]
-  :files {"doc.medl" "a *b"}
-  :expect {:exit 0 :out [:doc [:p "a *b"]] :err-empty true}}
+  :files {"doc.medl" "a _b"}
+  :expect {:exit 0 :out [:doc [:p "a _b"]] :err-empty true}}
  {:name "an-info-diagnostic-writes-nothing" :satisfy [:cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "per-@a"}

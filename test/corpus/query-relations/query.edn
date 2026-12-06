@@ -7,114 +7,109 @@
 ;; links nothing itself, so q.medl adds no edge. Each item is the block's reference,
 ;; its spelling left open (`_`).
 [{:name "satisfy-child" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:inspection #i [:satisfy @r1 @r2]]\n[:r #r1]\n[:r #r2]"
+  :files {"a.medl" "[:inspection [#i] [:satisfy @r1 @r2]]\n[:r [#r1]]\n[:r [#r2]]"
           "q.medl" "[:query [:select [:edge-out :satisfy]]]\n[:query [:select [:edge-in :satisfy @i]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :i]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r1]]] [:item [:ref _ [:resolved "a.medl" :r2]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :i]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r1]]] [[:ref _ [:resolved "a.medl" :r2]]]]]]}
  {:name "through-a-reference-group" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:inspection #i [:satisfy @[r1 r2]]]\n[:r #r1]\n[:r #r2]"
+  :files {"a.medl" "[:inspection [#i] [:satisfy @[r1 r2]]]\n[:r [#r1]]\n[:r [#r2]]"
           "q.medl" "[:query [:select [:edge-out :satisfy]]]\n[:query [:select [:edge-in :satisfy @i]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :i]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r1]]] [:item [:ref _ [:resolved "a.medl" :r2]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :i]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r1]]] [[:ref _ [:resolved "a.medl" :r2]]]]]]}
  {:name "a-bracket-of-references-in-a-block-is-data" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:inspection #i [:satisfy [@r1 @r2]]]\n[:r #r1]\n[:r #r2]"
+  :files {"a.medl" "[:inspection [#i] [:satisfy [@r1 @r2]]]\n[:r [#r1]]\n[:r [#r2]]"
           "q.medl" "[:query [:select [:or [:edge-out :satisfy] [:edge-in :satisfy]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-block-beside-the-reference-is-no-text" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:test #t [:satisfy @r [:author \"m\"]]]\n[:r #r]"
+  :files {"a.medl" "[:test [#t] [:satisfy @r [:author \"m\"]]]\n[:r [#r]]"
           "q.medl" "[:query [:select [:edge-out :satisfy]]]\n[:query [:select [:edge-in :satisfy @t]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :t]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :t]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "typed-by-the-childs-tag" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:req #a [:refines @b] [:see @b]]\n[:req #b]"
+  :files {"a.medl" "[:req [#a] [:refines @b] [:see @b]]\n[:req [#b]]"
           "q.medl" "[:query [:select [:edge-out :refines]]]\n[:query [:select [:edge-in :refines @a]]]\n[:query [:select [:edge-out :see]]]\n[:query [:select [:edge-in :see @a]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :b]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :b]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :b]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :b]]]]]]}
  {:name "a-paragraph-that-is-a-reference-alone" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:x #a]\n  @r\n[:r #r]"
+  :files {"a.medl" "[:x [#a]]\n  @r\n[:r [#r]]"
           "q.medl" "[:query [:select [:edge-out :p]]]\n[:query [:select [:edge-in :p @a]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "from-a-nested-block" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:outer [:x #a [:rel @r]]]\n[:r #r]"
+  :files {"a.medl" "[:outer [:x [#a] [:rel @r]]]\n[:r [#r]]"
           "q.medl" "[:query [:select [:edge-out :rel]]]\n[:query [:select [:edge-in :rel @a]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "to-the-block-of-an-alias" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:x #a #alias [:rel @r2]]\n[:r #r #r2]"
+  :files {"a.medl" "[:x [#a] [#alias] [:rel @r2]]\n[:r [#r] [#r2]]"
           "q.medl" "[:query [:select [:edge-out :rel]]]\n[:query [:select [:edge-in :rel @alias]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "to-a-document" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:x #b [:see @a]]"
+  :files {"a.medl" "[:x [#b] [:see @a]]"
           "q.medl" "[:query [:select [:edge-in :see @b]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl"]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl"]]]]]]}
  {:name "from-the-document" :satisfy [:query/edge-child]
-  :files {"a.medl" "[#d]\n[:see @r]\n[:r #r]"
+  :files {"a.medl" "[#d]\n[:see @r]\n[:r [#r]]"
           "q.medl" "[:query [:select [:edge-out :see]]]\n[:query [:select [:edge-in :see @d]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl"]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl"]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "identical-edges-are-one" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:x #a [:rel @r] [:rel @r]]\n[:r #r]"
+  :files {"a.medl" "[:x [#a] [:rel @r] [:rel @r]]\n[:r [#r]]"
           "q.medl" "[:query [:select [:edge-in :rel @a]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}
  {:name "which-block-links-to-which" :satisfy [:query/edge-child :query/select]
   ;; the witness of the spec session: one-ended selectors can't tell a→c, b→d from a→d, b→c
-  :files {"a.medl" "[:x #a [:rel @c]]\n[:x #b [:rel @d]]\n[:y #c]\n[:y #d]"
+  :files {"a.medl" "[:x [#a] [:rel @c]]\n[:x [#b] [:rel @d]]\n[:y [#c]]\n[:y [#d]]"
           "q.medl" "[:query [:select [:edge-out :rel @c]]]\n[:query [:select [:edge-in :rel @b]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :a]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :d]]]]]]]}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :a]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :d]]]]]]}
 
  {:name "text-beside-the-reference" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:x #a [:p \"see \" @b]]\n[:b #b]"
+  :files {"a.medl" "[:x [#a] [:p \"see \" @b]]\n[:b [#b]]"
           "q.medl" "[:query [:select [:or [:edge-out :p] [:edge-in :p]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-reference-child-of-the-block-itself" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:p #x \"see \" @a]\n[:a #a]"
+  :files {"a.medl" "[:p [#x] \"see \" @a]\n[:a [#a]]"
           "q.medl" "[:query [:select [:or [:edge-out :ref] [:edge-in :ref]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-head-links-nothing" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:def #x] @y\n[:y #y]"
+  :files {"a.medl" "[:def [#x]] @y\n[:y [#y]]"
           "q.medl" "[:query [:select [:or [:edge-out :h] [:edge-in :h]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "no-id-to-link-from" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:satisfy @r]\n[:r #r]"
+  :files {"a.medl" "[:satisfy @r]\n[:r [#r]]"
           "q.medl" "[:query [:select [:or [:edge-out :satisfy] [:edge-in :satisfy]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "unresolved-links-nothing" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:x #a [:rel @nowhere]]"
+  :files {"a.medl" "[:x [#a] [:rel @nowhere]]"
           "q.medl" "[:query [:select [:or [:edge-out :rel] [:edge-in :rel]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-reference-group-child-links-nothing" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:x #x [@a @b]]\n[:a #a]\n[:b #b]"
+  :files {"a.medl" "[:x [#x] @[a b]]\n[:a [#a]]\n[:b [#b]]"
           "q.medl" "[:query [:select [:or [:edge-out :refs] [:edge-in :refs]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-group-in-running-text" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "see [@a @b]. [#x]\n\n[:a #a]\n[:b #b]"
+  :files {"a.medl" "see @[a b]. [#x]\n\n[:a [#a]]\n[:b [#b]]"
           "q.medl" "[:query [:select [:or [:edge-out :refs] [:edge-in :refs] [:edge-out :p] [:edge-in :p]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-reference-in-data-links-nothing" :satisfy [:query/edge-child :query/edge-only]
-  :files {"a.medl" "[:x #a [:rel {:k @r}]]\n[:r #r]"
+  :files {"a.medl" "[:x [#a] [:rel {:k @r}]]\n[:r [#r]]"
           "q.medl" "[:query [:select [:or [:edge-out :rel] [:edge-in :rel]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "a-keyword-links-nothing" :satisfy [:query/edge-only]
-  :files {"a.medl" "[:x #a [:rel :r]]\n[:r #r]"
+  :files {"a.medl" "[:x [#a] [:rel :r]]\n[:r [#r]]"
           "q.medl" "[:query [:select [:or [:edge-out :rel] [:edge-in :rel]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "references-in-prose-link-nothing" :satisfy [:query/edge-only]
-  :files {"a.medl" "See @a and [@b @c].\n\n[:a #a]"
+  :files {"a.medl" "See @a and @[b c].\n\n[:a [#a]]"
           "q.medl" "[:query [:select [:or [:edge-out :p] [:edge-in :p] [:edge-out :refs] [:edge-in :refs]]]]"}
-  :adds [[[:result [:list]]]]}
+  :adds [[[:result]]]}
  {:name "from-blocks-sharing-an-id-in-two-scopes" :satisfy [:query/edge-child]
-  :files {"a.medl" "[:fig #f1 [:comp #c [:satisfy @r]]]\n[:fig #f2 [:comp #c [:satisfy @r]]]\n[:req #r]"
+  :files {"a.medl" "[:fig [#f1] [:comp [#c] [:satisfy @r]]]\n[:fig [#f2] [:comp [#c] [:satisfy @r]]]\n[:req [#r]]"
           "q.medl" "[:query [:select [:edge-out :satisfy]]]\n[:query [:select [:edge-in :satisfy @f1.c]]]\n[:query [:select [:edge-in :satisfy @f2.c]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :f1 :c]]] [:item [:ref _ [:resolved "a.medl" :f2 :c]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]
-         [[:result [:list [:item [:ref _ [:resolved "a.medl" :r]]]]]]]}
- {:name "a-quoted-tag-heads-a-block" :satisfy [:query/edge-child :parser/medn-quote]
-  ;; found by bb mutate: `'` reads the keyword plainly, and the vector it heads is a block
-  :files {"a.medl" "[:x #a [':satisfy @b]]\n[:r #b]"
-          "q.medl" "[:query [:select [:edge-in :satisfy @a]]]"}
-  :adds [[[:result [:list [:item [:ref _ [:resolved "a.medl" :b]]]]]]]}]
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :f1 :c]]] [[:ref _ [:resolved "a.medl" :f2 :c]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r]]]]]]}]

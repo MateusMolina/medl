@@ -321,7 +321,7 @@
   @workflow/satisfy relations, each target document-qualified."
   [tests]
   (apply str (for [{:keys [id satisfy]} tests]
-               (str "[:test #" (local-id id)
+               (str "[:test [#" (local-id id) "]"
                     (apply str (for [r satisfy] (str " [:satisfy @" (namespace r) "/" (name r) "]")))
                     "]\n"))))
 

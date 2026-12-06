@@ -7,7 +7,6 @@
   "markup.math": "math",
   "markup.link": "reference",
   "markup.link.url": "link",
-  "comment": "comment",
   "punctuation.special": "marker",
   "tag": "tag",
   "label": "id",

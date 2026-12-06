@@ -2,49 +2,49 @@
 ;; shortest spelling, inserted as that spelling.
 [{:name "asked-inside-a-reference-group" :satisfy [:lsp/lsp-completion]
   :triggers #{"@" "[" " "}
-  :files {"x.medl" "[:def #a] A\n"}
+  :files {"x.medl" "[:def [#a]] A\n"}
   :steps []}
  {:name "another-document" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #a] A\n" "y.medl" "See @\n"}
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
  {:name "a-nearer-one-elsewhere" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #a] A\n" "sub/y.medl" "See @\n" "sub/n.medl" "[:def #a] Near\n"}
+  :files {"x.medl" "[:def [#a]] A\n" "sub/y.medl" "See @\n" "sub/n.medl" "[:def [#a]] Near\n"}
   :steps [{:open "sub/y.medl"}
           {:request "textDocument/completion" :doc "sub/y.medl" :at ["See @" 5]
            :expect-some [{:insertText "a"} {:insertText "x/a"}]
            :expect-none [{:insertText "n/a"}]}]}
  {:name "own-document" :satisfy [:lsp/lsp-completion]
-  :files {"y.medl" "[:def #b] B\n\nSee @\n"}
+  :files {"y.medl" "[:def [#b]] B\n\nSee @\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "b"}]}]}
  {:name "a-name-typed" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @al\n"}
+  :files {"x.medl" "[:def [#alpha]] A\n" "y.medl" "See @al\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @al" 7] :expect-some [{:insertText "alpha"}]}]}
  {:name "first-item-of-a-bracket-unclosed" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @[al\n"}
+  :files {"x.medl" "[:def [#alpha]] A\n" "y.medl" "See @[al\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @[al" 8] :expect-some [{:insertText "alpha"}]}]}
  {:name "first-item-of-an-empty-bracket" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See @[] now\n"}
+  :files {"x.medl" "[:def [#alpha]] A\n" "y.medl" "See @[] now\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @[" 6] :expect-some [{:insertText "alpha"}]}]}
  {:name "later-item-of-a-closed-bracket" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #alpha] A\n[:def #b] B\n" "y.medl" "See @[b al] now\n"}
+  :files {"x.medl" "[:def [#alpha]] A\n[:def [#b]] B\n" "y.medl" "See @[b al] now\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @[b al" 10] :expect-some [{:insertText "alpha"}]}]}
  {:name "not-in-a-plain-bracket" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #alpha] A\n" "y.medl" "See [al] and [x al]\n"}
+  :files {"x.medl" "[:def [#alpha]] A\n" "y.medl" "See [al] and [x al]\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See [al" 7] :expect-none [{:insertText "alpha"}]}
           {:request "textDocument/completion" :doc "y.medl" :at ["[x al" 5] :expect-none [{:insertText "alpha"}]}]}
  {:name "no-spelling-no-offer" :satisfy [:lsp/lsp-completion]
-  :files {"a.b.medl" "[:def #block] X\n" "c.d.medl" "[:def #block] Y\n" "notes.medl" "See @\n"}
+  :files {"a.b.medl" "[:def [#block]] X\n" "c.d.medl" "[:def [#block]] Y\n" "notes.medl" "See @\n"}
   :steps [{:open "notes.medl"}
           {:request "textDocument/completion" :doc "notes.medl" :at ["See @" 5] :expect none}]}
  {:name "not-a-reference" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #a] A\n" "y.medl" "See `@` and per-@\n"}
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See `@` and per-@\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["`@" 2] :expect-none [{:insertText "a"}]}
           {:request "textDocument/completion" :doc "y.medl" :at ["per-@" 5] :expect-none [{:insertText "a"}]}]}
@@ -52,56 +52,56 @@
  ;; @lsp/lsp-completion-qualified
  {:name "qualified" :satisfy [:lsp/lsp-completion-qualified]
   :init {:refStyle "qualified"}
-  :files {"x.medl" "[:def #a] A\n" "y.medl" "[:def #b] B\n\nSee @\n"}
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "[:def [#b]] B\n\nSee @\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
            :expect-some [{:insertText "x/a"} {:insertText "y/b"}]
            :expect-none [{:insertText "a"} {:insertText "b"}]}]}
  {:name "paths-from-the-outer-block-first" :satisfy [:lsp/lsp-completion]
-  :files {"d.medl" "[:fig #f [:comp #c [:out #r]]]\n[:fig #g [:comp #k [:out #r]]]\n\nSee @\n"}
+  :files {"d.medl" "[:fig [#f] [:comp [#c] [:out [#r]]]]\n[:fig [#g] [:comp [#k] [:out [#r]]]]\n\nSee @\n"}
   :steps [{:open "d.medl"}
           {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
            :expect-some [{:insertText "f.r"} {:insertText "g.r"} {:insertText "c"} {:insertText "k"}]
            :expect-none [{:insertText "c.r"} {:insertText "k.r"} {:insertText "r"}]}]}
  {:name "aliases-that-tie-each-offered" :satisfy [:lsp/lsp-completion]
-  :files {"d.medl" "[:part [:id :ab] [:id :cd] [:out #r]]\n[:part #ef [:out #r]]\n\nSee @\n"}
+  :files {"d.medl" "[:part [:id :ab] [:id :cd] [:out [#r]]]\n[:part [#ef] [:out [#r]]]\n\nSee @\n"}
   :steps [{:open "d.medl"}
           {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
            :expect-some [{:insertText "ab.r"} {:insertText "cd.r"} {:insertText "ef.r"}]}]}
  {:name "from-where-the-at-stands" :satisfy [:lsp/lsp-completion]
-  :files {"d.medl" "[:fig #f [:comp #c]]\n    See @\n[:fig #g [:comp #c]]\n"}
+  :files {"d.medl" "[:fig [#f] [:comp [#c]]]\n    See @\n[:fig [#g] [:comp [#c]]]\n"}
   :steps [{:open "d.medl"}
           {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
            :expect-some [{:insertText "c"} {:insertText "g.c"}]}]}
  {:name "qualified-with-no-namespaced-spelling" :satisfy [:lsp/lsp-completion-qualified]
-  :files {"notes.v2.medl" "[:def #k] K\n" "a.medl" "See @\n"}
+  :files {"notes.v2.medl" "[:def [#k]] K\n" "a.medl" "See @\n"}
   :init {:refStyle "qualified"}
   :steps [{:open "a.medl"}
           {:request "textDocument/completion" :doc "a.medl" :at ["See @" 5] :expect-some [{:insertText "k"}]}]}
  ;; found by bb mutate
  {:name "through-a-use-from-the-nearest-block-out" :satisfy [:lsp/lsp-completion]
   ;; the target stands in the document, which uses glossary: its token is `token`
-  :files {"glossary.medl" "[:def #token] Token\n" "notes.medl" "[:def #token] A note\n"
-          "paper.medl" "[[:use @glossary]]\n\nSee @token.\n"}
+  :files {"glossary.medl" "[:def [#token]] Token\n" "notes.medl" "[:def [#token]] A note\n"
+          "paper.medl" "[:use @glossary]\n\nSee @token.\n"}
   :steps [{:open "paper.medl"}
           {:request "textDocument/completion" :doc "paper.medl" :at ["See @" 5]
            :expect-some [{:insertText "token"} {:insertText "notes/token"}]
            :expect-none [{:insertText "glossary/token"}]}]}
  {:name "a-path-that-skips-an-enclosing-block" :satisfy [:lsp/lsp-completion]
-  :files {"d.medl" "[:fig #f1\n    [:comp #c [:out #r]]\n    [:comp #e [:in #r]]\n    [:conn @c.r @e.r]]\n[:fig #f2\n    [:comp #c [:out #r]]]\n\nSee @\n"}
+  :files {"d.medl" "[:fig [#f1]\n    [:comp [#c] [:out [#r]]]\n    [:comp [#e] [:in [#r]]]\n    [:conn @c.r @e.r]]\n[:fig [#f2]\n    [:comp [#c] [:out [#r]]]]\n\nSee @\n"}
   :steps [{:open "d.medl"}
           {:request "textDocument/completion" :doc "d.medl" :at ["See @" 5]
            :expect-some [{:insertText "e.r"} {:insertText "f2.r"}]}]}
  {:name "in-medn-before-the-rest-of-the-target" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #a] A\n\n[:rel [:from @a]]\n"}
+  :files {"x.medl" "[:def [#a]] A\n\n[:rel [:from @a]]\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/completion" :doc "x.medl" :at ["[:from @" 8] :expect-some [{:insertText "a"}]}]}
  {:name "none-in-inline-code-beside-a-reference" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:def #a] Alpha\n\nSee `@a` and @a.\n"}
+  :files {"x.medl" "[:def [#a]] Alpha\n\nSee `@a` and @a.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/completion" :doc "x.medl" :at ["`@" 2] :expect none}]}
  {:name "a-spelling-through-an-outer-block-of-a-deep-one" :satisfy [:lsp/lsp-completion]
-  :files {"x.medl" "[:p #a1 [:q #a2 [:q #a3 [:q #a4 [:q #a5 [:q #a6 [:q #a7 [:k #x]]]]]]]]\n[:p #b1 [:q #a2 [:q #a3 [:q #a4 [:q #a5 [:q #a6 [:q #a7 [:k #x]]]]]]]]\n\nSee @\n"}
+  :files {"x.medl" "[:p [#a1] [:q [#a2] [:q [#a3] [:q [#a4] [:q [#a5] [:q [#a6] [:q [#a7] [:k [#x]]]]]]]]]\n[:p [#b1] [:q [#a2] [:q [#a3] [:q [#a4] [:q [#a5] [:q [#a6] [:q [#a7] [:k [#x]]]]]]]]]\n\nSee @\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/completion" :doc "x.medl" :at ["See @" 5]
            :expect-some [{:insertText "a1.x"} {:insertText "b1.x"}]}]}]

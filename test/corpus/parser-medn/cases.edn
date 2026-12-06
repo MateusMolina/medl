@@ -1,85 +1,98 @@
-;; @parser/medn-rules — EDN with medl's shorthands, inside blocks and attachments.
-[{:name "id" :satisfy [:parser/medn-id]
-  :input "[:figure #f]" :expect [:figure [:id :f]]}
- {:name "inst-is-a-literal" :satisfy [:parser/medn-id]
+;; @parser/medn-rules — EDN with [#id], {{…}} prose and @ references inside brackets.
+[;; @parser/medn-id — [#name] reads as [:id :name]
+ {:name "id" :satisfy [:parser/medn-id]
+  :input "[:figure [#f]]" :doc [:doc [:figure [:id :f]]]}
+ {:name "id-with-whitespace" :satisfy [:parser/medn-id]
+  :input "[:figure [ #f ]]" :doc [:doc [:figure [:id :f]]]}
+ {:name "id-inst" :satisfy [:parser/medn-id]
+  :input "[#inst]" :doc [:doc [:id :inst]]}
+ {:name "inst-is-a-literal-when-given-a-form" :satisfy [:parser/medn-id :parser/medn-edn]
+  :input "[#inst \"2020-01-01\"]" :doc [:doc [:p [#inst "2020-01-01"]]]}
+ {:name "inst-in-block" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #inst \"2020-01-01T00:00:00.000-00:00\"]" :expect [:x #inst "2020-01-01T00:00:00.000-00:00"]}
- {:name "uuid-is-a-literal" :satisfy [:parser/medn-id]
+ {:name "uuid-is-a-literal" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"]" :expect [:x #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"]}
- {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id]
+ {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #geo/point [1 2]]" :expect [:x #geo/point [1 2]]}
+ {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total :parser/error-diagnostic]
+  :input "[:x #f]" :doc [:doc [:error [:message _] "[:x #f]"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
  {:name "several-ids" :satisfy [:parser/medn-id]
-  :input "[:def #token #tok]" :expect [:def [:id :token] [:id :tok]]}
-
+  :input "[:def [#token] [#tok]]" :expect [:def [:id :token] [:id :tok]]}
  {:name "with-the-other-items" :satisfy [:parser/medn-id]
-  :input "[:figure #f [:wide] \"Caption\" [:src \"x.png\"]]" :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
- {:name "id-in-a-child-block" :satisfy [:parser/medn-id :parser/medn-unreadable]
-  :input "[:x [:k #a]]" :expect [:x [:k [:id :a]]] :no-diagnostics true}
+  :input "[:figure [#f] [:wide] \"Caption\" [:src \"x.png\"]]"
+  :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
+ {:name "id-in-a-child-block" :satisfy [:parser/medn-id]
+  :input "[:x [:k [#a]]]" :expect [:x [:k [:id :a]]] :no-diagnostics true}
+ {:name "id-excludes-symbolic-value" :satisfy [:parser/medn-id :parser/medn-edn]
+  :input "[:x [##Inf]]" :expect [:x [##Inf]] :no-diagnostics true}
+ {:name "id-excludes-discard" :satisfy [:parser/medn-id :parser/parse-total]
+  :input "[:x [#_]]" :doc [:doc [:error [:message _] "[:x [#_]]"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+ {:name "id-excludes-namespaced" :satisfy [:parser/medn-id :parser/parse-total]
+  :input "[:x [#a/b]]" :doc [:doc [:error [:message _] "[:x [#a/b]]"]]
+  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
 
+ ;; @parser/medn-prose — {{…}} directly in a vector or list enters prose and splices
+ {:name "prose-math" :satisfy [:parser/medn-prose]
+  :input "[:asymbol :symbol {{$\\mathcal S$}}]"
+  :doc [:doc [:asymbol :symbol [:code [:lang :math] "\\mathcal S"]]]}
+ {:name "prose-text" :satisfy [:parser/medn-prose]
+  :input "[:something {{a}}]" :doc [:doc [:something "a"]]}
+ {:name "prose-empty-splices-nothing" :satisfy [:parser/medn-prose]
+  :input "[:x {{}}]" :doc [:doc [:x]]}
+ {:name "prose-splices-multiple-items" :satisfy [:parser/medn-prose]
+  :input "[:note {{See **this** and @r.}}]"
+  :doc [:doc [:note "See " [:b "this"] " and " [:ref :r] "."]]}
+ {:name "prose-in-a-list" :satisfy [:parser/medn-prose]
+  :input "[:x ({{a _b_}})]" :doc [:doc [:x ("a " [:i "b"])]]}
+ {:name "prose-in-a-vector-inside-a-map" :satisfy [:parser/medn-prose]
+  :input "[:x {:k [:span {{a}}]}]" :doc [:doc [:x {:k [:span "a"]}]]}
+ {:name "prose-not-in-discard" :satisfy [:parser/medn-prose :parser/medn-edn]
+  :input "[:x #_ {{:a 1} :v} 1]" :doc [:doc [:x 1]] :no-diagnostics true}
+ {:name "prose-not-in-tagged-literal" :satisfy [:parser/medn-prose :parser/medn-edn]
+  :input "[:x #my/tag {{:a 1} :v}]" :doc [:doc [:x #my/tag {{:a 1} :v}]] :no-diagnostics true}
+ {:name "prose-in-set-stays-edn" :satisfy [:parser/medn-prose :parser/medn-edn]
+  :input "[:x #{{:a 1}}]" :doc [:doc [:x #{{:a 1}}]] :no-diagnostics true}
+
+ ;; @parser/medn-prose-lines — multi-line {{…}} joins lines
+ {:name "prose-multiline" :satisfy [:parser/medn-prose-lines]
+  :input "[:x {{\n  a\n  b\n  }}]" :doc [:doc [:x "a b"]]}
+ {:name "prose-multiline-keeps-outer-spaces" :satisfy [:parser/medn-prose-lines]
+  :input "[:x {{  a  \n  b  }}]" :doc [:doc [:x "  a b  "]]}
+ {:name "prose-multiline-blank-first-and-last-only" :satisfy [:parser/medn-prose-lines]
+  :input "[:x {{\n  }}]" :doc [:doc [:x]]}
+ {:name "prose-multiline-text-on-first-blank-last" :satisfy [:parser/medn-prose-lines]
+  :input "[:x {{a  \n  b  \n  }}]" :doc [:doc [:x "a b"]]}
+
+ ;; @parser/medn-content — @ reads in medn where it starts a token; stays text in strings/comments
+ {:name "refs-in-block" :satisfy [:parser/medn-content]
+  :input "[:cite @a @b]" :doc [:doc [:cite [:ref :a] [:ref :b]]]}
  {:name "reference-in-a-child-block" :satisfy [:parser/medn-content]
   :input "[:x [:satisfy @r]]" :expect [:x [:satisfy [:ref :r]]]}
- {:name "group-in-a-child-block" :satisfy [:parser/ref-bracket]
+ {:name "group-in-a-child-block" :satisfy [:parser/ref-bracket :parser/medn-content]
   :input "[:x [:satisfy @[a b]]]" :expect [:x [:satisfy [:refs [:ref :a] [:ref :b]]]]}
- {:name "block-in-an-attachment" :satisfy [:parser/attach-enclosing]
-  :input "text [[:by \"m\"]]" :expect [:p "text" [:by "m"]]}
-
- {:name "symbols" :satisfy [:parser/medn-quote]
-  :input "[:x '.sym '$y$]" :expect [:x .sym $y$]}
- {:name "quoted-map" :satisfy [:parser/medn-quote]
-  :input "[:x '{:a .b :c $d$}]" :expect [:x {:a .b :c $d$}]}
- {:name "quoted-set" :satisfy [:parser/medn-quote]
-  :input "[:x '#{1}]" :expect [:x #{1}]}
- {:name "quoted-list" :satisfy [:parser/medn-quote]
-  :input "[:x '(a $b$) 1]" :expect [:x (a $b$) 1]}
- {:name "quoted-character-literal" :satisfy [:parser/medn-quote]
-  :input "[:x '\\( 1]" :expect [:x \( 1]}
- {:name "quoted-symbolic-value" :satisfy [:parser/medn-quote]
-  :input "[:x '##Inf 1]" :expect [:x ##Inf 1]}
-
- {:name "ids-in-a-map" :satisfy [:parser/medn-unreadable]
-  :input "[:x {#a 1 #b 2}]"
-  :doc [:doc [:x {[:error [:message "a shorthand belongs directly in a block or an attachment"] "#a"] 1
-                  [:error [:message "a shorthand belongs directly in a block or an attachment"] "#b"] 2}]]
-  :diagnostics [{:line 1 :col 6 :kind :unreadable} {:line 1 :col 11 :kind :unreadable}] :no-other-diagnostics true}
- {:name "id-as-a-map-value" :satisfy [:parser/medn-unreadable]
-  :input "[:x {:k #a}]" :doc [:doc [:x {:k [:error [:message _] "#a"]}]] :diagnostics [{:line 1 :col 9 :kind :unreadable}]}
- {:name "id-in-a-vector" :satisfy [:parser/medn-unreadable]
-  :input "[:x [#a 1]]" :expect [:x [[:error [:message _] "#a"] 1]] :diagnostics [{:line 1 :kind :unreadable}]}
- {:name "dotted-symbols-in-a-map" :satisfy [:parser/medn-edn]
-  :input "[:x {.a .b}]" :expect [:x {.a .b}] :no-diagnostics true}
- {:name "in-a-vector" :satisfy [:parser/medn-unreadable]
-  :input "[:x [1 #a]]" :expect [:x [1 [:error [:message _] "#a"]]] :diagnostics [{:line 1 :col 8 :kind :unreadable}]}
- {:name "in-a-list" :satisfy [:parser/medn-unreadable]
-  :input "[:x (a #b)]" :expect [:x (a [:error [:message _] "#b"])]}
- {:name "a-dotted-name-is-a-symbol" :satisfy [:parser/medn-edn]
-  :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)] :no-diagnostics true}
-  {:name "directly-in-a-block-or-attachment-is-not" :satisfy [:parser/medn-unreadable]
-  :input "[:x #a] t [#b]" :expect [:x [:id :a] [:h "t"] [:id :b]] :no-diagnostics true}
-
- {:name "math-and-code" :satisfy [:parser/medn-content]
-  :input "[:x $m$ `c`]" :expect [:x [:code [:lang :math] "m"] [:code "c"]]}
- {:name "spaced-math" :satisfy [:parser/medn-content]
-  :input "[:x $a + b$]" :expect [:x [:code [:lang :math] "a + b"]]}
- {:name "inside-a-string" :satisfy [:parser/medn-content]
-  :input "[:x \"$m$ and `c` and @a\"]" :expect [:x "$m$ and `c` and @a"]}
- {:name "math-in-a-child-block" :satisfy [:parser/medn-content]
-  :input "[:def #a [:symbol $\\pi$]] A" :expect [:def [:id :a] [:symbol [:code [:lang :math] "\\pi"]] [:h "A"]]}
- {:name "padded-code-span" :satisfy [:parser/medn-content]
-  :input "[:x `` a`b ``]" :expect [:x [:code "a`b"]]}
  {:name "reference-in-a-map" :satisfy [:parser/medn-content]
   :input "[:x {:see @a}]" :expect [:x {:see [:ref :a]}]}
+ {:name "reference-in-a-list" :satisfy [:parser/medn-content]
+  :input "[:eval (f @x)]" :doc [:doc [:eval (f [:ref :x])]]}
+ {:name "reference-in-a-vector" :satisfy [:parser/medn-content]
+  :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
  {:name "reference-child-with-display" :satisfy [:parser/medn-content]
   :input "[:x @a|pl]" :expect [:x [:ref :a [:display :pl]]]}
- {:name "reference-in-an-attachment" :satisfy [:parser/medn-content]
-  :input "para [[:author @b]]" :expect [:p "para" [:author [:ref :b]]]}
- {:name "not-at-a-token-start" :satisfy [:parser/medn-content]
-  :input "[:x a$b]" :expect [:x a$b]}
- {:name "not-at-a-token-start-before-a-bracket" :satisfy [:parser/medn-content]
-  :input "see [:x a$] and $b$" :expect [:p "see " [:x a$] " and " [:code [:lang :math] "b"]]}
- {:name "a-code-span-holding-a-bracket" :satisfy [:parser/medn-content]
-  :input "[:x `a]`]" :expect [:x [:code "a]"]]}
- {:name "a-math-span-holding-a-bracket" :satisfy [:parser/medn-content]
-  :input "[:x $a]$ [$b]$]]" :expect [:x [:code [:lang :math] "a]"] [[:code [:lang :math] "b]"]]]}
+ {:name "inside-a-string" :satisfy [:parser/medn-content]
+  :input "[:x \"@a\"]" :expect [:x "@a"]}
+ {:name "inside-a-comment" :satisfy [:parser/medn-content]
+  :input "[:x ; @a\n 1]" :doc [:doc [:x 1]] :no-diagnostics true}
 
+ ;; @parser/medn-edn — plain EDN stays plain EDN
+ {:name "dollars-maps-sets-plain-edn" :satisfy [:parser/medn-edn]
+  :input "[:x $y$ {:outer {{:a 1} :v}} #{:a {{:b 1} :v}}]"
+  :doc [:doc [:x $y$ {:outer {{:a 1} :v}} #{:a {{:b 1} :v}}]] :no-diagnostics true}
+ {:name "dotted-symbols-in-a-map" :satisfy [:parser/medn-edn]
+  :input "[:x {.a .b}]" :expect [:x {.a .b}] :no-diagnostics true}
+ {:name "a-dotted-name-is-a-symbol" :satisfy [:parser/medn-edn]
+  :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)] :no-diagnostics true}
  {:name "map-as-a-value" :satisfy [:parser/medn-edn]
   ;; the witness of #9
   :input "[:x {:a {:b 1}}]" :expect [:x {:a {:b 1}}]}
@@ -87,10 +100,9 @@
   :input "[:x {:pts [{:x 1} {:x 2}]}]" :expect [:x {:pts [{:x 1} {:x 2}]}]}
  {:name "edn-comment" :satisfy [:parser/medn-edn]
   :input "[:x ;one\n  y]" :expect [:x y]}
- {:name "a-glued-double-semicolon-is-an-edn-comment" :satisfy [:parser/medn-edn :parser/comment-open]
-  ;; found by bb mutate: `;;` after no whitespace opens no comment, so EDN's `;` reads it
-  :input "[:x 1;; c\n  2 [;; d\n  3]]" :expect [:x 1 2 [3]]}
- {:name "map-as-a-key" :satisfy [:parser/medn-edn]
+ {:name "double-semicolon-in-medn-is-edn-comment" :satisfy [:parser/medn-edn]
+  :input "[:x 1 ;; c\n  2]" :expect [:x 1 2]}
+ {:name "map-as-a-key" :satisfy [:parser/medn-edn :parser/delim-unclosed]
   :input "[:x {{:a 1} 2}]" :expect [:x {{:a 1} 2}]}
  {:name "plain-edn-values" :satisfy [:parser/medn-edn]
   :input "[:x {:n 1.5 :s #{1 2} :l (a b) :c \\z :k ns/v} [1 \"two\" :three] nil]"
@@ -109,28 +121,18 @@
   :input "[:x \\] \\]]" :expect [:x \] \]]}
  {:name "symbolic-values" :satisfy [:parser/medn-edn]
   :input "[:x ##Inf ##-Inf]" :expect [:x ##Inf ##-Inf]}
- {:name "a-comment-in-a-block" :satisfy [:parser/comment-open]
-  :input "[:x 1 ;;cd  \n  2]" :expect [:x 1 [:comment "cd"] 2]}
  {:name "commas-and-tabs-separate" :satisfy [:parser/medn-edn]
   ;; as in EDN, a comma is whitespace, and so is a tab
   :input "[:x a,b\t:c, [1,2]]" :expect [:x a b :c [1 2]]}
  {:name "a-discard-in-a-tagged-literal" :satisfy [:parser/medn-edn]
   ;; found by bb mutate: the tag's form is the one after the discarded one
   :input "[:x #ns/t #_a b #ns/u #_ [1] c]" :expect [:x #ns/t b #ns/u c]}
-
- ;; found by bb mutate
  {:name "a-token-ends-at-a-bracket-or-a-string" :satisfy [:parser/medn-edn]
   :input "[:x a(1) b[2] c\"d\"]" :expect [:x a (1) b [2] c "d"]}
- {:name "a-math-span-after-an-opening-bracket-hides-a-closing-one" :satisfy [:parser/medn-content :parser/partner-spans]
-  :input "[:x ($]$) {$]$ 1}]" :expect [:x ([:code [:lang :math] "]"]) {[:code [:lang :math] "]"] 1}]}
- {:name "an-escape-in-a-medn-math-span" :satisfy [:parser/medn-content :parser/partner-escaped]
-  :input "[:x $a\\$b$ $c\\]$]" :expect [:x [:code [:lang :math] "a\\$b"] [:code [:lang :math] "c\\]"]]}
- {:name "a-string-that-never-closes-hides-no-dollar" :satisfy [:parser/medn-content :parser/partner-escaped :parser/parse-total]
-  :input "[:x $a \"b$]" :expect [:x [:code [:lang :math] "a \"b"]]}
 
  ;; @parser/medn-unreadable: keywords and symbols with more than one `/`
  {:name "keyword-with-two-slashes-in-a-ref" :satisfy [:parser/medn-unreadable]
-  :input "[:x [:ref :a/b/c]]" :expect [:x [:ref [:error [:message _] ":a/b/c"]]]
+  :input "[:x [:ref :a/b/c]]" :doc [:doc [:x [:ref [:error [:message _] ":a/b/c"]]]]
   :diagnostics [{:line 1 :col 11 :kind :unreadable}] :no-other-diagnostics true}
  {:name "keyword-with-two-slashes-as-data" :satisfy [:parser/medn-unreadable :parser/medn-edn]
   :input "[:x :a/b/c :d/e]" :expect [:x [:error [:message _] ":a/b/c"] :d/e]}
@@ -138,26 +140,19 @@
   :input "[:x (f a/b/c) a/b /]" :expect [:x (f [:error [:message _] "a/b/c"]) a/b /]}
  {:name "keyword-with-two-slashes-as-a-map-key" :satisfy [:parser/medn-unreadable]
   :input "[:x {:a/b/c 1}]" :doc [:doc [:x {[:error [:message "a name holds at most one /"] ":a/b/c"] 1}]]}
- {:name "a-quote-reads-no-name-with-two-slashes" :satisfy [:parser/medn-unreadable :parser/medn-quote]
-  :input "[:x ':a/b/c]" :expect [:x [:error [:message _] ":a/b/c"]] :diagnostics [{:line 1 :col 6 :kind :unreadable}]}
- {:name "in-a-quoted-form-in-its-place" :satisfy [:parser/medn-unreadable :parser/medn-quote]
-  :input "[:x '[:a/b/c $y$ \"p/q/r\"]]" :expect [:x [[:error [:message _] ":a/b/c"] $y$ "p/q/r"]]
-  :diagnostics [{:line 1 :col 7 :kind :unreadable}] :no-other-diagnostics true}
  {:name "in-a-string-it-stays" :satisfy [:parser/medn-edn]
   :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b] :no-diagnostics true}
 
  ;; @parser/partner-escaped: a comment read in medn hides a closing partner
  {:name "a-comment-hides-the-closing-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
   :input "x [:k 1 ; c] y" :expect [:p "x [:k 1 ; c] y"]}
- {:name "a-comment-in-an-attachment-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
+ {:name "a-comment-in-a-vector-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
   :input "x [@a; b]" :expect [:p "x [" [:ref :a] "; b]"]}
  {:name "a-character-literal-is-no-comment" :satisfy [:parser/partner-escaped :parser/medn-edn]
   :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"] :no-diagnostics true}
  {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
-  :input "see [@https://x.org/a;b]" :expect [:p "see " [:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]}
+  :input "see [@https://x.org/a;b]" :expect [:p "see " [[:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]]}
  {:name "a-semicolon-in-a-display-string-is-no-comment" :satisfy [:parser/partner-escaped]
-  :input "x [@a|\"p;q\"] y" :expect [:p "x " [:ref :a [:display "p;q"]] " y"]}
- {:name "a-medl-comment-hides-the-bracket-then-reads-in-prose" :satisfy [:parser/partner-escaped :parser/comment-open]
-  :input "a [:x ;; c] d" :expect [:p "a [:x" [:comment "c] d"]]}
+  :input "x [@a|\"p;q\"] y" :expect [:p "x " [[:ref :a [:display "p;q"]]] " y"]}
  {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
   :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}]

@@ -459,7 +459,7 @@
         (q/children b)))
 
 (defn- block-range [b]
-  (or (some-> (::p/range (meta b)) lsp-range) (first-id-range b)))
+  (or (some-> (or (::p/block-range (meta b)) (::p/range (meta b))) lsp-range) (first-id-range b)))
 
 (def ^:private symbol-kind
   {:sec 3 :figure 23 :table 23 :code-block 15 :quote 10 :def 13 :req 13})
@@ -550,7 +550,9 @@
      :tree tree
      :symbols (vec (symbols-of tree))
      ;; every block of the document but the document itself, by its range
-     :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree)) :let [r (some-> (::p/range (meta b)) lsp-range)] :when r] r))
+     :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree))
+                       :let [r (some-> (or (::p/block-range (meta b)) (::p/range (meta b))) lsp-range)]
+                       :when r] r))
      :glued (vec (for [{:keys [line col kind data]} diagnostics
                        :when (and (= :glued kind) (name->kw data))]
                    {:target (name->kw data)

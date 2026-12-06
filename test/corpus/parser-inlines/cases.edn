@@ -1,75 +1,90 @@
-;; @parser/inlines — inline notations in prose.
+;; @parser/inlines — inline notations and delimiter pairing in prose.
 [{:name "each-notation" :satisfy [:parser/inline-pairs]
-  :input "**b** __b__ *i* _i_ ~~s~~ `c` $m$"
-  :expect [:p [:b "b"] " " [:b "b"] " " [:i "i"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
-           [:code [:lang :math] "m"]]}
- {:name "nested" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "**a *b* c**" :expect [:p [:b "a " [:i "b"] " c"]]}
+  :input "**b** _i_ ~~s~~ `c` $m$ {g}"
+  :expect [:p [:b "b"] " " [:i "i"] " " [:s "s"] " " [:code "c"] " "
+           [:code [:lang :math] "m"] " " [:span "g"]]}
+ {:name "nested" :satisfy [:parser/inline-pairs :parser/partner-emphasis]
+  :input "**a _b_ c**" :expect [:p [:b "a " [:i "b"] " c"]]}
  {:name "code-is-verbatim" :satisfy [:parser/inline-pairs :parser/partner-verbatim]
   :input "`**not bold** $x$`" :expect [:p [:code "**not bold** $x$"]]}
  {:name "math-is-verbatim" :satisfy [:parser/inline-pairs :parser/partner-verbatim]
-  :input "$a_1 *b*$" :expect [:p [:code [:lang :math] "a_1 *b*"]]}
- {:name "markdown-link-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
-  :input "[a **b**](http://x.y/z?q=1)" :expect [:p "[a " [:b "b"] "](http://x.y/z?q=1)"]}
+  :input "$a_1 **b**$" :expect [:p [:code [:lang :math] "a_1 **b**"]]}
 
- {:name "snake-case" :satisfy [:parser/inline-pairs]
+ ;; @parser/partner-emphasis — fixed delimiters **, _, ~~
+ {:name "single-stars-are-text" :satisfy [:parser/partner-emphasis :parser/edn-text]
+  :input "*a* and 2*3*4" :doc [:doc [:p "*a* and 2*3*4"]] :no-diagnostics true}
+ {:name "snake-case" :satisfy [:parser/inline-pairs :parser/partner-emphasis]
   :input "snake_case and a_b_c" :expect [:p "snake_case and a_b_c"] :no-diagnostics true}
- {:name "double-intraword" :satisfy [:parser/inline-pairs]
-  :input "x__init__y" :expect [:p "x__init__y"] :no-diagnostics true}
- {:name "digits" :satisfy [:parser/inline-pairs]
+ {:name "digits-underscore" :satisfy [:parser/inline-pairs :parser/partner-emphasis]
   :input "1_000_000" :expect [:p "1_000_000"] :no-diagnostics true}
- {:name "emphasis-around-words" :satisfy [:parser/inline-pairs :parser/run-opens]
-  :input "_a_ and __b__" :expect [:p [:i "a"] " and " [:b "b"]]}
+ {:name "intraword-bold-and-snake-case" :satisfy [:parser/partner-emphasis]
+  :input "a**b**c and snake_case" :doc [:doc [:p "a" [:b "b"] "c and snake_case"]] :no-diagnostics true}
+ {:name "strikethrough" :satisfy [:parser/partner-emphasis :parser/inline-pairs]
+  :input "~~gone~~" :doc [:doc [:p [:s "gone"]]] :no-diagnostics true}
+ {:name "four-stars-before-text" :satisfy [:parser/partner-emphasis :parser/delim-unclosed]
+  :input "****a**" :doc [:doc [:p "**" [:b "a"]]] :no-diagnostics true}
+ {:name "three-stars-before-text" :satisfy [:parser/partner-emphasis]
+  :input "***a**" :doc [:doc [:p [:b "*a"]]] :no-diagnostics true}
+ {:name "trailing-double-stars" :satisfy [:parser/partner-emphasis]
+  :input "**a** b**" :doc [:doc [:p [:b "a"] " b**"]] :no-diagnostics true}
+ {:name "nested-same-delimiter" :satisfy [:parser/partner-emphasis]
+  :input "**a **b** c**" :doc [:doc [:p [:b "a " [:b "b"] " c"]]] :no-diagnostics true}
+ {:name "emphasis-cannot-open-or-close-between-spaces" :satisfy [:parser/partner-emphasis]
+  :input "**a ** b**" :doc [:doc [:p [:b "a ** b"]]] :no-diagnostics true}
+ {:name "nested-same-delimiter-adjacent" :satisfy [:parser/partner-emphasis]
+  :input "****a****" :doc [:doc [:p [:b [:b "a"]]]] :no-diagnostics true}
+ {:name "empty-emphasis-stays-text" :satisfy [:parser/partner-emphasis]
+  :input "**** and __ and ~~~~" :doc [:doc [:p "**** and __ and ~~~~"]] :no-diagnostics true}
+ {:name "underscore-between-letters-at-start-opens-nothing" :satisfy [:parser/partner-emphasis]
+  :input "x_y_" :expect [:p "x_y_"] :no-diagnostics true}
+ {:name "emphasis-around-words" :satisfy [:parser/inline-pairs :parser/partner-emphasis]
+  :input "_a_ and **b**" :expect [:p [:i "a"] " and " [:b "b"]]}
+ {:name "double-underscore-adjacent-to-word" :satisfy [:parser/partner-emphasis]
+  :input "_a__b_" :doc [:doc [:p [:i "a"] [:i "b"]]] :no-diagnostics true}
+ {:name "double-stars-adjacent-to-word" :satisfy [:parser/partner-emphasis]
+  :input "**a****b**" :doc [:doc [:p [:b "a"] [:b "b"]]] :no-diagnostics true}
+ {:name "a-delimiter-that-can-neither-is-text" :satisfy [:parser/inline-pairs :parser/partner-emphasis]
+  :input "a ** b and x_y" :expect [:p "a ** b and x_y"] :no-diagnostics true}
 
- {:name "no-children" :satisfy [:parser/edn-block]
-  :input "[:eval]" :doc [:doc [:eval]]}
- {:name "an-eval-tag-is-a-tag-like-any-other" :satisfy [:parser/edn-block :parser/medn-content]
-  :input "[:eval #c (f #{1} @w)]" :doc [:doc [:eval [:id :c] (f #{1} [:ref :w])]]}
- {:name "a-list-in-a-block-reads-the-shorthands" :satisfy [:parser/edn-block :parser/medn-content]
-  :input "[:eval (f @x)]" :doc [:doc [:eval (f [:ref :x])]]}
- {:name "a-dollar-inside-a-token-of-a-list-stays-in-the-token" :satisfy [:parser/medn-content]
-  :input "[:eval (c $d$) (str a$b)]" :doc [:doc [:eval (c [:code [:lang :math] "d"]) (str a$b)]]}
- {:name "an-eval-block-in-a-block" :satisfy [:parser/edn-block]
-  :input "[:x [:eval (f 1)] 2]" :expect [:x [:eval (f 1)] 2]}
-
+ ;; `{…}` spans (@parser/inline-pairs, @parser/partner-delimiters, @parser/partner-spans)
+ {:name "span-with-glued-bracket" :satisfy [:parser/inline-pairs :parser/bracket-glued]
+  :input "A claim {made with help}[:k] here."
+  :expect [:p "A claim " [:span "made with help" [:k]] " here."]}
+ {:name "span-with-inner-emphasis-and-glued-ref" :satisfy [:parser/inline-pairs :parser/bracket-glued]
+  :input "It holds {for _every_ input}[:ref :r]."
+  :expect [:p "It holds " [:span "for " [:i "every"] " input" [:ref :r]] "."]}
+ {:name "span-with-extra-closing-brace" :satisfy [:parser/partner-delimiters :parser/inline-pairs]
+  :input "a {b} c} d" :expect [:p "a " [:span "b"] " c} d"] :no-diagnostics true}
+ {:name "unclosed-brace-is-text" :satisfy [:parser/partner-delimiters :parser/delim-unclosed]
+  :input "a {b" :expect [:p "a {b"] :no-diagnostics true}
+ {:name "nested-braces" :satisfy [:parser/partner-delimiters :parser/inline-pairs]
+  :input "a {b {c} d} e" :expect [:p "a " [:span "b " [:span "c"] " d"] " e"] :no-diagnostics true}
+ {:name "empty-span" :satisfy [:parser/inline-pairs]
+  :input "a {} b" :expect [:p "a " [:span] " b"] :no-diagnostics true}
+ {:name "span-shields-emphasis-delimiter" :satisfy [:parser/partner-spans :parser/inline-pairs]
+  :input "**a {b** c} d**" :expect [:p [:b "a " [:span "b** c"] " d"]] :no-diagnostics true}
+ {:name "span-in-medn-prose" :satisfy [:parser/partner-spans :parser/medn-prose]
+  :input "[:x {{a {b}}}]" :doc [:doc [:x "a " [:span "b"]]] :no-diagnostics true}
+ {:name "bracket-close-inside-medn-prose" :satisfy [:parser/partner-spans :parser/medn-prose]
+  :input "[:x {{a ] b}}]" :doc [:doc [:x "a ] b"]] :no-diagnostics true}
+ {:name "escaped-close-inside-medn-prose" :satisfy [:parser/partner-escaped :parser/medn-prose]
+  :input "[:x {{a \\}} b}}]" :doc [:doc [:x "a }} b"]] :no-diagnostics true}
  {:name "parenthesis-after-a-word-is-text" :satisfy [:parser/inline-pairs]
   :input "f(x) and (y)" :expect [:p "f(x) and (y)"] :no-diagnostics true}
  {:name "a-bang-before-a-parenthesis-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
   :input "see !(+ 1 2)" :expect [:p "see !(+ 1 2)"] :no-diagnostics true}
  {:name "escaped-delimiter-before-the-closing-one" :satisfy [:parser/edn-escape :parser/inline-pairs :parser/partner-escaped]
-  :input "*a \\**" :expect [:p [:i "a *"]]}
- {:name "doubled-inside-single" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "*a **b** c*" :expect [:p [:i "a " [:b "b"] " c"]]}
-
- ;; a delimiter run stays whole until a run closes it, and pairs from the inside
- ;; out, longest delimiter first (@parser/closing-partner)
- {:name "a-run-pairs-from-the-inside-out" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "***a***" :expect [:p [:i [:b "a"]]] :no-diagnostics true}
- {:name "the-closer-decides-how-a-run-splits" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "***a** b*" :expect [:p [:i [:b "a"] " b"]] :no-diagnostics true}
- {:name "the-closer-decides-how-a-run-splits-the-other-way" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "***a* b**" :expect [:p [:b [:i "a"] " b"]] :no-diagnostics true}
- {:name "a-delimiter-nests-in-itself" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "*a *b* c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
- {:name "what-a-closer-has-left-pairs-on-outward" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "**a *b***" :expect [:p [:b "a " [:i "b"]]] :no-diagnostics true}
- {:name "a-run-that-can-both-closes-what-is-open" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "*a*b*" :expect [:p [:i "a"] "b*"] :no-diagnostics true}
- {:name "runs-of-two-characters-nest" :satisfy [:parser/inline-pairs :parser/partner-runs]
-  :input "*_a_*" :expect [:p [:i [:i "a"]]] :no-diagnostics true}
- {:name "what-a-closer-has-left-opens" :satisfy [:parser/inline-pairs :parser/partner-runs :parser/run-opens]
-  :input "*a**b*" :expect [:p [:i "a"] [:i "b"]] :no-diagnostics true}
- {:name "a-run-that-can-neither-is-text" :satisfy [:parser/inline-pairs]
-  :input "a ** b and x_y" :expect [:p "a ** b and x_y"] :no-diagnostics true}
- {:name "an-escaped-character-is-no-part-of-a-run" :satisfy [:parser/inline-pairs :parser/edn-escape :parser/partner-escaped]
-  :input "\\**a**" :expect [:p "*" [:i "a"] "*"] :no-diagnostics true}
+  :input "_a \\__" :expect [:p [:i "a _"]]}
+ {:name "an-escaped-character-is-no-part-of-a-delimiter" :satisfy [:parser/inline-pairs :parser/edn-escape :parser/partner-escaped]
+  :input "\\**a**" :expect [:p "**a**"] :no-diagnostics true}
  {:name "a-math-span-shields-the-delimiters-in-it" :satisfy [:parser/inline-pairs :parser/partner-spans]
-  :input "*a $*$ b*" :expect [:p [:i "a " [:code [:lang :math] "*"] " b"]] :no-diagnostics true}
+  :input "**a $*$ b**" :expect [:p [:b "a " [:code [:lang :math] "*"] " b"]] :no-diagnostics true}
  {:name "a-block-shields-the-delimiters-in-it" :satisfy [:parser/inline-pairs :parser/partner-spans]
   ;; medn reads no emphasis: *b** is a symbol
   :input "**a [:k *b**] c**" :expect [:p [:b "a " [:k *b**] " c"]] :no-diagnostics true}
  {:name "a-code-span-closes-after-a-backslash" :satisfy [:parser/inline-pairs :parser/partner-escaped]
   :input "`a\\` b" :expect [:p [:code "a\\"] " b"] :no-diagnostics true}
+
  ;; nothing between a run of backticks or a `$` and its closing partner opens
  {:name "a-math-span-runs-to-its-own-partner" :satisfy [:parser/inline-pairs :parser/partner-delimiters :parser/partner-verbatim]
   :input "$[:x$ 1]" :expect [:p [:code [:lang :math] "[:x"] " 1]"] :no-diagnostics true}
@@ -88,41 +103,42 @@
   :input "`@[a` b]" :expect [:p [:code "@[a"] " b]"] :no-diagnostics true}
  {:name "a-block-bracket-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
   :input "`a [:b` c]" :expect [:p [:code "a [:b"] " c]"] :no-diagnostics true}
- {:name "an-attachment-bracket-in-math-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
+ {:name "an-id-bracket-in-math-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
   :input "$a [#b$ c]" :expect [:p [:code [:lang :math] "a [#b"] " c]"] :no-diagnostics true}
- {:name "a-delimiter-run-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
-  :input "`*a` b*" :expect [:p [:code "*a"] " b*"] :no-diagnostics true}
- ;; the closing partner of a delimiter run or a bracket lies inside no span opened after it
- {:name "a-code-span-shields-a-delimiter-run" :satisfy [:parser/inline-pairs :parser/partner-spans]
-  :input "*a `b*` c*" :expect [:p [:i "a " [:code "b*"] " c"]] :no-diagnostics true}
- {:name "a-code-span-shields-a-block-bracket" :satisfy [:parser/inline-pairs :parser/edn-block :parser/partner-spans]
-  :input "[:k `]`] x" :expect [:k [:code "]"] [:h "x"]] :no-diagnostics true}
- {:name "a-reference-bracket-shields-a-delimiter-run" :satisfy [:parser/inline-pairs :parser/ref-bracket :parser/partner-refs]
-  :input "*a @[b*] c*" :expect [:p [:i "a " [:ref :b*] " c"]] :no-diagnostics true}
- ;; an `@` that writes no reference is text, and shields nothing
+ {:name "an-emphasis-delimiter-in-code-opens-nothing" :satisfy [:parser/inline-pairs :parser/delim-unclosed :parser/partner-verbatim]
+  :input "`_a` b_" :expect [:p [:code "_a"] " b_"] :no-diagnostics true}
+
+ ;; the closing partner of a delimiter or bracket lies inside no span opened after it
+ {:name "a-code-span-shields-an-emphasis-delimiter" :satisfy [:parser/inline-pairs :parser/partner-spans]
+  :input "_a `b_` c_" :expect [:p [:i "a " [:code "b_"] " c"]] :no-diagnostics true}
+ {:name "a-reference-bracket-shields-an-emphasis-delimiter" :satisfy [:parser/inline-pairs :parser/ref-bracket :parser/partner-refs]
+  :input "_a @[b_] c_" :expect [:p [:i "a " [:ref :b_] " c"]] :no-diagnostics true}
  {:name "an-at-before-a-space-is-text-in-emphasis" :satisfy [:parser/inline-pairs :parser/partner-refs]
-  :input "*a @ b*" :expect [:p [:i "a @ b"]] :no-diagnostics true}
- {:name "a-glued-at-shields-no-delimiter-run" :satisfy [:parser/inline-pairs :parser/ref-glued :parser/partner-refs]
-  :input "*a x@b*c d*" :expect [:p [:i "a x@b"] "c d*"]
-  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "b"}] :no-other-diagnostics true}
+  :input "_a @ b_" :expect [:p [:i "a @ b"]] :no-diagnostics true}
+ {:name "a-glued-at-shields-no-emphasis-delimiter" :satisfy [:parser/inline-pairs :parser/ref-glued :parser/partner-refs]
+  :input "**a x@b**c d**" :expect [:p [:b "a x@b"] "c d**"]
+  :diagnostics [{:line 1 :col 6 :severity :info :kind :glued :data "b"}] :no-other-diagnostics true}
+
  ;; no opening delimiter or partner lies inside what an @ reads
  {:name "a-url-holds-no-closing-partner" :satisfy [:parser/inline-pairs :parser/partner-refs]
   :input "_a @https://x.org/_b c_" :expect [:p [:i "a " [:link [:href "https://x.org/_b"] "https://x.org/_b"] " c"]] :no-diagnostics true}
  {:name "a-name-holds-no-opening-delimiter" :satisfy [:parser/inline-pairs :parser/partner-refs]
-  :input "x @a*b c* d" :expect [:p "x " [:ref :a*b] " c* d"] :no-diagnostics true}
+  :input "x @a**b c** d" :expect [:p "x " [:ref :a**b] " c** d"] :no-diagnostics true}
  {:name "a-namespaced-name-holds-no-closing-partner" :satisfy [:parser/inline-pairs :parser/partner-refs]
-  :input "*see @d*c/a b*" :expect [:p [:i "see " [:ref :d*c/a] " b"]] :no-diagnostics true}
+  :input "**see @d**c/a b**" :expect [:p [:b "see " [:ref :d**c/a] " b"]] :no-diagnostics true}
  {:name "a-display-word-holds-no-closing-partner" :satisfy [:parser/inline-pairs :parser/partner-refs]
-  :input "*see @a|p*l b*" :expect [:p [:i "see " [:ref :a [:display :p*l]] " b"]] :no-diagnostics true}
+  :input "**see @a|p**l b**" :expect [:p [:b "see " [:ref :a [:display :p**l]] " b"]] :no-diagnostics true}
  {:name "a-display-string-holds-no-closing-partner" :satisfy [:parser/inline-pairs :parser/partner-refs]
-  :input "*x @a|\"y* z\"*" :expect [:p [:i "x " [:ref :a [:display "y* z"]]]] :no-diagnostics true}
+  :input "**x @a|\"y** z\"**" :expect [:p [:b "x " [:ref :a [:display "y** z"]]]] :no-diagnostics true}
+ {:name "a-display-string-holds-no-closing-bracket" :satisfy [:parser/partner-refs :parser/medn-content]
+  :input "[:cite @a|\"]\"]" :doc [:doc [:cite [:ref :a [:display "]"]]]] :no-diagnostics true}
  {:name "bracket-items-hold-no-delimiter" :satisfy [:parser/inline-pairs :parser/ref-bracket :parser/partner-refs]
-  :input "@[a*b c*d]" :expect [:p [:refs [:ref :a*b] [:ref :c*d]]] :no-diagnostics true}
+  :input "@[a**b c**d]" :expect [:p [:refs [:ref :a**b] [:ref :c**d]]] :no-diagnostics true}
  {:name "an-at-in-a-code-span-reads-nothing" :satisfy [:parser/inline-pairs :parser/partner-verbatim]
   :input "`x @https://a.org/y` z" :expect [:p [:code "x @https://a.org/y"] " z"] :no-diagnostics true}
- {:name "a-url-holds-no-closing-bracket" :satisfy [:parser/inline-pairs :parser/edn-block :parser/partner-refs]
+ {:name "a-url-holds-no-closing-bracket" :satisfy [:parser/inline-pairs :parser/bracket-gives :parser/partner-refs]
   :input "a [:x @https://a.org/]y] b" :expect [:p "a " [:x [:link [:href "https://a.org/]y"] "https://a.org/]y"]] " b"] :no-diagnostics true}
- {:name "a-url-holds-no-closing-bracket-on-its-line" :satisfy [:parser/inline-pairs :parser/edn-block :parser/partner-refs]
+ {:name "a-url-holds-no-closing-bracket-on-its-line" :satisfy [:parser/inline-pairs :parser/bracket-gives :parser/partner-refs]
   :input "[:x @https://a.org/]y]" :doc [:doc [:x [:link [:href "https://a.org/]y"] "https://a.org/]y"]]] :no-diagnostics true}
  {:name "a-url-holds-no-dollar" :satisfy [:parser/delim-unclosed :parser/inline-pairs :parser/partner-refs]
   :input "a @https://x.org/$y b" :expect [:p "a " [:link [:href "https://x.org/$y"] "https://x.org/$y"] " b"] :no-diagnostics true}
@@ -133,29 +149,17 @@
   :no-diagnostics true}
  {:name "an-escaped-dollar-is-no-partner" :satisfy [:parser/partner-escaped :parser/inline-pairs]
   :input "$a\\$b$" :expect [:p [:code [:lang :math] "a\\$b"]] :no-diagnostics true}
- {:name "a-string-in-a-medn-math-span-holds-no-partner" :satisfy [:parser/partner-escaped :parser/medn-content]
-  :input "[:x $a \"$\" b$]" :doc [:doc [:x [:code [:lang :math] "a \"$\" b"]]] :no-diagnostics true}
- {:name "a-string-in-a-block-holds-no-partner-of-a-run" :satisfy [:parser/partner-spans :parser/inline-pairs]
-  :input "*a [:x \"*\"] b*" :expect [:p [:i "a " [:x "*"] " b"]] :no-diagnostics true}
- {:name "a-url-holds-no-partner-of-a-run" :satisfy [:parser/partner-refs :parser/inline-pairs]
-  :input "*a @https://x.org/*b c*" :expect [:p [:i "a " [:link [:href "https://x.org/*b"] "https://x.org/*b"] " c"]] :no-diagnostics true}
- {:name "a-closer-pairs-the-innermost-then-outward" :satisfy [:parser/partner-runs :parser/inline-pairs]
-  :input "**a *b** c*" :expect [:p [:i [:i "a " [:i "b"]] " c"]] :no-diagnostics true}
- {:name "a-run-that-can-only-open-opens" :satisfy [:parser/run-opens :parser/inline-pairs]
-  :input "*a*" :expect [:p [:i "a"]] :no-diagnostics true}
- {:name "a-run-opened-inside-a-pair-closes-inside-it" :satisfy [:parser/partner-nesting :parser/inline-pairs]
-  :input "*a _b_ c*" :expect [:p [:i "a " [:i "b"] " c"]] :no-diagnostics true}
- {:name "a-run-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "_a *b_ c*" :expect [:p [:i "a *b"] " c*"]
+ {:name "a-string-in-a-block-holds-no-partner-of-emphasis" :satisfy [:parser/partner-spans :parser/inline-pairs]
+  :input "**a [:x \"**\"] b**" :expect [:p [:b "a " [:x "**"] " b"]] :no-diagnostics true}
+ {:name "a-url-holds-no-partner-of-emphasis" :satisfy [:parser/partner-refs :parser/inline-pairs]
+  :input "**a @https://x.org/**b c**" :expect [:p [:b "a " [:link [:href "https://x.org/**b"] "https://x.org/**b"] " c"]] :no-diagnostics true}
+ {:name "emphasis-opened-inside-a-pair-closes-inside-it" :satisfy [:parser/partner-nesting :parser/inline-pairs]
+  :input "**a _b_ c**" :expect [:p [:b "a " [:i "b"] " c"]] :no-diagnostics true}
+ {:name "emphasis-opened-inside-a-pair-and-closed-after-it-is-unclosed" :satisfy [:parser/partner-nesting :parser/delim-unclosed :parser/delim-unclosed-silent]
+  :input "**a _b** c_" :expect [:p [:b "a _b"] " c_"]
   :no-diagnostics true}
-
- ;; found by bb mutate
- {:name "an-underscore-between-letters-at-the-start-opens-nothing" :satisfy [:parser/run-opens :parser/partner-runs]
-  :input "x_y_" :expect [:p "x_y_"] :no-diagnostics true}
- {:name "what-a-run-is-left-with-before-spans-left-open" :satisfy [:parser/run-opens :parser/partner-runs :parser/delim-unclosed]
-  :input "**``~~*" :expect [:p "*" [:i "``~~"]]}
  {:name "a-backslash-ending-a-url-escapes-nothing" :satisfy [:parser/partner-refs :parser/ref-url]
-  :input "*a @https://x.org/y\\* b*" :expect [:p [:i "a " [:link [:href "https://x.org/y\\"] "https://x.org/y\\"]] " b*"]}
+  :input "**a @https://x.org/y\\** b**" :expect [:p [:b "a " [:link [:href "https://x.org/y\\"] "https://x.org/y\\"]] " b**"]}
 
  ;; @parser/code-padding
  {:name "padding-lets-a-span-show-backticks" :satisfy [:parser/code-padding :parser/inline-pairs]
@@ -168,7 +172,5 @@
   :input "x `a ` and ` b` y" :expect [:p "x " [:code "a "] " and " [:code " b"] " y"]}
  {:name "all-spaces-stay" :satisfy [:parser/code-padding]
   :input "x `  ` y ` ` z" :expect [:p "x " [:code "  "] " y " [:code " "] " z"]}
- {:name "padding-in-medn" :satisfy [:parser/code-padding :parser/medn-content]
-  :input "[:x ` a `]" :expect [:x [:code "a"]]}
  {:name "math-keeps-its-padding" :satisfy [:parser/inline-pairs]
   :input "$ a $" :expect [:code [:lang :math] " a "]}]

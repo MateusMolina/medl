@@ -25,7 +25,7 @@
 
 (deftest a-failing-indexer-stops-the-tool
   (let [dir (temp-repo {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"echo broken >&2; exit 3\"}"
-                        "spec/a.medl" "[:req #r1]\n    It MUST hold.\n"}
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
                        ["tool: x"])]
     (sh/with-sh-dir dir
       (let [e (try (wf/trace-cmd) nil (catch clojure.lang.ExceptionInfo e e))]
@@ -65,7 +65,7 @@
   (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" message)
   (str/trim (:out (sh/sh "git" "rev-parse" "HEAD"))))
 
-(def ^:private q "[:req #q]\n    It MUST hold.\n")
+(def ^:private q "[:req [#q]]\n    It MUST hold.\n")
 
 (defn- branched-repo
   "The witness of #62 as a repository: U0 unfolds @a/q; on main UA escalates
@@ -76,7 +76,7 @@
     (sh/with-sh-dir dir
       (let [u0 (commit! {"spec/a.medl" q} "deflate(a): q\n\nunfolded: @a/q")
             _  (sh/sh "git" "checkout" "-q" "-b" "b")
-            ub (commit! {"spec/b.medl" "[:req #s]\n    It MUST pass.\n" "src/b.clj" "(ns b)"}
+            ub (commit! {"spec/b.medl" "[:req [#s]]\n    It MUST pass.\n" "src/b.clj" "(ns b)"}
                         "unfold(b): s\n\nunfolded: @b/s")
             _  (sh/sh "git" "checkout" "-q" "-")
             ua (commit! {"src/a.clj" "(ns a)"} "unfold(a): x\n\nescalated: @a/q (underspecified)\n  more words\n")]
@@ -94,7 +94,7 @@
         (is (= "unfold(a): x\n\nescalated: @a/q (underspecified)\n  more words\n" (:message (h ua)))
             "the whole message, its lines kept")
         (is (= {"a" q} (force (:spec (h u0)))) "a former name of unfold is an unfold")
-        (is (= {"a" q "b" "[:req #s]\n    It MUST pass.\n"} (force (:spec (h ub)))))
+        (is (= {"a" q "b" "[:req [#s]]\n    It MUST pass.\n"} (force (:spec (h ub)))))
         (is (= {"a" q} (force (:spec (h ua)))) "each unfold's own documents, not those of a later commit")
         (is (every? nil? (map (comp :spec h) [m tool])) "no documents read for a change that is no unfold")))
     (is (= {} (wf/history nil {:spec ["spec/*.medl"]} {})) "no commit, no history")))

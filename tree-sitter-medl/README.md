@@ -23,29 +23,24 @@ tree-sitter build --wasm .        # tree-sitter-medl.wasm, for web-based editors
 
 ## Design
 
-- **Lines, not paragraphs.** A line's marker (`#`, `-`, `1.`, `>`, `|`, a
-  fence, a bracketed block) is a token valid only at the start of a line;
-  lines are not joined into paragraphs, lists or tables, since highlighting
-  needs only the marker. A span or a bracketed block may still run over
-  several lines.
-- **Held lines.** A fence, and a line that starts with a block, hold the
-  lines below them that write their children (`held_block`): the more
-  indented lines, blank lines between them included, and the attached lines
-  right after them at their indentation, which then take the block's class.
+- **Lines, not paragraphs.** A line's marker (`#`, `-`, `1.`, a fence, a
+  bracketed block) is a token valid only at the start of a line; lines are not
+  joined into paragraphs or lists, since highlighting needs only the marker. A
+  span or a bracketed block may still run over several lines.
+- **Held lines.** A fence, and a line that starts with a block, hold the more
+  indented lines below them that write their children (`held_block`), blank
+  lines between them included, which then take the block's class.
 - **An external scanner for the line structure.** `src/scanner.c` compares
   indentations, which a grammar cannot: it says where a held block starts,
-  which lines it holds and where it ends, and where a head's line goes on with
-  only attachments and a comment (`_head_end`). Its tokens are zero-width, so
-  the grammar's own tokens still read the text, and each decides something
-  the parser would otherwise have to try both ways.
+  which lines it holds and where it ends, whether a line continues an earlier
+  prose text (`_text_nl`), and pairs fixed emphasis delimiters (`**`, `_`, `~~`)
+  and code/math spans.
 - **Tokens for the rest.** Whitespace and line breaks are tokens, so an
   emphasis span can neither start nor end with whitespace. A word swallows its
-  intraword underscores and a glued `@`, and a word followed by `_` is its own
-  token, so an underscore after a letter can close a span but never open one.
-- **The span wins.** Where a delimiter could open a span or stay text, both
-  readings are kept (`conflicts`) and dynamic precedence picks the span, as the
-  parser opens a span whenever it can close it; an attachment glued to an
-  inline block stays with it.
+  intraword underscores and a glued `@`.
+- **Glued brackets stay together.** Where a bracket could stay glued to an
+  inline block or stand on its own, both readings are kept (`conflicts`) and
+  dynamic precedence keeps the full glued chain with the inline block.
 
 ## Queries
 

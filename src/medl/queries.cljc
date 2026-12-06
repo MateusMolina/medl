@@ -184,14 +184,15 @@
      (into [:resolved] endpoint)]))
 
 (defn- cell
-  "The @query/cell of the block at `at` for the pull key `k`."
+  "The @query/cell of the block at `at` for the pull key `k`; nil when `k` is
+  `[:ref]` and the block has no @analysis/id and is not a document."
   [ix place at k]
   (let [{:keys [b scope endpoint]} ((:by-at ix) at)]
     (cond
-      (= [:ref] k)   (if endpoint [:cell (block-ref ix place at)] [:cell])
-      (= [:scope] k) [:cell (block-ref ix place scope)]
-      (= [:block] k) [:cell (strip b)]
-      :else          (into [:cell] (strip (mapcat rest (filter #(= k (q/tag %)) (q/children b))))))))
+      (= [:ref] k)   (when endpoint (block-ref ix place at))
+      (= [:scope] k) [:scope (block-ref ix place scope)]
+      (= [:block] k) [:block (strip b)]
+      :else          (into [k] (strip (mapcat rest (filter #(= k (q/tag %)) (q/children b))))))))
 
 (defn- workspace-order
   "@query/workspace-order of two places."
@@ -239,8 +240,6 @@
 ;; answering a query block
 ;; ---------------------------------------------------------------------------
 
-(defn- key-name [k] (if (keyword? k) (subs (str k) 1) (name (first k))))
-
 (defn- answer
   "The children the query pass adds to the query block at `at`
   (@query/results, @query/expectations)."
@@ -250,7 +249,7 @@
       [[:report :error :malformed-query]]                                          ; @query/malformed
       (let [cs     (clauses b)
             [_ & sel] (first (:select cs))
-            pulls  (rest (first (:pull cs)))
+            pulls  (or (seq (rest (first (:pull cs)))) [[:ref]])
             orders (rest (first (:order cs)))
             limit  (second (first (:limit cs)))
             place  {:info (nth (:infos ix) (first at)) :enc (mapv #(:pn ((:by-at ix) %)) (rseq (conj anc at)))}
@@ -263,10 +262,7 @@
                                (map vector keys vx vy))
                          (workspace-order ix x y)))
             rows   (cond->> (map first (sort cmp valued)) limit (take limit))       ; @query/limit
-            result (if (seq pulls)
-                     [:result (into [:table (into [:row [:header]] (map #(vector :cell (key-name %)) pulls))]
-                                    (for [r rows] (into [:row] (map #(cell ix place r %) pulls))))]
-                     [:result (into [:list] (for [r rows] (into [:item] (rest (cell ix place r [:ref])))))])]
+            result (into [:result] (for [r rows] (vec (keep #(cell ix place r %) pulls))))]
         (cond-> [result]
           (and (= [:expect :empty] (first (:expect cs))) (seq rows))
           (conj [:report :error :expect :empty]))))))                               ; @query/expect-empty
@@ -303,6 +299,18 @@
   ([docs as]
    (if (empty? as) (vec docs) (vec (map-indexed #(give-back as %1 %2) docs)))))
 
+(defn- all-reports
+  "Every `:report` block that @block/lies-in `x`, data included: one walk."
+  [x]
+  (let [out (volatile! (transient []))]
+    ((fn walk [x]
+       (cond (q/block? x) (do (when (= :report (first x)) (vswap! out conj! x))
+                              (run! walk (rest x)))
+             (map? x)     (run! (fn [[k v]] (walk k) (walk v)) x)
+             (coll? x)    (run! walk x)))
+     x)
+    (persistent! @out)))
+
 (defn reports
   "The @analysis/report|pl of the @query/queried-workspace of `docs`, a
   resolved workspace whose `adds` are `as`, that no @query/result holds:
@@ -311,7 +319,7 @@
   [docs as]
   (let [added (group-by ffirst (sort-by first as))]
     (for [[d doc] (map-indexed vector docs)
-          r (concat (filter #(= :report (q/tag %)) (q/blocks doc))
+          r (concat (all-reports doc)
                     (for [[_ cs] (get added d), c cs :when (= :report (q/tag c))] c))]
       [d r])))
 

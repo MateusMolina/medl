@@ -9,15 +9,13 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 
 TOK = r'[^\s,;()\[\]{}"]'          # a character of an EDN token
 END = r'(?=[\s,;()\[\]{}"]|$)'      # the end of a token
-# an attachment's `[`: its first item a `#name`, a block or an `@` (@parser/attachment)
-ATT_START = r'(?=[ \t]*(?:#[A-Za-z]|\[[ \t]*:[A-Za-z]|@))'
 STR = r'"(?:[^"\\]|\\.)*"'
-# what an attachment holds on its line, brackets balanced two deep
+# what a single-line bracket holds, nested brackets balanced two deep
 _IN0 = r'(?:[^\[\]"\n]|' + STR + r')*'
 _IN1 = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN0 + r'\])*'
-ATT_BODY = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN1 + r'\])*'
-ATT_INNER = r'(' + ATT_BODY + r')'
-GLUED = r'(?:(\[)' + ATT_START + ATT_INNER + r'(\]))?'
+BRACKET_BODY = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN1 + r'\])*'
+# zero or more brackets glued to an inline block or closing fence (@parser/bracket-glued)
+GLUED = r'((?:\[' + BRACKET_BODY + r'\])*)'
 # a bare reference's name: it ends in no @parser/ref-punctuation (@parser/ref-at)
 REF = r'@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?'
 # a URL after an `@`: to whitespace, `|` or `[`, ending in no
@@ -34,23 +32,16 @@ def display(stop=None):
     return r'(?:\|"(?:[^"\\]|\\.)*"|\|' + word + r'*' + last + r')?'
 
 DISPLAY = display()
-TRAILING_ATTS = r'(?:[ \t]*\[' + ATT_START + ATT_BODY + r'\])*'
 
 MARK = "punctuation.definition.marker.medl"
-# A list item's and a quote's marker, and a quote's text, look as in Markdown:
-# themes key them on the Markdown grammar's scopes, so the marker sits within
-# that scope, MARK inside giving its class; markup.quote adds no class.
+# A list item's marker looks as in Markdown: themes key it on the Markdown
+# grammar's scope, so the marker sits within that scope, MARK inside giving its class.
 LIST_MARK = "punctuation.definition.list.begin.markdown " + MARK
-QUOTE_MARK = "punctuation.definition.quote.begin.markdown " + MARK
-QUOTE = "markup.quote.medl"
-# A head is plain text, not bold (heads and brackets were too emphasized); classes.json names
-# meta.heading for :heading. Outside markup.heading, no theme rule such as
-# `markup.heading entity.name` recolours what the head holds.
+# A head is plain text, not bold; classes.json names meta.heading for :heading.
 HEADING = "meta.heading.medl"
-# What writes or adds to a block's structure: the `#` of a heading, the `[` and
-# `]` of a bracketed block, the brackets of an attachment. Themes show it in
-# the text's colour, not bold; classes.json names no such scope, so
-# this scope adds no class: the character keeps its part's class.
+# What writes or adds to a block's structure: the `[` and `]` of a bracketed
+# block or `[#id]`, and the `{`/`}` or `{{`/`}}` of spans. classes.json names
+# no such scope, so this scope adds no class: the character keeps its part's class.
 STRUCT = "punctuation.definition.structure.medl"
 # Code and math look alike: themes colour markup.inline.raw alone, so every code
 # and math part sits within it, its own scope inside giving its class.
@@ -60,27 +51,40 @@ MATH_BLOCK = RAW + " markup.math.block.medl"
 MATH_INLINE = RAW + " markup.math.inline.medl"
 
 def glued_caps(base):
-    """Captures for a glued attachment whose three groups start at `base`."""
-    return {str(base + 1): {"name": STRUCT}, str(base + 2): {"patterns": [{"include": "#medn"}]},
-            str(base + 3): {"name": STRUCT}}
+    """Capture for a chain of glued brackets starting at group `base + 1`."""
+    return {str(base + 1): {"patterns": [{"include": "#bracket-glued"}]}}
 
 repo = {}
 
 # --- medn ---------------------------------------------------------------------
 repo["string"] = {"name": "string.quoted.double.medl", "begin": '"', "end": '"',
                   "patterns": [{"match": r"\\."}]}
-repo["comment"] = {"name": "comment.line.double-semicolon.medl",
-                   "match": r"(?:^|(?<=[ \t,]));;.*$"}
+# EDN `;` comments inside medn take no @highlight/class (unmapped in classes.json)
+repo["edn-comment"] = {"name": "comment.line.semicolon.medl", "match": r";.*$"}
 
-def data(name, begin, end):
-    return {"name": name, "begin": begin, "end": end, "patterns": [{"include": "#medn-data"}]}
+# `[#name]` (@parser/medn-id): a block `[:id :name]`, its `[` and `]` unclassed
+repo["id-bracket"] = {
+    "match": r"(\[)[ \t,]*(#(?!_(?:[ \t,]*\])|#)(?:[^\s,;()\[\]{}\"/]+))[ \t,]*(\])",
+    "captures": {
+        "1": {"name": STRUCT},
+        "2": {"name": "entity.other.attribute-name.id.medl"},
+        "3": {"name": STRUCT},
+    },
+}
 
-repo["medn-data"] = {"patterns": [
-    {"include": "#comment"}, {"include": "#string"}, {"include": "#refs-medn"},
-    data("meta.data.vector.medl", r"\[", r"\]"),
-    data("meta.data.map.medl", r"#?\{", r"\}"),
-    data("meta.data.list.medl", r"\(", r"\)"),
-    {"name": "constant.other.medl", "match": TOK + "+"}]}
+# `{{…}}` prose escape directly inside a vector, block or list (@parser/medn-prose)
+repo["medn-prose"] = {
+    "begin": r"\{\{", "beginCaptures": {"0": {"name": STRUCT}},
+    "end": r"\}\}", "endCaptures": {"0": {"name": STRUCT}},
+    "patterns": [{"include": "#inline"}],
+}
+
+def data(name, begin, end, inner):
+    return {"name": name, "begin": begin, "end": end, "patterns": [{"include": inner}]}
+
+repo["data-vector"] = data("meta.data.vector.medl", r"\[", r"\]", "#medn")
+repo["data-list"] = data("meta.data.list.medl", r"\(", r"\)", "#medn")
+repo["data-map"] = data("meta.data.map.medl", r"#?\{", r"\}", "#medn-map")
 
 def block(tag, name, glued, extra=None, lookahead=""):
     begin = r"(\[)([ \t]*)(:" + tag + r")" + END + lookahead
@@ -100,7 +104,6 @@ def blocks(glued):
         block("i", "markup.italic.medl", glued),
         block("s", "markup.strikethrough.medl", glued),
         block("link", "meta.link.inline.medl", glued),
-        block("comment", "comment.block.medl", glued),
         block("h", HEADING, glued),
         block("refs?", "entity.name.reference.medl", glued),
         block("id", None, glued, extra=[{"name": "entity.other.attribute-name.id.medl", "match": ":[A-Za-z]" + TOK + "*"}]),
@@ -109,6 +112,11 @@ def blocks(glued):
 
 repo["blocks-medn"] = {"patterns": blocks(False)}
 repo["blocks-prose"] = {"patterns": blocks(True)}
+repo["bracket-glued"] = {"patterns": [
+    {"include": "#id-bracket"},
+    {"include": "#blocks-medn"},
+    {"include": "#data-vector"},
+]}
 
 def ref_bracket(glued, disp=DISPLAY):
     """`@[…]` (@parser/ref-bracket): a link when it holds one URL on its line,
@@ -127,8 +135,8 @@ def ref_bracket(glued, disp=DISPLAY):
     g = GLUED if glued else ""
     late_end = (r"(?:(" + SCHEME + r"[^\s\]]*[ \t]*\]" + disp + r")" + g + r")"
                 + r"|(?:(\]" + disp + r")" + g + r")")
-    late_caps = {"1": {"name": "meta.link.inline.medl"}, ("5" if glued else "2"): {"name": "entity.name.reference.group.medl"}}
-    if glued: late_caps.update({**glued_caps(1), **glued_caps(5)})
+    late_caps = {"1": {"name": "meta.link.inline.medl"}, ("3" if glued else "2"): {"name": "entity.name.reference.group.medl"}}
+    if glued: late_caps.update({**glued_caps(1), **glued_caps(3)})
     late = {"begin": r"@\[(?=[ \t]*$)", "end": late_end, "endCaptures": late_caps,
             "patterns": [{"name": "entity.name.reference.group.medl", "match": r'(?:[^\s\]"]|"(?:[^"\\]|\\.)*")+'}]}
     return [late] + rs
@@ -156,99 +164,71 @@ def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF, disp=DISPLAY):
 TOKSTART = r"(?<=[\s,\[\]{}()]|^)"
 # what an `@` gives in medn (@parser/medn-content), in a block's items and in data alike
 repo["refs-medn"] = {"patterns": ref_bracket(False) + [url(False), ref(False, lead=TOKSTART)]}
+
+# Inside maps and sets: `{{…}}` is NOT medn-prose, just nested maps
+repo["medn-map"] = {"patterns": [
+    {"include": "#edn-comment"}, {"include": "#string"},
+    {"include": "#id-bracket"}, {"include": "#blocks-medn"}, {"include": "#refs-medn"},
+    {"include": "#data-vector"}, {"include": "#data-map"}, {"include": "#data-list"},
+    {"name": "constant.other.medl", "match": TOK + "+"}]}
+
+# Inside blocks, vectors and lists: `{{…}}` IS medn-prose (@parser/medn-prose)
 repo["medn"] = {"patterns": [
-    {"include": "#comment"}, {"include": "#string"},
-    {"include": "#blocks-medn"}, {"include": "#refs-medn"},
-    data("meta.data.vector.medl", r"\[", r"\]"),
-    data("meta.data.map.medl", r"#?\{", r"\}"),
-    data("meta.data.list.medl", r"\(", r"\)"),
-    {"name": "entity.other.attribute-name.id.medl",
-     "match": TOKSTART + r"#(?!(?:inst|uuid)" + END + r")[A-Za-z][^\s,;()\[\]{}\"/]*" + END},
-    code_span(False, lead=TOKSTART), math(False, lead=TOKSTART),
+    {"include": "#edn-comment"}, {"include": "#string"},
+    {"include": "#id-bracket"}, {"include": "#blocks-medn"}, {"include": "#refs-medn"},
+    {"include": "#medn-prose"},
+    {"include": "#data-vector"}, {"include": "#data-map"}, {"include": "#data-list"},
     {"name": "constant.other.medl", "match": TOK + "+"}]}
 
 # --- prose --------------------------------------------------------------------
 def emphasis(name, begin, end, stop=None):
     """`stop`: the span's closer, before which a reference's display ends; so
     that a reference never runs over the span's closing delimiter, as @parser
-    finds the closer before it reads what the span holds. A name and a URL end
-    in no `_`, `*` or `~` (@parser/ref-punctuation), so neither runs over it."""
+    finds the closer before it reads what the span holds."""
     disp = display(stop)
     refs = ref_bracket(True, disp) + [url(True, disp), ref(True, lead=r"\G", disp=disp), ref(True, disp=disp)]
     return {"name": name, "begin": begin, "end": end + GLUED, "endCaptures": glued_caps(0),
             "patterns": refs + [{"include": "#inline"}]}
 
-# A span's closer is the first character of a run that can close: the
-# innermost span ends first, as runs pair from the inside out
-# (@parser/closing-partner). A run can close when the character before it,
-# not before the closer within it, is not whitespace; a run of `_` that goes on
-# into a letter or digit is between two of them, and neither opens nor closes.
-def after_text(d):
-    return r"(?<=[^\s" + d + r"]|[^\s" + d + r"]" + d + r"|[^\s" + d + r"]" + d + d + r")"
-US_FREE = r"(?!_*[\p{L}\p{N}])"
-# a run of `_` between two letters or digits neither opens nor closes
-# (@parser/delimiter-run): one opens when either side is something else
-NOT_IN_WORD = r"(?:(?<![\p{L}\p{N}])|" + US_FREE + r")"
-STAR_END = after_text(r"\*") + r"\*"
-US_END = after_text("_") + r"_" + US_FREE
+# `_` neither opens nor closes between two letters or digits (@parser/partner-emphasis)
+US_DELIM = r"(?:(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}]))"
 
-def first_closer(d):
-    """Lookahead from after a run of three `d` to the first run of `d` that can
-    close on the line: past code and math spans, escapes and the runs that
-    follow whitespace, which open; what comes next is that closer."""
-    return r"(?:[^" + d + r"\\`$\n]|\\.|`[^`\n]*`|\$[^$\n]*\$|(?<=\s)" + d + r"+)*?(?<=\S)"
-
-BRACKETS = {"beginCaptures": {"0": {"name": STRUCT}}, "endCaptures": {"0": {"name": STRUCT}}}
-repo["attachment"] = {"name": "meta.attachment.medl", "begin": r"\[" + ATT_START, "end": r"\]",
-                      **BRACKETS, "patterns": [{"include": "#medn"}]}
-repo["attachment-trailing"] = {"name": "meta.attachment.trailing.medl", "begin": r"\[" + ATT_START, "end": r"\]",
-                               **BRACKETS, "patterns": [{"include": "#medn"}]}
+repo["span"] = {
+    "begin": r"\{", "beginCaptures": {"0": {"name": STRUCT}},
+    "end": r"(\})" + GLUED, "endCaptures": {"1": {"name": STRUCT}, **glued_caps(1)},
+    "patterns": [{"include": "#inline"}],
+}
 
 repo["inline"] = {"patterns": [
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
-    {"include": "#comment"},
     code_span(True), math(True),
+    {"include": "#id-bracket"},
     {"include": "#blocks-prose"},
-    {"include": "#attachment"},
+    {"include": "#data-vector"},
+    {"include": "#span"},
     *ref_bracket(True), url(True),
     ref(True),
-    # a run of three whose first closer on the line is two wide opens emphasis
-    # first, the strong inside it pairing first, and so does a run of two whose
-    # first closer is one wide, the emphasis inside it pairing first
-    # (@parser/closing-partner)
-    emphasis("markup.italic.medl", r"\*(?=\*\*[^\s*]" + first_closer(r"\*") + r"\*\*)", STAR_END, stop=r"\*"),
-    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?=__[^\s_]" + first_closer("_") + r"__)", US_END, stop=US_END),
-    emphasis("markup.italic.medl", r"\*(?=\*[^\s*]" + first_closer(r"\*") + r"\*(?!\*))", STAR_END, stop=r"\*"),
-    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?=_[^\s_]" + first_closer("_") + r"_(?!_))", US_END, stop=US_END),
-    emphasis("markup.bold.medl", r"\*\*(?=\S)", after_text(r"\*") + r"\*\*", stop=r"\*\*"),
-    emphasis("markup.bold.medl", NOT_IN_WORD + r"__(?=\S)", after_text("_") + r"__" + US_FREE, stop=r"__" + US_FREE),
-    emphasis("markup.strikethrough.medl", r"~~(?=[^\s~])", after_text("~") + r"~~", stop=r"~~"),
-    emphasis("markup.italic.medl", r"\*(?![\s*])", STAR_END, stop=r"\*"),
-    emphasis("markup.italic.medl", NOT_IN_WORD + r"_(?![\s_])", US_END, stop=US_END),
+    emphasis("markup.bold.medl", r"\*\*(?=\S)", r"(?<=\S)\*\*", stop=r"\*\*"),
+    emphasis("markup.strikethrough.medl", r"~~(?=\S)", r"(?<=\S)~~", stop=r"~~"),
+    emphasis("markup.italic.medl", US_DELIM + r"(?=\S)", r"(?<=\S)" + US_DELIM, stop=r"_(?![\p{L}\p{N}])"),
 ]}
-
-HEAD_END = r"(?=" + TRAILING_ATTS + r"[ \t]*(?:;;.*)?$)"
 
 # A line that starts with one of these begins a text of its own, and so does a
 # blank line's successor and a more indented line (@parser/nest-parent): no
 # delimiter read in prose has its closing partner in another text, so every
 # span ends where such a line starts (@highlight/highlight-restart).
-FENCE_OPEN = r"```[^\s\[`]*[ \t]*(?:\[.*\])?[ \t]*$"
-TABLE_ROW = r"\|(?:[^\\\n]|\\.)*\|[ \t]*$"
-NEW_TEXT = (r"(?:#+(?=[ \t]|$)|>(?= |[ \t]*$)|[-*](?=[ \t])|[0-9]+\.(?=[ \t])|" + TABLE_ROW
-            + r"|" + FENCE_OPEN + r"|\$\$[ \t]*$|\[[ \t]*:[A-Za-z])")
+FENCE_OPEN = r"```[^\s\[`]*(?:[ \t]*\[" + BRACKET_BODY + r"\])*[ \t]*$"
+MATH_FENCE_OPEN = r"\$\$(?:[ \t]*\[" + BRACKET_BODY + r"\])*[ \t]*$"
+NEW_TEXT = (r"(?:#+(?=[ \t]|$)|-(?=[ \t])|[0-9]+\.(?=[ \t])|"
+            + FENCE_OPEN + r"|" + MATH_FENCE_OPEN + r"|\[[ \t]*:[A-Za-z])")
 NEVER = r"(?!)"
 
 def text(lead, exact=False):
     """A text read in prose that may go on over the lines joined to it
-    (@parser/join): a paragraph's, or a quote's. It holds while the next line
-    goes on with it, and ends, with every span still open in it, where a line
-    begins a text of its own: a blank line, a line with a marker, a line that
-    starts with a block, or a more indented line. \\1 is its indentation.
-    A less indented line goes on with it when the two have one parent; where
-    it leaves the block the text is in, that block's rule, a container, ends
-    first (`holding`, `item`). Inside a block whose rule cannot be a container,
-    `exact` ends the text at a less indented line too."""
+    (@parser/continue). It holds while the next line goes on with it, and ends,
+    with every span still open in it, where a line begins a text of its own:
+    a blank line, a line with a marker, a line that starts with an opener, or
+    a more indented line. \\1 is its indentation."""
     goes_on = r"\1(?![ \t])(?!$)" if exact else r"(?![ \t]*$)(?!\1[ \t]+\S)[ \t]*"
     return {"begin": lead + r"([ \t]*)(?=\S)",
             "while": r"(?:^|\G)(?=" + goes_on + r")(?![ \t]*" + NEW_TEXT + r")",
@@ -256,8 +236,8 @@ def text(lead, exact=False):
 
 def one_line(rule):
     """`rule`, a line's rule whose text ends with its line (a heading's, an
-    item's, a table row's), held by a rule that ends at the next line with
-    every span still open in it (@highlight/highlight-restart)."""
+    opener's head), held by a rule that ends at the next line with every span
+    still open in it (@highlight/highlight-restart)."""
     r = dict(rule)
     r.pop("end", None)
     r["while"] = NEVER
@@ -267,30 +247,24 @@ def one_line(rule):
 SECTION = "markup.heading.medl " + HEADING
 
 def head(begin, name=HEADING):
-    return {"name": name, "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
+    return {"name": name, "begin": begin, "end": r"$", "patterns": [{"include": "#inline"}]}
 
-# an attached line: an attachment alone on its line, or a whole comment
-# (@parser/attached-line)
-ATT_LINE = r"[ \t]*(?:\[" + ATT_START + ATT_BODY + r'\][ \t]*$|;;)'
 LEAD = r"^[ \t]*"
 
 def holding(rule, blanks):
     """`rule`, a line rule anchored at the start of a line, wrapped so that the
     block it opens keeps the lines that write its children, which lie in its
-    @parser/source-range: an attached line right after it at its indentation,
-    and the more indented lines below it, with the blank lines between them
-    when `blanks`. The wrapper takes the block's scope; \\1 is its indentation.
-    A grammar that reads one line at a time cannot tell an attached line after
-    a blank line, which adds to the parent, from one right after the block:
-    with `blanks` it takes both as the block's, without it neither."""
+    @parser/source-range: the more indented lines below it, with blank lines
+    between them when `blanks`. The wrapper takes the block's scope; \\1 is its
+    indentation."""
     rule = dict(rule)
     name = rule.pop("name", None)
     assert rule["begin"].startswith(LEAD)
     rest = rule["begin"][len(LEAD):]
     rule["begin"] = r"\G[ \t]*" + rest
-    end = r"(?!\G)^(?!\1" + ATT_LINE + r")(?!\1[ \t]+\S)" + (r"(?![ \t]*$)" if blanks else "")
+    end = r"(?!\G)^(?!\1[ \t]+\S)" + (r"(?![ \t]*$)" if blanks else "")
     r = {"begin": r"^(?=([ \t]*)" + rest + ")", "end": end,
-         "patterns": [rule, {"include": "#attachment"}, {"include": "#lines-exact"}]}
+         "patterns": [rule, {"include": "#lines-exact"}]}
     if name: r["name"] = name
     return r
 
@@ -298,29 +272,25 @@ def held(rule, blanks):
     """`holding` for `rule`, first for a block at the start of a line, whose
     children are its more indented lines: once the block's own lines end, a
     container holds them, so that a text in them ends where they do and goes
-    on over a less indented line of theirs (`text`). The lines of a fence's
-    body, or of a block that goes on over later lines, may be indented any
-    way, so no container can hold the block itself, nor the children of one
-    that is indented, whose indentation the container cannot know."""
+    on over a less indented line of theirs (`text`)."""
     h0 = holding(rule, blanks)
     rest = h0["begin"][len(r"^(?=([ \t]*)"):-1]
     h0["begin"] = r"^(?=()" + rest + ")"
-    children = {"begin": r"^(?=[ \t]+\S|" + ATT_LINE + r")",
-                "while": r"^(?=[ \t]+\S|" + ATT_LINE + (r"|[ \t]*$)" if blanks else ")"),
-                "patterns": [{"include": "#attachment"}, {"include": "$self"}]}
+    children = {"begin": r"^(?=[ \t]+\S)",
+                "while": r"^(?=[ \t]+\S" + (r"|[ \t]*$)" if blanks else ")"),
+                "patterns": [{"include": "$self"}]}
     h0["patterns"] = [h0["patterns"][0], children] + h0["patterns"][1:]
     return [h0, holding(rule, blanks)]
 
 def container(rule, begin):
     """`rule`, a line rule anchored at the start of a line whose block closes on
     that line, held by a container: a rule that holds while the next line is
-    one of the block's children (`holding`), so that it ends, with every text
-    and span open in it, at the first line that is not, whatever that line
-    holds. `begin` is a lookahead that captures the indentation, \\1."""
+    one of the block's children, so that it ends, with every text and span open
+    in it, at the first line that is not."""
     r = dict(rule)
     name = r.pop("name", None)
-    c = {"begin": begin, "while": r"^(?=\1" + ATT_LINE + r"|\1[ \t]+\S|[ \t]*$)",
-         "patterns": [rule, {"include": "#attachment"}, {"include": "$self"}]}
+    c = {"begin": begin, "while": r"^(?=\1[ \t]+\S|[ \t]*$)",
+         "patterns": [rule, {"include": "$self"}]}
     if name: c["name"] = name
     return c
 
@@ -328,81 +298,88 @@ def held_opener(rule):
     """An opener whose block closes on its line holds its children in a
     container; one whose block goes on over later lines, as `holding` does."""
     rest = rule["begin"][len(LEAD):]
-    on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*\[" + ATT_BODY + r"\])"
+    on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*\[" + BRACKET_BODY + r"\])"
     return [container(one_line(rule), on_line)] + held(rule, True)
 
-def line_rules(a):
-    """The rules a line's marker decides, anchored at `a`: the start of a line,
-    or the text of a quote line (\\G). At the start of a line, a fence and a
-    line that starts with a bracketed block keep the lines below them that write
-    their children (`holding`)."""
+def item(exact=False):
+    """A list item: its marker, its prose (which may continue onto sibling
+    lines by @parser/continue), and its more indented children. At column 0 a
+    container holds the children so texts inside them end where the item ends;
+    when indented, lines-exact keeps texts from crossing out of the item."""
+    goes_on = r"\1(?![ \t])(?!$)" if exact else r"(?![ \t]*$)(?!\1[ \t]+\S)[ \t]*"
+    item_head = {
+        "begin": r"\G([ \t]*)(-|[0-9]+\.)(?=[ \t])",
+        "beginCaptures": {"2": {"name": LIST_MARK}},
+        "while": r"^(?=" + goes_on + r")(?![ \t]*" + NEW_TEXT + r")",
+        "patterns": [{"include": "#inline"}],
+    }
+    i0 = {
+        "begin": r"^(?=()(?:-|[0-9]+\.)[ \t])",
+        "end": r"(?!\G)^(?![ \t]*$)(?![ \t]+\S)",
+        "patterns": [
+            item_head,
+            {"begin": r"^(?=[ \t]+\S)", "while": r"^(?=[ \t]+\S|[ \t]*$)", "patterns": [{"include": "$self"}]},
+        ],
+    }
+    i1 = {
+        "begin": r"^(?=([ \t]*)(?:-|[0-9]+\.)[ \t])",
+        "end": r"(?!\G)^(?![ \t]*$)(?!\1[ \t]+\S)",
+        "patterns": [item_head, {"include": "#lines-exact"}],
+    }
+    return [i0, i1]
+
+def line_rules(exact=False):
+    """The rules a line's marker decides. A fence and an opener keep the lines
+    below them that write their children (`holding`)."""
     rules = [
         {"name": CODE_BLOCK,
-         "begin": a + r"[ \t]*```[^\s\[`]*[ \t]*(\[.*\])?[ \t]*$", "end": r"^[ \t]*```[ \t]*$",
-         "beginCaptures": {"1": {"patterns": [{"include": "#attachment"}]}}},
-        {"name": MATH_BLOCK, "begin": a + r"[ \t]*\$\$[ \t]*$", "end": r"^[ \t]*\$\$[ \t]*$"},
-        one_line({"begin": a + r"[ \t]*(#+)(?=[ \t]|$)", "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
-         "patterns": [head(r"\G[ \t]+(?=\S)", SECTION), {"include": "#comment"}, {"include": "#attachment-trailing"}]}),
-        # a quote's lines hold its text, joined (@parser/join): each `>` a marker
-        {"name": QUOTE, "begin": a + r"[ \t]*(>)(?= |[ \t]*$)", "beginCaptures": {"1": {"name": QUOTE_MARK}},
-         "while": r"(?:^|\G)[ \t]*(>)(?= |[ \t]*$)", "whileCaptures": {"1": {"name": QUOTE_MARK}},
-         "patterns": [{"include": "#quote-lines"}, text(r"\G")]},
-        {"name": MARK, "match": a + r"[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$"},
-        # a table row, whose last bar is not part of an escape (@parser/table-row)
-        one_line({"begin": a + r"[ \t]*(?=" + TABLE_ROW + r")",
-         "patterns": [{"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
-                      code_span(True), {"name": MARK, "match": r"\|"}, {"include": "#inline"}]}),
-        item(a),
+         "begin": r"^[ \t]*```[^\s\[`]*((?:[ \t]*\[" + BRACKET_BODY + r"\])*)[ \t]*$",
+         "beginCaptures": {"1": {"patterns": [{"include": "#bracket-glued"}]}},
+         "end": r"^[ \t]*```" + GLUED + r"[ \t]*$",
+         "endCaptures": glued_caps(0)},
+        {"name": MATH_BLOCK,
+         "begin": r"^[ \t]*\$\$((?:[ \t]*\[" + BRACKET_BODY + r"\])*)[ \t]*$",
+         "beginCaptures": {"1": {"patterns": [{"include": "#bracket-glued"}]}},
+         "end": r"^[ \t]*\$\$" + GLUED + r"[ \t]*$",
+         "endCaptures": glued_caps(0)},
+        one_line({"begin": r"^[ \t]*(#+)(?=[ \t]|$)",
+                  "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
+                  "patterns": [head(r"\G[ \t]+(?=\S)", SECTION)]}),
+        *item(exact=exact),
     ]
-    openers = [opener(a, tag, name) for tag, name in OPENERS]
-    if a == "^":
-        rules = held(rules[0], False) + held(rules[1], False) + rules[2:]
-        rules[-1] = {"begin": r"^(?=([ \t]*)(?:[-*]|[0-9]+\.)[ \t])",
-                     "while": r"^(?=\1[ \t]+\S|[ \t]*$)", "patterns": [rules[-1], {"include": "$self"}]}
-        openers = [h for o in openers for h in held_opener(o)]
+    openers = [opener(tag, name) for tag, name in OPENERS]
+    rules = held(rules[0], True) + held(rules[1], True) + rules[2:]
+    openers = [h for o in openers for h in held_opener(o)]
     return rules + openers
-
-def item(a):
-    """A list item's line: its marker, and its text, which ends with the line.
-    At the start of a line, a container holds it and the lines of its
-    children (`line_rules`)."""
-    return one_line({"begin": a + r"[ \t]*([-*]|[0-9]+\.)(?=[ \t])(?:[ \t]+(\[[ xX]\])(?=[ \t]|$))?",
-                     "beginCaptures": {"1": {"name": LIST_MARK}, "2": {"name": MARK}},
-                     "patterns": [{"include": "#inline"}]})
 
 MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
 OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
            ("code(?:-block)?" + END, CODE_BLOCK), ("b" + END, "markup.bold.medl"),
            ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
            ("link" + END, "meta.link.inline.medl"),
-           ("comment" + END, "comment.block.medl"), ("h" + END, HEADING),
+           ("h" + END, HEADING),
            ("refs?" + END, "entity.name.reference.medl"), ("[A-Za-z]", None)]
 
-def opener(a, tag, name):
-    """A line that starts with a bracketed block: the block, then its head and
-    the attachments after it, all within that block (@parser/opener), so they
+def opener(tag, name):
+    """A line that starts with a bracketed block: the block (with any glued
+    brackets), then its head, all within that block (@parser/opener), so they
     take its class where its tag has one."""
-    # it ends with its line, or, when its head's spans held it past that
-    # (`one_line`), where the next line starts
-    r = {"begin": a + r"[ \t]*(?=\[[ \t]*:" + tag + ")", "end": r"$|(?!\G)^",
+    r = {"begin": r"^[ \t]*(?=\[[ \t]*:" + tag + ")", "end": r"$|(?!\G)^",
          "patterns": [{"include": "#blocks-prose"},
                       one_line({"begin": r"(?=(?<=\])[ \t]+\S)",
-                                "patterns": [head(r"\G[ \t]+(?=\S)"), {"include": "#comment"},
-                                             {"include": "#attachment-trailing"}]}),
-                      {"include": "#comment"}, {"include": "#attachment-trailing"}]}
+                                "patterns": [head(r"\G[ \t]+(?=\S)")]})]}
     if name: r["name"] = name
     return r
 
-repo["quote-lines"] = {"patterns": [r for r in line_rules(r"\G")]}
 # the lines inside a block whose rule cannot be a container (`holding`)
-repo["lines-exact"] = {"patterns": line_rules("^") + [text("^", exact=True), {"include": "#inline"}]}
+repo["lines-exact"] = {"patterns": line_rules(exact=True) + [text("^", exact=True), {"include": "#inline"}]}
 
 grammar = {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "medl",
     "scopeName": "source.medl",
     "comment": "The medl highlighter for VS Code (spec/highlight.medl), built by build-grammar.py: edit the rules there. classes.json maps its scopes to the classes of @highlight/classes.",
-    "patterns": line_rules("^") + [text("^"), {"include": "#inline"}],
+    "patterns": line_rules() + [text("^"), {"include": "#inline"}],
     "repository": repo,
 }
 with open(OUT, "w", newline="\n") as f:

@@ -12,7 +12,7 @@
            "test/golden/doc/expected.edn" "[:doc [:p \"x\"]]"
            "test/golden/doc/satisfy.edn" "[:d/r4]"
            "test/golden/bare/input.medl" "y"
-           "spec/d.medl" "[:req #r1]\n    It MUST hold.\n"}
+           "spec/d.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect #{[:p+one [:d/r1]] [:p+two [:d/r1 :d/r2]] [:w+o [:d/r3]] [:doc [:d/r4]] [:bare []]}}
   {:name "a-case-directory-holds-its-subdirectories" :satisfy [:workflow/trace-indexer]
    :areas {:test ["test/golden/**"]}

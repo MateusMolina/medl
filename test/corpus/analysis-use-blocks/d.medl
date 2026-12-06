@@ -1,13 +1,13 @@
-[:fig #f1 [:comp #c [:out #r]]]
+[:fig [#f1] [:comp [#c] [:out [#r]]]]
 
-[:fig #f9 [:comp #c [:out #r]]]
+[:fig [#f9] [:comp [#c] [:out [#r]]]]
 
-[:fig #f2 [:use @f1] [:comp #e [:in #r]] [:conn @c.r @e.r]]
+[:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
 
-[:fig #g1 [:comp #g1]]
+[:fig [#g1] [:comp [#g1]]]
 
-[:fig #g2 [:p @g1] [:use @g1]]
+[:fig [#g2] [:p @g1] [:use @g1]]
 
-[:fig #h1 [:comp #x [:part #h1]]]
+[:fig [#h1] [:comp [#x] [:part [#h1]]]]
 
-[:fig #h2 [:p @h1] [:use @h1]]
+[:fig [#h2] [:p @h1] [:use @h1]]
