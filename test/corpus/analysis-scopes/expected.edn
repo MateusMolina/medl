@@ -24,15 +24,15 @@
     ", "
     [:ref
      :c
-     [:report :warning :ambiguous ["d.medl" :f1 :c] ["d.medl" :f2 :c]]]
+     [:report :error :ambiguous ["d.medl" :f1 :c] ["d.medl" :f2 :c]]]
     ", "
     [:ref
      :r
-     [:report :warning :ambiguous ["d.medl" :c :r] ["d.medl" :e :r]]]
+     [:report :error :ambiguous ["d.medl" :c :r] ["d.medl" :e :r]]]
     " and "
     [:ref
      :c.r
-     [:report :warning :ambiguous ["d.medl" :f1 :c] ["d.medl" :f2 :c]]]
+     [:report :error :ambiguous ["d.medl" :f1 :c] ["d.medl" :f2 :c]]]
     "."]]},
  "dup.medl"
  {:doc
@@ -40,20 +40,20 @@
    [:path "dup.medl"]
    [:fig
     [:id :f]
-    [:comp [:id :c] [:report :error :duplicate]]
-    [:comp [:id :d] [:id :c] [:report :error :duplicate]]]
+    [:comp [:id :c] [:report :warning :duplicate :c]]
+    [:comp [:id :d] [:id :c] [:report :warning :duplicate :c]]]
    [:sec
     [:h "A"]
-    [:def [:id :k] [:h "One"] [:report :error :duplicate]]]
+    [:def [:id :k] [:h "One"] [:report :warning :duplicate :k]]]
    [:sec
     [:h "B"]
-    [:def [:id :k] [:h "Two"] [:report :error :duplicate]]
+    [:def [:id :k] [:h "Two"] [:report :warning :duplicate :k]]
     [:fig [:id :f1] [:comp [:id :x]]]
     [:fig [:id :f2] [:comp [:id :x]]]
     [:def
      [:id :v1.2]
      [:h "Version"]
-     [:report :error :dotted-id :v1.2]]]]},
+     [:report :warning :dotted-id :v1.2]]]]},
  "ev.medl"
  {:doc
   [:doc
@@ -104,7 +104,7 @@
     [:ref
      :k
      [:report
-      :warning
+      :error
       :ambiguous
       ["w.medl" :f3 :k]
       ["w.medl" :f4 :k]

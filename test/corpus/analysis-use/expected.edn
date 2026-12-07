@@ -8,9 +8,9 @@
  "p2.medl" {:marks {:glossary/token [[:resolved "glossary.medl" :token]]
                     :token          [[:resolved "glossary.medl" :token]]}}
  "p3.medl" {:marks {:token [[:resolved "p3.medl" :token]]}}
- "p4.medl" {:marks {:token [[:report :warning :ambiguous ["glossary.medl" :token] ["notes.medl" :token]]]}}
+ "p4.medl" {:marks {:token [[:report :error :ambiguous ["glossary.medl" :token] ["notes.medl" :token]]]}}
  "p5.medl" {:marks {:token [[:resolved "glossary.medl" :token]]
                     :term  [[:resolved "terms.medl" :term]]}}
- "p6.medl" {:marks {:token [[:report :warning :ambiguous ["glossary.medl" :token] ["notes.medl" :token] ["p3.medl" :token]]]}}
+ "p6.medl" {:marks {:token [[:report :error :ambiguous ["glossary.medl" :token] ["notes.medl" :token] ["p3.medl" :token]]]}}
  "p7.medl" {:marks {:nowhere [[:report :error :unresolved]]
                     :lease   [[:resolved "glossary.medl" :lease]]}}}

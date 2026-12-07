@@ -5,6 +5,6 @@
 {"sub/y.medl" {:marks {:term [[:resolved "sub/near.medl" :term]]}}            ;; same folder beats the root
  "lib/x.medl" {:marks {:term [[:resolved "a.medl" :term]]}}                   ;; parent (1) beats a sibling folder (2)
  "a.medl"     {:marks {:term    [[:resolved "a.medl" :term]]                  ;; own document first
-                       :x       [[:report :warning :ambiguous ["lib/x.medl"] ["sub/x.medl"]]]
-                       :x/k     [[:report :warning :ambiguous ["lib/x.medl" :k] ["sub/x.medl" :k]]]
+                       :x       [[:report :error :ambiguous ["lib/x.medl"] ["sub/x.medl"]]]
+                       :x/k     [[:report :error :ambiguous ["lib/x.medl" :k] ["sub/x.medl" :k]]]
                        :sub.x/k [[:resolved "sub/x.medl" :k]]}}}

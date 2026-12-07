@@ -19,7 +19,7 @@
                                :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}
                  "x.medl" {:document [:doc [:path "x.medl"] [:def [:id :a] [:h "A"]]]
                            :ranges {[] [[0 0] [0 13]], [2] [[0 0] [0 13]], [2 1] [[0 6] [0 10]], [2 2] [[0 12] [0 13]]}}}}}
- {:name "analyze-gives-no-range-to-a-block-no-run-of-its-own-writes" :satisfy [:cli/analyze]
+ {:name "analyze-gives-no-range-to-a-block-no-run-of-its-own-writes" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"r.medl" "1. a\n2. b\n" "m.medl" "a $x$ b\n"}
   :expect {:exit 0
@@ -27,20 +27,20 @@
                            :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 2] [0 5]]}}
                  "r.medl" {:document [:doc [:path "r.medl"] [:list [:ordered] [:item "a"] [:item "b"]]]
                            :ranges {[] [[0 0] [1 4]], [2] [[0 0] [1 4]], [2 2] [[0 0] [0 4]], [2 3] [[1 0] [1 4]]}}}}}
- {:name "analyze-ranges-a-block-holding-a-list-in-a-block" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-a-block-holding-a-list-in-a-block" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"e.medl" "[:x [:eval (f 1)] 2]\n"}
   :expect {:exit 0
            :out {"e.medl" {:document [:doc [:path "e.medl"] [:x [:eval (f 1)] 2]]
                            :ranges {[] [[0 0] [0 20]], [2] [[0 0] [0 20]], [2 1] [[0 4] [0 17]]}}}}}
- {:name "analyze-ranges-a-display" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-a-display" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"t.medl" "see @ox|pl.\n"}
   :expect {:exit 0
            :out {"t.medl" {:document [:doc [:path "t.medl"]
                                       [:p "see " [:ref :ox [:display :pl] [:report :error :unresolved]] "."]]
                            :ranges {[] [[0 0] [0 11]], [2] [[0 0] [0 11]], [2 2] [[0 4] [0 10]], [2 2 2] [[0 7] [0 10]]}}}}}
- {:name "analyze-ranges-an-id-written-out-by-its-whole-run" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-an-id-written-out-by-its-whole-run" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"i.medl" "[:x [:id :a] \"t\"]\n" "k.medl" "[:def [:id :a]] A\n"}
   :expect {:exit 0
@@ -48,7 +48,7 @@
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 4] [0 12]]}}
                  "k.medl" {:document [:doc [:path "k.medl"] [:def [:id :a] [:h "A"]]]
                            :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 1] [[0 6] [0 14]], [2 2] [[0 16] [0 17]]}}}}}
- {:name "analyze-ranges-a-fence-language-before-trailing-space-and-a-reference-on-a-later-line" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-a-fence-language-before-trailing-space-and-a-reference-on-a-later-line" :satisfy [:cli/analyze :cli/analyze-ranges]
   ;; found by bb mutate: the language's range ends where it does, and a paragraph
   ;; that starts on a later line ranges its first character there
   :args ["analyze" "."]
@@ -58,7 +58,7 @@
                            :ranges {[] [[0 0] [2 3]], [2] [[0 0] [2 3]], [2 1] [[0 3] [0 6]]}}
                  "g.medl" {:document [:doc [:path "g.medl"] [:p [:ref :a [:report :error :unresolved]] " and " [:ref :b [:report :error :unresolved]]]]
                            :ranges {[] [[1 0] [1 9]], [2] [[1 0] [1 9]], [2 1] [[1 0] [1 2]], [2 3] [[1 7] [1 9]]}}}}}
- {:name "analyze-ranges-the-display-of-a-group" :satisfy [:cli/analyze]
+ {:name "analyze-ranges-the-display-of-a-group" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"g.medl" "see @[a b]|pl.\n"}
   :expect {:exit 0
@@ -67,6 +67,13 @@
                                                   [:display :pl]] "."]]
                            :ranges {[] [[0 0] [0 14]], [2] [[0 0] [0 14]], [2 2] [[0 4] [0 13]],
                                     [2 2 1] [[0 6] [0 7]], [2 2 2] [[0 8] [0 9]], [2 2 3] [[0 10] [0 13]]}}}}}
+ {:name "analyze-ranges-an-id-written-in-brackets-by-its-whole-run" :satisfy [:cli/analyze-ranges]
+  ;; the run that writes the block is `[#a]`, brackets included; the id's own is `#a`, which rename rewrites
+  :args ["analyze" "."]
+  :files {"a.medl" "[:def [#a]] A\n"}
+  :expect {:exit 0
+           :out {"a.medl" {:document [:doc [:path "a.medl"] [:def [:id :a] [:h "A"]]]
+                           :ranges {[] [[0 0] [0 13]], [2] [[0 0] [0 13]], [2 1] [[0 6] [0 10]], [2 2] [[0 12] [0 13]]}}}}}
  {:name "analyze-reads-only-medl-files" :satisfy [:cli/analyze]
   :args ["analyze" "."]
   :files {"a.medl" "x\n" "notes.txt" "not medl\n"}
@@ -78,14 +85,27 @@
   :expect {:exit 0 :out {} :err-empty true}}
 
  ;; @cli/analyze-diagnostics
- {:name "analyze-reports-a-glued-name-that-would-resolve" :satisfy [:cli/analyze-diagnostics]
+ {:name "analyze-a-glued-name-is-text-and-nothing-to-report" :satisfy [:cli/analyze-diagnostics]
   :args ["analyze" "."]
-  :files {"a.medl" "per-@a\n\n[:def [#a]] A\n"}
-  :expect {:exit 0 :err-some true}}
- {:name "analyze-reports-what-the-parser-reports" :satisfy [:cli/analyze-diagnostics]
+  :files {"a.medl" "[:def [#a]] A\n" "b.medl" "See per-@a.\n"}
+  :expect {:exit 0 :err-empty true}}
+ {:name "analyze-reports-an-error-block" :satisfy [:cli/analyze-diagnostics]
   :args ["analyze" "."]
   :files {"a.medl" "a @b|:k\n"}
+  :expect {:exit 0 :err-some true :err-lines 1}}
+ {:name "analyze-reports-an-unresolved-reference-in-medn" :satisfy [:cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "[:proof {:for @nowhere}]\n"}
   :expect {:exit 0 :err-some true}}
+ {:name "analyze-reports-an-ambiguous-reference" :satisfy [:cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "[:def [#block]] A\n" "b.medl" "[:def [#block]] B\n" "c.medl" "See @block.\n"}
+  :expect {:exit 0 :err-some true :err-lines 1}}
+ {:name "analyze-reports-each-finding-a-warning-too" :satisfy [:cli/analyze-diagnostics]
+  ;; two duplicate reports on each of two blocks, and a dotted id: a warning is a finding
+  :args ["analyze" "."]
+  :files {"a.medl" "[:p [#a] [#b] P]\n[:q [#a] [#b] Q]\n[:r [#c.d]]\n"}
+  :expect {:exit 0 :err-some true :err-lines 5}}
 
  ;; @cli/rename
  {:name "rename-gives-one-edit-per-id-and-target" :satisfy [:cli/rename]

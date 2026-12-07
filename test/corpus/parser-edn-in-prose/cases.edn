@@ -71,39 +71,39 @@
  {:name "brackets" :satisfy [:parser/edn-escape]
   :input "a \\[:b\\] c" :expect [:p "a [:b] c"]}
  {:name "escaped-vector" :satisfy [:parser/edn-escape]
-  :input "A \\[x\\] here" :expect [:p "A [x] here"] :no-diagnostics true}
+  :input "A \\[x\\] here" :expect [:p "A [x] here"]}
  {:name "escaped-brace" :satisfy [:parser/edn-escape]
-  :input "a \\{b} c" :expect [:p "a {b} c"] :no-diagnostics true}
+  :input "a \\{b} c" :expect [:p "a {b} c"]}
  {:name "escaped-id-bracket" :satisfy [:parser/edn-escape]
-  :input "set \\[#x\\] here" :expect [:p "set [#x] here"] :no-diagnostics true}
+  :input "set \\[#x\\] here" :expect [:p "set [#x] here"]}
  {:name "escaped-reference" :satisfy [:parser/edn-escape]
   :input "x \\@a and \\@\\[b\\]" :doc [:doc [:p "x @a and @[b]"]]}
  {:name "any-punctuation" :satisfy [:parser/edn-escape]
-  :input "\\*\\*not\\*\\* \\_no\\_ \\@a \\$5 \\`c\\`" :expect [:p "**not** _no_ @a $5 `c`"] :no-diagnostics true}
+  :input "\\*\\*not\\*\\* \\_no\\_ \\@a \\$5 \\`c\\`" :expect [:p "**not** _no_ @a $5 `c`"]}
  {:name "not-punctuation" :satisfy [:parser/edn-escape]
   :input "a\\b" :expect [:p "a\\b"]}
  {:name "escapes-read-in-pairs" :satisfy [:parser/edn-escape]
-  :input "a \\\\_b_" :expect [:p "a \\" [:i "b"]] :no-diagnostics true}
+  :input "a \\\\_b_" :expect [:p "a \\" [:i "b"]]}
  {:name "escape-starts-no-line" :satisfy [:parser/edn-escape]
-  :input "\\# a\n\n\\- b" :doc [:doc [:p "# a"] [:p "- b"]] :no-diagnostics true}
+  :input "\\# a\n\n\\- b" :doc [:doc [:p "# a"] [:p "- b"]]}
  {:name "code-span-keeps-backslash" :satisfy [:parser/edn-escape]
-  :input "`a\\` b" :doc [:doc [:p [:code "a\\"] " b"]] :no-diagnostics true}
+  :input "`a\\` b" :doc [:doc [:p [:code "a\\"] " b"]]}
 
  ;; @parser/math-escape
  {:name "math-keeps-escape" :satisfy [:parser/math-escape]
-  :input "$a\\$b$" :doc [:doc [:p [:code [:lang :math] "a\\$b"]]] :no-diagnostics true}
+  :input "$a\\$b$" :doc [:doc [:p [:code [:lang :math] "a\\$b"]]]}
  {:name "math-keeps-escaped-punctuation" :satisfy [:parser/math-escape]
-  :input "$a\\_b \\{c\\}$" :doc [:doc [:p [:code [:lang :math] "a\\_b \\{c\\}"]]] :no-diagnostics true}
+  :input "$a\\_b \\{c\\}$" :doc [:doc [:p [:code [:lang :math] "a\\_b \\{c\\}"]]]}
  {:name "math-escapes-read-in-pairs" :satisfy [:parser/math-escape]
-  :input "$c\\\\$ d" :doc [:doc [:p [:code [:lang :math] "c\\\\"] " d"]] :no-diagnostics true}
- {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed :parser/partner-escaped :parser/delim-unclosed-silent]
-  :input "$a\\$" :doc [:doc [:p "$a$"]] :no-diagnostics true}
+  :input "$c\\\\$ d" :doc [:doc [:p [:code [:lang :math] "c\\\\"] " d"]]}
+ {:name "math-escaped-closer-only" :satisfy [:parser/math-escape :parser/delim-unclosed :parser/partner-escaped]
+  :input "$a\\$" :doc [:doc [:p "$a$"]]}
 
  ;; @parser/edn-text
  {:name "unbalanced" :satisfy [:parser/edn-text :parser/delim-unclosed]
   :input "a [:b and {:c" :doc [:doc [:p "a [:b and {:c"]]}
  {:name "any-character-no-requirement-reads-is-text" :satisfy [:parser/edn-text]
-  :input "a < b & c" :expect [:p "a < b & c"] :no-diagnostics true}
+  :input "a < b & c" :expect [:p "a < b & c"]}
  {:name "semicolons-and-bars-and-gt-are-text" :satisfy [:parser/edn-text]
   :input ";; note\n\n| a | b |\n\n> quoted"
-  :doc [:doc [:p ";; note"] [:p "| a | b |"] [:p "> quoted"]] :no-diagnostics true}]
+  :doc [:doc [:p ";; note"] [:p "| a | b |"] [:p "> quoted"]]}]

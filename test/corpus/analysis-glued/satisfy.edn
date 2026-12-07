@@ -1,1 +1,1 @@
-[:analysis/report-glued]
+[:parser/ref-glued :analysis/resolved-only]

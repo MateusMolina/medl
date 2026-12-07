@@ -1,0 +1,6 @@
+;; @analysis/report-duplicate — a block holds a :warning report for each id it shares
+;; with another block of its scope, in the order of its own ids, and none for an id
+;; it does not share (`d`); each of the two blocks shares both `a` and `b`.
+{"a.medl" {:doc [:doc [:path "a.medl"]
+                  [:p [:id :a] [:id :b] P [:report :warning :duplicate :a] [:report :warning :duplicate :b]]
+                  [:q [:id :b] [:id :a] [:id :d] Q [:report :warning :duplicate :b] [:report :warning :duplicate :a]]]}}

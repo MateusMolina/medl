@@ -24,11 +24,19 @@
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "a @b|:k"}
   :expect {:exit 0 :out [:doc [:p "a " [:error [:message "the display does not read back as EDN"] "@b|:k"]]] :err-some true}}
- {:name "an-unclosed-delimiter-writes-nothing" :satisfy [:cli/diagnostics :parser/delim-unclosed-silent]
+ {:name "an-error-in-running-text-goes-to-stderr" :satisfy [:cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "see @a/b/c."}
+  :expect {:exit 0 :out [:doc [:p "see " [:error [:message "a name holds at most one /"] "@a/b/c"] "."]] :err-some true :err-lines 1}}
+ {:name "an-error-in-a-map-goes-to-stderr" :satisfy [:cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "[:x {:k @a/b/c}]"}
+  :expect {:exit 0 :out [:doc [:x {:k [:error [:message "a name holds at most one /"] "@a/b/c"]}]] :err-some true :err-lines 1}}
+ {:name "an-unclosed-delimiter-writes-nothing" :satisfy [:cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "a _b"}
   :expect {:exit 0 :out [:doc [:p "a _b"]] :err-empty true}}
- {:name "an-info-diagnostic-writes-nothing" :satisfy [:cli/diagnostics]
+ {:name "a-glued-name-writes-nothing" :satisfy [:cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "per-@a"}
   :expect {:exit 0 :out [:doc [:p "per-@a"]] :err-empty true}}

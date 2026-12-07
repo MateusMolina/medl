@@ -17,18 +17,15 @@
   A block is `[tag & children]`: ids, flags and properties are children
   (`[:id :x]`, `[:wide]`, `[:src \"x\"]`), in the order written.
 
-  `parse` returns the document; `parse*` returns {:tree :diagnostics :unclosed},
-  each diagnostic {:line :col :severity :kind :data}, 0-based like LSP positions,
-  and each unclosed delimiter {:line :col :delimiter}."
+  `parse` returns the document; `parse*` returns {:tree :unclosed},
+  each unclosed delimiter {:line :col :delimiter}, 0-based like LSP positions."
   (:require #?(:clj [clojure.edn :as edn] :cljs [cljs.reader :as edn])
             [clojure.string :as str])
   #?(:cljs (:import [goog.string StringBuffer])))
 
 ;; ---------------------------------------------------------------------------
-;; diagnostics and positions
+;; positions
 ;; ---------------------------------------------------------------------------
-
-(def ^:private ^:dynamic *diags* nil)
 
 (def ^:private ^:dynamic *unclosed* nil)
 
@@ -40,11 +37,6 @@
 ;; that names it: `#k` of `[#k]`, or `:k` of `[:id :k]`); a reference's
 ;; `::targets`, the range of its target; and `::block-range` on `[:id k]`, the
 ;; run that writes the block itself (`[#k]` or `[:id :k]`).
-
-(defn- diag!
-  "Report a @parser/diagnostic at `[line col]`."
-  [[line col] severity kind data]
-  (when *diags* (swap! *diags* conj {:line line :col col :severity severity :kind kind :data data})))
 
 (defn- text-pos
   "index → [line col] for a text that starts at [line col] and may span lines."
@@ -60,15 +52,15 @@
 
 (defn- error-block
   "A part the parser cannot read or make (@parser/parse-total): kept in place
-  as its source, with an `:unreadable` diagnostic (@parser/error-diagnostic)."
+  as its source, which it is the @parser/source-range of, from `pos`."
   [pos message source]
-  (diag! pos :error :unreadable message)
-  [:error [:message message] (str/trim (str source))])
+  (let [src (str/trim (str source))]
+    ^{::range [pos ((text-pos src pos) (count src))]}
+    [:error [:message message] src]))
 
 (defn- unclosed!
   "Note an opening delimiter with no closing partner (@parser/delim-unclosed).
-  It is no diagnostic (@parser/delim-unclosed-silent): it tells a well-formed
-  text (@highlight/well-formed) from one that is not."
+  It tells a well-formed text (@highlight/well-formed) from one that is not."
   [[line col] d]
   (when *unclosed* (swap! *unclosed* conj {:line line :col col :delimiter d})))
 
@@ -381,14 +373,6 @@
          (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
            [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
 
-(def ^:private glued-name-re #"^[A-Za-z][A-Za-z0-9.*+!_?$%&=<>:#/'-]*")
-
-(defn- glued-name
-  "The name after a glued `@` at `i` (@parser/ref-glued-report): the characters
-  a keyword name takes, without a trailing run of @parser/ref-punctuation."
-  [^String s i]
-  (some-> (re-find glued-name-re (subs s (inc i))) (str/replace trailing-punct "") not-empty))
-
 ;; ---------------------------------------------------------------------------
 ;; balanced spans and brackets (@parser/delimiters)
 ;; ---------------------------------------------------------------------------
@@ -661,7 +645,7 @@
       (cond
         (= d \{) (let [[items e] (read-items s (+ i 2) \} pos false)]
                    [{:v (set (map :v items))} e])
-        (= d \_) (let [[_ e] (binding [*diags* nil *unclosed* nil]
+        (= d \_) (let [[_ e] (binding [*unclosed* nil]
                                (read-next-non-discard s (+ i 2) pos))]
                    [{:role :discard} e])
         (= d \#) (let [e (token-end s i)] [{:v (read-edn (subs s i e))} e])
@@ -914,9 +898,8 @@
                  (let [[out e] (emit node e)]
                    (recur e out e))
                  (do (.append sb c) (recur (inc i) out -1)))
-               ;; a glued `@name` stays text, and is reported (@parser/ref-glued-report)
-               (do (when-let [nm (glued-name s i)] (diag! (pos i) :info :glued nm))
-                   (.append sb c)
+               ;; a glued `@name` stays text (@parser/ref-glued)
+               (do (.append sb c)
                    (recur (inc i) out -1)))
 
              ;; text up to the next special character
@@ -1005,7 +988,7 @@
   (or fail to read when written `[:keyword …]`)?"
   [^String text e]
   (let [pos (text-pos text [0 0])]
-    (binding [*diags* nil *unclosed* nil]
+    (binding [*unclosed* nil]
       (let [v (try (first (let [[item end] (read-bracket-vec text 0 pos)]
                             (when (= end e) [(:v item)])))
                    (catch #?(:clj Exception :cljs :default) _
@@ -1412,15 +1395,13 @@
 ;; ---------------------------------------------------------------------------
 
 (defn parse*
-  "Compile `src` to {:tree doc :diagnostics [{:line :col :severity :kind :data} …]
-  :unclosed [{:line :col :delimiter} …]}: the @block/document, the
-  @parser/diagnostic|pl, and the opening delimiters with no closing partner,
+  "Compile `src` to {:tree doc :unclosed [{:line :col :delimiter} …]}: the
+  @block/document and the opening delimiters with no closing partner,
   each once, at the first character it is left with. The document's blocks
   carry where they were read from as metadata (`::range`, `::targets`,
   `::block-range`); positions count from 0."
   [src]
-  (binding [*diags*     (atom [])
-            *unclosed*  (atom [])
+  (binding [*unclosed*  (atom [])
             *src-lines* (vec (str/split-lines src))]
     (let [{:keys [kids given]} (parse-lines (str/split-lines src) :doc)
           ;; every line that is not blank writes the document or a block in it
@@ -1429,18 +1410,12 @@
                       (seq written)
                       (ranged [(first written) (second (indent-of (nth *src-lines* (first written))))]
                               [(last written) (count (nth *src-lines* (last written)))]))
-       :diagnostics @*diags*
        :unclosed    (vec (distinct @*unclosed*))})))
 
 (defn parse
   "Compile a medl string into its document."
   [src]
   (:tree (parse* src)))
-
-(defn diagnostics
-  "The diagnostics the parser reports for `src`."
-  [src]
-  (:diagnostics (parse* src)))
 
 (defn normalize
   "Merge adjacent string children throughout a document, for content comparison."

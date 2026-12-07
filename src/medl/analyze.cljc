@@ -41,11 +41,19 @@
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
-(defn- name->kw
-  "A reference name → its target keyword, as @parser reads it; nil for a name
-  with more than one `/`, which is no reference target (@parser/ref-error)."
-  [s]
-  (when (< (count (filter #{\/} s)) 2) (keyword s)))
+(defn lying
+  "Every block of tag in `tags` that @block/lies-in `x`, in the order a walk
+  meets them: in its children, in the collections among them, in the blocks
+  that lie in it."
+  [x tags]
+  (let [out (volatile! (transient []))]
+    ((fn walk [x]
+       (cond (block? x) (do (when (tags (first x)) (vswap! out conj! x))
+                            (run! walk (rest x)))
+             (map? x)   (run! (fn [[k v]] (walk k) (walk v)) x)
+             (coll? x)  (run! walk x)))
+     x)
+    (persistent! @out)))
 
 (defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
 
@@ -345,8 +353,9 @@
   dotted id, dotted document name (@analysis/reporting)."
   [info dups n]
   (concat
-   (when (contains? dups n) [[:report :error :duplicate]])
-   (for [k (distinct (:ids (rec info n))) :when (dotted? k)] [:report :error :dotted-id k])
+   (let [shared (set (get dups n))]
+     (for [k (distinct (:ids (rec info n))) :when (shared k)] [:report :warning :duplicate k]))
+   (for [k (distinct (:ids (rec info n))) :when (dotted? k)] [:report :warning :dotted-id k])
    (when (and (zero? n) (str/includes? (str (:base info)) ".")) [[:report :warning :dotted-name]])))
 
 (defn- ref-mark
@@ -356,7 +365,7 @@
   (let [{:keys [status candidates]} (resolve* infos place (target-of r))]
     (case status
       :ok         [(into [:resolved] (endpoint (first candidates)))]
-      :ambiguous  [(into [:report :warning :ambiguous] (sort-endpoints (map endpoint candidates)))]
+      :ambiguous  [(into [:report :error :ambiguous] (sort-endpoints (map endpoint candidates)))]
       :unresolved [[:report :error :unresolved]])))
 
 (defn- resolve-doc
@@ -427,29 +436,19 @@
                 n)]
     (vec (concat (sort-by #(- (count (:anc (rec info %)))) holds) [0]))))
 
-(defn glued-reports
-  "@analysis/report-glued: of the glued names @parser reports (`glued`, {path
-  [diagnostic …]}), those whose name would resolve where it stands, given back
-  with the severity `:warning`."
-  [docs glued]
-  ;; most workspaces have no glued name: then no document is read for one
-  (let [infos (delay (indexed (doc-infos docs)))
-        by    (delay (into {} (map (juxt :path identity) @infos)))]
-    (vec (for [[path ds] glued
-               :when (seq ds)
-               :let [from (@by path)]
-               :when from
-               d ds
-               :let [place {:info from :enc (enclosing-at from {:line (:line d) :character (:col d)})}]
-               :let [t (name->kw (:data d))]
-               :when (and t (= :ok (:status (resolve* @infos place t))))]
-           (assoc d :severity :warning :path path)))))
-
 ;; ---------------------------------------------------------------------------
 ;; the language server's index
 ;; ---------------------------------------------------------------------------
 
 (def ^:private doc-top {:start {:line 0 :character 0} :end {:line 0 :character 0}})
+
+(defn start-of
+  "The empty LSP range at the start of the parser range `r`, or at the start of
+  the document when there is none."
+  [r]
+  (if-let [[[l c]] r]
+    {:start {:line l :character c} :end {:line l :character c}}
+    doc-top))
 
 (defn- by-start [rs] (sort-by (juxt #(get-in % [:range :start :line]) #(get-in % [:range :start :character])) rs))
 
@@ -525,11 +524,11 @@
 
 (defn index
   "What the language server needs of one document, read by @parser: its
-  references with their places and segments, ids, sections, glued names, the
-  parser's diagnostics, and its `doc-info` for resolution."
+  references with their places and segments, ids, sections, its `:error`
+  blocks, and its `doc-info` for resolution."
   [uri src]
-  (let [{:keys [tree diagnostics]}
-        (try (p/parse* src) (catch #?(:clj Exception :cljs :default) _ {:tree [:doc] :diagnostics []}))
+  (let [{:keys [tree]}
+        (try (p/parse* src) (catch #?(:clj Exception :cljs :default) _ {:tree [:doc]}))
         lines    (vec (str/split-lines src))
         info     (doc-info uri tree)
         refs     (vec (by-start
@@ -554,12 +553,9 @@
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree))
                        :let [r (some-> (or (::p/block-range (meta b)) (::p/range (meta b))) lsp-range)]
                        :when r] r))
-     :glued (vec (for [{:keys [line col kind data]} diagnostics
-                       :when (and (= :glued kind) (name->kw data))]
-                   {:target (name->kw data)
-                    :range {:start {:line line :character col}
-                            :end {:line line :character (+ col 1 (count data))}}}))
-     :parser-diagnostics (filterv #(#{:error :warning} (:severity %)) diagnostics)
+     :errors (vec (for [b (lying tree #{:error})]
+                    {:range (start-of (::p/range (meta b)))
+                     :message (str (second (second b)))}))
      :doc-title (q/head-text tree)}))
 
 ;; ---------------------------------------------------------------------------
@@ -887,41 +883,29 @@
         :when (not= :ok (:status res))]
     [t tr res r]))
 
-(defn- glued-warnings
-  "@analysis/report-glued: the glued names of `idx` that would resolve where
-  they stand."
-  [idx workspace]
-  (filter #(= :ok (:status (resolve-target idx workspace (:target %) (enclosing-at (:info idx) (:start (:range %))))))
-          (:glued idx)))
+(def ^:private lsp-severity {:error 1 :warning 2})
 
-(def ^:private lsp-severity {:error 1 :warning 2 :info 3})
-
-(defn start-of
-  "The empty LSP range at the start of the parser range `r`, or at the start of
-  the document when there is none."
-  [r]
-  (if-let [[[l c]] r]
-    {:start {:line l :character c} :end {:line l :character c}}
-    doc-top))
+(defn diagnostics-alone
+  "@lsp/lsp-diagnostics-alone: one error at the start of each `:error` block
+  (@lsp/lsp-diagnostic-block) of the document `idx`, read by @parser alone."
+  [idx]
+  (vec (for [{:keys [range message]} (:errors idx)]
+         {:range range :severity (lsp-severity :error) :source "medl" :message message})))
 
 (defn diagnostics
-  "@lsp/lsp-diagnostics, with @lsp/lsp-severity: the parser's from `:warning`
-  up, and each report of analysis at the target or id it concerns, or at the
-  start of the block that holds it for one that concerns neither. The reports
-  of queries are medl.queries'."
+  "@lsp/lsp-diagnostics, with @lsp/lsp-severity: a diagnostic for each `:error`
+  block of the document `idx` and each report of analysis on it, at the
+  target (@lsp/lsp-diagnostic-reference) or id (@lsp/lsp-diagnostic-id) it
+  concerns, or at the start of the block that holds it. The reports of queries
+  are medl.queries'."
   [idx workspace]
-  (let [lines (:lines idx)
-        info  (:info idx)
+  (let [info  (:info idx)
         dups  (duplicates info)]
     (vec (concat
-          (for [{:keys [line col severity data]} (:parser-diagnostics idx)]
-            {:range {:start {:line line :character col}
-                     :end   {:line line :character (max (inc col) (count (nth lines line "")))}}
-             :severity (lsp-severity severity) :source "medl"
-             :message (str data)})
+          (diagnostics-alone idx)
           (for [[t tr res r] (target-problems idx workspace)]
             {:range tr :source "medl"
-             :severity (if (= :ambiguous (:status res)) 2 1)
+             :severity (lsp-severity :error)
              :message (if (= :ambiguous (:status res))
                         (str "ambiguous reference @" (spelling t) ": "
                              (str/join ", " (for [blk (:blocks res)]
@@ -930,18 +914,17 @@
                                                 (str (str/join "/" (take-last 3 (:segs (index-of workspace (:uri blk)))))
                                                      (when (:id blk) (str "#" (name (:id blk)))))))))
                         (str "unresolved reference @" (spelling t)))})
-          (for [[n ks] dups, k (distinct ks), rg (get (:id-ranges (rec info n)) k)]
-            {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity 1
+          (for [[n ks] dups, k (distinct ks)
+                :let [rg (first (get (:id-ranges (rec info n)) k))]]
+            {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
              :message (str "another block in the same scope carries the id :" (name k))})
-          (for [{:keys [n ids id-ranges]} (:blocks info), k (distinct ids) :when (dotted? k), rg (get id-ranges k)]
-            {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity 1
+          (for [{:keys [ids id-ranges]} (:blocks info), k (distinct ids) :when (dotted? k)
+                :let [rg (first (get id-ranges k))]]
+            {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
              :message (str "no reference can name the id :" (name k) ": a `.` in a reference is a path")})
           (when (str/includes? (str (:base info)) ".")
-            [{:range (start-of (:range (rec info 0))) :source "medl" :severity 2
-              :message (str "no reference can name the document " (:base info) ": a `.` in a reference is a path")}])
-          (for [{:keys [target range]} (glued-warnings idx workspace)]
-            {:range range :severity 2 :source "medl"
-             :message (str "not a reference: an @ after a word is text; write @[" (spelling target) "]")})))))
+            [{:range (start-of (:range (rec info 0))) :source "medl" :severity (lsp-severity :warning)
+              :message (str "no reference can name the document " (:base info) ": a `.` in a reference is a path")}])))))
 
 (defn- same-range? [a b] (= (select-keys a [:start :end]) (select-keys b [:start :end])))
 
@@ -954,8 +937,7 @@
 (defn code-actions
   "Quick fixes for the diagnostics of a `textDocument/codeAction` request: one
   per shortest spelling of each candidate of an ambiguous target, or of the
-  shortest prefix whose candidates they are (@lsp/lsp-fix-ambiguous), and
-  `@[name]` for a glued name (@lsp/lsp-fix-glued)."
+  shortest prefix whose candidates they are (@lsp/lsp-fix-ambiguous)."
   [idx workspace diags]
   (let [uri (:uri idx)
         fix (fn [d title rng text]
@@ -970,10 +952,7 @@
                                rng (if pre (prefix-range r pre) tr)]
                          blk (:blocks res)
                          s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))]
-                     (fix d (str "Write @" s) rng (write-target idx tr s)))
-                   (for [{:keys [target range]} (glued-warnings idx workspace)
-                         :when (same-range? range (:range d))]
-                     (fix d (str "Write @[" (spelling target) "]") range (str "@[" (spelling target) "]"))))]
+                     (fix d (str "Write @" s) rng (write-target idx tr s))))]
        action))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------

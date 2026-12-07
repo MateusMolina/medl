@@ -5,7 +5,7 @@
   "The `medl` command line (spec: @cli).
 
   Usage:
-    medl parse <file>                print the file's document as EDN; diagnostics go to stderr
+    medl parse <file>                print the file's document as EDN; its findings go to stderr
     medl analyze <root>              print the queried workspace of <root>, with each block's range
     medl query <root> <query>        print the result of one query block, written as EDN, over <root>
     medl rename <root> <f> <l> <c> <name>
@@ -52,16 +52,24 @@
 
 ;; --- parse -------------------------------------------------------------------
 
+;; a finding as one line of stderr: where it is, and what it is
+(defn- finding-message
+  [path [tag & more :as b]]
+  (let [at (some-> (::p/range (meta b)) first)]
+    (str path (when at (str ":" (inc (first at)) ":" (inc (second at)))) ": "
+         (if (= :error tag)
+           (str "error: " (second (first more)))
+           (let [[s k & data] more]
+             (str (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))))))
+
 (defn parse-cmd
   "Print the document of the file at `in` as EDN to stdout (@cli/parse), and
-  each diagnostic of severity `:warning` or `:error` the parser reports to
-  stderr (@cli/diagnostics)."
+  a message to stderr for each finding it holds (@cli/diagnostics)."
   [in]
   (if-let [src (try (slurp in) (catch Exception _ nil))]
-    (let [{:keys [tree diagnostics]} (p/parse* src)]
-      (doseq [{:keys [line col severity kind data]} diagnostics
-              :when (#{:error :warning} severity)]
-        (warn in ":" (inc line) ":" (inc col) ": " (name severity) ": " (name kind) " " data))
+    (let [tree (p/parse src)]
+      (doseq [b (a/lying tree #{:error})]
+        (warn (finding-message in b)))
       (prn tree)
       0)
     (fail (str "medl: cannot read " in))))
@@ -78,14 +86,14 @@
 
 (defn- workspace
   "The @analysis/workspace of folder `dir`: for each medl file under it, sorted
-  by path, {:path :src :diagnostics :doc}, `:doc` the parser's document with a
+  by path, {:path :src :doc}, `:doc` the parser's document with a
   first child `[:path p]`, `p` relative to `dir`, carrying the parser's ranges."
   [^java.io.File dir]
   (parallel
    (fn [[rel f]]
      (let [src (slurp f)
-           {:keys [tree diagnostics]} (p/parse* src)]
-       {:path rel :src src :diagnostics diagnostics
+           tree (p/parse src)]
+       {:path rel :src src
         :doc (with-meta (into [:doc [:path rel]] (rest tree)) (meta tree))}))
    (sort-by first (for [^java.io.File f (file-seq dir)
                         :when (and (.isFile f) (str/ends-with? (.getName f) ".medl"))]
@@ -113,26 +121,17 @@
 
 (defn analyze-cmd
   "Print the queried workspace of folder `r`, {path {:document :ranges}}
-  (@cli/analyze), and a message on stderr for each diagnostic the language server
-  would give for one of its documents, and for each failed expectation
-  (@cli/analyze-diagnostics): each report no query result holds."
+  (@cli/analyze), and a message on stderr for each finding of its documents
+  (@cli/analyze-diagnostics)."
   [r]
   (if-let [dir (folder r)]
     (let [ws    (workspace dir)
           docs  (mapv :doc ws)
           rw    (a/resolve-workspace docs)
           as    (qs/adds rw)
-          res   (qs/queried-workspace rw as)
-          glued (a/glued-reports docs (into {} (for [{:keys [path diagnostics]} ws]
-                                                 [path (filter #(= :glued (:kind %)) diagnostics)])))]
-      (doseq [{:keys [path diagnostics]} ws
-              {:keys [line col severity kind data]} diagnostics
-              :when (#{:error :warning} severity)]
-        (warn path ":" (inc line) ":" (inc col) ": " (name severity) ": " (name kind) " " data))
-      (doseq [[d [_ s k & data]] (qs/reports rw as)]
-        (warn (q/path (nth rw d)) ": " (name s) ": " (name k) (when (seq data) (str " " (pr-str (vec data))))))
-      (doseq [{:keys [path data]} glued]
-        (warn path ": warning: glued @" data))
+          res   (qs/queried-workspace rw as)]
+      (doseq [[d b] (qs/findings rw as)]
+        (warn (finding-message (q/path (nth rw d)) b)))
       (prn (into (sorted-map) (parallel (fn [d] [(second (second d)) {:document d :ranges (ranges d)}]) res)))
       0)
     (fail (str "medl: cannot read the folder " r))))

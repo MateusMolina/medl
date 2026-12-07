@@ -4,4 +4,4 @@
                    :a [[:resolved "a.medl"]]       ;; so is the block a than the document itself
                    :d [[:resolved "b.medl" :d]]    ;; a block as near as the document
                    :e [[:resolved "other/y.medl" :e]] ;; as near, each in another folder
-                   :f [[:report :warning :ambiguous ["one/f.medl"] ["two/f.medl"]]]}}}
+                   :f [[:report :error :ambiguous ["one/f.medl"] ["two/f.medl"]]]}}}

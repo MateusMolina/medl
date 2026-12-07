@@ -14,22 +14,12 @@
                                 :expect    the first block of its tag matches
                                 :doc       the whole document matches
                                 :contains  some block of the document matches
-                                :diagnostics     a diagnostic matching each
-                                                 {:line :col :severity :kind :data}
-                                                 on the keys it lists
-                                :no-diagnostics  no diagnostic at all
-                                :no-other-diagnostics  no diagnostic beyond
-                                                 those :diagnostics lists
-                                :glued     exactly these glued names reported,
-                                           [{:line :col :name} …]
     *.medl + expected.edn       a *workspace* case: every `.medl` under the case,
                                 at its path from there, resolved together
                                 (@analysis/resolved-workspace); expected.edn maps
                                 a path to {:marks {target [child …]}, the children
                                 analysis adds to the first reference of each
-                                target; :doc, a pattern for the resolved document;
-                                :glued, the names of the glued diagnostics
-                                analysis gives back}
+                                target; :doc, a pattern for the resolved document}
     query.edn                   a *query* vector: per case, the workspace of
                                 :files (path → text), resolved
                                 (@analysis/resolved-workspace) and queried
@@ -161,16 +151,10 @@
 
 ;; --- parse case ----------------------------------------------------------------
 
-(defn- diag-matches? [want {:keys [line col] :as d}]
-  (and (or (nil? (:line want)) (= (:line want) (inc line)))
-       (or (nil? (:col want)) (= (:col want) (inc col)))
-       (every? (fn [k] (or (not (contains? want k)) (matches? (get want k) (get d k)))) [:severity :kind :data])))
-
 (defn- run-cases [file]
-  (doseq [{:keys [name input expect doc contains diagnostics no-diagnostics no-other-diagnostics] :as c} (read-cases file)]
+  (doseq [{:keys [name input expect doc contains]} (read-cases file)]
     (testing (str (.. file getParentFile getName) "/" name)
-      (let [{:keys [tree] ds :diagnostics} (p/parse* input)
-            tree (p/normalize tree)]
+      (let [tree (p/normalize (p/parse input))]
         (when expect
           (is (matches? (p/normalize expect) (first (q/blocks tree (first expect))))
               (str "expect, got " (pr-str (first (q/blocks tree (first expect)))))))
@@ -178,17 +162,7 @@
           (is (matches? (p/normalize doc) tree) (str "doc, got " (pr-str tree))))
         (when contains
           (is (some #(matches? (p/normalize contains) %) (all-blocks tree))
-              (str "contains, got " (pr-str tree))))
-        (doseq [want diagnostics]
-          (is (some #(diag-matches? want %) ds) (str "diagnostic " want ", got " (pr-str ds))))
-        (when no-diagnostics
-          (is (empty? ds) (str "no diagnostic, got " (pr-str ds))))
-        (when no-other-diagnostics
-          (is (= (count diagnostics) (count ds)) (str "only the diagnostics listed, got " (pr-str ds))))
-        (when (contains? c :glued)
-          (let [got (set (for [{:keys [line col kind data]} ds :when (= :glued kind)]
-                           {:line (inc line) :col (inc col) :name data}))]
-            (is (= (set (:glued c)) got) (str "glued, got " (pr-str got)))))))))
+              (str "contains, got " (pr-str tree))))))))
 
 ;; --- query case --------------------------------------------------------------
 
@@ -346,11 +320,8 @@
 
 (defn- run-workspace [dir]
   (let [files (sort-by key (medl-files dir))
-        parsed (for [[rel f] files] (p/parse* (slurp f)))
-        docs  (mapv (fn [[rel _] {:keys [tree]}] (into [:doc [:path rel]] (rest tree))) files parsed)
+        docs  (mapv (fn [[rel f]] (into [:doc [:path rel]] (rest (p/parse (slurp f))))) files)
         res   (a/resolve-workspace docs)
-        glued (a/glued-reports docs (into {} (map (fn [[rel _] {ds :diagnostics}] [rel (filter #(= :glued (:kind %)) ds)])
-                                                  files parsed)))
         by    (into {} (map (fn [d r] [(q/path d) [d r]]) docs res))
         exp   (read-edn (io/file dir "expected.edn"))]
     (doseq [[path {:keys [marks doc] :as want}] exp
@@ -361,10 +332,7 @@
           (is (matches? m (get (added-marks before after) t))
               (str t " → " (pr-str (get (added-marks before after) t)))))
         (when doc
-          (is (matches? doc after) (str "doc, got " (pr-str after))))
-        (when (contains? want :glued)
-          (is (= (:glued want) (set (for [g glued :when (= path (:path g))] (:data g))))
-              (str "glued, got " (pr-str glued))))))))
+          (is (matches? doc after) (str "doc, got " (pr-str after))))))))
 
 ;; --- lsp case --------------------------------------------------------------
 ;;
@@ -881,9 +849,9 @@
         texts (mapv :input cases)]
     (doseq [{:keys [name input satisfy]} cases
             :when (some #{:highlight/highlight-class} satisfy)
-            :let [{:keys [diagnostics unclosed]} (p/parse* input)]]
+            :let [{:keys [tree unclosed]} (p/parse* input)]]
       (testing (str (.. file getParentFile getName) "/" name)
-        (is (and (not-any? #(= :error (:severity %)) diagnostics) (empty? unclosed))
+        (is (and (empty? (a/lying tree #{:error})) (empty? unclosed))
             "a highlight-class case is well-formed text (@highlight/well-formed)")))
     (doseq [h highlighters
             :let [toks (if (:grammar h) (tm-tokens (:grammar h) texts) (ts-captures texts))]]

@@ -6,7 +6,7 @@
           :sub.c/c   [[:resolved "sub/c.medl"]]
           :c/c       [[:resolved "c.medl"]]
           :c/k       [[:resolved "sub/c.medl" :k]]
-          :g         [[:report :warning :ambiguous ["p/g.medl"] ["q/g.medl"]]]
+          :g         [[:report :error :ambiguous ["p/g.medl"] ["q/g.medl"]]]
           :a.b.doc/t [[:resolved "a/b/doc.medl" :t]]
           :x.b.doc/t [[:report :error :unresolved]]}}
  "sub/x.medl"

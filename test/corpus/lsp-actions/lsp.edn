@@ -26,7 +26,7 @@
   :files {"a.b.medl" "[:def [#block]] X\n" "c.d.medl" "[:def [#block]] Y\n"
           "notes.medl" "See @block.\n"}
   :steps [{:open "notes.medl"}
-          {:diagnostics "notes.medl" :expect #{{:range [0 4 0 10] :severity 2}}}
+          {:diagnostics "notes.medl" :expect #{{:range [0 4 0 10] :severity 1}}}
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@block" :expect none}]}
  {:name "ambiguous-namespaces-of-several-folders" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"x/dir/doc.medl" "[:def [#block]] X\n" "y/dir/doc.medl" "[:def [#block]] Y\n"
@@ -43,20 +43,9 @@
  {:name "ambiguous-documents" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "notes.medl" "See @g.\n"}
   :steps [{:open "notes.medl"}
-          {:diagnostics "notes.medl" :expect #{{:severity 2}}}
+          {:diagnostics "notes.medl" :expect #{{:severity 1}}}
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@g"
            :expect #{{:edit #{["notes.medl" "See @p.g/g.\n"]}} {:edit #{["notes.medl" "See @q.g/g.\n"]}}}}]}
- {:name "glued" :satisfy [:lsp/lsp-fix-glued]
-  :files {"x.medl" "[:def [#a]] A\n\nper-@a.\n"}
-  :steps [{:open "x.medl"}
-          {:request "textDocument/codeAction" :doc "x.medl" :at "@a."
-           :expect #{{:edit #{["x.medl" "[:def [#a]] A\n\nper-@[a].\n"]}}}}]}
- {:name "glued-qualified" :satisfy [:lsp/lsp-fix-glued]
-  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "see-@x/a\n"}
-  :steps [{:open "y.medl"}
-          {:request "textDocument/codeAction" :doc "y.medl" :at "@x"
-           :expect #{{:edit #{["y.medl" "see-@[x/a]\n"]}}}}]}
-
  {:name "ambiguous-in-medn" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"a.medl" "[:def [#block]] A\n" "b.medl" "[:def [#block]] B\n" "y.medl" "See [:ref :block].\n"}
   :steps [{:open "y.medl"}

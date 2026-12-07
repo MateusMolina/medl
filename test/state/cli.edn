@@ -1,27 +1,29 @@
 {["spec/cli.medl" :analyze]
- {:digest "sha256:fc0f636ae58a65d4438b720a25146d9d938d971acbc86be1918fa132d208bfad"
-  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
-         ["spec/block.medl" :blocks-of] "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"
+ {:digest "sha256:2147524175beb638e76c92562ab5b46479f5dba0c587e6a93f114de4241c9d0f"
+  :deps {["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/query.medl" :queried-workspace] "sha256:9a9dd5004f7f441a283256a4e2b60f8494b7e12327808b50d31138adea016ec3"}}
+
+ ["spec/cli.medl" :analyze-diagnostics]
+ {:digest "sha256:74235f833b4cb784951870fa623b2302b37c5e12109548cb145af4738340f10e"
+  :deps {["spec/analysis.medl" :finding] "sha256:156ab1a4e626d21b307bc3aec1f5a9224aa32c1c835ab535dd80a9db191c47cf"
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/query.medl" :queried-workspace] "sha256:9a9dd5004f7f441a283256a4e2b60f8494b7e12327808b50d31138adea016ec3"}}
+
+ ["spec/cli.medl" :analyze-ranges]
+ {:digest "sha256:0a2f98c3ceded6c18c7a893e2fc088c0bf343ae9db0918f20102a449edefe3cd"
+  :deps {["spec/block.medl" :blocks-of] "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"
+         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/cli.medl" :analyze] "sha256:2147524175beb638e76c92562ab5b46479f5dba0c587e6a93f114de4241c9d0f"
          ["spec/cli.medl" :block-path] "sha256:5bfeee55f1b3945df76b4f9ff35bd19743f0ec0b610040cccc5e6660822037b3"
          ["spec/cli.medl" :written-range] "sha256:f95cc6d98851048b28b9feb0fd9073ef41249c494b8bb5b7f2c0e3e549e2f9c4"
          ["spec/parser.medl" :source-range] "sha256:0f433213f9998370c4fcd2f56dc59d517f5d1b35c3a08a04169f8d023c01ec9d"
-         ["spec/query.medl" :queried-workspace] "sha256:9a9dd5004f7f441a283256a4e2b60f8494b7e12327808b50d31138adea016ec3"
          ["spec/query.medl" :result] "sha256:02bea27e6c1cb596ae0737e564e89f9756efe480505847b8ae78105f0f63f4cf"}}
 
- ["spec/cli.medl" :analyze-diagnostics]
- {:digest "sha256:df096c634c51ca46c0c117574a771fd920b2547bf13934a5e85b5db5ecfcacf5"
-  :deps {["spec/analysis.medl" :report] "sha256:c13b3fa31d4a1c7ae3c49c6eb78b9b17aa39ed107b90b1bec343c47c9e6decbf"
-         ["spec/analysis.medl" :workspace] "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"
-         ["spec/lsp.medl" :lsp-diagnostics] "sha256:13a926bb75b359a5b25f4ec7b247b35966ca26f3679a589af9332ea0030e7e50"
-         ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"
-         ["spec/query.medl" :expectations] "sha256:242da4eafbfdacb86ded62f195a255e02e6885a85fb40834c254b4ee7e8426e3"
-         ["spec/query.medl" :queried-workspace] "sha256:9a9dd5004f7f441a283256a4e2b60f8494b7e12327808b50d31138adea016ec3"}}
-
  ["spec/cli.medl" :diagnostics]
- {:digest "sha256:3786c95135a0209b41585e91131701f8e65f10f27af454295f92f6a3efe873d1"
-  :deps {["spec/parser.medl" :diagnostic] "sha256:11538cebec15645ed2957c0a291b8a5d3e807cb151b2e61dddb06e2beb65b5e3"
-         ["spec/parser.medl" :parser] "sha256:dc59a0ec3969f078593f7aad04a06b3220d085dc3a5dbc0172ac5410668ed620"}}
+ {:digest "sha256:c5a0ae957d8e8b12ea8f3cdcebb9d3cfa55e3a46ff4b5245e936dd2d4ac356f6"
+  :deps {["spec/analysis.medl" :finding] "sha256:156ab1a4e626d21b307bc3aec1f5a9224aa32c1c835ab535dd80a9db191c47cf"
+         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/parser.medl" :parser] "sha256:d252f3eb551e63cf20582d003418268076d98f7ff811f725d67443bcde63dfc7"}}
 
  ["spec/cli.medl" :lsp-exit]
  {:digest "sha256:a59ac46c90d77df8e2fefca2183795ab844a420bb82fb2c723fbb9aa0ad83937"}
@@ -33,13 +35,13 @@
  ["spec/cli.medl" :parse]
  {:digest "sha256:ea7448949654a5a602ff9727c0a373e72a26057f530d801daeb685c76b3452c1"
   :deps {["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
-         ["spec/parser.medl" :parser] "sha256:dc59a0ec3969f078593f7aad04a06b3220d085dc3a5dbc0172ac5410668ed620"}}
+         ["spec/parser.medl" :parser] "sha256:d252f3eb551e63cf20582d003418268076d98f7ff811f725d67443bcde63dfc7"}}
 
  ["spec/cli.medl" :query-run]
  {:digest "sha256:1061d7d5f2d067ef9d9663743cd1cdac02c7bca7d2b57200bb45e46a706d08d2"
   :deps {["spec/analysis.medl" :document-name] "sha256:e5990b9e48fff460cc8892ef1c09ea55e3bc4309ab3224b5ccfac832b9fac09d"
          ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
-         ["spec/analysis.medl" :workspace] "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"
+         ["spec/analysis.medl" :workspace] "sha256:062934a686277a3ca51024216f38caabd6aeff36f55c35f0f570dd57ad7ecd3e"
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
          ["spec/query.medl" :expect-empty] "sha256:cb5f99d0fb425c1db75f8e280c5a3aab02c4949d190051569d19f22191eff347"
          ["spec/query.medl" :query-block] "sha256:95bfb6ac920ce2c539eb38f17020f7572c52b80d43415fdb152cd3cfa8bb5189"
@@ -48,7 +50,7 @@
 
  ["spec/cli.medl" :remove]
  {:digest "sha256:f4d3c551b0308e674ab09643f467ae7fd91343d26ce1b11fe12757ad7786ae99"
-  :deps {["spec/cli.medl" :analyze] "sha256:fc0f636ae58a65d4438b720a25146d9d938d971acbc86be1918fa132d208bfad"
+  :deps {["spec/cli.medl" :analyze] "sha256:2147524175beb638e76c92562ab5b46479f5dba0c587e6a93f114de4241c9d0f"
          ["spec/cli.medl" :edit] "sha256:c86af3226c3e5adb9838ffaf469b3bb0e5afdb7a45072a32fa73823053c15f49"
          ["spec/cli.medl" :edit-list] "sha256:642b3fea35930c14542b54028e728a1243d5e244ba2b5c4a7a54cf601d46d178"
          ["spec/cli.medl" :remove-check] "sha256:57f30b2fbdd27afa82677fc36f75997378b5cd95a0c0ba922113a48e4e8992a7"
@@ -64,7 +66,7 @@
  {:digest "sha256:aff690877843974bf1cb60a1966a2e118b112860d3eba7178456acfafaef7aab"
   :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
-         ["spec/analysis.medl" :workspace] "sha256:b357d78ef1e817d3737309da79869926473f78076c7dbdcde0f1f8a5bffd344e"
+         ["spec/analysis.medl" :workspace] "sha256:062934a686277a3ca51024216f38caabd6aeff36f55c35f0f570dd57ad7ecd3e"
          ["spec/cli.medl" :edit] "sha256:c86af3226c3e5adb9838ffaf469b3bb0e5afdb7a45072a32fa73823053c15f49"
          ["spec/cli.medl" :edit-list] "sha256:642b3fea35930c14542b54028e728a1243d5e244ba2b5c4a7a54cf601d46d178"
          ["spec/cli.medl" :written-range] "sha256:f95cc6d98851048b28b9feb0fd9073ef41249c494b8bb5b7f2c0e3e549e2f9c4"

@@ -4,5 +4,5 @@
 {"a.medl"
  {:doc [:doc
         [:path "a.medl"]
-        [:x [:id :a.b] [:report :error :duplicate] [:report :error :dotted-id :a.b]]
-        [:y [:id :a.b] [:report :error :duplicate] [:report :error :dotted-id :a.b]]]}}
+        [:x [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :dotted-id :a.b]]
+        [:y [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :dotted-id :a.b]]]}}

@@ -3,15 +3,25 @@
   @parser and checked by the conformance corpus (test/corpus); these cover only
   this implementation's own API."
   (:require [clojure.test :refer [deftest is testing]]
+            [medl.analyze :as a]
             [medl.parser :as p]))
 
-(deftest diagnostics-are-zero-based
-  (testing "a diagnostic carries the 0-based line and column of its cause"
-    (is (= [[1 5]] (map (juxt :line :col) (p/diagnostics "line one\nline @a|:k")))))
-  (testing "parse* returns the document, its diagnostics and its unclosed delimiters together"
-    (let [{:keys [tree diagnostics unclosed]} (p/parse* "an **open")]
+(defn- error-starts
+  "The 0-based [line col] each `:error` block of the document of `src` starts at."
+  [src]
+  (->> (a/lying (p/parse src) #{:error})
+       (map (comp first :medl.parser/range meta))))
+
+(deftest errors-carry-their-range
+  (testing "an error block carries the 0-based range of what it keeps, in a line, a continued line or a map"
+    (is (= [[1 5]] (error-starts "line one
+line @a|:k")))
+    (is (= [[1 2]] (error-starts "a\nb @a|:k")))
+    (is (= [[0 8]] (error-starts "[:x {:k @a/b/c}]"))))
+  (testing "parse* returns the document and its unclosed delimiters together"
+    (let [{:keys [tree unclosed] :as r} (p/parse* "an **open")]
       (is (= [:doc [:p "an **open"]] tree))
-      (is (empty? diagnostics))
+      (is (= #{:tree :unclosed} (set (keys r))))
       (is (= [{:line 0 :col 3 :delimiter "**"}] unclosed)))))
 
 (deftest unclosed-delimiters
@@ -31,7 +41,5 @@
       (is (= [[0 4] [0 9]] (:medl.parser/block-range (meta id)))))))
 
 (deftest continued-line-positions
-  (testing "a diagnostic on a continued line points into the source line"
-    (is (= [[1 2]] (map (juxt :line :col) (p/diagnostics "a\nb @a|:k")))))
   (testing "an unclosed delimiter on a continued line points into the source line"
     (is (= [[1 2]] (map (juxt :line :col) (:unclosed (p/parse* "a\nb _c")))))))

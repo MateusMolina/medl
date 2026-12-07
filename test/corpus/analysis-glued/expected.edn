@@ -1,10 +1,10 @@
-;; @analysis/report-glued — a glued `@name` is given back when `name` would
-;; resolve from its document: a block (`a`, nearest or own), a document (`b`), a
-;; qualified block (`b/q`); not `example.com` or `nope`, which name nothing in a.
-;; Where the name stands counts: `site.org` is a path in d, and `k` resolves
-;; inside f1 but is ambiguous at the top of e.
-{"a.medl" {:glued #{"a" "b" "b/q"}}
- "b.medl" {:glued #{}}
- "c.medl" {:glued #{"a" "q"}}
- "d.medl" {:glued #{"site.org" "k"}}
- "e.medl" {:glued #{}}}
+;; @parser/ref-glued — a glued `@name` stays text, wherever it stands and whatever
+;; `name` would resolve to from there (`a`, `b`, `b/q`, `site.org`, `k` in f1 and
+;; at the top), and analysis marks and reports nothing for it.
+{"a.medl" {:doc [:doc [:path "a.medl"] [:def [:id :a] [:h "Alpha"]]
+                  [:p "per-@a, user@example.com, x-@b, y-@nope and z-@b/q."]]}
+ "c.medl" {:doc [:doc [:path "c.medl"] [:p "Here per-@a resolves in a; pre-@q in b."]]}
+ "d.medl" {:doc [:doc [:path "d.medl"] [:fig [:id :site] [:x [:id :org]]] [:p "Write to user@site.org."]
+                  [:fig [:id :f1] [:comp [:id :k]] [:p "per-@k inside f1."]] [:fig [:id :f2] [:comp [:id :k]]]]}
+ "e.medl" {:doc [:doc [:path "e.medl"] [:fig [:id :f1] [:comp [:id :k]]] [:fig [:id :f2] [:comp [:id :k]]]
+                  [:p "per-@k at the top."]]}}

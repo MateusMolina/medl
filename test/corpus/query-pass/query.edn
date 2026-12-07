@@ -143,7 +143,7 @@
   :files {"a.medl" "[:query [#a.b] [:select [:tag :x]] [:expect :empty]]\n[:x [#c]]"}
   :adds [[[:result [[:ref :c [:resolved "a.medl" :c]]]] [:report :error :expect :empty]]]
   :docs {"a.medl" [:doc [:path "a.medl"]
-                   [:query [:id :a.b] [:select [:tag :x]] [:expect :empty] [:report :error :dotted-id :a.b]
+                   [:query [:id :a.b] [:select [:tag :x]] [:expect :empty] [:report :warning :dotted-id :a.b]
                     [:result [[:ref :c [:resolved "a.medl" :c]]]] [:report :error :expect :empty]]
                    [:x [:id :c]]]}}
  {:name "a-copied-query-is-not-answered" :satisfy [:query/queried-only :query/result-shape]

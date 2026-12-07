@@ -14,24 +14,21 @@
   :input "[:x #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"]" :expect [:x #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"]}
  {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #geo/point [1 2]]" :expect [:x #geo/point [1 2]]}
- {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total :parser/error-diagnostic]
-  :input "[:x #f]" :doc [:doc [:error [:message _] "[:x #f]"]]
-  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+ {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total]
+  :input "[:x #f]" :doc [:doc [:error [:message _] "[:x #f]"]]}
  {:name "several-ids" :satisfy [:parser/medn-id]
   :input "[:def [#token] [#tok]]" :expect [:def [:id :token] [:id :tok]]}
  {:name "with-the-other-items" :satisfy [:parser/medn-id]
   :input "[:figure [#f] [:wide] \"Caption\" [:src \"x.png\"]]"
   :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
  {:name "id-in-a-child-block" :satisfy [:parser/medn-id]
-  :input "[:x [:k [#a]]]" :expect [:x [:k [:id :a]]] :no-diagnostics true}
+  :input "[:x [:k [#a]]]" :expect [:x [:k [:id :a]]]}
  {:name "id-excludes-symbolic-value" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x [##Inf]]" :expect [:x [##Inf]] :no-diagnostics true}
+  :input "[:x [##Inf]]" :expect [:x [##Inf]]}
  {:name "id-excludes-discard" :satisfy [:parser/medn-id :parser/parse-total]
-  :input "[:x [#_]]" :doc [:doc [:error [:message _] "[:x [#_]]"]]
-  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+  :input "[:x [#_]]" :doc [:doc [:error [:message _] "[:x [#_]]"]]}
  {:name "id-excludes-namespaced" :satisfy [:parser/medn-id :parser/parse-total]
-  :input "[:x [#a/b]]" :doc [:doc [:error [:message _] "[:x [#a/b]]"]]
-  :diagnostics [{:line 1 :col 1 :severity :error :kind :unreadable}]}
+  :input "[:x [#a/b]]" :doc [:doc [:error [:message _] "[:x [#a/b]]"]]}
 
  ;; @parser/medn-prose — {{…}} directly in a vector or list enters prose and splices
  {:name "prose-math" :satisfy [:parser/medn-prose]
@@ -49,11 +46,11 @@
  {:name "prose-in-a-vector-inside-a-map" :satisfy [:parser/medn-prose]
   :input "[:x {:k [:span {{a}}]}]" :doc [:doc [:x {:k [:span "a"]}]]}
  {:name "prose-not-in-discard" :satisfy [:parser/medn-prose :parser/medn-edn]
-  :input "[:x #_ {{:a 1} :v} 1]" :doc [:doc [:x 1]] :no-diagnostics true}
+  :input "[:x #_ {{:a 1} :v} 1]" :doc [:doc [:x 1]]}
  {:name "prose-not-in-tagged-literal" :satisfy [:parser/medn-prose :parser/medn-edn]
-  :input "[:x #my/tag {{:a 1} :v}]" :doc [:doc [:x #my/tag {{:a 1} :v}]] :no-diagnostics true}
+  :input "[:x #my/tag {{:a 1} :v}]" :doc [:doc [:x #my/tag {{:a 1} :v}]]}
  {:name "prose-in-set-stays-edn" :satisfy [:parser/medn-prose :parser/medn-edn]
-  :input "[:x #{{:a 1}}]" :doc [:doc [:x #{{:a 1}}]] :no-diagnostics true}
+  :input "[:x #{{:a 1}}]" :doc [:doc [:x #{{:a 1}}]]}
 
  ;; @parser/medn-prose-lines — multi-line {{…}} joins lines
  {:name "prose-multiline" :satisfy [:parser/medn-prose-lines]
@@ -83,16 +80,16 @@
  {:name "inside-a-string" :satisfy [:parser/medn-content]
   :input "[:x \"@a\"]" :expect [:x "@a"]}
  {:name "inside-a-comment" :satisfy [:parser/medn-content]
-  :input "[:x ; @a\n 1]" :doc [:doc [:x 1]] :no-diagnostics true}
+  :input "[:x ; @a\n 1]" :doc [:doc [:x 1]]}
 
  ;; @parser/medn-edn — plain EDN stays plain EDN
  {:name "dollars-maps-sets-plain-edn" :satisfy [:parser/medn-edn]
   :input "[:x $y$ {:outer {{:a 1} :v}} #{:a {{:b 1} :v}}]"
-  :doc [:doc [:x $y$ {:outer {{:a 1} :v}} #{:a {{:b 1} :v}}]] :no-diagnostics true}
+  :doc [:doc [:x $y$ {:outer {{:a 1} :v}} #{:a {{:b 1} :v}}]]}
  {:name "dotted-symbols-in-a-map" :satisfy [:parser/medn-edn]
-  :input "[:x {.a .b}]" :expect [:x {.a .b}] :no-diagnostics true}
+  :input "[:x {.a .b}]" :expect [:x {.a .b}]}
  {:name "a-dotted-name-is-a-symbol" :satisfy [:parser/medn-edn]
-  :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)] :no-diagnostics true}
+  :input "[:figure .wide (a .b)]" :expect [:figure .wide (a .b)]}
  {:name "map-as-a-value" :satisfy [:parser/medn-edn]
   ;; the witness of #9
   :input "[:x {:a {:b 1}}]" :expect [:x {:a {:b 1}}]}
@@ -132,8 +129,7 @@
 
  ;; @parser/medn-unreadable: keywords and symbols with more than one `/`
  {:name "keyword-with-two-slashes-in-a-ref" :satisfy [:parser/medn-unreadable]
-  :input "[:x [:ref :a/b/c]]" :doc [:doc [:x [:ref [:error [:message _] ":a/b/c"]]]]
-  :diagnostics [{:line 1 :col 11 :kind :unreadable}] :no-other-diagnostics true}
+  :input "[:x [:ref :a/b/c]]" :doc [:doc [:x [:ref [:error [:message _] ":a/b/c"]]]]}
  {:name "keyword-with-two-slashes-as-data" :satisfy [:parser/medn-unreadable :parser/medn-edn]
   :input "[:x :a/b/c :d/e]" :expect [:x [:error [:message _] ":a/b/c"] :d/e]}
  {:name "symbol-with-two-slashes" :satisfy [:parser/medn-unreadable :parser/medn-edn]
@@ -141,7 +137,7 @@
  {:name "keyword-with-two-slashes-as-a-map-key" :satisfy [:parser/medn-unreadable]
   :input "[:x {:a/b/c 1}]" :doc [:doc [:x {[:error [:message "a name holds at most one /"] ":a/b/c"] 1}]]}
  {:name "in-a-string-it-stays" :satisfy [:parser/medn-edn]
-  :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b] :no-diagnostics true}
+  :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b]}
 
  ;; @parser/partner-escaped: a comment read in medn hides a closing partner
  {:name "a-comment-hides-the-closing-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
@@ -149,7 +145,7 @@
  {:name "a-comment-in-a-vector-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
   :input "x [@a; b]" :expect [:p "x [" [:ref :a] "; b]"]}
  {:name "a-character-literal-is-no-comment" :satisfy [:parser/partner-escaped :parser/medn-edn]
-  :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"] :no-diagnostics true}
+  :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"]}
  {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
   :input "see [@https://x.org/a;b]" :expect [:p "see " [[:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]]}
  {:name "a-semicolon-in-a-display-string-is-no-comment" :satisfy [:parser/partner-escaped]

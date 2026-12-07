@@ -36,11 +36,9 @@
  {:name "no-language" :satisfy [:parser/code-fence]
   :input "```\nx\n```" :doc [:doc [:code-block "x"]]}
  {:name "a-line-of-another-form-opens-no-fence" :satisfy [:parser/code-fence]
-  :input "```a``` b\n\n```clj {\"x\"}```" :doc [:doc [:p [:code "a"] " b"] [:p [:code "clj {\"x\"}"]]]
-  :no-diagnostics true}
- {:name "a-brace-on-opening-line-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed :parser/delim-unclosed-silent]
-  :input "```clj {x}" :doc [:doc [:p "```clj " [:span "x"]]]
-  :no-diagnostics true}
+  :input "```a``` b\n\n```clj {\"x\"}```" :doc [:doc [:p [:code "a"] " b"] [:p [:code "clj {\"x\"}"]]]}
+ {:name "a-brace-on-opening-line-opens-no-fence" :satisfy [:parser/code-fence :parser/delim-unclosed]
+  :input "```clj {x}" :doc [:doc [:p "```clj " [:span "x"]]]}
  {:name "only-the-three-backticks-close" :satisfy [:parser/code-fence]
   :input "```\nx\n```medl\ny\n```" :doc [:doc [:code-block "x\n```medl\ny"]]}
  {:name "a-language-that-ends-in-dollars-is-no-math-block" :satisfy [:parser/code-fence]

@@ -299,29 +299,18 @@
   ([docs as]
    (if (empty? as) (vec docs) (vec (map-indexed #(give-back as %1 %2) docs)))))
 
-(defn- all-reports
-  "Every `:report` block that @block/lies-in `x`, data included: one walk."
-  [x]
-  (let [out (volatile! (transient []))]
-    ((fn walk [x]
-       (cond (q/block? x) (do (when (= :report (first x)) (vswap! out conj! x))
-                              (run! walk (rest x)))
-             (map? x)     (run! (fn [[k v]] (walk k) (walk v)) x)
-             (coll? x)    (run! walk x)))
-     x)
-    (persistent! @out)))
-
-(defn reports
-  "The @analysis/report|pl of the @query/queried-workspace of `docs`, a
-  resolved workspace whose `adds` are `as`, that no @query/result holds:
-  those of `docs` and those the query pass adds outside its results, as
-  [d report], document by document. A @query/result holds copies only."
+(defn findings
+  "The @analysis/finding|pl of the @query/queried-workspace of `docs`, a
+  resolved workspace whose `adds` are `as`: each `:error` block and each
+  @analysis/report that lies in a document and in no @query/result, those of
+  `docs` and those the query pass adds outside its results, as [d block],
+  document by document. A @query/result holds copies only."
   [docs as]
   (let [added (group-by ffirst (sort-by first as))]
     (for [[d doc] (map-indexed vector docs)
-          r (concat (all-reports doc)
+          b (concat (a/lying doc #{:error :report})
                     (for [[_ cs] (get added d), c cs :when (= :report (q/tag c))] c))]
-      [d r])))
+      [d b])))
 
 ;; ---------------------------------------------------------------------------
 ;; the language server's diagnostics (@lsp/lsp-diagnostics)

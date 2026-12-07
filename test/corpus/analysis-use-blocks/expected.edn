@@ -15,7 +15,7 @@
                     :c  [[:resolved "u2.medl" :f1 :c]]}}
  "u3.medl" {:marks {:h1 [[:resolved "u3.medl" :h1]]
                     :h2 [[:resolved "u3.medl" :h2]]
-                    :k  [[:report :warning :ambiguous ["u3.medl" :h1 :k] ["u3.medl" :h4 :k]]]}}
+                    :k  [[:report :error :ambiguous ["u3.medl" :h1 :k] ["u3.medl" :h4 :k]]]}}
  "u4.medl" {:doc [:doc [:path "u4.medl"]
                   [:fig [:id :f1] [:comp [:id :c]]]
                   [:fig [:id :f3] [:comp [:id :c]]]

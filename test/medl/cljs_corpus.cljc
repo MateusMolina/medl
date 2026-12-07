@@ -33,14 +33,12 @@
    (a/resolve-workspace (mapv (fn [[rel s]] (into [:doc [:path rel]] (rest (:tree (p/parse* s))))) files))))
 
 (defn- parsed [s]
-  (let [{:keys [tree diagnostics]} (p/parse* s)]
-    {:tree (p/normalize tree) :diags diagnostics}))
+  {:tree (p/normalize (p/parse s))})
 
 (defn- host-free
   "`x` with what the host's EDN reader decides left out, and adjacent strings merged."
   [x]
   (w/postwalk (fn [v] (cond (and (vector? v) (= :message (first v)) (= 2 (count v))) [:message '_]
-                            (and (map? v) (= :unreadable (:kind v))) (assoc v :data '_)
                             (and (vector? v) (keyword? (first v))) (p/normalize v)
                             :else v))
               x))

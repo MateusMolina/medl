@@ -1,0 +1,3 @@
+[:escalation [#esc-duplicate-id-twice]
+  [:escalates @analysis/report-duplicate @lsp/lsp-diagnostic-id]
+  "Witness: a.medl `[:p [#a] [#a] P]` and `[:q [#a] Q]`, so `p` writes the shared @id `a` twice. Reading 1 (followed): `p` holds `[:report :warning :duplicate :a]` once, and its one diagnostic lies at the first `#a` (0-based [0 5 0 7]). Reading 2: `p` holds it once per @id in its @id|pl, twice, and each diagnostic lies at its own `#a` ([0 5 0 7] and [0 10 0 12]). \"Once for each @id it shares\" does not settle whether a repeated @id counts once or twice, and \"the @parser/source-range of the @analysis/id `k`\" does not say which of the two runs."]

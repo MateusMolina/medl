@@ -8,8 +8,7 @@
  {:name "a-namespace-names-folders-with-dots" :satisfy [:parser/ref-at]
   :input "@auth.session/token" :expect [:ref :auth.session/token]}
  {:name "a-name-with-two-slashes-is-an-error" :satisfy [:parser/ref-at :parser/ref-error :parser/ref-punctuation]
-  :input "see @path/to/doc/id." :expect [:p "see " [:error [:message _] "@path/to/doc/id"] "."]
-  :diagnostics [{:line 1 :col 5 :kind :unreadable}] :no-other-diagnostics true}
+  :input "see @path/to/doc/id." :expect [:p "see " [:error [:message _] "@path/to/doc/id"] "."]}
 
  {:name "trailing-colon" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "@a: then" :expect [:p [:ref :a] ": then"]}
@@ -45,8 +44,8 @@
   :input "[:see @https://medl.dev]" :expect [:see [:link [:href "https://medl.dev"] "https://medl.dev"]]}
  {:name "a-scheme-without-slashes-is-a-name" :satisfy [:parser/ref-url :parser/ref-at]
   :input "@note:x" :expect [:ref :note:x]}
- {:name "an-at-inside-a-url-is-no-glued-name" :satisfy [:parser/ref-glued-report :parser/ref-url]
-  :input "@https://m.org/@alice" :glued [] :no-diagnostics true}
+ {:name "an-at-inside-a-url-is-no-glued-name" :satisfy [:parser/ref-url]
+  :input "@https://m.org/@alice" :doc [:doc [:p [:link [:href "https://m.org/@alice"] "https://m.org/@alice"]]]}
 
  ;; @parser/ref-bracket — `@[…]`: one item is the reference or link, more a group
  {:name "bracket-group" :satisfy [:parser/ref-bracket]
@@ -88,9 +87,9 @@
  {:name "bracket-error-in-medn" :satisfy [:parser/ref-error]
   :input "[:x @[]]" :expect [:x [:error [:message "@[…] holds no item"] "@[]"]]}
  {:name "no-comment-in-a-ref-bracket" :satisfy [:parser/ref-error]
-  :input "@[a ;; b]" :expect [:error [:message _] "@[a ;; b]"] :diagnostics [{:line 1 :col 1 :kind :unreadable}] :no-other-diagnostics true}
+  :input "@[a ;; b]" :expect [:error [:message _] "@[a ;; b]"]}
  {:name "no-comment-in-a-ref-bracket-in-medn" :satisfy [:parser/ref-error :parser/medn-content]
-  :input "[:x @[a ;; b]]" :doc [:doc [:x [:error [:message _] "@[a ;; b]"]]] :diagnostics [{:line 1 :col 5 :kind :unreadable}]}
+  :input "[:x @[a ;; b]]" :doc [:doc [:x [:error [:message _] "@[a ;; b]"]]]}
 
  {:name "word" :satisfy [:parser/ref-display]
   :input "@aref|pl" :expect [:ref :aref [:display :pl]]}
@@ -149,51 +148,46 @@
  {:name "after-a-quote" :satisfy [:parser/ref-glued :parser/ref-at]
   :input "\"@a\"" :doc [:doc [:p "\"" [:ref :a] "\""]]}
 
- ;; @parser/ref-glued-report — each glued `@name`, an :info diagnostic at its `@`
- {:name "glued-report-punctuation" :satisfy [:parser/ref-glued-report]
-  :input "per-@a." :glued [{:line 1 :col 5 :name "a"}]
-  :diagnostics [{:line 1 :col 5 :severity :info :kind :glued :data "a"}]}
- {:name "glued-report-email" :satisfy [:parser/ref-glued-report]
-  :input "user@example.com" :glued [{:line 1 :col 5 :name "example.com"}]}
- {:name "glued-report-namespaced" :satisfy [:parser/ref-glued-report]
-  :input "x-@doc/a!" :glued [{:line 1 :col 3 :name "doc/a"}]}
- {:name "glued-report-two-lines" :satisfy [:parser/ref-glued-report]
-  :input "per-@a\n\nand-@b, too" :glued [{:line 1 :col 5 :name "a"} {:line 3 :col 5 :name "b"}]}
- {:name "glued-report-in-a-heading" :satisfy [:parser/ref-glued-report]
-  :input "## see per-@a" :glued [{:line 1 :col 12 :name "a"}]}
- {:name "glued-report-inline-code" :satisfy [:parser/ref-glued-report]
-  :input "`per-@a`" :glued [] :no-diagnostics true}
- {:name "glued-report-math" :satisfy [:parser/ref-glued-report]
-  :input "$per-@a$" :glued [] :no-diagnostics true}
- {:name "glued-report-medn-string-and-comment" :satisfy [:parser/ref-glued-report]
-  :input "[:x \"user@example.com\" ; per-@a\n]" :glued [] :no-diagnostics true}
- {:name "glued-report-in-medn-prose" :satisfy [:parser/ref-glued-report :parser/medn-prose]
-  :input "[:x {{per-@a}}]" :glued [{:line 1 :col 11 :name "a"}]}
- {:name "glued-report-fence" :satisfy [:parser/ref-glued-report]
-  :input "```text\nper-@a\n```" :glued [] :no-diagnostics true}
- {:name "glued-report-no-name" :satisfy [:parser/ref-glued-report]
-  :input "a@ b@1" :glued []}
- {:name "glued-report-a-reference" :satisfy [:parser/ref-glued-report]
-  :input "see @a and @[b] and per-@[c]" :glued [] :no-diagnostics true}
+ ;; @parser/ref-glued — a glued `@name` stays text, wherever it stands, and nothing reports it
+ {:name "glued-punctuation" :satisfy [:parser/ref-glued]
+  :input "per-@a." :doc [:doc [:p "per-@a."]]}
+ {:name "glued-namespaced" :satisfy [:parser/ref-glued]
+  :input "x-@doc/a!" :doc [:doc [:p "x-@doc/a!"]]}
+ {:name "glued-on-two-lines" :satisfy [:parser/ref-glued]
+  :input "per-@a\n\nand-@b, too" :doc [:doc [:p "per-@a"] [:p "and-@b, too"]]}
+ {:name "glued-in-a-heading" :satisfy [:parser/ref-glued]
+  :input "## see per-@a" :doc [:doc [:sec [:h "see per-@a"]]]}
+ {:name "glued-in-inline-code-and-math" :satisfy [:parser/ref-glued]
+  :input "`per-@a` $per-@a$" :doc [:doc [:p [:code "per-@a"] " " [:code [:lang :math] "per-@a"]]]}
+ {:name "glued-in-a-medn-string-and-comment" :satisfy [:parser/ref-glued :parser/medn-content]
+  :input "[:x \"user@example.com\" ; per-@a\n]" :doc [:doc [:x "user@example.com"]]}
+ {:name "glued-in-medn-prose" :satisfy [:parser/ref-glued :parser/medn-prose]
+  :input "[:x {{per-@a}}]" :doc [:doc [:x "per-@a"]]}
+ {:name "glued-in-a-fence" :satisfy [:parser/ref-glued]
+  :input "```text\nper-@a\n```" :doc [:doc [:code-block [:lang :text] "per-@a"]]}
+ {:name "an-at-with-no-name-is-text" :satisfy [:parser/ref-glued]
+  :input "a@ b@1" :doc [:doc [:p "a@ b@1"]]}
+ {:name "an-at-before-a-bracket-is-a-reference" :satisfy [:parser/ref-glued :parser/ref-bracket]
+  :input "see @a and @[b] and per-@[c]" :doc [:doc [:p "see " [:ref :a] " and " [:ref :b] " and per-" [:ref :c]]]}
  {:name "a-path-keeps-its-dots" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "see @c.r. and @doc/f.c.r, then" :expect [:p "see " [:ref :c.r] ". and " [:ref :doc/f.c.r] ", then"]}
- {:name "glued-path" :satisfy [:parser/ref-glued-report]
-  :input "per-@a.b." :glued [{:line 1 :col 5 :name "a.b"}]}
+ {:name "glued-path" :satisfy [:parser/ref-glued]
+  :input "per-@a.b." :doc [:doc [:p "per-@a.b."]]}
  {:name "trailing-tilde-stays-text" :satisfy [:parser/ref-punctuation]
   :input "see @a~ now" :expect [:p "see " [:ref :a] "~ now"]}
 
  ;; @parser/ref-error: what an @ reads that is no name
  {:name "bracket-item-with-two-slashes" :satisfy [:parser/ref-error]
-  :input "x @[a/b/c] y" :expect [:p "x " [:error [:message _] "@[a/b/c]"] " y"] :diagnostics [{:line 1 :col 3 :kind :unreadable}]}
+  :input "x @[a/b/c] y" :expect [:p "x " [:error [:message _] "@[a/b/c]"] " y"]}
  {:name "bracket-item-with-two-slashes-beside-a-name" :satisfy [:parser/ref-error]
   :input "@[a b/c/d]" :expect [:error [:message _] "@[a b/c/d]"]}
  {:name "bracket-item-with-one-slash" :satisfy [:parser/ref-bracket :parser/ref-error]
-  :input "@[a b/c]" :expect [:refs [:ref :a] [:ref :b/c]] :no-diagnostics true}
+  :input "@[a b/c]" :expect [:refs [:ref :a] [:ref :b/c]]}
  {:name "bracket-item-glued-to-semicolons" :satisfy [:parser/ref-error :parser/partner-escaped]
-  :input "x @[a;; ] y" :expect [:p "x " [:error [:message _] "@[a;; ]"] " y"] :diagnostics [{:line 1 :col 3 :kind :unreadable}]}
+  :input "x @[a;; ] y" :expect [:p "x " [:error [:message _] "@[a;; ]"] " y"]}
  {:name "bracket-item-a-semicolon" :satisfy [:parser/ref-error]
   :input "@[a ; b]" :expect [:error [:message _] "@[a ; b]"]}
  {:name "name-with-two-slashes-in-medn" :satisfy [:parser/ref-error :parser/medn-content]
   :input "[:x @a/b/c]" :expect [:x [:error [:message _] "@a/b/c"]]}
- {:name "glued-name-with-two-slashes" :satisfy [:parser/ref-glued-report]
-  :input "per-@a/b/c." :glued [{:line 1 :col 5 :name "a/b/c"}]}]
+ {:name "glued-name-with-two-slashes-is-text-not-an-error" :satisfy [:parser/ref-glued :parser/ref-error]
+  :input "per-@a/b/c." :doc [:doc [:p "per-@a/b/c."]]}]

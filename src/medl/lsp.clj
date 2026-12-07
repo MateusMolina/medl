@@ -64,7 +64,10 @@
   (let [ws (workspace state)]
     (mapv (fn [[uri {:keys [index]}]]
             (notify "textDocument/publishDiagnostics"
-                    {:uri uri :diagnostics (into (a/diagnostics index ws) (qs/diagnostics index))}))
+                    {:uri uri
+                     :diagnostics (if (str/starts-with? (str uri) "file:")
+                                    (into (a/diagnostics index ws) (qs/diagnostics index))
+                                    (a/diagnostics-alone index))}))
           (:docs state))))
 
 (defn- rescan

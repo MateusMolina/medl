@@ -11,14 +11,14 @@
          ", "
          [:refs [:ref :t [:resolved "a.medl" :t]] [:ref :nowhere [:report :error :unresolved]]]
          ", and "
-         [:ref :t [:id :r] [:resolved "a.medl" :t] [:report :error :duplicate]]
+         [:ref :t [:id :r] [:resolved "a.medl" :t] [:report :warning :duplicate :r]]
          "."]
-        [:x [:id :a] {:k [:ref :t [:resolved "a.medl" :t]]} [1 [:ref :t [:resolved "a.medl" :t]]] [:report :error :duplicate]]
-        [:y [:id :a] [:report :error :duplicate]]
-        [:z [:id :r] [:report :error :duplicate]]
+        [:x [:id :a] {:k [:ref :t [:resolved "a.medl" :t]]} [1 [:ref :t [:resolved "a.medl" :t]]] [:report :warning :duplicate :a]]
+        [:y [:id :a] [:report :warning :duplicate :a]]
+        [:z [:id :r] [:report :warning :duplicate :r]]
         [:w [:id :c] [:id :c]]
         [:p "See "
          [:ref :c [:resolved "a.medl" :c]]
          " and "
-         [:ref :a [:report :warning :ambiguous ["a.medl" :a] ["a.medl" :a]]]
+         [:ref :a [:report :error :ambiguous ["a.medl" :a] ["a.medl" :a]]]
          "."]]}}
