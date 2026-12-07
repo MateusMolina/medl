@@ -81,10 +81,20 @@ How a capability is configured beyond being there, such as the characters that t
 [#rename]
 
 [:req [#lsp-rename]]
-    Renaming a @symbol MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target|pl of the @analysis/workspace so that every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that holds, and takes the @analysis/shortest-spelling of the block it resolves to, from where it stands and by its @analysis/last-name after the rename, where it does not.
+    Renaming a @symbol MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target|pl of the @analysis/workspace so that, in the @analysis/workspace the rename leaves, every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that spelling resolves there as the target did, and takes the @analysis/shortest-spelling there of the block it resolved to, from where it stands and by its @analysis/last-name after the rename, where it does not.
 
 [:req [#lsp-rename-refuse]]
     Renaming MUST give no edit when the @position is on no @symbol or on a @analysis/segment that names a document, when the new name holds a `.` (@analysis/report-dotted-id), when the new name is an @analysis/id of another block with the same @analysis/scope (@analysis/report-duplicate), when a target would take the @analysis/shortest-spelling of a block that has several, or when no rewrite meets @lsp-rename.
+
+The @analysis/workspace the rename leaves holds every rewrite the rename makes, so a target that a renamed block lends through a `[:use …]` keeps its spelling when it resolves as before through the rewritten `[:use …]`.
+That @analysis/workspace does not depend on the order in which targets are judged: a target in a `[:use …]` resolves as though no block used another (@analysis/resolve-use), and every other target depends on the targets of `[:use …]` children only through the blocks they resolve to, which the rename keeps.
+
+```medl
+;; /d.medl  [:fig [#f1] [:comp [#c] [:out [#r]]]]
+;;          [:fig [#f9] [:comp [#c] [:out [#r]]]]
+;;          [:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+rename f1 to zz                          → [:use @zz]; @c.r is kept, as through [:use @zz] it resolves as before
+```
 
 A target that names a document and would resolve to the block under the new name takes the document's @analysis/shortest-spelling, as `@x` becomes `@x/x`.
 A @analysis/reference's display (@parser/ref-display) is not part of its target, so it survives a rename.

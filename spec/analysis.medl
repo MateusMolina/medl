@@ -100,7 +100,7 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 ## Resolution
 [#resolution]
 
-A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, each but the document followed by the blocks it uses, the document last; then the document itself, by its own @id; then anywhere in its own document; then in the blocks its document uses, each in that same order (@own-lookup); then in the nearest other document with a block of that @id, and only then for a document of that name.
+A simple @reference-target looks near before far: among the blocks @in-scope of the blocks that enclose it, from the nearest out, each but the document followed by the blocks it uses, the document last; then the document itself, by its own @id; then anywhere in its own document; then in the blocks its document uses, each in that same order (@own-lookup); then in the nearest of the documents with a block of that @id and those of that name, a block before a document as near.
 
 [:req [#resolve-enclosing]]
     A simple @reference-target MUST resolve, from the nearest @enclosing block of its @reference that has a @block/block with that @id @in-scope, or that is not its document and has a @used block whose @own-lookup of that @id gives a block, to those @in-scope of that block when it has one, and otherwise to the @own-lookup of that @id in each of its @used blocks.
@@ -112,10 +112,7 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
     Otherwise, when its own document has no @block/block of that @id, it MUST resolve to the @own-lookup of that @id in each @used block of its document.
 
 [:req [#resolve-nearest]]
-    Otherwise, when its own document has no @block/block of that @id and the @own-lookup of that @id in no @used block of its document gives a block, it MUST resolve to the @own-lookup of that @id in each other document of the @workspace with a block of that @id at the smallest @folder-distance from its own.
-
-[:req [#resolve-document]]
-    Otherwise, when no @block/block of the @workspace has that @id, it MUST resolve to each document whose @document-name it is at the smallest @folder-distance from its own.
+    Otherwise, when its own document has no @block/block of that @id and the @own-lookup of that @id in no @used block of its document gives a block, it MUST resolve, of the documents of the @workspace with a block of that @id and those whose @document-name it is, to those at the smallest @folder-distance from its own: to the @own-lookup of that @id in each of them that has a block of that @id, or, when none of them has one, to each of them.
 
 [:req [#resolve-qualified]]
     A namespaced @reference-target `:doc/id`, `id` holding no `.`, MUST resolve to the @own-lookup of `id` in each document named `doc` that has a block of that @id at the smallest @folder-distance from its own.
@@ -144,8 +141,8 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
 [:req [#resolved-only]]
     The @resolved-workspace MUST differ from the @workspace only by the children @resolved-mark and @reporting add.
 
-A document is named by its @document-name, which is no @id: a nearer @block/block shadows a document of the same name, `@x/x` names the block `x` of the document `x` and the document only when it has no such block, and a dotted namespace tells apart two documents that share a name.
-So `[:component [#analysis]]` in `analysis.medl` is what `@analysis` names from any document with no nearer block `analysis`, and `@analysis/analysis` names it from anywhere.
+A document is named by its @document-name, which is no @id: a @block/block it sees in its own document or through a @used block, or one in another document as near as that document or nearer, shadows a document of the same name, and one in a document farther away does not, `@x/x` names the block `x` of the document `x` and the document only when it has no such block, and a dotted namespace tells apart two documents that share a name.
+So `[:component [#analysis]]` in `analysis.medl` is what `@analysis` names from any document that sees no other block `analysis` as near or nearer and no nearer document `analysis`, and `@analysis/analysis` names it from anywhere.
 
 A `.` means inside in both parts of a @reference-target: `dir.doc/fig.c` names the block `c` inside the block `fig` of the document `doc` in the folder `dir`.
 Blocks may share an @id when their @scope|pl differ, as the parts of two figures do; each is named by its own @id from inside the block that holds it, and by a path from outside.
@@ -160,6 +157,8 @@ Blocks may share an @id when their @scope|pl differ, as the parts of two figures
 @sub.c/c                                 → the document c of sub
 @c, in a                                 → the document c, in the folder of a
 @c, in /sub/x.medl                       → the document c of sub
+;; and /far/away/x.medl  [:def [#c]]
+@c, in a                                 → still the document c: the block c is farther away
 ;; and a document /t.medl whose first line is [#u] alone, holding [:fig [#f] [:def [#u]] Note]
 @u or @t/u, in notes                     → the document t: its own @id comes before the u nested in f
 @t.u or @t/f.u, in notes                 → the u of f: a path names a block inside
