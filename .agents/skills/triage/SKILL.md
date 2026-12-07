@@ -60,4 +60,4 @@ Read before starting: `spec/workflow.medl` (Principles, Change kinds, Escalation
 - edit the specification, tests or implementation; triage changes nothing in the tree
 - call an item a fix without naming the requirement it breaks
 - comment on, label, close or file issues without the person's agreement
-- start `/spec` for the person: the person leads a spec change and approves it by committing it
+- start `/spec` for the person: the person leads a spec change and approves it

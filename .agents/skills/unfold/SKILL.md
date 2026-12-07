@@ -12,7 +12,7 @@ Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds,
 
 ## 0. Preconditions
 
-- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and ask the person to commit it (via `/spec`).
+- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and hand it to `/spec`, which commits it once the person approves.
 - `git config core.hooksPath` is `.githooks`, so the commit will be checked.
 - `bb test` passes before you start. If it does not, report it; do not fold unrelated repairs into the unfold.
 

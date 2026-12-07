@@ -1,12 +1,12 @@
 ---
 name: spec
-description: Shape a change to a medl specification together with the person - add, reword, generalize or remove requirements, keeping one consistent abstraction - and draft it for them to approve by committing. Never commits. Use when the user says /spec, wants to add, change or remove a requirement or definition, or when an unfold or fix handed back a specification problem (an escalation, a witness, a missing requirement).
+description: Shape a change to a medl specification together with the person - add, reword, generalize or remove requirements, keeping one consistent abstraction - draft it, and commit it once they approve. Use when the user says /spec, wants to add, change or remove a requirement or definition, or when an unfold or fix handed back a specification problem (an escalation, a witness, a missing requirement).
 argument-hint: "<topic | issue number | escalation>"
 ---
 
 # /spec: the person decides, you draft and challenge
 
-A `spec` (or `spec+unfold`) change alters the contract, so in this repository a person leads and approves it. You help them state it well; they approve it by committing or merging it. Never commit a spec change unless explicitly asked.
+A `spec` (or `spec+unfold`) change alters the contract, so a person leads and approves it. You help them state it well, and commit it only once they approve it. Who else reviews or merges it is the repository's own governance (its `AGENTS.md`, its branch rules).
 
 Read before starting:
 - `spec/workflow.medl`: the workflow, its principles, concepts and requirements. Follow it.
@@ -48,7 +48,7 @@ Read before starting:
 
    **Make every decision concrete before handing it over.** A decision stated only in words ("endpoints are no longer unique", "dotted ids are unreachable") is too imprecise to decide on. For each one, write a small, complete medl input that shows the problem, and for each option what that input gives: the compiled tree, the `[:resolved …]` mark or `[:report …]`, the edit, the highlight, whatever the option changes. Add what the option does to documents that exist today (an example from `spec/` or a user's repository is best). Check each claimed output against the text of the draft, and against `bb medl parse` where the parser already behaves that way. List the recommended option first, marked as recommended, and say why; then the others. Show the draft as it stands, when useful, as a reference row after the options, never as the first one.
 
-9. **Hand over.** Summarize what changed and the open list, with what the review found: the fixes applied, and the decisions the person must take, each with its witness input and what each option gives on it (step 8), then give the person the commit to make themselves, with no agent trailer:
+9. **Hand over.** Summarize what changed and the open list, with what the review found: the fixes applied, and the decisions the person must take, each with its witness input and what each option gives on it (step 8), then show the commit you will make once they approve, with the attribution trailer the repository asks for on agent commits:
 
    ```
    git add <spec files> <escalation files, if any were settled or removed>
@@ -59,16 +59,18 @@ Read before starting:
 
    Cases:
    - @doc/id: <input> -> <expected output>
+
+   <attribution trailer>
    EOF
    ```
 
    The `Cases:` list holds the conformance cases named in step 4 that the person saw: one line each, input and expected output, for every requirement the change opens, and above all for every case whose expected output the person decided. It is a hint for the unfold, not a test.
 
-   Tell them the commit is the approval, and that `/unfold` is the next step.
+   Make the commit when the person approves it, as "approve, commit it", and say that `/unfold` is the next step. When they commit it themselves instead, that commit is the approval.
 
 ## Do not
 
-- commit, stage on the person's behalf, or add a `Co-Authored-By` line to a spec commit
+- stage or commit a `spec` change before the person approves it
 - touch tests or implementation to "make the spec work"
 - add requirements or checks that enforce the principles themselves: the principles are rationale
 - leave a requirement that you could not describe a conformance case for without saying so

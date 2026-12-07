@@ -12,7 +12,7 @@ Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kin
 
 ## 0. Preconditions
 
-- `git status`: the `spec` and `inspection` areas have no uncommitted changes. An uncommitted spec is not approved: stop and ask the person to commit it. Leave other uncommitted files alone, and never stage them.
+- `git status`: the `spec` and `inspection` areas have no uncommitted changes. An uncommitted spec is not approved: stop and hand it to `/spec`, which commits it once the person approves. Leave other uncommitted files alone, and never stage them.
 - `git config core.hooksPath` is `.githooks`.
 - `bb test` passes. If it does not, the failure is the first item: a `/fix` when a requirement demands what fails, else stop and report it.
 - Note the base: the `--since` argument, or `HEAD`. The mutation rounds compare against it.
