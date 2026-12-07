@@ -38,6 +38,11 @@ jobs:
         run: |
           npm ci --prefix test/medl/highlight
           npm install -g tree-sitter-cli@0.27.0
+      # npm puts a tree-sitter.cmd on the PATH, which Java cannot start: the
+      # tests run the tree-sitter.exe that the package holds
+      - name: Put tree-sitter.exe on the PATH
+        if: runner.os == 'Windows'
+        run: Join-Path (npm root -g) tree-sitter-cli | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - name: Run tests
         run: bb test
       # on Windows setup-clojure's `clojure` is a PowerShell function, which
