@@ -70,7 +70,7 @@ How a capability is configured beyond being there, such as the characters that t
     The diagnostic of an `:ambiguous` or `:unresolved` @analysis/report MUST lie at the @parser/source-range of the @analysis/reference-target of the @analysis/reference that holds it.
 
 [:req [#lsp-diagnostic-id]]
-    The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :dotted-id k]` MUST lie at the @parser/source-range of the @analysis/id `k` of the block that holds it.
+    The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :dotted-id k]` MUST lie at the @parser/source-range of the first of the @analysis/id|pl of the block that holds it that is `k`.
 
 [:req [#lsp-diagnostic-block]]
     The diagnostic of any other @analysis/finding MUST lie at the start of the @parser/source-range of the @parser/error block it is, or of the block that holds the @analysis/report it is.

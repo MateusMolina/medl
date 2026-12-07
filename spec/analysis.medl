@@ -207,10 +207,10 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
 
 [:req [#report-duplicate]]
-    Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold `[:report :warning :duplicate k]`, once for each @id it shares, in the order of its @id|pl.
+    Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold, for each such `k`, one `[:report :warning :duplicate k]`, in the order in which each `k` first stands among its @id|pl.
 
 [:req [#report-dotted-id]]
-    Each of the @block/blocks-of a @block/document with an @id that holds a `.` MUST hold `[:report :warning :dotted-id k]`, `k` that @id.
+    Each of the @block/blocks-of a @block/document MUST hold, for each `k` among its @id|pl that holds a `.`, one `[:report :warning :dotted-id k]`, in the order in which each `k` first stands among its @id|pl.
 
 [:req [#report-dotted-name]]
     Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
