@@ -14,6 +14,12 @@
   :args ["parse" "doc.edn"]
   :files {"doc.edn" "[:doc [:title \"T\"] [:p \"x\" {{$m$}}]]"}
   :expect {:exit 0 :out [:doc [:doc [:title "T"] [:p "x" [:code [:lang :math] "m"]]]]}}
+ ;; whatever the platform's own encoding, the text comes out as written:
+ ;; a character outside Latin-1 and one outside the Basic Multilingual Plane
+ {:name "parse-writes-every-character" :satisfy [:cli/parse]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "café ｡ 😀"}
+  :expect {:exit 0 :out [:doc [:p "café ｡ 😀"]] :err-empty true}}
  {:name "diagnostics-go-to-stderr" :satisfy [:cli/parse :cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "a @b|:k"}

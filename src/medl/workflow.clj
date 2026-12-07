@@ -1270,9 +1270,16 @@
       (let [tmp (.toFile (java.nio.file.Files/createTempDirectory "medl-rev" (make-array java.nio.file.attribute.FileAttribute 0)))
             env (dissoc (into {} (System/getenv)) "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")]
         (try
-          (let [{:keys [exit err]} (sh/sh "sh" "-c" (str "git archive " rev " | tar -xf - -C " (pr-str (.getPath tmp))) :dir root)]
+          ;; the archive goes to tar as bytes, not through a shell, and tar
+          ;; extracts where it runs: a path in a command line breaks on
+          ;; Windows, where the shell eats its backslashes and tar reads its
+          ;; drive as a remote host
+          (let [{:keys [exit out err]} (sh/sh "git" "archive" rev :dir root :out-enc :bytes)
+                _ (when-not (zero? exit)
+                    (throw (ex-info (str "git archive " rev ": " err) {})))
+                {:keys [exit err]} (sh/sh "tar" "-xf" "-" :in out :dir (.getPath tmp))]
             (when-not (zero? exit)
-              (throw (ex-info (str "git archive " rev ": " err) {})))
+              (throw (ex-info (str "tar of git archive " rev ": " err) {})))
             (sh/sh "git" "init" "-q" :dir (.getPath tmp) :env env)
             (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir (.getPath tmp) :env env)]
               (when-not (zero? exit)

@@ -297,12 +297,19 @@
       ["lsp" 1]     (if (= "--stdio" (first more)) (lsp/serve System/in System/out) (fail usage))
       (fail usage))))
 
+(defn- utf-8 ^java.io.Writer [^java.io.OutputStream o]
+  (java.io.OutputStreamWriter. o java.nio.charset.StandardCharsets/UTF_8))
+
 (defn -main
   "Run the command line and exit with its status, once what it wrote is out:
   the threads `parallel` leaves would otherwise keep a JVM or a native image
-  alive."
+  alive. Both streams are written in UTF-8, so every character comes out as
+  written: the platform's own encoding (Cp1252 on Windows, when a stream is
+  not a console) would turn what it cannot encode into `?`."
   [& args]
-  (let [code (apply run args)]
-    (flush)
-    (binding [*out* *err*] (flush))
+  (let [out  (utf-8 System/out)
+        err  (utf-8 System/err)
+        code (binding [*out* out *err* err] (apply run args))]
+    (.flush out)
+    (.flush err)
     (System/exit code)))
