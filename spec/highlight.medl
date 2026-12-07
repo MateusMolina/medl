@@ -27,7 +27,7 @@ Requirements follow @workflow.
     Of the parts of @classes whose @parser/source-range holds a character, the one whose @parser/source-range lies within every other's; of two with the same @parser/source-range, the one nested in the other in the @block/document.
 
 [:def [#well-formed]] Well-Formed Text
-    A medl text for which @parser reports no @parser/diagnostic of severity `:error`, and in which every @parser/opening-delimiter has its @parser/closing-partner.
+    A medl text whose @block/document, as @parser compiles it, holds no @parser/error block, and in which every @parser/opening-delimiter has its @parser/closing-partner.
 
 ## Classes
 [#classes-section]
@@ -77,7 +77,7 @@ Whether an `@[` opens a `:link` or an @analysis/reference depends on its first i
 a \*b\* c               → :escape "\*", :escape "\*"
 ```
 
-Where an @parser/opening-delimiter has no @parser/closing-partner, or @parser reports an `:error`, whether a part ends can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
+Where an @parser/opening-delimiter has no @parser/closing-partner, or the @block/document holds a @parser/error block, whether a part ends can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
 On @well-formed text a @highlighter can tell where each part ends.
 
 [:req [#highlight-restart]]

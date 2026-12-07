@@ -7,7 +7,7 @@ This document specifies its command lines and what each writes and returns.
     [:input] a command line, the files it names, and standard input
     [:output] standard output, standard error and an exit status
     [:behavior]
-        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @query/queried-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl query r q`, the @query/result of one query (@query-run); given `medl rename …` or `medl remove …`, the @edit|pl that make that change to the text (@edit-cmd); given `medl lsp`, runs the @lsp/lsp (@lsp-cmd); and a message to standard error for what the parser, analysis and queries report (@diagnostics, @analyze-diagnostics), `medl query` failing an expectation with its exit status (@query-run). Any other command line is a usage error (@usage).
+        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @query/queried-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl query r q`, the @query/result of one query (@query-run); given `medl rename …` or `medl remove …`, the @edit|pl that make that change to the text (@edit-cmd); given `medl lsp`, runs the @lsp/lsp (@lsp-cmd); and a message to standard error for a document that holds an @analysis/finding (@diagnostics, @analyze-diagnostics), `medl query` failing an expectation with its exit status (@query-run). Any other command line is a usage error (@usage).
 
 Requirements follow @workflow.
 
@@ -33,20 +33,23 @@ Requirements follow @workflow.
     `medl parse f`, where `f` is a file that can be read, MUST write to standard output nothing but the @block/document the parser (@parser) gives for the content of `f`, as EDN, and exit with status 0.
 
 [:req [#diagnostics]]
-    `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the parser (@parser) reports a @parser/diagnostic of severity `:warning` or `:error` for the content of `f`, and nothing otherwise.
+    `medl parse f`, where `f` is a file that can be read, MUST write a message to standard error when the @block/document the parser (@parser) gives for the content of `f` holds an @analysis/finding, and nothing otherwise.
 
 ## Analyze
 [#analyze-cmd]
 
 [:req [#analyze]]
-    `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @query/queried-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0; `:ranges` a map from the @block-path of each of its @block/blocks-of, other than a @query/result and the blocks of one, whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run: for an `[:id k]` block, the run that writes the block, not the @analysis/id's.
+    `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @query/queried-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0.
+
+[:req [#analyze-ranges]]
+    The `:ranges` of a @block/document that @analyze writes MUST be a map from the @block-path of each of its @block/blocks-of, other than a @query/result and the blocks of one, whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run.
 
 [:req [#analyze-diagnostics]]
-    `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when @lsp/lsp-diagnostics would give a diagnostic for a document of the @analysis/workspace of `r` were it an @lsp/open-document, or when a document of the @query/queried-workspace of `r` holds an @analysis/report that @query/expectations adds, and nothing otherwise.
+    `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when a @block/document of the @query/queried-workspace of `r` holds an @analysis/finding, and nothing otherwise.
 
 The `[:path …]` child comes from the @analysis/workspace, the marks and reports from analysis and the @query/result|pl from the queries, so no characters write them and they have no range.
 Nor has a block whose characters belong to other blocks: the `[:ordered]` of a numbered list, read from the markers of its items, or the `[:lang :math]` of `$x$`, read from the `$`s of its `:code`.
-A block written by a run of its own has one: the `[:display :pl]` of `@ox|pl` the run `|pl`.
+A block written by a run of its own has one: the `[:display :pl]` of `@ox|pl` the run `|pl`, and the `[:id :x]` of `[#x]` the run `[#x]`, its brackets included, while its @analysis/id's is `#x`, the run @rename rewrites.
 The ranges sit beside the document, so `:document` is the @query/queried-workspace's document as it is, and a @block/backend that has no use for ranges reads it as any other.
 
 ```medl

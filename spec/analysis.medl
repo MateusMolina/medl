@@ -5,11 +5,9 @@ This document specifies how a @reference-target resolves, and what analysis repo
 
 [:component [#analysis]] Analysis
     [:input @workspace] its documents
-    [:input] the glued names @parser reports for them (@parser/ref-glued-report)
     [:output @resolved-workspace] the @workspace, each @reference marked with what it resolves to (@resolution) and each fault with a @report (@reporting)
-    [:output] the glued names that would resolve, as `:warning` @parser/diagnostic|pl (@report-glued)
     [:behavior]
-        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id|pl that blocks of one @scope share, the @id|pl and @document-name|pl that hold a `.`, and the glued names that would resolve.
+        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id|pl that blocks of one @scope share, and the @id|pl and @document-name|pl that hold a `.`.
 
 Requirements follow @workflow.
 
@@ -63,14 +61,17 @@ A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in
 A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
 
 [:def [#workspace]] Workspace
-    The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds (@lsp/lsp-workspace), the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
+    The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds to them, the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
     The blocks of a document are its @block/blocks-of.
 
 [:def [#resolved-workspace]] Resolved Workspace
     The @workspace as analysis gives it back.
 
 [:def [#report]] Report
-    A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` a severity of a @parser/diagnostic, `k` its kind, a keyword, and `data` the items its kind carries.
+    A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` its severity, `:error` or `:warning`, `k` its kind, a keyword, and `data` the items its kind carries.
+
+[:def [#finding]] Finding
+    Of a @block/document, each @parser/error block and each @report that @block/lies-in it and in no @query/result.
 
 [:def [#id-chain]] Id Chain
     Of a @block/block with an @id, the first @id|pl of its @enclosing blocks that have one, outermost first, then its own first @id.
@@ -200,16 +201,16 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 [#reporting]
 
 [:req [#resolve-ambiguous]]
-    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :warning :ambiguous & es]`, `es` the @endpoint|pl of every candidate in @sequence-order, their paths and the names of their @id|pl compared in @string-order.
+    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :error :ambiguous & es]`, `es` the @endpoint|pl of every candidate in @sequence-order, their paths and the names of their @id|pl compared in @string-order.
 
 [:req [#resolve-unresolved]]
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
 
 [:req [#report-duplicate]]
-    Each of two or more of the @block/blocks-of one @block/document that share an @id and have the same @scope MUST hold `[:report :error :duplicate]`.
+    Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold `[:report :warning :duplicate k]`, once for each @id it shares, in the order of its @id|pl.
 
 [:req [#report-dotted-id]]
-    Each of the @block/blocks-of a @block/document with an @id that holds a `.` MUST hold `[:report :error :dotted-id k]`, `k` that @id.
+    Each of the @block/blocks-of a @block/document with an @id that holds a `.` MUST hold `[:report :warning :dotted-id k]`, `k` that @id.
 
 [:req [#report-dotted-name]]
     Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
@@ -219,8 +220,6 @@ A @reference-target reads a `.` in a name as a path (@resolve-path) and in a nam
 [:req [#report-order]]
     In the @resolved-workspace, the @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
-[:req [#report-glued]]
-    A glued `@name` that @parser reports (@parser/ref-glued-report) MUST be given back as that @parser/diagnostic with the severity `:warning` when `name` would resolve as a @reference-target where it stands, and MUST NOT be given back otherwise.
-
-`per-@a` is reported when `a` names a block; `user@example.com` is not, as `example` names no block whose @lookup of `com` gives one.
-How a report is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).
+A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), a @reference-target that names one block (@resolve-ambiguous, @resolve-unresolved), a @query/result (@query/malformed), or an expectation that holds (@query/expect-empty).
+It is a `:warning` when nothing is lacking, but no @reference-target can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-dotted-id, @report-dotted-name): the block is still there for a reader, and a @reference that tries that name names another block or is an `:error` of its own.
+How a @finding is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).

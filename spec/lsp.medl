@@ -44,7 +44,7 @@ So an `@a` inside inline code or a fence is no reference for any request, and an
     The server MUST resolve against the @analysis/workspace of the root folder the editor names when it starts, its `rootUri` or else its first workspace folder, with the text of each @open-document in place of its file's and each @open-document of a file outside that folder in it too; an @open-document with no file is in no @analysis/workspace.
 
 [:req [#lsp-refresh]]
-    After any change to a document of the @analysis/workspace, in the editor or on disk, created or deleted included, the diagnostics last published for each @open-document MUST be those @lsp-diagnostics gives for it.
+    After any change to a document of the @analysis/workspace, in the editor or on disk, created or deleted included, the diagnostics last published for each @open-document MUST be those @lsp-diagnostics or @lsp-diagnostics-alone gives for it.
 
 [:req [#lsp-close]]
     An @open-document that closes MUST get an empty list of diagnostics.
@@ -61,21 +61,28 @@ How a capability is configured beyond being there, such as the characters that t
 [#diagnostics]
 
 [:req [#lsp-diagnostics]]
-    The diagnostics of an @open-document MUST be exactly the @parser/diagnostic|pl of severity `:warning` or `:error` that @parser reports for its text, at the @position @parser gives; each @analysis/report its document holds in the @query/queried-workspace outside every @query/result, other than those @query/expectations adds: for a report on an @analysis/reference, at the @parser/source-range of its @analysis/reference-target; for a `:duplicate` or `:dotted-id` report, at that of the @analysis/id it concerns; and for any other report, at the start of the @parser/source-range of the block that holds it; and each glued `@name` that @analysis/report-glued gives back for it, over its characters.
+    The diagnostics of an @open-document in an @analysis/workspace MUST be exactly one for each @analysis/finding of its document in the @query/queried-workspace of @lsp-workspace, other than an @analysis/report that @query/expectations adds.
+
+[:req [#lsp-diagnostics-alone]]
+    The diagnostics of an @open-document in no @analysis/workspace MUST be exactly one for each @analysis/finding of the @block/document @parser compiles from its text.
+
+[:req [#lsp-diagnostic-reference]]
+    The diagnostic of an `:ambiguous` or `:unresolved` @analysis/report MUST lie at the @parser/source-range of the @analysis/reference-target of the @analysis/reference that holds it.
+
+[:req [#lsp-diagnostic-id]]
+    The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :dotted-id k]` MUST lie at the @parser/source-range of the @analysis/id `k` of the block that holds it.
+
+[:req [#lsp-diagnostic-block]]
+    The diagnostic of any other @analysis/finding MUST lie at the start of the @parser/source-range of the @parser/error block it is, or of the block that holds the @analysis/report it is.
 
 [:req [#lsp-severity]]
-    Each diagnostic MUST be published with the severity of the @parser/diagnostic or @analysis/report it comes from.
+    Each diagnostic MUST be published with the severity `:error` for a @parser/error block, and with the severity `s` for an @analysis/report `[:report s k & data]`.
 
 ## Code actions
 [#code-actions]
 
 [:req [#lsp-fix-ambiguous]]
     For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @analysis/shortest-spelling of each candidate, from where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
-
-[:req [#lsp-fix-glued]]
-    For the diagnostic of a glued `@name` (@analysis/report-glued), the server MUST offer a quick fix that writes it `@[name]`.
-
-`per-@a` becomes `per-@[a]`, which @parser reads as the reference alone (@parser/ref-bracket).
 
 ## Rename
 [#rename]

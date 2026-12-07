@@ -7,7 +7,6 @@ What a block is, is defined in @block; how @analysis/reference|pl resolve, in @a
 [:component [#parser]] Parser
     [:input] medl text
     [:output @block/document] the document it compiles
-    [:output @diagnostic|pl] what it reports about the text
     [:behavior]
         Compiles the text into a @block/document, reading every part it can (@parse-total).
 
@@ -22,9 +21,6 @@ Requirements follow @workflow.
 
 ## Concepts
 [#concepts]
-
-[:def [#diagnostic]] Diagnostic
-    A note on a part of a document's text: its line and column, its severity, `:error`, `:warning` or `:info`, its kind, a keyword, and the data its kind carries.
 
 [:def [#head]] Head
     A child of @block/tag `:h` of a @block/block: text that heads it.
@@ -92,9 +88,6 @@ A @head is a child like any other, so a block's name, caption or term is text li
 [:req [#parse-total]]
     For any input, the parser MUST return a @block/document; a part it cannot read MUST become an @error block in its place, and the parser MUST read on after it.
 
-[:req [#error-diagnostic]]
-    Every @error block the parser puts in place of what it could not read or make MUST come with an `:error` @diagnostic of kind `:unreadable` at the line and column where that part starts, its data the block's message.
-
 ## Delimiters
 [#delimiters]
 
@@ -123,9 +116,6 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
 
 [:req [#delim-unclosed]]
     An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
-
-[:req [#delim-unclosed-silent]]
-    The parser MUST NOT report a @diagnostic at the line and column of an @opening-delimiter with no @closing-partner that @delim-unclosed reads without producing an @error block.
 
 ```medl
 `a``b` c`                 → [:p [:code "a``b"] " c`"]
@@ -514,9 +504,6 @@ A namespace names folders with `.` (@analysis/resolve-namespace-folder), so a na
 
 [:req [#ref-glued]]
     Outside a URL of @ref-url, an `@` right after a letter, a digit, `/`, `.`, `-` or an `_` that is text, and not followed by `[`, MUST stay text: `user@example.com` and `per-@a` hold no @analysis/reference, while `per-@[a]` and `_@a_` hold one.
-
-[:req [#ref-glued-report]]
-    The parser MUST report an `:info` @diagnostic of kind `:glued` for each `@name` that @ref-glued keeps as text, outside @verbatim text and comments read in @medn, at the line and column of its `@`, its data `name` as @ref-at would read it.
 
 [:req [#ref-display]]
     A `|` right after the target of an @analysis/reference or the URL of @ref-url, or right after the `]` of @ref-bracket, MUST add `[:display d]` to the @analysis/reference, @analysis/reference-group or `:link` it ends, after its target, its @analysis/reference|pl or its text and the displays added before it: `d` the keyword `:word` for `|word`, `word` running to the next whitespace, `|` or `]`, and the string `s` for `|"s"`.
