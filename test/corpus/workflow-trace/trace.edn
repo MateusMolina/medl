@@ -20,7 +20,7 @@
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2] [:refines @r1]]\n    Here it MUST hold.\n\n[:req [#r3] [:refines @r1]]\n    There it MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r2]]\n"
    :expect #{[:trace-covered :a/r1] [:trace-covered :a/r3]}}
-  {:name "across-documents" :satisfy [:workflow/trace-covered :workflow/trace-endpoints]
+  {:name "across-documents" :satisfy [:workflow/trace-covered :workflow/trace-refines]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
           "b" "[:req [#r2] [:refines @a/r1]]\n    Precisely, it MUST hold here.\n"}
    :index "[:test [#t] [:satisfy @b/r2]]\n"
@@ -33,18 +33,18 @@
    :spec {"a" "[:req [#r1] [#one] [:refines @r2]]\n    It MUST hold.\n\n[:req [#r2] [:refines @one]]\n    It MUST hold too.\n"}
    :index "[:test [#t] [:satisfy @a/r1] [:satisfy @a/r2]]\n"
    :expect #{[:trace-acyclic :a/r1] [:trace-acyclic :a/r2]}}
-  {:name "satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints]
+  {:name "satisfies-a-non-requirement" :satisfy [:workflow/trace-satisfy]
    :spec {"a" "## Part\n[#part]\n\n[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1] [:satisfy @a/part]]\n"
-   :expect #{[:trace-endpoints :t]}}
-  {:name "a-target-that-does-not-resolve-is-no-relation" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan]
+   :expect #{[:trace-satisfy :t]}}
+  {:name "a-target-that-does-not-resolve-is-no-relation" :satisfy [:workflow/trace-satisfy :workflow/trace-orphan]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1] [:satisfy @a/nope]]\n[:test [#u] [:satisfy @a/nope]]\n"
    :expect #{[:trace-orphan :u]}}
-  {:name "refines-a-non-requirement" :satisfy [:workflow/trace-endpoints]
+  {:name "refines-a-non-requirement" :satisfy [:workflow/trace-refines]
    :spec {"a" "## Part\n[#part]\n\n[:req [#r1] [:refines @part]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
-   :expect #{[:trace-endpoints :a/r1]}}
+   :expect #{[:trace-refines :a/r1]}}
 
   ;; --- hash-stamped inspections (@workflow/trace-inspection-current) -------
   {:name "covered-by-current-inspection" :satisfy [:workflow/trace-covered :workflow/trace-inspection-current]
@@ -82,11 +82,11 @@
    :index ""
    :inspections {"inspections" "[:inspection [#rv]\n  [:satisfy @a/r1 \"note\" [:digest \"{{fp:a/r1}}\"]]\n  \"Checked.\"]\n"}
    :expect #{[:trace-covered :a/r1] [:trace-inspection-current :inspections/rv] [:trace-orphan :inspections/rv]}}
-  {:name "inspection-satisfies-a-non-requirement" :satisfy [:workflow/trace-endpoints :workflow/trace-inspection-current]
+  {:name "inspection-satisfies-a-non-requirement" :satisfy [:workflow/trace-satisfy :workflow/trace-inspection-current]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n\n[:def [#d]] D\n    A thing.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :inspections {"inspections" "[:inspection [#rv]\n  [:satisfy @a/r1 [:digest \"{{fp:a/r1}}\"]]\n  [:satisfy @a/d [:digest \"{{fp:a/d}}\"]]\n  \"Checked by hand.\"]\n"}
-   :expect #{[:trace-endpoints :inspections/rv] [:trace-inspection-current :inspections/rv]}}
+   :expect #{[:trace-satisfy :inspections/rv] [:trace-inspection-current :inspections/rv]}}
   {:name "orphan-inspection" :satisfy [:workflow/trace-orphan]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
@@ -155,26 +155,26 @@
    :expect #{[:state-format "test/state/a.edn"]}}
 
   ;; --- escalations in the relation graph & @workflow/esc-no-stamp ----------
-  {:name "valid-escalation-without-stamp" :satisfy [:workflow/trace-endpoints :workflow/trace-orphan :workflow/esc-no-stamp]
+  {:name "valid-escalation-without-stamp" :satisfy [:workflow/trace-escalates :workflow/trace-orphan-escalation :workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :escalations {"esc-r1" "[:escalation [#e1] [:escalates @a/r1] \"Witness: x\"]\n"}
    :expect #{}}
-  {:name "escalation-targeting-non-requirement" :satisfy [:workflow/trace-endpoints]
+  {:name "escalation-targeting-non-requirement" :satisfy [:workflow/trace-escalates]
    :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :escalations {"esc-d" "[:escalation [#e1] [:escalates @a/d] \"Witness: x\"]\n"}
-   :expect #{[:trace-endpoints :esc-d/e1]}}
-  {:name "orphan-escalation" :satisfy [:workflow/trace-orphan]
+   :expect #{[:trace-escalates :esc-d/e1]}}
+  {:name "orphan-escalation" :satisfy [:workflow/trace-orphan-escalation]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :escalations {"esc-empty" "[:escalation [#e1] \"No targets.\"]\n"}
-   :expect #{[:trace-orphan :esc-empty/e1]}}
-  {:name "id-less-escalation-is-an-orphan" :satisfy [:workflow/trace-orphan]
+   :expect #{[:trace-orphan-escalation :esc-empty/e1]}}
+  {:name "id-less-escalation-is-an-orphan" :satisfy [:workflow/trace-orphan-escalation]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :escalations {"esc-noid" "[:escalation [:escalates @a/r1] \"No id.\"]\n"}
-   :expect #{[:trace-orphan :esc-noid]}}
+   :expect #{[:trace-orphan-escalation :esc-noid]}}
   {:name "unsettled-escalation-with-current-stamp-violates-esc-no-stamp" :satisfy [:workflow/esc-no-stamp]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
@@ -201,14 +201,14 @@
           "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :expect #{}}
-  {:name "escalation-targeting-external-spec-violates-trace-endpoints" :satisfy [:workflow/trace-endpoints]
+  {:name "escalation-targeting-external-spec-violates-trace-escalates" :satisfy [:workflow/trace-escalates]
    :external-spec ["spec/ext.medl"]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
           "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :escalations {"esc-e" "[:escalation [#ee] [:escalates @ext/e1] \"Ambiguous.\"]\n"}
-   :expect #{[:trace-endpoints :esc-e/ee]}}
-  {:name "test-and-refines-may-target-external-spec-req" :satisfy [:workflow/trace-endpoints :workflow/trace-covered]
+   :expect #{[:trace-escalates :esc-e/ee]}}
+  {:name "test-and-refines-may-target-external-spec-req" :satisfy [:workflow/trace-satisfy :workflow/trace-refines :workflow/trace-covered]
    :external-spec ["spec/ext.medl"]
    :spec {"a" "[:req [#r1] [:refines @ext/e1]]\n    It MUST hold.\n"
           "ext" "[:req [#e1]]\n    It MUST hold externally.\n"}
@@ -216,7 +216,7 @@
    :expect #{}}
 
   ;; --- completeness check (@workflow/state-complete, @workflow/check-complete)
-  {:name "complete-check-passes-when-covered-and-stamped" :satisfy [:workflow/state-complete :workflow/check-complete]
+  {:name "complete-check-passes-when-covered-and-stamped" :satisfy [:workflow/state-complete :workflow/state-complete-removed :workflow/check-complete]
    :complete true
    :external-spec ["spec/ext.medl"]
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"
@@ -230,12 +230,12 @@
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :state {}
    :expect #{[:state-complete :a/r1]}}
-  {:name "complete-check-reports-removed-stamp-key" :satisfy [:workflow/state-complete :workflow/check-complete]
+  {:name "complete-check-reports-removed-stamp-key" :satisfy [:workflow/state-complete-removed :workflow/check-complete]
    :complete true
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :index "[:test [#t] [:satisfy @a/r1]]\n"
    :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}\n [\"spec/a.medl\" :old] {:digest \"sha256:00\"}}\n"}
-   :expect #{[:state-complete :a/old]}}
+   :expect #{[:state-complete-removed :a/old]}}
   {:name "complete-check-reports-settled-escalation-as-state-complete" :satisfy [:workflow/state-complete :workflow/check-complete]
    :complete true
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
@@ -249,6 +249,13 @@
    :index ""
    :state {"test/state/a.edn" "[:bad]\n"}
    :expect #{[:req-normative :a/r1] [:trace-covered :a/r1] [:state-format "test/state/a.edn"] [:state-complete :a/r1]}}
+
+  {:name "complete-check-reports-a-keyword-in-rationale" :satisfy [:workflow/rationale-normative :workflow/check-complete]
+   :complete true
+   :spec {"a" "Every reader MUST see this.\n\n[:req [#r1]]\n    It MUST hold.\n"}
+   :index "[:test [#t] [:satisfy @a/r1]]\n"
+   :state {"test/state/a.edn" "{[\"spec/a.medl\" :r1] {:digest \"{{fp:a/r1}}\"}}\n"}
+   :expect #{[:rationale-normative "a"]}}
 
   ;; the document the parser compiles from the medl text the indexer prints, at
   ;; the index path (@workflow/indexer, @workflow/relation-graph)

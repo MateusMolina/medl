@@ -72,7 +72,8 @@
                                 directory
     report.edn                  a workflow *tool* run in a fresh git repository
                                 holding :files, after the :commits ({:message
-                                :files}) made in order: `trace`, or
+                                :files}) made in order: `trace`, `impl-test`,
+                                `check-complete`, `check-change`, or
                                 `check-commit` on :message with every file
                                 staged; compare :exit,
                                 and for each needle vector of :lines, some line
@@ -757,6 +758,7 @@
                 code (binding [*out* out *err* out]
                        (case tool
                          "trace"          (wf/trace-cmd)
+                         "impl-test"      (wf/impl-test-cmd)
                          "check-complete" (wf/check-complete-cmd)
                          "check-commit"   (wf/check-commit (.getPath msg))
                          "check-change"   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message-file" (.getPath msg))))

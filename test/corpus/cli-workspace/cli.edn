@@ -113,6 +113,18 @@
            :out [{:path "x.medl" :range [[0 7] [0 9]] :text "#b"}
                  {:path "y.medl" :range [[0 4] [0 6]] :text "@x/b"}]}}
 
+ {:name "rename-keeps-a-target-lent-through-a-renamed-use" :satisfy [:cli/rename]
+  :args ["rename" "." lib.medl 0 8 zz]
+  :files {"lib.medl" "[:fig [#f1] [:def [#k]]]
+[:fig [#f9] [:def [#k]]]
+" "y.medl" "[:use @f1]
+
+See @k.
+"}
+  :expect {:exit 0
+           :out [{:path "lib.medl" :range [[0 7] [0 10]] :text "#zz"}
+                 {:path "y.medl" :range [[0 6] [0 9]] :text "@zz"}]}}
+
  ;; @cli/remove, @cli/remove-line
  {:name "remove-a-reference-from-running-text" :satisfy [:cli/remove]
   :args ["remove" "." a.medl [2 2]]

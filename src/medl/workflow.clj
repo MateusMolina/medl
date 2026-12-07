@@ -495,6 +495,31 @@
             [ep (cond-> {:tag tag :key (endpoint-key ep) :fingerprint (fingerprint (strip-analysis b))}
                   (= :req tag) (assoc :deps deps))]))))
 
+(defn- endpoint-checker
+  "A function from an @query/edge of the documents `g` to what its relation
+  type asks of its ends and it breaks, {:req :id :message}, or nil
+  (@workflow/trace-satisfy, @workflow/trace-refines, @workflow/trace-escalates)."
+  [g external-spec]
+  (let [eps-of   (fn [tag] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
+                                      :when (and (= tag (q/tag b)) (q/id b))]
+                                  e)))
+        test-eps (eps-of :test)
+        tests    (into test-eps (eps-of :inspection))
+        escs     (eps-of :escalation)
+        reqs     (eps-of :req)
+        internal (set (remove #(external-spec? external-spec (first %)) reqs))
+        shown    #(display-id test-eps %)]
+    (fn [{:keys [type from to]}]
+      (let [[req msg] (case type
+                        :satisfy   (when-not (and (tests from) (reqs to))
+                                     [:trace-satisfy (str "satisfies " (shown to) ", which is not a requirement")])
+                        :refines   (when-not (and (reqs from) (reqs to))
+                                     [:trace-refines (str "refines " (shown to) "; both ends must be requirements")])
+                        :escalates (when-not (and (escs from) (internal to))
+                                     [:trace-escalates (str "escalates " (shown to) ", which is not an internal requirement")])
+                        nil)]
+        (when req {:req req :id (shown from) :message msg})))))
+
 (defn trace
   "Violations of @workflow/traceability, @workflow/state-format and
   @workflow/esc-no-stamp over the documents `g` of the @workflow/relation-graph,
@@ -508,13 +533,10 @@
                                            :when (and (some #{(q/tag b)} tags) (q/id b))]
                                        e)))
          test-eps  (eps-of :test)
-         insp-eps  (eps-of :inspection)
-         esc-eps   (eps-of :escalation)
          shown     #(display-id test-eps %)
          reqs      (eps-of :req)
          ext-req?  #(external-spec? external-spec (first %))
          internal-reqs (set (remove ext-req? reqs))
-         tests     (into test-eps insp-eps)
          es        (mapcat q/edges g)
          sat       (filter #(= :satisfy (:type %)) es)
          refs      (filter #(= :refines (:type %)) es)
@@ -582,18 +604,13 @@
          (v :trace-covered (shown r) "no test or current inspection satisfies this requirement"))
        (for [r (sort-by shown reqs) :when (reaches? r r #{})]
          (v :trace-acyclic (shown r) "this requirement refines itself through a cycle"))
-       (for [{:keys [from to]} sat :when (not (and (tests from) (reqs to)))]
-         (v :trace-endpoints (shown from) (str "satisfies " (shown to) ", which is not a requirement")))
-       (for [{:keys [from to]} refs :when (not (and (reqs from) (reqs to)))]
-         (v :trace-endpoints (shown from) (str "refines " (shown to) "; both ends must be requirements")))
-       (for [{:keys [from to]} escs :when (not (and (esc-eps from) (internal-reqs to)))]
-         (v :trace-endpoints (shown from) (str "escalates " (shown to) ", which is not an internal requirement")))
+       (keep (endpoint-checker g external-spec) es)
        (for [{:keys [endpoint where]} (sort-by :where (concat all-tests all-insps))
              :when (not (and endpoint (sat-from endpoint)))]
          (v :trace-orphan where "this test or inspection satisfies no requirement"))
        (for [{:keys [endpoint where]} (sort-by :where all-escs)
              :when (not (and endpoint (escs-from endpoint)))]
-         (v :trace-orphan where "this escalation escalates no requirement"))
+         (v :trace-orphan-escalation where "this escalation escalates no requirement"))
        (for [where (sort-by key-str q/string-compare stale-insps)]
          (v :trace-inspection-current where "this inspection's :satisfy record is not current"))
        (for [[path reason] bad-state]
@@ -758,30 +775,30 @@
   #"\b(?:MUST NOT|MUST|REQUIRED|SHALL NOT|SHALL|SHOULD NOT|SHOULD|NOT RECOMMENDED|RECOMMENDED|MAY|OPTIONAL)\b")
 
 (defn- plain-text
-  "The text of a node outside inline code, code blocks and comments
-  (@parser/inline-notations): what a reader takes as words."
+  "The text of a node outside inline code (@parser/inline-notations)."
   [x]
   (cond (string? x) x
-        (and (q/block? x) (#{:code :code-block :comment} (q/tag x))) " "
+        (and (q/block? x) (= :code (q/tag x))) " "
         (q/block? x) (str/join " " (map plain-text (q/children x)))
         :else ""))
 
 (defn- rationale-keywords
-  "Each RFC 2119 keyword in the rationale of `tree`, any text outside a `:req`,
-  inline code, a code block or a comment, as [owner keyword]."
+  "Each RFC 2119 keyword in the rationale of `tree`, any text outside a `:req`
+  and inline code, as [owner keyword]."
   [tree]
   (letfn [(walk-block [owner b]
             (let [owner (or (q/id b) owner)]
               (mapcat (fn [x]
                         (cond (string? x) (map (fn [k] [owner k]) (re-seq rfc2119-re x))
-                              (and (q/block? x) (#{:req :code :code-block :comment} (q/tag x))) nil
+                              (and (q/block? x) (#{:req :code} (q/tag x))) nil
                               (q/block? x) (walk-block owner x)
                               :else nil))
                       (q/children b))))]
     (walk-block nil tree)))
 
 (defn spec-lint
-  "Violations of @workflow/req-id and @workflow/req-normative in `docs`
+  "Violations of @workflow/req-id, @workflow/req-normative and
+  @workflow/rationale-normative in `docs`
   ({doc-or-path medl-source}), each {:req :where :severity :message}."
   [docs]
   (vec
@@ -805,7 +822,7 @@
                   :when v]
               v)
             (for [[owner k] (rationale-keywords tree)]
-              {:req :req-normative :where (if owner (qualify doc owner) doc) :severity :warning
+              {:req :rationale-normative :where (if owner (qualify doc owner) doc) :severity :warning
                :message (str "rationale uses the keyword " k)}))]
      v)))
 
@@ -835,7 +852,8 @@
         lvs   (spec-lint (or spec {}))
         ovs   (mapv (fn [{:keys [endpoint status via-endpoint]}]
                       (let [w (endpoint-where endpoint)]
-                        {:req :state-complete :id w :where w :severity :error
+                        {:req (if (= :removed status) :state-complete-removed :state-complete)
+                         :id w :where w :severity :error
                          :message (str "open as " (name status)
                                        (when via-endpoint (str " via " (fmt-endpoint via-endpoint))))}))
                     (open-reqs (or spec {}) (or state {}) (or escalations {}) external-spec))]
@@ -918,44 +936,23 @@
   "Violations of @workflow/check-change-spec when a change touches `spec`."
   [spec index-after inspections-after escalations-after index-path external-spec]
   (when (seq spec)
-    (let [lint (spec-lint spec)
-          g    (graph spec index-after (or inspections-after {}) (or index-path default-index-path) (or escalations-after {}))
+    (let [g          (graph spec index-after (or inspections-after {}) (or index-path default-index-path) (or escalations-after {}))
           spec-paths (set (for [[k _] spec] (doc-path "spec" k)))
-          eps-of (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
-                                         :when (and (some #{(q/tag b)} tags) (q/id b))]
-                                     e)))
-          test-eps (eps-of :test)
-          insp-eps (eps-of :inspection)
-          esc-eps  (eps-of :escalation)
-          reqs     (eps-of :req)
-          ext-req? #(external-spec? external-spec (first %))
-          internal-reqs (set (remove ext-req? reqs))
-          tests    (into test-eps insp-eps)
-          shown    #(display-id test-eps %)
-          es       (mapcat q/edges g)
-          refs     (filter #(= :refines (:type %)) es)
-          parents  (group-by :from refs)
-          reaches? (fn reach [from target seen]
-                     (some (fn [{:keys [to]}]
-                             (or (= to target)
-                                 (and (not (seen to)) (reach to target (conj seen to)))))
-                           (parents from)))
-          cycles   (for [r (sort-by shown reqs) :when (reaches? r r #{})]
-                     {:req :trace-acyclic :where (shown r) :severity :error
-                      :message "this requirement refines itself through a cycle"})
-          bad-ep   (for [{:keys [type from to]} es
-                         :when (spec-paths (first from))
-                         :let [msg (case type
-                                     :refines   (when-not (and (reqs from) (reqs to))
-                                                  (str "refines " (shown to) "; both ends must be requirements"))
-                                     :satisfy   (when-not (and (tests from) (reqs to))
-                                                  (str "satisfies " (shown to) ", which is not a requirement"))
-                                     :escalates (when-not (and (esc-eps from) (internal-reqs to))
-                                                  (str "escalates " (shown to) ", which is not an internal requirement"))
-                                     nil)]
-                         :when msg]
-                     {:req :trace-endpoints :where (shown from) :severity :error :message msg})]
-      (vec (concat lint cycles bad-ep)))))
+          es         (mapcat q/edges g)
+          parents    (group-by :from (filter #(= :refines (:type %)) es))
+          reaches?   (fn reach [from target seen]
+                       (some (fn [{:keys [to]}]
+                               (or (= to target)
+                                   (and (not (seen to)) (reach to target (conj seen to)))))
+                             (parents from)))
+          shown      #(display-id #{} %)
+          cycles     (for [r (sort-by shown (keys parents)) :when (reaches? r r #{})]
+                       {:req :trace-acyclic :where (shown r) :severity :error
+                        :message "this requirement refines itself through a cycle"})
+          bad-ep     (for [v (keep (endpoint-checker g external-spec)
+                                   (filter #(spec-paths (first (:from %))) es))]
+                       (assoc v :where (:id v) :severity :error))]
+      (vec (concat (spec-lint spec) cycles bad-ep)))))
 
 (defn- raw-trace-blocks
   "Raw compiled `:test`, `:inspection` and `:escalation` blocks before analysis."
@@ -978,17 +975,9 @@
              (or (some? index-after) (seq inspections-after) (seq escalations-after)))
     (let [sinfo (spec-info spec)
           g     (graph spec index-after (or inspections-after {}) (or index-path default-index-path) (or escalations-after {}))
-          eps-of (fn [& tags] (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
-                                         :when (and (some #{(q/tag b)} tags) (q/id b))]
-                                     e)))
-          test-eps (eps-of :test)
-          insp-eps (eps-of :inspection)
-          esc-eps  (eps-of :escalation)
-          reqs     (eps-of :req)
-          ext-req? #(external-spec? external-spec (first %))
-          internal-reqs (set (remove ext-req? reqs))
-          tests    (into test-eps insp-eps)
-          shown    #(display-id test-eps %)
+          test-eps (set (for [d g, [b e] (map vector (q/blocks d) (q/endpoints d))
+                              :when (and (= :test (q/tag b)) (q/id b))]
+                          e))
           all-blks (mapcat #(blocks-with-where % test-eps #{:test :inspection :escalation}) g)
           before-counts (frequencies (raw-trace-blocks index-before inspections-before escalations-before))
           touched
@@ -1003,10 +992,9 @@
                    all-blks))
           touched-eps   (set (keep :endpoint touched))
           es            (mapcat q/edges g)
-          sat           (filter #(and (= :satisfy (:type %)) (touched-eps (:from %))) es)
-          escs          (filter #(and (= :escalates (:type %)) (touched-eps (:from %))) es)
-          sat-from      (set (map :from sat))
-          escs-from     (set (map :from escs))
+          from-of       (fn [type] (set (for [e es :when (= type (:type e))] (:from e))))
+          sat-from      (from-of :satisfy)
+          escs-from     (from-of :escalates)
           touched-tests (filter #(#{:test :inspection} (q/tag (:block %))) touched)
           touched-insps (filter #(= :inspection (q/tag (:block %))) touched)
           touched-escs  (filter #(= :escalation (q/tag (:block %))) touched)
@@ -1021,19 +1009,16 @@
              where))]
       (vec
        (concat
-        (for [{:keys [from to]} sat :when (not (and (tests from) (reqs to)))]
-          {:req :trace-endpoints :where (shown from) :severity :error
-           :message (str "satisfies " (shown to) ", which is not a requirement")})
-        (for [{:keys [from to]} escs :when (not (and (esc-eps from) (internal-reqs to)))]
-          {:req :trace-endpoints :where (shown from) :severity :error
-           :message (str "escalates " (shown to) ", which is not an internal requirement")})
+        (for [v (keep (endpoint-checker g external-spec)
+                      (filter #(touched-eps (:from %)) es))]
+          (assoc v :where (:id v) :severity :error))
         (for [{:keys [endpoint where]} (sort-by :where touched-tests)
               :when (not (and endpoint (sat-from endpoint)))]
           {:req :trace-orphan :where where :severity :error
            :message "this test or inspection satisfies no requirement"})
         (for [{:keys [endpoint where]} (sort-by :where touched-escs)
               :when (not (and endpoint (escs-from endpoint)))]
-          {:req :trace-orphan :where where :severity :error
+          {:req :trace-orphan-escalation :where where :severity :error
            :message "this escalation escalates no requirement"})
         (for [where (sort-by key-str q/string-compare stale-insps)]
           {:req :trace-inspection-current :where where :severity :error
@@ -1107,13 +1092,13 @@
                                       (str/join ", " (for [[p a] outside] (str p " (" (name a) ")"))))))
 
                 (and (= kind "fix") (not-any? #(names-req? req-set %) refs))
-                (conj (violation :kind-fix "a fix must name a requirement it restores, as @doc/id"))
+                (conj (violation :kind-fix-names "a fix must name a requirement it restores, as @doc/id"))
 
                 (and (= kind "fix")
                      (not-any? #(and (#{"A" "M"} (subs (:status %) 0 1))
                                      (= :test (area-of areas (:path %))))
                                files))
-                (conj (violation :kind-fix "a fix must add or strengthen a test"))
+                (conj (violation :kind-fix-test "a fix must add or strengthen a test"))
 
                 (seq spec-vs)
                 (into spec-vs)
@@ -1431,6 +1416,9 @@
                          (do (println (str "impl-test: " cmd))
                              (let [{:keys [exit out err]} (sh/sh "sh" "-c" cmd :dir root)]
                                (print out) (binding [*out* *err*] (print err)) (flush)
+                               (when-not (zero? exit)
+                                 (println (report-line {:req :impl-test-run :where "this change"
+                                                        :message (str "`" cmd "` exited with " exit)})))
                                exit))))]
     (doseq [glob untested]
       (println (str "impl-test: " glob " declares no implementation tests; say what went untested")))

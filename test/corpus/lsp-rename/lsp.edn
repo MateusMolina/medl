@@ -48,6 +48,43 @@
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
            :expect #{["x.medl" "[:def [#z]] A\n"] ["w.medl" "See @z/z.\n"]}}]}
 
+ ;; spellings are judged in the workspace the whole rename leaves
+ {:name "a-target-lent-through-a-renamed-use-keeps-its-spelling" :satisfy [:lsp/lsp-rename]
+  :files {"d.medl" "[:fig [#f1] [:comp [#c] [:out [#r]]]]
+[:fig [#f9] [:comp [#c] [:out [#r]]]]
+[:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/rename" :doc "d.medl" :at "#f1" :params {:newName "zz"}
+           :expect #{["d.medl" "[:fig [#zz] [:comp [#c] [:out [#r]]]]
+[:fig [#f9] [:comp [#c] [:out [#r]]]]
+[:fig [#f2] [:use @zz] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+"]}}]}
+ {:name "a-target-lent-through-a-use-in-another-document" :satisfy [:lsp/lsp-rename]
+  :files {"lib.medl" "[:fig [#f1] [:def [#k]]]
+[:fig [#f9] [:def [#k]]]
+" "y.medl" "[:use @f1]
+
+See @k.
+"}
+  :steps [{:open "lib.medl"}
+          {:request "textDocument/rename" :doc "lib.medl" :at "#f1" :params {:newName "zz"}
+           :expect #{["lib.medl" "[:fig [#zz] [:def [#k]]]
+[:fig [#f9] [:def [#k]]]
+"] ["y.medl" "[:use @zz]
+
+See @k.
+"]}}]}
+ {:name "a-target-the-new-name-would-hide-takes-the-shortest-spelling" :satisfy [:lsp/lsp-rename]
+  :files {"d.medl" "[:def [#j]] J
+[:fig [#f] [:def [#k]] See @j.]
+"}
+  :steps [{:open "d.medl"}
+          {:request "textDocument/rename" :doc "d.medl" :at "#j" :params {:newName "k"}
+           :expect #{["d.medl" "[:def [#k]] J
+[:fig [#f] [:def [#k]] See @d/k.]
+"]}}]}
+
  ;; @lsp/lsp-rename-refuse
  {:name "refuse-name-taken" :satisfy [:lsp/lsp-rename-refuse]
   :files {"x.medl" "[:def [#a]] A\n[:def [#z]] Z\n" "y.medl" "See @a.\n"}

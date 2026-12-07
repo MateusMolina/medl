@@ -14,6 +14,13 @@
           "paper.medl" "[:use @glossary]\n\nSee @token.\n"}
   :steps [{:open "paper.medl"}
           {:request "textDocument/definition" :doc "paper.medl" :at "@token" :expect [{:uri "glossary.medl" :range [0 7 0 13]}]}]}
+ {:name "definition-a-farther-block-does-not-hide-a-document" :satisfy [:lsp/lsp-definition :analysis/resolve-nearest]
+  :files {"x.medl" "text
+" "far/away/q.medl" "[:def [#x]] X
+" "y.medl" "See @x.
+"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/definition" :doc "y.medl" :at "@x" :expect [{:uri "x.medl" :range [0 0 0 0]}]}]}
  {:name "definition-document" :satisfy [:lsp/lsp-definition]
   :files {"x.medl" "text\n\nmore\n" "y.medl" "See @x.\n"}
   :steps [{:open "y.medl"}

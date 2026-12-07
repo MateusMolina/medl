@@ -19,16 +19,23 @@
   {:name "keyword-in-inline-code-only" :satisfy [:workflow/req-normative]
    :spec {"a" "[:req [#r1]]\n    The word `MUST` is reserved.\n"}
    :expect #{[:req-normative :a/r1 :error]}}
-  {:name "keyword-in-rationale" :satisfy [:workflow/req-normative]
+  {:name "keyword-in-rationale" :satisfy [:workflow/rationale-normative]
    :spec {"a" "Every reader MUST see this.\n\n[:req [#r1]]\n    It SHOULD hold.\n"}
-   :expect #{[:req-normative "a" :warning]}}
-  {:name "keyword-in-rationale-names-its-section" :satisfy [:workflow/req-normative :workflow/check-report]
+   :expect #{[:rationale-normative "a" :warning]}}
+  {:name "keyword-in-rationale-names-its-section" :satisfy [:workflow/rationale-normative :workflow/check-report]
    :spec {"a" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req [#r1]]\n    It SHOULD hold.\n"}
-   :expect #{[:req-normative :a/intro :warning]}}
-  {:name "keyword-in-rationale-code" :satisfy [:workflow/req-normative]
+   :expect #{[:rationale-normative :a/intro :warning]}}
+  {:name "keyword-in-rationale-code" :satisfy [:workflow/rationale-normative]
    :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req [#r1]]\n    It MAY hold.\n"}
    :expect #{}}
- {:name "an-id-another-block-carries" :satisfy [:workflow/req-id]
+ ;; only inline code is left out: a fenced code block is not
+  {:name "keyword-in-a-requirements-code-block" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req [#r1]]\n    As the example shows:\n\n    ```\n    It MUST hold.\n    ```\n"}
+   :expect #{}}
+  {:name "keyword-in-a-rationale-code-block" :satisfy [:workflow/rationale-normative]
+   :spec {"a" "```\nIt MUST hold.\n```\n\n[:req [#r1]]\n    It MAY hold.\n"}
+   :expect #{[:rationale-normative "a" :warning]}}
+  {:name "an-id-another-block-carries" :satisfy [:workflow/req-id]
    :spec {"a" "[:req [#x]]\n    It MUST hold.\n\n[:fig [#f] [:comp [#x]]]\n"}
    :expect #{[:req-id :a/x :error]}}
   {:name "an-alias-no-other-block-carries" :satisfy [:workflow/req-id]

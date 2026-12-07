@@ -296,13 +296,14 @@
             (when-let [ns (own-lookup from 0 k)]                             ; @analysis/resolve-local
               (answer (map (fn [n] [from n]) ns)))
             (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
-            (let [found (nearest from (for [d (docs-with infos k)            ; @analysis/resolve-nearest
-                                            :when (not= (:path d) (:path from))
-                                            :let [ns (own-lookup d 0 k)] :when ns]
-                                        [d ns]))]
-              (when (seq found) (answer (for [[d ns] found, n ns] [d n]))))
-            (answer (for [[d] (nearest from (for [d (docs-named infos nm)] [d d]))]  ; @analysis/resolve-document
-                      [d 0])))))))
+            (let [found  (nearest from (concat                              ; @analysis/resolve-nearest
+                                        (for [d (docs-with infos k)
+                                              :when (not= (:path d) (:path from))
+                                              :let [ns (own-lookup d 0 k)] :when ns]
+                                          [d ns])
+                                        (for [d (docs-named infos nm)] [d nil])))
+                  blocks (for [[d ns] found, n ns] [d n])]
+              (answer (if (seq blocks) blocks (for [[d] found] [d 0])))))))))
 
 (defn endpoint
   "The @analysis/endpoint of a candidate `[info n]`."
@@ -992,11 +993,24 @@
   [res]
   [(:status res) (set (map (juxt :uri :n) (if (:block res) [(:block res)] (:blocks res))))])
 
+(defn- reindexed
+  "`workspace` with each document that `edits` ([uri edit] …) change read again."
+  [workspace edits]
+  (let [by-uri (group-by first edits)]
+    (update-vals workspace
+                 (fn [es]
+                   (mapv (fn [{:keys [uri] doc :index :as e}]
+                           (if-let [mine (get by-uri uri)]
+                             (assoc e :index (index uri (str/join "\n" (edit-lines (:lines doc) (map second mine)))))
+                             e))
+                         es)))))
+
 (defn rename
   "@lsp/lsp-rename: the changes {uri [edit …]} that rename the symbol at `pos`
-  to `new-name`, so that every target resolves as it did and no segment names
-  the renamed block by the old name; nil when @lsp/lsp-rename-refuse applies,
-  or when no spelling keeps a target's resolution."
+  to `new-name`, so that, in the workspace the rename leaves, every target
+  resolves as it did and no segment names the renamed block by the old name;
+  nil when @lsp/lsp-rename-refuse applies, or when no spelling keeps a target's
+  resolution."
   [idx workspace pos new-name]
   (let [blk    (symbol-at idx workspace pos)
         new-id (keyword new-name)
@@ -1008,38 +1022,46 @@
                          (get (:by-id info) new-id)))
       (let [decl   (for [rg (get (:id-ranges brec) (:id blk)) :when rg
                          :let [lr (lsp-range rg)]]
-                     {:range lr :newText (str (first (text-at (:lines home) lr)) new-name)})
-            home'  (index (:uri home) (str/join "\n" (edit-lines (:lines home) decl)))
-            ws'    (update-vals workspace (fn [es] (mapv #(if (= (:uri home) (:uri %)) (assoc % :index home') %) es)))
-            idx'   (fn [index] (index-of ws' (:uri index)))
-            edits  (for [{:keys [index]} (all-docs workspace)
-                         :let [index' (idx' index)]
-                         [r r'] (map vector (:refs index) (:refs index'))
-                         :let [t      (first (:targets r))
-                               tr     (first (:target-ranges r))
-                               before (resolve-target index workspace t (:place r))
-                               idxs   (set (keep-indexed
-                                            (fn [i s] (when (and (= (name (:id blk)) (:name s))
-                                                                 (same-block? blk (:block (resolve-target index workspace (:prefix s) (:place r)))))
-                                                        i))
-                                            (:segments r)))
-                               named  (seq idxs)
-                               parts  (str/split (name t) #"\." -1)
-                               keep   (if (seq named)
-                                        (keyword (namespace t) (str/join "." (map-indexed #(if (idxs %1) new-name %2) parts)))
-                                        t)
-                               after  (resolve-target index' ws' keep (:place r'))]]
-                     (cond
-                       (= (outcome before) (outcome after))
-                       (when (seq named) [(:uri index) {:range tr :newText (write-target index tr (spelling keep))}])
-                       (= :ok (:status before))
-                       (let [want  (:block before)
-                             last* (if (idxs (dec (count parts))) new-id (keyword (last parts)))
-                             ss    (shortest-spellings index' ws' want last* (:place r'))]
-                         (if (= 1 (count ss))
-                           [(:uri index) {:range tr :newText (write-target index tr (first ss))}]
-                           ::refuse))
-                       :else ::refuse))]
+                     [(:uri blk) {:range lr :newText (str (first (text-at (:lines home) lr)) new-name)}])
+            ;; the edits of the targets for which `use?` holds, each judged in
+            ;; `ws'`, the workspace as `done` leaves it
+            judge  (fn [done use?]
+                     (let [ws' (reindexed workspace done)]
+                       (for [{:keys [index]} (all-docs workspace)
+                             :let [index' (index-of ws' (:uri index))]
+                             [r r'] (map vector (:refs index) (:refs index'))
+                             :when (= use? (use-place? (:info index) (:place r)))
+                             :let [t      (first (:targets r))
+                                   tr     (first (:target-ranges r))
+                                   before (resolve-target index workspace t (:place r))
+                                   idxs   (set (keep-indexed
+                                                (fn [i s] (when (and (= (name (:id blk)) (:name s))
+                                                                     (same-block? blk (:block (resolve-target index workspace (:prefix s) (:place r)))))
+                                                            i))
+                                                (:segments r)))
+                                   parts  (str/split (name t) #"\." -1)
+                                   keep   (if (seq idxs)
+                                            (keyword (namespace t) (str/join "." (map-indexed #(if (idxs %1) new-name %2) parts)))
+                                            t)
+                                   after  (resolve-target index' ws' keep (:place r'))]]
+                         (cond
+                           (= (outcome before) (outcome after))
+                           (when (seq idxs) [(:uri index) {:range tr :newText (write-target index tr (spelling keep))}])
+                           (= :ok (:status before))
+                           (let [want  (:block before)
+                                 last* (if (idxs (dec (count parts))) new-id (keyword (last parts)))
+                                 ss    (shortest-spellings index' ws' want last* (:place r'))]
+                             (if (= 1 (count ss))
+                               [(:uri index) {:range tr :newText (write-target index tr (first ss))}]
+                               ::refuse))
+                           :else ::refuse))))
+            ;; a `:use` target resolves as though no block used another, and
+            ;; every other target depends on those only through the blocks they
+            ;; resolve to: rewrite them first
+            uses   (remove nil? (judge decl true))
+            others (when-not (some #{::refuse} uses)
+                     (remove nil? (judge (concat decl uses) false)))
+            edits  (concat uses others)]
         (when-not (some #{::refuse} edits)
           (reduce (fn [m [uri e]] (update m uri (fnil conj []) e))
-                  {} (concat (for [e decl] [(:uri blk) e]) (remove nil? edits))))))))
+                  {} (concat decl edits)))))))

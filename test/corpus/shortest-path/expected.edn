@@ -1,5 +1,5 @@
 ;; @analysis/resolution — a simple target looks in its own document, then in the
-;; nearest other document, then for a document of that name.
+;; nearest other document with a block of that id or of that name
 {"notes.medl"    {:marks {:term             [[:resolved "glossary.medl" :term]]   ;; nearest other document
                           :glossary         [[:resolved "glossary.medl"]]         ;; a document by name
                           :glossary/term    [[:resolved "glossary.medl" :term]]   ;; qualified

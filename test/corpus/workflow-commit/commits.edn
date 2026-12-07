@@ -20,10 +20,10 @@
   {:name "the-kind-is-declared-on-the-first-line" :satisfy [:workflow/kind-declared :workflow/kind-chore]
    ;; found by bb mutate: a later line that reads as another kind declares nothing
    :message "chore: tidy\n\nspec: notes" :files [{:status "M" :path "spec/a.medl"}] :expect #{:kind-chore}}
-  {:name "a-fix-naming-the-end-of-an-id-names-nothing" :satisfy [:workflow/kind-fix]
+  {:name "a-fix-naming-the-end-of-an-id-names-nothing" :satisfy [:workflow/kind-fix-names]
    ;; found by bb mutate: `@fix` names no requirement, though `kind-fix` ends with it
    :message "fix(a): x @fix" :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}]
-   :expect #{:kind-fix}}
+   :expect #{:kind-fix-names}}
   {:name "a-merge-is-told-by-the-first-line" :satisfy [:workflow/kind-declared]
    ;; found by bb mutate: a later line that starts with `Merge ` makes no merge
    :message "an update\n\nMerge branch 'x'" :files [] :expect #{:kind-declared}}
@@ -145,19 +145,19 @@
   {:name "refactor-touches-state" :satisfy [:workflow/kind-refactor]
    :message "refactor: x" :files [{:status "M" :path "test/state/a.edn"}] :expect #{:kind-refactor}}
 
-  {:name "fix-ok" :satisfy [:workflow/kind-fix]
+  {:name "fix-ok" :satisfy [:workflow/kind-fix :workflow/kind-fix-names :workflow/kind-fix-test]
    :message "fix: x, restores @workflow/kind-fix."
    :files [{:status "M" :path "src/a.clj"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{}}
-  {:name "fix-bare-id" :satisfy [:workflow/kind-fix]
+  {:name "fix-bare-id" :satisfy [:workflow/kind-fix-names]
    :message "fix: x (@kind-fix)"
    :files [{:status "A" :path "test/golden/c/cases.edn"}] :expect #{}}
-  {:name "fix-names-no-req" :satisfy [:workflow/kind-fix]
-   :message "fix: x" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
-  {:name "fix-names-a-non-req" :satisfy [:workflow/kind-fix]
-   :message "fix: x @workflow/nope" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
-  {:name "fix-no-test" :satisfy [:workflow/kind-fix]
+  {:name "fix-names-no-req" :satisfy [:workflow/kind-fix-names]
+   :message "fix: x" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix-names}}
+  {:name "fix-names-a-non-req" :satisfy [:workflow/kind-fix-names]
+   :message "fix: x @workflow/nope" :files [{:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix-names}}
+  {:name "fix-no-test" :satisfy [:workflow/kind-fix-test :workflow/check-change]
    :message "fix: x @workflow/kind-fix" :files [{:status "M" :path "src/a.clj"} {:status "D" :path "test/golden/c/cases.edn"}]
-   :expect #{:kind-fix}}
+   :expect #{:kind-fix-test}}
   {:name "fix-touches-spec" :satisfy [:workflow/kind-fix]
    :message "fix: x @workflow/kind-fix"
    :files [{:status "M" :path "spec/a.medl"} {:status "M" :path "test/golden/c/cases.edn"}] :expect #{:kind-fix}}
@@ -187,37 +187,37 @@
    :expect #{:kind-chore}}
 
   ;; what names a requirement: the references the parser reads (@workflow/desc-names)
-  {:name "named-in-prose" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "named-in-prose" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\nThe change restores @a/r1."
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "named-in-the-first-line" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "named-in-the-first-line" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): what @a/r1 asks"
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "inline-code-names-nothing" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "inline-code-names-nothing" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\nsee `@a/r1`"
-   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
-  {:name "a-glued-at-names-nothing" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix-names}}
+  {:name "a-glued-at-names-nothing" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\nmail@a/r1"
-   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
-  {:name "a-reference-group-names-each" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix-names}}
+  {:name "a-reference-group-names-each" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\n@[a/r1 a/r2]."
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "trailing-punctuation-is-no-part-of-the-name" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "trailing-punctuation-is-no-part-of-the-name" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\nsee @a/r1."
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "a-display-is-no-part-of-the-name" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "a-display-is-no-part-of-the-name" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\n@a/r1|rule"
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "another-document-names-another-requirement" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "another-document-names-another-requirement" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\n@c/r1"
-   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
-  {:name "a-bare-id-names-a-requirement-of-that-id" :satisfy [:workflow/kind-fix :workflow/desc-names]
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix-names}}
+  {:name "a-bare-id-names-a-requirement-of-that-id" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    :message "fix(a): x\n\n@r1"
    :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{}}
-  {:name "a-path-names-nothing" :satisfy [:workflow/kind-fix :workflow/desc-names]
+  {:name "a-path-names-nothing" :satisfy [:workflow/kind-fix-names :workflow/desc-names]
    ;; a name holding a `.` is a path, neither namespaced nor simple
    :message "fix(a): x\n\n@a.r1"
-   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix}}
+   :files [{:status "M" :path "src/a.clj"} {:status "A" :path "test/golden/t.edn"}] :expect #{:kind-fix-names}}
 
   {:name "inspection-in-inspection" :satisfy [:workflow/kind-inspect :workflow/check-change]
    :message "inspect: escalation rules" :files [{:status "M" :path "test/inspections.medl"}] :expect #{}}
@@ -326,7 +326,7 @@
    :message "spec(a): broken spec"
    :files [{:status "M" :path "spec/a.medl"}]
    :spec {"a" "[:req [#r1] [:refines @r2]]\n    It holds.\n\n[:req [#r2] [:refines @r1] [:satisfy @r1]]\n    It MUST hold.\n"}
-   :expect #{:req-normative :trace-acyclic :trace-endpoints}}
+   :expect #{:req-normative :trace-acyclic :trace-satisfy}}
   {:name "check-change-spec-checks-duplicate-id" :satisfy [:workflow/check-change-spec]
    :message "spec(a): dup id"
    :files [{:status "M" :path "spec/a.medl"}]
@@ -364,7 +364,7 @@
    :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    It MUST hold.\n"}
    :index-before ""
    :index-after "[:test [#t1] [:satisfy @a/d]]\n"
-   :expect #{:trace-endpoints}}
+   :expect #{:trace-satisfy}}
   {:name "check-change-trace-ignores-untouched-orphan-test" :satisfy [:workflow/check-change-trace :workflow/check-change-scope]
    :message "test(a): add valid t2"
    :files [{:status "M" :path "test/golden/t.edn"}]
@@ -385,7 +385,7 @@
    :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
    :escalations-before {}
    :escalations-after {"esc-empty" "[:escalation [#e1] \"No target.\"]\n"}
-   :expect #{:trace-orphan}}
+   :expect #{:trace-orphan-escalation}}
   {:name "check-change-scope-ignores-untouched-broken-spec-and-state" :satisfy [:workflow/check-change-scope]
    :message "test(b): add valid test"
    :files [{:status "A" :path "test/golden/b.edn"}]
@@ -395,6 +395,31 @@
    :index-before ""
    :index-after "[:test [#tb] [:satisfy @b/r2]]\n"
    :expect #{}}
+
+  {:name "check-change-spec-reports-a-keyword-in-rationale" :satisfy [:workflow/check-change-spec :workflow/rationale-normative]
+   :message "spec(a): intro"
+   :files [{:status "M" :path "spec/a.medl"}]
+   :spec {"a" "Every reader MUST see this.\n\n[:req [#r1]]\n    It MUST hold.\n"}
+   :expect #{:rationale-normative}}
+  {:name "check-change-spec-reports-a-refines-and-an-escalates-end" :satisfy [:workflow/check-change-spec :workflow/trace-refines :workflow/trace-escalates]
+   :message "spec(a): bad relations"
+   :files [{:status "M" :path "spec/a.medl"}]
+   :spec {"a" "[:def [#d]] D\n\n[:req [#r1] [:refines @d] [:escalates @r1]]\n    It MUST hold.\n"}
+   :expect #{:trace-refines :trace-escalates}}
+  {:name "check-change-trace-catches-a-refines-from-a-test" :satisfy [:workflow/check-change-trace :workflow/trace-refines]
+   :message "test(a): bad relation"
+   :files [{:status "A" :path "test/golden/t.edn"}]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold.\n"}
+   :index-before ""
+   :index-after "[:test [#t1] [:satisfy @a/r1] [:refines @a/r1]]\n"
+   :expect #{:trace-refines}}
+  {:name "check-change-trace-catches-an-escalation-of-a-non-requirement" :satisfy [:workflow/check-change-trace :workflow/trace-escalates]
+   :message "unfold(a): bad escalation"
+   :files [{:status "A" :path "escalations/esc-d.medl"}]
+   :spec {"a" "[:def [#d]] D\n\n[:req [#r1]]\n    It MUST hold.\n"}
+   :escalations-before {}
+   :escalations-after {"esc-d" "[:escalation [#e1] [:escalates @a/d] \"Witness: x\"]\n"}
+   :expect #{:trace-escalates}}
 
   ;; --- escalation transitions (@workflow/esc-transition) -------------------
   {:name "unfold-adds-unsettled-escalation" :satisfy [:workflow/esc-transition]
