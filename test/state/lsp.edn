@@ -36,6 +36,12 @@
          ["spec/parser.medl" :error] "sha256:6d752e9a322376c3b97bdc094beb788bf370ae8d8e9923bbed28e8b82119c679"
          ["spec/parser.medl" :source-range] "sha256:0f433213f9998370c4fcd2f56dc59d517f5d1b35c3a08a04169f8d023c01ec9d"}}
 
+ ["spec/lsp.medl" :lsp-diagnostic-id]
+ {:digest "sha256:c335779f401dd778cd55a875e96ed8ef1cbbef63e57667011764c1879366a845"
+  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
+         ["spec/parser.medl" :source-range] "sha256:0f433213f9998370c4fcd2f56dc59d517f5d1b35c3a08a04169f8d023c01ec9d"}}
+
  ["spec/lsp.medl" :lsp-diagnostic-reference]
  {:digest "sha256:62885ec619cda37fb678bff910d2400685acad14691b3a3f82eed2133a0f2c36"
   :deps {["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
@@ -123,8 +129,8 @@
  ["spec/lsp.medl" :lsp-rename-refuse]
  {:digest "sha256:9ed85102310242865d596996fe91191609f3f97b0965cc24071be387ac7e3878"
   :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
-         ["spec/analysis.medl" :report-dotted-id] "sha256:93c8b708ddc8b911992883475eefda206be4a5330a7454778d42fa2f58ee73c7"
-         ["spec/analysis.medl" :report-duplicate] "sha256:bc731ab643c250d3a1c44ea46748557632d596cccad653771be160e671d95410"
+         ["spec/analysis.medl" :report-dotted-id] "sha256:9e0de9cefa2616c8cecef38359acee4b29abed26190886713ca3bf22513998f7"
+         ["spec/analysis.medl" :report-duplicate] "sha256:cb3073f37d1f5e859ca78a60681694bc59580f15d17eb416d71ae8ceb4c11856"
          ["spec/analysis.medl" :scope] "sha256:9845d7daf895b8a0f0a03b2c635e9aafe30a9f34f5db7682f52fadbe72c68bed"
          ["spec/analysis.medl" :segment] "sha256:6cf66e8ceab74584afed281fcde45af5e0c950b5ed5b052342bfc10a04621196"
          ["spec/analysis.medl" :shortest-spelling] "sha256:5864a8c9ea18be311b724f297dc3b1133e96768fcf5636e27c5187c0ead8a050"

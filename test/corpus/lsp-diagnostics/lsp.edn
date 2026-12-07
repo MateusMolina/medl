@@ -62,6 +62,18 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 5 0 7] :severity 2} {:range [0 10 0 12] :severity 2}
                                            {:range [1 5 1 7] :severity 2} {:range [1 10 1 12] :severity 2}}}]}
+ {:name "a-shared-id-written-twice-is-told-once-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id :lsp/lsp-diagnostics]
+  :files {"x.medl" "[:p [#a] [#a] P]\n[:q [#a] Q]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 5 0 7] :severity 2} {:range [1 5 1 7] :severity 2}}}]}
+ {:name "a-shared-id-written-twice-after-another-id-is-told-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id]
+  :files {"x.medl" "[:p [#b] [#a] [#a] P]\n[:q [#a] Q]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 10 0 12] :severity 2} {:range [1 5 1 7] :severity 2}}}]}
+ {:name "a-dotted-id-written-twice-is-told-once-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id]
+  :files {"x.medl" "[:r [#b.c] [#b.c] R]\n"}
+  :steps [{:open "x.medl"}
+          {:diagnostics "x.medl" :expect #{{:range [0 5 0 9] :severity 2}}}]}
  {:name "a-dotted-id-in-a-reference-is-a-warning-at-the-id" :satisfy [:lsp/lsp-diagnostic-id :lsp/lsp-severity]
   :files {"x.medl" "[:def [#a]] A\n\nSee [:ref :a [#x.y]].\n"}
   :steps [{:open "x.medl"}
