@@ -40,6 +40,12 @@
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "per-@a"}
   :expect {:exit 0 :out [:doc [:p "per-@a"]] :err-empty true}}
+ ;; a block tagged :error without the shape of an error block (@parser/error)
+ ;; is a block like any other, and no finding
+ {:name "an-error-tag-without-the-shape-writes-nothing" :satisfy [:cli/parse :cli/diagnostics]
+  :args ["parse" "doc.medl"]
+  :files {"doc.medl" "[:error x y]\n\n[:error \"boom\"]"}
+  :expect {:exit 0 :out [:doc [:error x y] [:error "boom"]] :err-empty true}}
  {:name "no-arguments" :satisfy [:cli/usage]
   :args []
   :expect {:exit-not 0 :out-empty true :err-some true}}

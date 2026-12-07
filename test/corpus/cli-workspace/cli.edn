@@ -11,6 +11,10 @@
   :expect {:exit 0 :err-some true
            :out {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:ref :b [:report :error :unresolved]] "."]]
                            :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}}}}
+ {:name "analyze-reads-tags-of-findings-without-their-shape-as-blocks" :satisfy [:cli/analyze :cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "[:error x y] [:report 1 2]"}
+  :expect {:exit 0 :err-empty true}}
  {:name "analyze-resolves-across-folders" :satisfy [:cli/analyze :cli/analyze-diagnostics]
   :args ["analyze" "."]
   :files {"x.medl" "[:def [#a]] A\n" "sub/y.medl" "See @a.\n"}

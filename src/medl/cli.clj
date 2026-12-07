@@ -68,7 +68,7 @@
   [in]
   (if-let [src (try (slurp in) (catch Exception _ nil))]
     (let [tree (p/parse src)]
-      (doseq [b (a/lying tree #{:error})]
+      (doseq [b (a/findings tree #{:error})]
         (warn (finding-message in b)))
       (prn tree)
       0)

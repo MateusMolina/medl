@@ -55,6 +55,21 @@
      x)
     (persistent! @out)))
 
+(defn- finding?
+  "Whether the block `x` has the shape of an @parser/error block or of an
+  @analysis/report: an author may write either tag on a block of any shape."
+  [[tag a b :as x]]
+  (case tag
+    :error  (and (= 3 (count x)) (block? a) (= :message (first a)) (= 2 (count a)) (string? b))
+    :report (boolean (and (#{:error :warning} a) (keyword? b)))
+    false))
+
+(defn findings
+  "The @parser/error blocks and @analysis/report|pl among the blocks of tag in
+  `tags` that @block/lies-in `x`, in the order of `lying`."
+  [x tags]
+  (filterv finding? (lying x tags)))
+
 (defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
 
 (defn- id-ranges
@@ -553,7 +568,7 @@
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree))
                        :let [r (some-> (or (::p/block-range (meta b)) (::p/range (meta b))) lsp-range)]
                        :when r] r))
-     :errors (vec (for [b (lying tree #{:error})]
+     :errors (vec (for [b (findings tree #{:error})]
                     {:range (start-of (::p/range (meta b)))
                      :message (str (second (second b)))}))
      :doc-title (q/head-text tree)}))

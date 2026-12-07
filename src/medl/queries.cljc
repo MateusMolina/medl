@@ -308,7 +308,7 @@
   [docs as]
   (let [added (group-by ffirst (sort-by first as))]
     (for [[d doc] (map-indexed vector docs)
-          b (concat (a/lying doc #{:error :report})
+          b (concat (a/findings doc #{:error :report})
                     (for [[_ cs] (get added d), c cs :when (= :report (q/tag c))] c))]
       [d b])))
 
