@@ -703,10 +703,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "data_vector"
-        },
-        {
-          "type": "SYMBOL",
           "name": "span"
         },
         {
@@ -829,10 +825,6 @@
         {
           "type": "SYMBOL",
           "name": "inline_block"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "data_vector"
         },
         {
           "type": "SYMBOL",
@@ -976,10 +968,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "data_vector"
-        },
-        {
-          "type": "SYMBOL",
           "name": "span"
         },
         {
@@ -1117,10 +1105,6 @@
         {
           "type": "SYMBOL",
           "name": "inline_block"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "data_vector"
         },
         {
           "type": "SYMBOL",
@@ -4317,10 +4301,6 @@
       "span"
     ],
     [
-      "_atom",
-      "data_vector"
-    ],
-    [
       "_medn_seq_item"
     ],
     [
@@ -4374,18 +4354,6 @@
     [
       "_atom_tilde",
       "span"
-    ],
-    [
-      "_atom_us",
-      "data_vector"
-    ],
-    [
-      "_atom_star",
-      "data_vector"
-    ],
-    [
-      "_atom_tilde",
-      "data_vector"
     ],
     [
       "_group_us"

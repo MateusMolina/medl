@@ -27,10 +27,16 @@ line @a|:k")))
 (deftest unclosed-delimiters
   (testing "an unclosed delimiter carries the 0-based line and column of its first character"
     (is (= [[1 5]] (map (juxt :line :col) (:unclosed (p/parse* "line one\nline **two"))))))
-  (testing "an unclosed `{`, `[`, or `@[` in prose is noted"
+  (testing "an unclosed `{` or `@[` in prose is noted"
     (is (= [{:line 0 :col 0 :delimiter "{"}] (:unclosed (p/parse* "{a"))))
-    (is (= [{:line 0 :col 2 :delimiter "["}] (:unclosed (p/parse* "a [1"))))
     (is (= [{:line 0 :col 2 :delimiter "@["}] (:unclosed (p/parse* "a @[b")))))
+  (testing "a `[` that no `]` balances is text, and is noted when it would begin a bracket had it one
+            (escalations/esc-unbalanced-bracket-well-formed.medl)"
+    (is (= [{:line 0 :col 2 :delimiter "["}] (:unclosed (p/parse* "a [:x 1"))))
+    (is (= [{:line 0 :col 0 :delimiter "["}] (:unclosed (p/parse* "[:x 1"))))
+    (is (= [{:line 0 :col 3 :delimiter "["}] (:unclosed (p/parse* "_a_[1"))))
+    (is (empty? (:unclosed (p/parse* "a [1 and [x"))))
+    (is (empty? (:unclosed (p/parse* "a [:x\n1]")))))
   (testing "a delimiter that closes is not noted"
     (is (empty? (:unclosed (p/parse* "a **b** _c_ ~~d~~ {e} `f` $g$ [:x] @[h]"))))))
 

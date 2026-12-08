@@ -1,9 +1,11 @@
 ;; @highlight/highlight-restart — on any medl text, a line whose text is read in
-;; prose and not added to an earlier line's text (@parser/continue) takes the
-;; classes it takes in the text that starts there. These texts are not
-;; well-formed, so @highlight/highlight-class leaves the part before the restart
-;; to each highlighter: :ignore lists it, and :spans holds the classes of the
-;; text that starts at the restarted line.
+;; prose, not added to an earlier line's text (@parser/continue) nor read as one
+;; line with an earlier one (@parser/bracket-lines), and after no `[` since the
+;; last blank line or fence that would begin a bracket had it a `]` and has
+;; none, takes the classes it takes in the text that starts there. Where a text
+;; is not well-formed, @highlight/highlight-class leaves the part before the
+;; restart to each highlighter: :ignore lists it, and :spans holds the classes
+;; of the text that starts at the restarted line.
 [;; a blank line ends the paragraph an unclosed delimiter stands in
  {:name "emphasis-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
   :input "a _b c.\n\nNext para." :ignore ["a _b c."] :spans []}
@@ -12,6 +14,18 @@
   :ignore ["a _b" "a **b" "a ~~b" "a `b" "a $b" "a {b"] :spans []}
  {:name "a-block-bracket-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
   :input "a [:x\n\nb] c." :ignore ["a [:x"] :spans []}
+ {:name "a-block-bracket-left-open-before-an-item-after-a-blank-line" :satisfy [:highlight/highlight-restart]
+  :input "a [:x
+
+- b" :ignore ["a [:x"] :spans [[:marker "-"]]}
+ {:name "a-block-bracket-left-open-before-a-fence" :satisfy [:highlight/highlight-restart]
+  :input "a [:x
+```
+b
+```
+c" :ignore ["a [:x"] :spans [[:code "```
+b
+```"]]}
  {:name "a-reference-bracket-left-open-before-a-paragraph" :satisfy [:highlight/highlight-restart]
   :input "a @[b\n\nc] d." :ignore ["a @[b"] :spans []}
  {:name "the-restarted-text-reads-its-own-pairs" :satisfy [:highlight/highlight-restart]
@@ -24,6 +38,20 @@
   :input "a **b\n## T" :ignore ["a **b"] :spans [[:marker "##"] [:heading "T"]]}
  {:name "an-opener-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
   :input "a `b\n[:def [#x]] T" :ignore ["a `b"] :spans [[:tag ":def"] [:id "#x"] [:heading "T"]]}
+
+ ;; a `[` that would begin no bracket, closed or not, holds no line
+ {:name "an-item-after-a-bracket-that-is-no-block" :satisfy [:highlight/highlight-restart]
+  :input "a [0, 1)
+- b" :spans [[:marker "-"]]}
+ {:name "an-item-holding-the-close-of-a-bracket-that-is-no-block" :satisfy [:highlight/highlight-restart]
+  :input "a [x
+- _c] d_" :spans [[:marker "-"] [:emphasis "_c] d_"]]}
+ ;; once a bracket closes, the next line with a marker begins a text of its own
+ {:name "an-item-after-a-bracket-closing-on-a-later-line" :satisfy [:highlight/highlight-restart]
+  :input "a [:x
+- 1] c
+- d" :ignore ["a [:x
+- 1] c"] :spans [[:marker "-"]]}
 
  ;; a child line begins a text of its own
  {:name "a-child-paragraph-after-an-item-left-open" :satisfy [:highlight/highlight-restart]

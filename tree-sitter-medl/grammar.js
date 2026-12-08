@@ -49,10 +49,11 @@ const display_word = (no, keep) => {
 const QUOTED = /\|"([^"\\]|\\.)*"/;
 const display = (no, keep) => () => token.immediate(prec(2, choice(QUOTED, display_word(no, keep))));
 
-// what a span holds, its references' and links' displays stopping before its closer
+// what a span holds, its references' and links' displays stopping before its closer;
+// a `[…]` that is no block, no `[#name]` and glued to nothing is text (@parser/bracket)
 const atoms = ($, ref, link, group) => choice(
   $.word, $._punct, $.escape,
-  $.code, $.math, $.id_bracket, $.inline_block, $.data_vector, $.span, group, link, ref,
+  $.code, $.math, $.id_bracket, $.inline_block, $.span, group, link, ref,
   $.strong, $.emphasis, $.strikethrough,
   // a delimiter that opens nothing stays text
   '*', '**', '_', '~~', '[', ']', '{', '}', '(', ')', '|', '!', '@', '#', '-', ',');
@@ -74,7 +75,6 @@ const glued = ($, ...items) => choice(
 
 const conflicts = $ => [
   [$._atom, $.span],
-  [$._atom, $.data_vector],
   [$._medn_seq_item],
   [$._medn_map_item],
   [$.group],

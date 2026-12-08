@@ -444,27 +444,57 @@ static int ref_end(const Text *t, int i) {
   return j > i + 1 ? after_display(t, j) : -1;
 }
 
-// after an opaque prose unit at `i`, or -1
-static int unit_end(const Text *t, int i) {
+static inline bool terminator(int32_t c) {
+  return c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}' || c == '"' || c == ';';
+}
+
+// after the `]` of the `[…]` at `i` when it is a bracket of prose
+// (@parser/bracket): its first item written as a keyword, a `[#name]`
+// (@parser/medn-id), or `glued` to an inline block; else -1. `*block` tells
+// whether a bracket right after it is glued too.
+static int bracket_end(const Text *t, int i, bool glued, bool *block) {
+  int e = balanced_end(t, i);
+  if (e < 0) return -1;
+  *block = true;
+  if (glued) return e;
+  int j = i + 1;
+  while (j < e && (ws(t->b[j]) || t->b[j] == ',')) j++;
+  int32_t c = at(t, j), d = at(t, j + 1);
+  if (c == ':' && j + 1 < e && !ws(d) && !terminator(d)) return e;
+  if (c == '#' && d != '#' && d != '_') {
+    int k = j + 1;
+    while (k < e && !ws(t->b[k]) && !terminator(t->b[k]) && t->b[k] != '/') k++;
+    int m = k;
+    while (m < e && ws(t->b[m])) m++;
+    if (k > j + 1 && m == e - 1) return e;
+  }
+  *block = false;
+  return -1;
+}
+
+// after an opaque prose unit at `i`, or -1; `*block` tells whether it is an
+// inline block that a bracket right after it is glued to (@parser/glued)
+static int unit_end(const Text *t, int i, bool glued, bool *block) {
   int32_t c = t->b[i];
+  *block = false;
   switch (c) {
     case '\\':
       return ascii_punct(at(t, i + 1)) ? i + 2 : -1;
     case '`': {
       int e = code_span_end(t, i);
+      *block = e >= 0;
       return e < 0 ? i + run_length(t, i, '`') : e;
     }
     case '$': {
       int k = math_close(t, i);
+      *block = k >= 0;
       return k < 0 ? i + 1 : k + 1;
     }
-    case '[': {
-      int e = balanced_end(t, i);
-      return e < 0 ? i + 1 : e;
-    }
+    case '[':
+      return bracket_end(t, i, glued, block);
     case '@': {
       int e = ref_end(t, i);
-      if (e >= 0) return e;
+      if (e >= 0) { *block = true; return e; }
       return at(t, i + 1) == '[' ? i + 2 : -1;
     }
     default:
@@ -476,10 +506,11 @@ static int unit_end(const Text *t, int i) {
 // have a matching closing partner in `t` (@parser/partner-emphasis)?
 static bool has_closer(const Text *t, int32_t ch, int w) {
   if (ws(at(t, w))) return false;
-  int depth = 1;
+  int depth = 1, glue = -1;
   for (int i = w; i < t->n;) {
-    int e = unit_end(t, i);
-    if (e >= 0) { i = e; continue; }
+    bool block;
+    int e = unit_end(t, i, glue == i, &block);
+    if (e >= 0) { glue = block ? e : -1; i = e; continue; }
     // stop at `}}` if inside medn-prose
     if (t->b[i] == '}' && at(t, i + 1) == '}') return false;
     bool match = w == 2 ? (t->b[i] == ch && at(t, i + 1) == ch) : (t->b[i] == ch);
@@ -491,6 +522,7 @@ static bool has_closer(const Text *t, int32_t ch, int w) {
     if (can_close && depth > 0) {
       if (--depth == 0) return true;
       i += w;
+      glue = i;
     } else if (can_open) {
       depth++;
       i += w;

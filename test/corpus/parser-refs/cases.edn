@@ -70,8 +70,8 @@
   :input "[:cite @a [:locator \"Table [3]\"]]" :expect [:cite [:ref :a] [:locator "Table [3]"]]}
  {:name "references-in-a-block-are-not-a-group" :satisfy [:parser/ref-at]
   :input "[:cite @a @b [:pages \"3\"]]" :expect [:cite [:ref :a] [:ref :b] [:pages "3"]]}
- {:name "a-bracket-of-references-is-a-vector" :satisfy [:parser/bracket-gives :parser/bracket-place]
-  :input "see [@a @b]." :expect [:p "see " [[:ref :a] [:ref :b]] "."]}
+ {:name "a-bracket-of-references-is-text" :satisfy [:parser/bracket-place :parser/edn-text :parser/ref-at]
+  :input "see [@a @b]." :expect [:p "see [" [:ref :a] " " [:ref :b] "]."]}
  {:name "a-bracket-of-references-in-medn-is-data" :satisfy [:parser/medn-content :parser/ref-at]
   :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
 

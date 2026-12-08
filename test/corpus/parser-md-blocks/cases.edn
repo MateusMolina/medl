@@ -69,4 +69,15 @@
  {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc [:code-block [:lang :math] "x^2 + y^2"]]}
  {:name "several-lines" :satisfy [:parser/code-fence]
-  :input "$$\na\n  b\n$$" :doc [:doc [:code-block [:lang :math] "a\n  b"]]}]
+  :input "$$\na\n  b\n$$" :doc [:doc [:code-block [:lang :math] "a\n  b"]]}
+
+ ;; a fence line's brackets are any balanced `[…]`, and go on over later lines
+ ;; (@parser/bracket-lines)
+ {:name "a-vector-on-a-fence-line" :satisfy [:parser/code-fence]
+  :input "```clj [x]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [x] "(+ 1 2)"]]}
+ {:name "a-vector-on-a-closing-fence-line" :satisfy [:parser/code-fence]
+  :input "```\na\n```[1 2]" :doc [:doc [:code-block "a" [1 2]]]}
+ {:name "an-opening-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]
+  :input "```clj [:x\n  1]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:x 1] "(+ 1 2)"]]}
+ {:name "a-closing-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]
+  :input "```\nx\n```[:y\n2]\nafter" :doc [:doc [:code-block "x" [:y 2]] [:p "after"]]}]

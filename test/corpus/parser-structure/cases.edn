@@ -13,10 +13,10 @@
   :input "[:x]\n  a\n    b" :doc [:doc [:x [:p "a" [:p "b"]]]]}
  {:name "nearest-shallower-line-is-the-parent" :satisfy [:parser/nest-parent]
   :input "[:x]\n  [:y]\n    a\n  b" :doc [:doc [:x [:y [:p "a"]] [:p "b"]]]}
- {:name "bracketed-block-across-lines" :satisfy [:parser/opener-lines :parser/nest-parent]
+ {:name "bracketed-block-across-lines" :satisfy [:parser/bracket-lines :parser/nest-parent]
   ;; witness 3 of #7: the lines up to the close are part of the block
   :input "[:x\n \"a\"]" :doc [:doc [:x "a"]]}
- {:name "bracketed-block-across-lines-takes-children" :satisfy [:parser/opener-lines :parser/nest-parent]
+ {:name "bracketed-block-across-lines-takes-children" :satisfy [:parser/bracket-lines :parser/nest-parent]
   :input "[:x [:k 1]\n     [:j 2]]\n  body" :doc [:doc [:x [:k 1] [:j 2] [:p "body"]]]}
  {:name "indented-line-below-a-fence-is-its-child" :satisfy [:parser/nest-parent]
   :input "```clj\nx\n```\n  more\nnext" :doc [:doc [:code-block [:lang :clj] "x" [:p "more"]] [:p "next"]]}
@@ -36,8 +36,8 @@
   :input "- a\nmore\n[:x]\n- b" :doc [:doc [:list [:item "a more " [:x]] [:item "b"]]]}
  {:name "lazy-continuation-of-item-with-id" :satisfy [:parser/continue :parser/medn-id]
   :input "- a\nmore\n[#x]\n- b" :doc [:doc [:list [:item "a more " [:id :x]] [:item "b"]]]}
- {:name "non-block-vector-continues-prose" :satisfy [:parser/continue :parser/bracket-gives]
-  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a " [[:x 1]] " b"]]}
+ {:name "non-block-vector-continues-prose" :satisfy [:parser/continue :parser/bracket-place]
+  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a [" [:x 1] "] b"]]}
  {:name "continued-item-inside-list-opener" :satisfy [:parser/continue :parser/join-parent]
   :input "[:list [#x]]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a more"]]]}
  {:name "bare-opener-after-opener-does-not-continue" :satisfy [:parser/continue :parser/line-marker]

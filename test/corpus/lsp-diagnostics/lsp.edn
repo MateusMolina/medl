@@ -29,8 +29,8 @@
   :files {"x.medl" "write to user@example.com and x-@nope\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
- {:name "parser-unclosed-block" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-block]
-  :files {"x.medl" "[:b\n"}
+ {:name "parser-unreadable-block" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-block]
+  :files {"x.medl" "[:b 1x]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 0 _ _] :severity 1}}}]}
  {:name "parser-unclosed-code-is-no-diagnostic" :satisfy [:lsp/lsp-diagnostics :parser/delim-unclosed]

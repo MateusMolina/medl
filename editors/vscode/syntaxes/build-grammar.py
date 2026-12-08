@@ -199,12 +199,13 @@ repo["span"] = {
     "patterns": [{"include": "#inline"}],
 }
 
+# In prose a `[…]` is a bracket only when it is a block, a `[#name]`, or glued
+# to an inline block (@parser/bracket); any other `[` is text (@parser/edn-text).
 repo["inline"] = {"patterns": [
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
     code_span(True), math(True),
     {"include": "#id-bracket"},
     {"include": "#blocks-prose"},
-    {"include": "#data-vector"},
     {"include": "#span"},
     *ref_bracket(True), url(True),
     ref(True),
@@ -295,10 +296,11 @@ def container(rule, begin):
     return c
 
 def held_opener(rule):
-    """An opener whose block closes on its line holds its children in a
-    container; one whose block goes on over later lines, as `holding` does."""
+    """An opener that closes on its line, its glued brackets with it
+    (@parser/opener), holds its children in a container; one that goes on over
+    later lines, as `holding` does."""
     rest = rule["begin"][len(LEAD):]
-    on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*\[" + BRACKET_BODY + r"\])"
+    on_line = r"^(?=([ \t]*)" + rest + r")(?=[ \t]*(?:\[" + BRACKET_BODY + r"\])+(?!\[))"
     return [container(one_line(rule), on_line)] + held(rule, True)
 
 def item(exact=False):

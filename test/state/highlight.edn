@@ -1,16 +1,13 @@
-{["spec/highlight.medl" :highlight-class]
- {:digest "sha256:b40818e2908099834e023eba85d8ee6ee99b6146bca87bbe365bc6e199e23618"
-  :deps {["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
-         ["spec/highlight.medl" :classes] "sha256:d3eddcce60a22d11d8f34b14e2c7193a733562e8bf5e249c048c295283b571c8"
-         ["spec/highlight.medl" :innermost] "sha256:a72e484e042c24bae5bf87d4caf860c833ee7750e2d1f11ce57369f5c092c612"
-         ["spec/highlight.medl" :well-formed] "sha256:c3c0bfa3d37b538ed6bcaa6d5f49df01c1a9186431c0f28b11c8843e2dd42ec9"
-         ["spec/parser.medl" :ref-bracket] "sha256:547fd31d12cd8f3c89edcbea792951b656048954c29af97fb4948f9750baa270"}}
-
- ["spec/highlight.medl" :highlight-restart]
- {:digest "sha256:38927253580a7656bea10f72872ab0e287384acb96d82fd2b7a49a36f4ccf490"
+{["spec/highlight.medl" :highlight-restart]
+ {:digest "sha256:30272cea47a659570c4006305ed68cef7e5c4cf74307454c48d4b0f83b9167be"
   :deps {["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
          ["spec/highlight.medl" :highlighter] "sha256:4847c41c84a3d3cbdc3a04f83a6421c1524be8988578742e0013c8e0fab83ffd"
+         ["spec/parser.medl" :bracket] "sha256:2f93384428594fb6ee6b1ecaf2d8512f30f448a7cd11f27d5cdbac8fbf89e85a"
+         ["spec/parser.medl" :bracket-lines] "sha256:a859535a075509010b51643921ec13ba14a11eab490e532baa25e8cd8710192f"
          ["spec/parser.medl" :continue] "sha256:feb8fbe4d063bdf55018c3b4c0ebae9f3013814e4d1a9c2a064032aa6af7e756"
+         ["spec/parser.medl" :escape] "sha256:3092dbcf8c5cf71196101aba5a3545fd4007eb767328aa2632115ab37ccbb009"
+         ["spec/parser.medl" :fence] "sha256:5b588228a3a4aec9215e0c7eb8a7982177839681cc95d60ae6f5328dc7fe3453"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
          ["spec/parser.medl" :line-marker] "sha256:c50056ceda98b6f710b95fe0382935d2f786bea3e795437524fcf26e0a87a91d"
-         ["spec/parser.medl" :prose] "sha256:fed3bbc211de69d346e6b4a16fa29c5e06fb796682dd0598309e43250865a192"}}}
+         ["spec/parser.medl" :prose] "sha256:fed3bbc211de69d346e6b4a16fa29c5e06fb796682dd0598309e43250865a192"
+         ["spec/parser.medl" :verbatim] "sha256:2bfe01c0198c2f300a62c304b969e3308b2887fae8a0af5dd42f1f393dd1e74e"}}}

@@ -21,6 +21,12 @@
  {:name "opener-and-its-head" :satisfy [:highlight/highlight-class]
   :input "[:fig [#f] [:n 2]] Cap"
   :spans [[:tag ":fig"] [:id "#f"] [:tag ":n"] [:data "2"] [:heading "Cap"]]}
+ {:name "opener-whose-glued-bracket-goes-on" :satisfy [:highlight/highlight-class]
+  :input "[:x [#i]][:y {\n  :a 1}]"
+  :spans [[:tag ":x"] [:id "#i"] [:tag ":y"] [:data "{\n  :a 1}"]]}
+ {:name "indented-opener-whose-glued-bracket-goes-on" :satisfy [:highlight/highlight-class]
+  :input "- a\n  [:x][:y {\n  :a 1}] T"
+  :spans [[:marker "-"] [:tag ":x"] [:tag ":y"] [:data "{\n  :a 1}"] [:heading "T"]]}
  {:name "opener-of-a-classed-tag" :satisfy [:highlight/highlight-class]
   :input "[:b \"x\"] more"
   :spans [[:strong "["] [:tag ":b"] [:string "\"x\""] [:strong "]"] [:heading "more"]]}
@@ -102,15 +108,16 @@
   :input "[:satisfy @[a b]]" :spans [[:tag ":satisfy"] [:reference "@[a b]"]]}
  {:name "references-in-data" :satisfy [:highlight/highlight-class]
   :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:data "["] [:reference "@a @b"] [:data "] {:k"] [:reference "@c"] [:data "}"]]}
- {:name "vector-of-ref-and-string-in-prose" :satisfy [:highlight/highlight-class]
-  :input "see [@a \"t\"] x" :spans [[:data "["] [:reference "@a"] [:string "\"t\""] [:data "]"]]}
+ {:name "vector-of-ref-and-string-in-prose-is-text-and-a-reference" :satisfy [:highlight/highlight-class]
+  :input "see [@a \"t\"] x" :spans [[:reference "@a"]]}
  {:name "reference-with-a-glued-bracket" :satisfy [:highlight/highlight-class]
   :input "@a[:locator \"S\"]"
   :spans [[:reference "@a["] [:tag ":locator"] [:string "\"S\""] [:reference "]"]]}
 
- ;; brackets, data vectors and gluing
- {:name "non-block-vector-in-prose-is-data" :satisfy [:highlight/highlight-class]
-  :input "a [1, 2] b" :spans [[:data "[1, 2]"]]}
+ ;; brackets, data vectors and gluing: in prose a `[…]` is a bracket only as a
+ ;; block, a `[#name]` or glued to an inline block (@parser/bracket)
+ {:name "non-block-vector-in-prose-is-text" :satisfy [:highlight/highlight-class]
+  :input "a [1, 2] b" :spans []}
  {:name "glued-chain-on-emphasis" :satisfy [:highlight/highlight-class]
   :input "_amazing_[:blink][:colored :blue]"
   :spans [[:emphasis "_amazing_["] [:tag ":blink"] [:emphasis "]["] [:tag ":colored"] [:data ":blue"] [:emphasis "]"]]}
@@ -123,8 +130,21 @@
  {:name "glued-on-opener" :satisfy [:highlight/highlight-class]
   :input "[:b \"x\"][:k 1] more"
   :spans [[:strong "["] [:tag ":b"] [:string "\"x\""] [:strong "]["] [:tag ":k"] [:data "1"] [:strong "]"] [:heading "more"]]}
- {:name "plain-data-vector-in-prose" :satisfy [:highlight/highlight-class]
-  :input "a [x] and [1, 2] here" :spans [[:data "[x]"] [:data "[1, 2]"]]}
+ {:name "plain-vectors-in-prose-are-text" :satisfy [:highlight/highlight-class]
+  :input "a [x] and [1, 2] here" :spans []}
+ {:name "a-vector-glued-to-emphasis-is-data-and-one-glued-to-text-is-text" :satisfy [:highlight/highlight-class]
+  :input "_x_[1 2] and x[1 2]" :spans [[:emphasis "_x_"] [:data "[1 2]"]]}
+ {:name "vectors-glued-to-code-and-a-reference" :satisfy [:highlight/highlight-class]
+  :input "`f`[1] and @a[2]" :spans [[:code "`f`"] [:data "[1]"] [:reference "@a"] [:data "[2]"]]}
+ {:name "emphasis-runs-over-a-bracket-that-is-text" :satisfy [:highlight/highlight-class]
+  :input "a [_x] y_ and _a [b_ c]" :spans [[:emphasis "_x] y_"] [:emphasis "_a [b_"]]}
+ {:name "emphasis-runs-over-a-bracket-that-is-text-on-a-continued-line" :satisfy [:highlight/highlight-class]
+  :input "a
+[_x] y_" :spans [[:emphasis "_x] y_"]]}
+ {:name "a-block-hides-an-emphasis-delimiter" :satisfy [:highlight/highlight-class]
+  :input "_a [:b_ c]_" :spans [[:emphasis "_a ["] [:tag ":b_"] [:data "c"] [:emphasis "]_"]]}
+ {:name "inline-notations-inside-a-bracket-that-is-text" :satisfy [:highlight/highlight-class]
+  :input "a [**b**] c" :spans [[:strong "**b**"]]}
  {:name "braces-with-math-inside" :satisfy [:highlight/highlight-class]
   :input "the set {$x$, $y$}" :spans [[:math "$x$"] [:math "$y$"]]}
 

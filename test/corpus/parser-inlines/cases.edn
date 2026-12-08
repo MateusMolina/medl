@@ -167,4 +167,25 @@
  {:name "all-spaces-stay" :satisfy [:parser/code-padding]
   :input "x `  ` y ` ` z" :expect [:p "x " [:code "  "] " y " [:code " "] " z"]}
  {:name "math-keeps-its-padding" :satisfy [:parser/inline-pairs]
-  :input "$ a $" :expect [:code [:lang :math] " a "]}]
+  :input "$ a $" :expect [:code [:lang :math] " a "]}
+
+ ;; a `[` that begins no bracket is no delimiter: it neither hides an emphasis
+ ;; delimiter nor holds one (@parser/opening-delimiter)
+ {:name "an-emphasis-opening-inside-a-bracket-that-is-text" :satisfy [:parser/partner-nesting :parser/partner-emphasis]
+  :input "a [_x] y_" :doc [:doc [:p "a [" [:i "x] y"]]]}
+ {:name "an-emphasis-opening-inside-a-bracket-that-is-text-on-a-continued-line" :satisfy [:parser/partner-nesting :parser/continue]
+  :input "a\n[_x] y_" :doc [:doc [:p "a [" [:i "x] y"]]]}
+ {:name "an-emphasis-closing-inside-a-bracket-that-is-text" :satisfy [:parser/partner-emphasis :parser/partner-spans]
+  :input "_a [b_ c]" :doc [:doc [:p [:i "a [b"] " c]"]]}
+ {:name "a-block-hides-an-emphasis-delimiter" :satisfy [:parser/partner-emphasis :parser/partner-spans]
+  :input "_a [:b_ c]_" :doc [:doc [:p [:i "a " [:b_ c]]]]}
+ {:name "inline-notations-inside-a-bracket-that-is-text" :satisfy [:parser/inline-pairs]
+  :input "a [**b** `c`] d" :doc [:doc [:p "a [" [:b "b"] " " [:code "c"] "] d"]]}
+ {:name "a-span-closing-inside-a-bracket-that-is-text" :satisfy [:parser/inline-pairs :parser/partner-delimiters]
+  :input "a {b [c} d]" :doc [:doc [:p "a " [:span "b [c"] " d]"]]}
+ {:name "a-block-hides-the-close-of-a-span" :satisfy [:parser/inline-pairs :parser/partner-spans]
+  :input "a {b [:c \"}\"] d}" :doc [:doc [:p "a " [:span "b " [:c "}"] " d"]]]}
+ {:name "a-code-span-inside-a-bracket-that-is-text-hides-a-delimiter" :satisfy [:parser/partner-verbatim :parser/partner-emphasis]
+  :input "a [`_` b_ c]" :doc [:doc [:p "a [" [:code "_"] " b_ c]"]]}
+ {:name "a-display-in-a-glued-vector-holds-no-closing-bracket" :satisfy [:parser/partner-refs :parser/bracket-glued]
+  :input "_x_[@a|\"]\"] y" :doc [:doc [:p [:i "x" [[:ref :a [:display "]"]]]] " y"]]}]

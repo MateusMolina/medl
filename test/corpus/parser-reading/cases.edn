@@ -3,20 +3,20 @@
 [{:name "unreadable-block" :satisfy [:parser/parse-total]
   :input "[:def [#a] :symbol \\pi]\n\nStill here."
   :doc [:doc [:error [:message _] "[:def [#a] :symbol \\pi]"] [:p "Still here."]]}
- {:name "unclosed-block" :satisfy [:parser/parse-total]
-  :input "[:def [#b]\n\nAfter."
-  :doc [:doc [:error [:message _] "[:def [#b]"] [:p "After."]]}
+ {:name "unclosed-block-is-text" :satisfy [:parser/edn-text :parser/bracket-place :parser/partner-break]
+  :input "[:def [#b]\n\nAfter.]"
+  :doc [:doc [:p "[:def " [:id :b]] [:p "After.]"]]}
  {:name "unreadable-bracket-in-prose" :satisfy [:parser/parse-total]
   :input "text [[:a 1x]] more\n\nnext"
-  :doc [:doc [:p "text " [:error [:message _] "[[:a 1x]]"] " more"] [:p "next"]]}
+  :doc [:doc [:p "text [" [:error [:message _] "[:a 1x]"] "] more"] [:p "next"]]}
  {:name "unreadable-block-in-prose" :satisfy [:parser/parse-total]
   :input "a [:x {1}] b [:y 1x] c"
   :doc [:doc [:p "a " [:error [:message _] "[:x {1}]"] " b " [:error [:message _] "[:y 1x]"] " c"]]}
  {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/medn-edn]
   :input "[:x a`b]" :doc [:doc [:error [:message _] "[:x a`b]"]]}
  {:name "reads-on-after-each" :satisfy [:parser/parse-total]
-  :input "[:a [#x]\n\n[:b [#y]\n\nend"
-  :doc [:doc [:error [:message _] "[:a [#x]"] [:error [:message _] "[:b [#y]"] [:p "end"]]}
+  :input "[:a 1x]\n\n[:b 1x]\n\nend"
+  :doc [:doc [:error [:message _] "[:a 1x]"] [:error [:message _] "[:b 1x]"] [:p "end"]]}
  {:name "unreadable-fence-language" :satisfy [:parser/parse-total]
   ;; `::x` does not read back as EDN
   :input "```:x\nbody\n```"
@@ -48,7 +48,8 @@
   :doc [:doc [:p "see " [:error [:message _] "@[a|:k b]"] "."]]}
 
  ;; @parser/delim-unclosed — what has no closing partner reads as text; the error
- ;; block of another part stays
+ ;; block of another part stays. A `[` that no `]` balances begins no bracket, so
+ ;; it is no delimiter at all, and text (@parser/edn-text)
  {:name "emphasis-left-open" :satisfy [:parser/delim-unclosed]
   :input "a _b c." :doc [:doc [:p "a _b c."]]}
  {:name "math-left-open" :satisfy [:parser/delim-unclosed]
@@ -75,31 +76,31 @@
   :input "_a `b_" :expect [:p [:i "a `b"]]}
  {:name "closed-is-not-reported" :satisfy [:parser/delim-unclosed]
   :input "a _b_ c" :expect [:p "a " [:i "b"] " c"]}
- {:name "block-bracket-in-prose" :satisfy [:parser/delim-unclosed]
+ {:name "block-bracket-in-prose" :satisfy [:parser/edn-text]
   :input "a [:b \"x" :doc [:doc [:p "a [:b \"x"]]}
- {:name "block-bracket-before-spaces" :satisfy [:parser/delim-unclosed]
+ {:name "block-bracket-before-spaces" :satisfy [:parser/edn-text]
   :input "a [ :b x" :doc [:doc [:p "a [ :b x"]]}
- {:name "group-bracket" :satisfy [:parser/delim-unclosed]
+ {:name "group-bracket" :satisfy [:parser/edn-text]
   :input "see [@a @b" :doc [:doc [:p "see [" [:ref :a] " " [:ref :b]]]}
- {:name "id-bracket-unclosed" :satisfy [:parser/delim-unclosed]
+ {:name "id-bracket-unclosed" :satisfy [:parser/edn-text]
   :input "a [#x .y" :doc [:doc [:p "a [#x .y"]]}
- {:name "bracket-of-a-reference-unclosed" :satisfy [:parser/delim-unclosed]
+ {:name "bracket-of-a-reference-unclosed" :satisfy [:parser/edn-text]
   :input "a [@x y" :doc [:doc [:p "a [" [:ref :x] " y"]]}
  {:name "reference-bracket" :satisfy [:parser/delim-unclosed]
   :input "a @[b c" :doc [:doc [:p "a @[b c"]]}
  {:name "brace-unclosed-with-hash" :satisfy [:parser/delim-unclosed :parser/edn-text]
   :input "a {#x .y" :doc [:doc [:p "a {#x .y"]]}
- {:name "bracket-in-an-item" :satisfy [:parser/delim-unclosed]
+ {:name "bracket-in-an-item" :satisfy [:parser/edn-text]
   :input "- x [:b" :expect [:item "x [:b"]}
- {:name "bracket-closing-on-a-later-line" :satisfy [:parser/delim-unclosed :parser/partner-delimiters]
+ {:name "bracket-closing-on-a-later-line" :satisfy [:parser/bracket-balance :parser/bracket-lines :parser/partner-delimiters]
   :input "a [:b\n\"x\"] c" :doc [:doc [:p "a " [:b "x"] " c"]]}
  {:name "unclosed-brackets-and-braces-are-text" :satisfy [:parser/delim-unclosed :parser/edn-text]
   :input "a [b c and {x, y and [1" :doc [:doc [:p "a [b c and {x, y and [1"]]}
- {:name "block-bracket-closed-by-the-wrong-bracket" :satisfy [:parser/delim-unclosed :parser/edn-text]
+ {:name "block-bracket-closed-by-the-wrong-bracket" :satisfy [:parser/edn-text]
   :input "a [:x (1] 2] b" :doc [:doc [:p "a [:x (1] 2] b"]]}
- {:name "block-bracket-before-math-ending-the-line" :satisfy [:parser/delim-unclosed]
+ {:name "block-bracket-before-math-ending-the-line" :satisfy [:parser/edn-text]
   :input "a [:x $b$" :doc [:doc [:p "a [:x " [:code [:lang :math] "b"]]]}
- {:name "group-bracket-starting-a-line" :satisfy [:parser/delim-unclosed]
+ {:name "group-bracket-starting-a-line" :satisfy [:parser/edn-text]
   :input "a\n[@a @b" :doc [:doc [:p "a [" [:ref :a] " " [:ref :b]]]}
 
  ;; a document is a block of tag :doc (@block/document), whatever the text

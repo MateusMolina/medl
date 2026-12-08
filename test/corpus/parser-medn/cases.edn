@@ -7,7 +7,7 @@
  {:name "id-inst" :satisfy [:parser/medn-id]
   :input "[#inst]" :doc [:doc [:id :inst]]}
  {:name "inst-is-a-literal-when-given-a-form" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[#inst \"2020-01-01\"]" :doc [:doc [:p [#inst "2020-01-01"]]]}
+  :input "[:x [#inst \"2020-01-01\"]]" :doc [:doc [:x [#inst "2020-01-01"]]]}
  {:name "inst-in-block" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #inst \"2020-01-01T00:00:00.000-00:00\"]" :expect [:x #inst "2020-01-01T00:00:00.000-00:00"]}
  {:name "uuid-is-a-literal" :satisfy [:parser/medn-id :parser/medn-edn]
@@ -140,15 +140,15 @@
   :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b]}
 
  ;; @parser/partner-escaped: a comment read in medn hides a closing partner
- {:name "a-comment-hides-the-closing-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
+ {:name "a-comment-hides-the-closing-bracket" :satisfy [:parser/partner-escaped :parser/edn-text]
   :input "x [:k 1 ; c] y" :expect [:p "x [:k 1 ; c] y"]}
- {:name "a-comment-in-a-vector-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/delim-unclosed]
-  :input "x [@a; b]" :expect [:p "x [" [:ref :a] "; b]"]}
+ {:name "a-comment-in-a-glued-vector-hides-its-bracket" :satisfy [:parser/partner-escaped :parser/edn-text]
+  :input "_x_[@a; b]" :expect [:p [:i "x"] "[" [:ref :a] "; b]"]}
  {:name "a-character-literal-is-no-comment" :satisfy [:parser/partner-escaped :parser/medn-edn]
   :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"]}
  {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
-  :input "see [@https://x.org/a;b]" :expect [:p "see " [[:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]]}
+  :input "see [:x @https://x.org/a;b]" :expect [:p "see " [:x [:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]]}
  {:name "a-semicolon-in-a-display-string-is-no-comment" :satisfy [:parser/partner-escaped]
-  :input "x [@a|\"p;q\"] y" :expect [:p "x " [[:ref :a [:display "p;q"]]] " y"]}
+  :input "x [:y @a|\"p;q\"] y" :expect [:p "x " [:y [:ref :a [:display "p;q"]]] " y"]}
  {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
   :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}]
