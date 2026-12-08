@@ -99,6 +99,8 @@
   :input "[:x ;one\n  y]" :expect [:x y]}
  {:name "double-semicolon-in-medn-is-edn-comment" :satisfy [:parser/medn-edn]
   :input "[:x 1 ;; c\n  2]" :expect [:x 1 2]}
+ {:name "a-space-after-the-first-brace-keeps-a-map-keyed-by-a-map-edn" :satisfy [:parser/medn-edn]
+  :input "[:x { {:a 1} \"}}\"}]" :doc [:doc [:x {{:a 1} "}}"}]]}
  {:name "map-as-a-key" :satisfy [:parser/medn-edn :parser/delim-unclosed]
   :input "[:x {{:a 1} 2}]" :expect [:x {{:a 1} 2}]}
  {:name "plain-edn-values" :satisfy [:parser/medn-edn]

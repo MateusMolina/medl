@@ -69,6 +69,18 @@
   :input "[:x {{a ] b}}]" :doc [:doc [:x "a ] b"]]}
  {:name "escaped-close-inside-medn-prose" :satisfy [:parser/partner-escaped :parser/medn-prose]
   :input "[:x {{a \\}} b}}]" :doc [:doc [:x "a }} b"]]}
+ {:name "a-span-hides-a-closing-pair-that-shares-its-brace" :satisfy [:parser/partner-spans :parser/partner-delimiters]
+  :input "[:x {{:a 1} {:b 2}}]" :doc [:doc [:x {{:a 1} {:b 2}}]]}
+ {:name "an-escape-hides-a-closing-pair-that-shares-its-brace" :satisfy [:parser/partner-escaped :parser/partner-delimiters]
+  :input "[:x {{:a \\}} 1}]" :doc [:doc [:x {{:a \}} 1}]]}
+ {:name "a-string-hides-no-closing-pair-of-a-double-brace" :satisfy [:parser/partner-delimiters]
+  :input "[:x {{:a 1} \"}}\"}]" :doc [:doc [:p "[:x " [:span [:span ":a 1"] " \""] "}\"}]"]]}
+ {:name "a-block-hides-a-closing-pair-of-a-double-brace" :satisfy [:parser/partner-delimiters :parser/partner-spans]
+  :input "[:x {{:a 1} [:y \"}}\"]}]" :doc [:doc [:x {{:a 1} [:y "}}"]}]]}
+ {:name "a-span-in-the-text-of-a-double-brace-hides-the-pair-it-shares" :satisfy [:parser/partner-delimiters :parser/partner-spans]
+  :input "[:x {{:a 1} {:b \"}}\"}}]" :doc [:doc [:x ":a 1} " [:span ":b \""] "}\""]]}
+ {:name "a-map-keyed-by-a-map-without-a-closing-pair-stays-edn" :satisfy [:parser/partner-delimiters :parser/delim-unclosed]
+  :input "[:x {{:a 1} \"s\"}]" :doc [:doc [:x {{:a 1} "s"}]]}
  {:name "parenthesis-after-a-word-is-text" :satisfy [:parser/inline-pairs]
   :input "f(x) and (y)" :expect [:p "f(x) and (y)"]}
  {:name "a-bang-before-a-parenthesis-is-text" :satisfy [:parser/inline-pairs :parser/edn-text]
