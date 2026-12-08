@@ -97,10 +97,10 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
     A character between a run of backticks or a `$` and its @closing-partner MUST NOT be read as an @opening-delimiter.
 
 [:req [#partner-escaped]]
-    An @opening-delimiter or a @closing-partner other than a run of backticks — and the `]` that balances any `[` — MUST NOT be read inside an @escape, or a string or a comment read in @medn.
+    An @opening-delimiter or a @closing-partner other than a run of backticks — and the `]` that balances any `[` — MUST NOT be read where one of its characters belongs to an @escape, or to a string or a comment read in @medn.
 
 [:req [#partner-spans]]
-    The @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter — and the `]` that balances any `[` — MUST NOT be read inside a `` `…` `` or `$…$` span, or a balanced `[…]`, `{…}` or `{{…}}` read by a notation of this document, that opens after it.
+    The @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter — and the `]` that balances any `[` — MUST NOT be read where one of its characters belongs to a `` `…` `` or `$…$` span, or to a balanced `[…]`, `{…}` or `{{…}}` read by a notation of this document, that opens after it.
 
 [:req [#partner-refs]]
     A character of a name, a URL or a display that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter, or as the `]` that balances any `[`.
@@ -112,7 +112,7 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
     An @emphasis-delimiter that opens between an @opening-delimiter and its @closing-partner MUST have its own @closing-partner before that one, or none.
 
 [:req [#partner-delimiters]]
-    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, that of a `{` the `}` that balances it, and that of a `{{` the next `}}`.
+    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, that of a `{` the `}` that balances it, and that of a `{{` the next `}}` among those these requirements leave when the text after the `{{` is read in @prose.
 
 [:req [#partner-emphasis]]
     Read from left to right, among the @emphasis-delimiter|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs, @partner-break and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
@@ -504,12 +504,16 @@ A map is data too.
 [:x [:at #inst "2020-01-01"] #geo/point [1 2]]
                                              → [:x [:at #inst "2020-01-01T…"] #geo/point [1 2]]
 [:x $y$ {:c $d$} #{{:a 1}}]                  → [:x $y$ {:c $d$} #{{:a 1}}]
+[:x {{:a 1} {:b 2}}]                         → [:x {{:a 1} {:b 2}}]
+[:x { {:a 1} "}}"}]                          → [:x {{:a 1} "}}"}]
 [:x [@a @b]]                                 → [:x [[:ref :a] [:ref :b]]]
 [:x [:ref :a/b/c]]                           → [:x [:ref [:error [:message m] ":a/b/c"]]]
 ```
 
 In EDN a tagged literal always takes a form after its tag, so `[#name]` never clashes with `#inst`, `#uuid`, `#ns/tag`, `#{…}`, `#_` or `##Inf`.
-`{{…}}` switches from @medn back into @prose directly inside a vector or list, so maps and sets stay plain EDN (`{:outer {{:a 1} :v}}`, `#{:a {{:b 1} :v}}`), and @medn loses no EDN.
+`{{…}}` switches from @medn back into @prose directly inside a vector or list, so maps and sets stay plain EDN (`{:outer {{:a 1} :v}}`, `#{:a {{:b 1} :v}}`).
+A map whose first key is a map, written where a `{{` is an @opening-delimiter, also starts with `{{`, and stays EDN when no `}}` is left to close that `{{` (@delim-unclosed), as in `[:x {{:a 1} {:b 2}}]`.
+Its text is read in @prose (@medn-prose), where strings hide no `}}` (@partner-delimiters), so `[:x {{:a 1} "}}"}]` does not read as that map; with a space after the first `{` it does: `[:x { {:a 1} "}}"}]`.
 
 ## References
 [#refs]
