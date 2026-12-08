@@ -70,17 +70,17 @@ A @head is a child like any other, so a block's name, caption or term is text li
     A `**`, `_` or `~~` in @prose.
 
 [:def [#opening-delimiter]] Opening Delimiter
-    In @prose: an @emphasis-delimiter that opens (@partner-emphasis); a run of backticks; a `$`; a `{`; the `@[` of @ref-bracket; and any other `[` that does not start a @line.
+    In @prose: an @emphasis-delimiter that opens (@partner-emphasis); a run of backticks; a `$`; a `{`; the `@[` of @ref-bracket; and the `[` of a @bracket that does not start a @line.
     In @medn: a `{{` standing directly in a vector or list, not as the form of `#_` or a tagged literal, whose first `{` is not the `{` of `#{`.
 
 [:def [#closing-partner]] Closing Partner
     The delimiter that ends what an @opening-delimiter begins.
 
 [:def [#bracket]] Bracket
-    A balanced `[…]` in @prose outside @verbatim text, or standing outside another @bracket on a @fence's opening or closing @line, that is not part of an `@[` of @ref-bracket.
+    A balanced `[…]` standing outside another @bracket on a @fence's opening or closing @line, or a balanced `[…]` in @prose outside @verbatim text whose first item is written as a keyword, that is a `[#name]` of @medn-id, or that is @glued; neither part of an `@[` of @ref-bracket.
 
 [:def [#glued]] Glued
-    A @bracket is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but @bracket|pl, and no whitespace, stands between that block and it.
+    A balanced `[…]` is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but balanced `[…]`s, and no whitespace, stands between that block and it.
 
 ## Reading
 [#reading]
@@ -105,14 +105,17 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
 [:req [#partner-refs]]
     A character of a name, a URL or a display that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter, or as the `]` that balances any `[`.
 
+[:req [#partner-break]]
+    A @closing-partner, or the `]` that balances a `[`, MUST NOT be read after a blank @line, or a @line that read on its own would open a @fence, that comes after its @opening-delimiter or its `[`.
+
 [:req [#partner-nesting]]
     An @emphasis-delimiter that opens between an @opening-delimiter and its @closing-partner MUST have its own @closing-partner before that one, or none.
 
 [:req [#partner-delimiters]]
-    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans and @partner-refs leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, that of a `{` the `}` that balances it, and that of a `{{` the next `}}`.
+    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, that of a `{` the `}` that balances it, and that of a `{{` the next `}}`.
 
 [:req [#partner-emphasis]]
-    Read from left to right, among the @emphasis-delimiter|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
+    Read from left to right, among the @emphasis-delimiter|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs, @partner-break and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
 
 [:req [#delim-unclosed]]
     An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
@@ -186,8 +189,31 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
 [:cell] an @opener                       → [:cell [:h "an " [:ref :opener]]]
 ```
 
-[:req [#opener-lines]]
-    The @line|pl from the one an @opener starts on to the one it closes on MUST be read as one @line.
+[:req [#bracket-balance]]
+    A `]` on a @line after the one a `[` stands on MUST balance that `[` when, were it on the same @line, it would balance it and the `[…]` they enclose would be a @bracket.
+
+[:req [#bracket-lines]]
+    The @line|pl from the one a @bracket starts on to the one it closes on MUST be read as one @line.
+
+So a block is laid out freely between its brackets, wherever it starts: no @line there is a @line of its own, and a blank @line or a @fence ends the search for its `]` (@partner-break).
+A `[` that no `]` balances, or whose `[…]` is not a @bracket, joins no @line|pl.
+
+```medl
+see [:x {
+  :a :b
+}] here                → [:p "see " [:x {:a :b}] " here"]
+- [:x {
+    :a :b}]            → [:list [:item [:x {:a :b}]]]
+a [:x 1
+    2] b
+    child              → [:p "a " [:x 1 2] " b" [:p "child"]]
+[{
+  :a :b
+}]                     → [:p "[{" [:p ":a :b"]] [:p "}]"]
+a [:x 1
+
+2] b                   → [:p "a [:x 1"] [:p "2] b"]
+```
 
 [:req [#marker-children]]
     The children a @marker gives MUST come first in the block it opens, in the order written.
@@ -247,7 +273,7 @@ a
 
 a
 [[:x 1]]
-b                      → [:p "a " [[:x 1]] " b"]
+b                      → [:p "a [" [:x 1] "] b"]
 
 a
 [:x 1]
@@ -398,13 +424,14 @@ What happens _here_[#here][:key]?     → [:p "What happens " [:i "here" [:id :h
 What happens _here_ [#here]?          → [:p "What happens " [:i "here"] " " [:id :here] "?"]
 Text _x_[:k] y.                       → [:p "Text " [:i "x" [:k]] " y."]
 Text _x_ [:k] y.                      → [:p "Text " [:i "x"] " " [:k] " y."]
-A [x] and [1, 2] here.                → [:p "A " [x] " and " [1 2] " here."]
+A [x] and [1, 2] here.                → [:p "A [x] and [1, 2] here."]
+_x_[1 2] and x[1 2]                   → [:p [:i "x" [1 2]] " and x[1 2]"]
 _amazing_[:blink][:colored :blue]     → [:p [:i "amazing" [:blink] [:colored :blue]]]
 _amazing_[[:blink] [:colored :blue]]  → [:p [:i "amazing" [[:blink] [:colored :blue]]]]
 [:block [:blink]][:colored :blue]     → [:block [:blink] [:colored :blue]]
 [:figure [#f]][:wide] A cat           → [:figure [:id :f] [:wide] [:h "A cat"]]
 - abc [#point1]                       → [:list [:item "abc " [:id :point1]]]
-a [@r "text"] b                       → [:p "a " [[:ref :r] "text"] " b"]
+a [@r "text"] b                       → [:p "a [" [:ref :r] " \"text\"] b"]
 ## Intro [:cite @r]                   → [:sec [:h "Intro " [:cite [:ref :r]]] …]
 ```
 
@@ -425,7 +452,8 @@ $a\$b$ and $c\\$       → [:p [:code [:lang :math] "a\\$b"] " and " [:code [:la
 [:req [#edn-text]]
     In @prose, a character MUST stay text unless another requirement of this document says how it is read.
 
-A `{` or a `[` that has its @closing-partner is read, by @inline-notations, by @ref-bracket or as a @bracket, so a literal pair is written with an @escape: `the set \{x, y\}`, `A \[x\] here`.
+A `{` that has its @closing-partner is read by @inline-notations, so a literal pair is written with an @escape: `the set \{x, y\}`.
+A `[…]` is read only when it is a @bracket or an `@[…]` of @ref-bracket, so `A [x] here` stays text, and a literal block is written with an @escape: `\[:x]`.
 
 ## Medn
 [#medn-rules]
