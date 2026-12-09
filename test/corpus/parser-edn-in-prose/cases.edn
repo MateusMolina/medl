@@ -126,6 +126,29 @@
   :input "a [\\:x 1] b" :doc [:doc [:p "a [:x 1] b"]]}
  {:name "a-row-of-blocks-in-prose-stands-in-place" :satisfy [:parser/bracket-gives :parser/bracket-place]
   :input "a [[:x] [:y]] b" :doc [:doc [:p "a " [:x] [:y] " b"]]}
+ ;; a bracket is told from text by how its items are written (@parser/bracket)
+ {:name "an-unreadable-ref-in-brackets-is-an-error-block" :satisfy [:parser/bracket-gives :parser/bracket-place]
+  :input "a [@a/b/c] b" :doc [:doc [:p "a " [:error [:message _] "@a/b/c"] " b"]]}
+ {:name "an-unreadable-ref-in-a-row-keeps-its-place" :satisfy [:parser/bracket-gives]
+  :input "a [@a/b/c [:k] @r] b" :doc [:doc [:p "a " [:error [:message _] "@a/b/c"] [:k] [:ref :r] " b"]]}
+ {:name "a-path-in-brackets-is-text" :satisfy [:parser/bracket-place :parser/edn-text]
+  :input "the file [src/medl/x.clj] here" :doc [:doc [:p "the file [src/medl/x.clj] here"]]}
+ {:name "a-ref-and-a-dot-in-brackets-is-text-with-the-ref" :satisfy [:parser/bracket-place]
+  :input "a [@r.] b" :doc [:doc [:p "a [" [:ref :r] ".] b"]]}
+ {:name "a-ref-and-a-string-in-brackets-is-text-with-the-ref" :satisfy [:parser/bracket-place]
+  :input "a [@r \"text\"] b" :doc [:doc [:p "a [" [:ref :r] " \"text\"] b"]]}
+ {:name "discarded-forms-are-no-values" :satisfy [:parser/bracket-gives :parser/bracket-place]
+  :input "a [[:a] #_ 1] b" :doc [:doc [:p "a " [:a] " b"]]}
+ {:name "commas-and-comments-are-no-values" :satisfy [:parser/bracket-gives :parser/bracket-place]
+  :input "a [[:a] , ;; note\n] b" :doc [:doc [:p "a " [:a] " b"]]}
+ {:name "only-discarded-forms-is-no-bracket" :satisfy [:parser/bracket-place :parser/edn-text]
+  :input "a [#_ [:a]] b" :doc [:doc [:p "a [#_ " [:a] "] b"]]}
+ {:name "a-block-and-a-number-is-text" :satisfy [:parser/bracket-place :parser/edn-text]
+  :input "a [@r 1] b" :doc [:doc [:p "a [" [:ref :r] " 1] b"]]}
+ {:name "a-medn-prose-item-is-no-block" :satisfy [:parser/bracket-place :parser/medn-prose]
+  :input "a [{{b}}] c" :doc [:doc [:p "a [" [:span [:span "b"]] "] c"]]}
+ {:name "an-empty-bracket-glued-to-emphasis-is-text" :satisfy [:parser/bracket-place :parser/edn-text]
+  :input "_y_[]" :doc [:doc [:p [:i "y"] "[]"]]}
  {:name "a-vector-that-is-text-at-the-start-of-a-line" :satisfy [:parser/bracket-place :parser/line-marker :parser/line-text]
   :input "[1 2] and [:x]" :doc [:doc [:p "[1 2] and " [:x]]]}
 

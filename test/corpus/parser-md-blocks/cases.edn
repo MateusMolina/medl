@@ -48,6 +48,12 @@
  {:name "brackets-on-the-opening-line" :satisfy [:parser/code-fence]
   :input "```clj [#ex][:wide]\n(+ 1 2)\n```"
   :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
+ {:name "a-path-in-brackets-on-the-opening-line-is-an-error-block" :satisfy [:parser/code-fence]
+  :input "```clj [src/a/b]\nx\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[src/a/b]"] "x"]]}
+ {:name "an-unreadable-ref-on-the-opening-line-is-an-error-block" :satisfy [:parser/code-fence]
+  :input "```clj [@a/b/c]\nx\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "@a/b/c"] "x"]]}
+ {:name "a-path-in-brackets-on-the-closing-line-is-an-error-block" :satisfy [:parser/code-fence]
+  :input "```\nx\n```[src/a/b]" :doc [:doc [:code-block "x" [:error [:message _] "[src/a/b]"]]]}
  {:name "brackets-on-opening-line-with-space" :satisfy [:parser/code-fence]
   :input "```clj [#ex] [:wide]\n(+ 1 2)\n```"
   :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}

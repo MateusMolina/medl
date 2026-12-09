@@ -98,7 +98,7 @@
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
          ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"
          ["spec/lsp.medl" :position] "sha256:bf8c3af3b686e5d9ddaf8174eb57d4b668d33ca4a5de25cc0dc4b6e41e3c4aab"
-         ["spec/parser.medl" :bracket] "sha256:c2203063a717d999db84e79dac000fa7f6d14af963efc37a460909f7262f1808"
+         ["spec/parser.medl" :bracket] "sha256:335b8046645fb8d11abdda5a3a872e4e641c7b9631c60f4c94b0fc2df974e9f2"
          ["spec/parser.medl" :medn] "sha256:f57c8e66e9d088f0850aab480c501e61216814187a4164b5e69a29864f68cbb0"
          ["spec/parser.medl" :parser] "sha256:d04737513c91f34879b7e3271f4ebc963092d0cf6f8b203e4a93329660c50b8f"
          ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}}

@@ -552,21 +552,28 @@
 
 (declare read-bracket-vec)
 
+(defn- block-valued?
+  "Does the medn item `item` play the role of a block (@roles): a `[…]` block,
+  or an `@…`; an error block stands for the block it replaces, a `[…]` of
+  @parser/medn-unreadable or an unreadable `@…`, not for a keyword or a
+  symbol. A `{{…}}` item does not."
+  [{:keys [v prose]}]
+  (and (not prose)
+       (block? v)
+       (or (not= :error (first v))
+           (let [src (str (nth v 2 nil))]
+             (or (str/starts-with? src "[") (str/starts-with? src "@"))))))
+
 (defn- row-of-blocks?
-  "Do the items of the `[…]` from `i` to `e` of prose `s`, read in @parser/medn,
-  stand for one or more blocks (@parser/bracket): an error block counts when it
-  stands for a block, a `[…]` whose tag is unreadable (@parser/medn-unreadable),
-  not when it stands for a keyword or a symbol."
+  "Does the content of the `[…]` from `i` to `e` of prose `s`, read in
+  @parser/medn, hold one or more values whose role is a block and no value of
+  any other role (@parser/bracket)?"
   [^String s i e]
   (binding [*unclosed* nil]
-    (let [v (try (let [[item end] (read-bracket-vec s i (text-pos s [0 0]))]
-                   (when (= end e) (:v item)))
-                 (catch #?(:clj Exception :cljs :default) _ nil))]
-      (boolean (and (vector? v) (seq v)
-                    (every? #(and (block? %)
-                                 (or (not= :error (first %))
-                                     (str/starts-with? (str (nth % 2 nil)) "[")))
-                          v))))))
+    (boolean
+     (try (let [[items end] (read-items s (inc i) \] (text-pos s [0 0]) true)]
+            (and (= end e) (seq items) (every? block-valued? items)))
+          (catch #?(:clj Exception :cljs :default) _ nil)))))
 
 (defn- bracket-unit
   "The `[…]` at `i` of prose `s`, when it is a @parser/bracket: its first item

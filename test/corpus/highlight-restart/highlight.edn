@@ -46,6 +46,21 @@ b
  {:name "an-item-holding-the-close-of-a-bracket-that-is-no-block" :satisfy [:highlight/highlight-restart]
   :input "a [x
 - _c] d_" :spans [[:marker "-"] [:emphasis "_c] d_"]]}
+ ;; a `[` begins a bracket by how its items are written (@parser/bracket)
+ {:name "a-reference-bracket-left-open-before-a-paragraph-is-a-block-bracket" :satisfy [:highlight/highlight-restart]
+  :input "a [@r\n\nb _c_." :ignore ["a [@r"] :spans [[:emphasis "_c_"]]}
+ {:name "an-unreadable-reference-in-a-bracket-left-open" :satisfy [:highlight/highlight-restart]
+  :input "a [@a/b/c\n\nb _c_." :ignore ["a [@a/b/c"] :spans [[:emphasis "_c_"]]}
+ {:name "an-item-after-a-path-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
+  :input "a [src/a\n- b" :spans [[:marker "-"]]}
+ {:name "an-item-after-a-reference-and-a-number-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
+  :input "a [@r 1\n- b" :spans [[:reference "@r"] [:marker "-"]]}
+ {:name "a-reference-and-a-number-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a [@r 1\n\nb _c_." :spans [[:reference "@r"] [:emphasis "_c_"]]}
+ {:name "a-block-and-a-symbol-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a [[:a] x\n\nb _c_." :spans [[:tag ":a"] [:emphasis "_c_"]]}
+ {:name "a-path-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "a [src/a\n\nb _c_." :spans [[:emphasis "_c_"]]}
  ;; once a bracket closes, the next line with a marker begins a text of its own
  {:name "an-item-after-a-bracket-closing-on-a-later-line" :satisfy [:highlight/highlight-restart]
   :input "a [:x

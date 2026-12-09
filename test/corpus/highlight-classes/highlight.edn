@@ -106,6 +106,14 @@
   :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:data "["] [:reference "@a @b"] [:data "] {:k"] [:reference "@c"] [:data "}"]]}
  {:name "vector-of-ref-and-string-in-prose-is-text-and-a-reference" :satisfy [:highlight/highlight-class]
   :input "see [@a \"t\"] x" :spans [[:reference "@a"]]}
+ {:name "a-path-in-brackets-is-text" :satisfy [:highlight/highlight-class]
+  :input "the file [src/medl/x.clj] here" :spans []}
+ {:name "a-reference-and-a-dot-in-brackets-is-text-with-the-reference" :satisfy [:highlight/highlight-class]
+  :input "a [@r.] b" :spans [[:reference "@r"]]}
+ {:name "a-reference-alone-in-brackets" :satisfy [:highlight/highlight-class]
+  :input "a [@r] b" :spans [[:reference "@r"]]}
+ {:name "a-row-with-a-discarded-form-and-a-comma" :satisfy [:highlight/highlight-class]
+  :input "a [[:a] , #_ 1] b" :spans [[:tag ":a"]]}
  {:name "reference-with-a-glued-bracket" :satisfy [:highlight/highlight-class]
   :input "@a[:locator \"S\"]"
   :spans [[:reference "@a["] [:tag ":locator"] [:string "\"S\""] [:reference "]"]]}

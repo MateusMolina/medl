@@ -10,7 +10,7 @@
  {:digest "sha256:a6ed2af2761fe5e840634b8ed90b8cda5593af1ee9b2e131b46c8bc19f07b27f"
   :deps {["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
          ["spec/highlight.medl" :highlighter] "sha256:4847c41c84a3d3cbdc3a04f83a6421c1524be8988578742e0013c8e0fab83ffd"
-         ["spec/parser.medl" :bracket] "sha256:c2203063a717d999db84e79dac000fa7f6d14af963efc37a460909f7262f1808"
+         ["spec/parser.medl" :bracket] "sha256:335b8046645fb8d11abdda5a3a872e4e641c7b9631c60f4c94b0fc2df974e9f2"
          ["spec/parser.medl" :bracket-lines] "sha256:532be6b78d5a860095df0f2d79ed6fc254ef231ce67477fae8e11f4d56caebcf"
          ["spec/parser.medl" :continue] "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
          ["spec/parser.medl" :escape] "sha256:3092dbcf8c5cf71196101aba5a3545fd4007eb767328aa2632115ab37ccbb009"
