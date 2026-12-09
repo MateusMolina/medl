@@ -30,6 +30,14 @@ What a person checked that no test can (@workflow/inspection).
     [:dep @lsp/lsp [:digest "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"]]]
   "Checked in editors/vscode: package.json makes every .medl file medl and lets its user set both initialization options the server reads (refStyle, hoverBlock); extension.js starts medl lsp over stdio for the medl files of the workspace folder, takes every answer from it, and adds only the math hover preview, at a math span where the server's hover is empty; language-configuration.json comments out a line with ;; and a space at its indentation (VS Code cannot leave out the lines of a fence)."]
 
+[:inspection [#insp-editor-vscode-highlight]
+  [:satisfy @editor/editor-highlight
+    [:digest "sha256:a7e43f8d443792791ab62f0598cea167fdf02d8b0994e059e7e2ddf0e7b021e7"]
+    [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
+    [:dep @highlight/class [:digest "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"]]
+    [:dep @highlight/highlighter [:digest "sha256:4847c41c84a3d3cbdc3a04f83a6421c1524be8988578742e0013c8e0fab83ffd"]]]
+  "Checked in editors/vscode: package.json highlights every medl file with syntaxes/medl.tmLanguage.json, the TextMate grammar the conformance corpus checks as a highlighter (classes.json maps its scopes to classes). Tokenizing samples of all 15 classes and matching their scopes against the 10 themes bundled with VS Code (Dark and Light 2026, Dark and Light Modern, Dark+ and Light+, Visual Studio Dark and Light, both High Contrast) gives every class a colour or font style of each theme."]
+
 [:inspection [#insp-unfold-escalation]
   [:satisfy @workflow/esc-budget
     [:digest "sha256:d1d35ec26a8b0aadb52ffa6d67dbb9cf7db954b291438bea8a9a82cb2f5cacdb"]
