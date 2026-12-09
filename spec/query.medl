@@ -15,7 +15,7 @@ Requirements follow @workflow.
 [#principles]
 
 - **Nothing runs.** A query is data, and answering it is a pass over the @analysis/resolved-workspace, so a language server, a renderer or CI can answer every query of a workspace with no trust boundary.
-- **A query selects, pulls, orders and limits.** Computing new values from what it selects, such as a sum or a formatted text, is the work of whatever reads its @result.
+- **A query selects, pulls, orders and limits, and may expect its @result to be empty (@expect-empty).** Computing new values from what it selects, such as a sum or a formatted text, is the work of whatever reads its @result.
 - **One reading.** Every query reads the @analysis/resolved-workspace as analysis gives it, so no query sees the @result of another, and the order in which queries are answered changes nothing.
 
 ## Relations

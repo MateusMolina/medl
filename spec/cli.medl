@@ -85,13 +85,16 @@ Replacing a block is writing new text over its @written-range from @analyze; the
     `medl rename r f l c n`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, `l` and `c` the line and character of a @lsp/position in it, and `n` a name for which @lsp/lsp-rename-refuse does not apply at that @lsp/position, MUST write to standard output nothing but an @edit-list, as EDN, and exit with status 0: one @edit for each @analysis/id and each @analysis/reference-target of the @analysis/workspace of `r` that renaming at that @lsp/position to `n` rewrites (@lsp/lsp-rename), its `:range` the @written-range of the @parser/source-range of that @analysis/id or @analysis/reference-target, and its `:text` the characters that write it after the rename.
 
 [:req [#remove]]
-    `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-line says.
+    `medl remove r f k`, where `r` is a folder that can be read, `f` the path of one of its files relative to `r`, and `k`, written as EDN, a key other than `[]` of the `:ranges` that @analyze gives for the document of `f`, and where the @edit below passes @remove-check, MUST write to standard output nothing but an @edit-list of one @edit with the empty string as its `:text`, as EDN, and exit with status 0; its `:range` the @written-range of the block at `k`, extended as @remove-line and @remove-line-end say.
 
 [:req [#remove-line]]
     When what remains of every @parser/line that the `:range` of @remove spans holds nothing but whitespace, the `:range` MUST take in those @parser/line[:pl], each with the line break that ends it.
 
+[:req [#remove-line-end]]
+    When @remove-line does not apply and what remains of the last @parser/line that the `:range` of @remove spans, after it, holds nothing but whitespace, the `:range` MUST take in that whitespace and the run of whitespace right before it on its first @parser/line.
+
 [:def [#remove-check]] Removal Check
-    An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out and the two strings it leaves side by side, if any, joined into one.
+    An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out, both normalized as @workflow/fingerprint-normalize says.
 
 ```medl
 ;; /a.medl, each line ended by a line break
@@ -103,7 +106,7 @@ medl remove . a.medl [2 2 2]   → [{:path "a.medl" :range [[0 24] [0 37]] :text
 medl remove . a.medl [3 2]     → [{:path "a.medl" :range [[3 0] [4 0]] :text ""}]    ;; drops the line [:unverified]
 ;; /c.medl
 ;;   abc [#x]
-medl remove . c.medl [2 2]     → refused: the text it leaves gives [:p "abc"], not [:p "abc "]
+medl remove . c.medl [2 2]     → [{:path "c.medl" :range [[0 3] [0 8]] :text ""}]     ;; leaves abc
 ;; /b.medl
 ;;   See @s.
 medl remove . b.medl [2 2]     → [{:path "b.medl" :range [[0 4] [0 6]] :text ""}]     ;; leaves See .
