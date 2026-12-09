@@ -554,15 +554,19 @@
 
 (defn- row-of-blocks?
   "Do the items of the `[…]` from `i` to `e` of prose `s`, read in @parser/medn,
-  stand for one or more blocks, no error block among them
-  (@parser/bracket)?"
+  stand for one or more blocks (@parser/bracket): an error block counts when it
+  stands for a block, a `[…]` whose tag is unreadable (@parser/medn-unreadable),
+  not when it stands for a keyword or a symbol."
   [^String s i e]
   (binding [*unclosed* nil]
     (let [v (try (let [[item end] (read-bracket-vec s i (text-pos s [0 0]))]
                    (when (= end e) (:v item)))
                  (catch #?(:clj Exception :cljs :default) _ nil))]
       (boolean (and (vector? v) (seq v)
-                    (every? #(and (block? %) (not= :error (first %))) v))))))
+                    (every? #(and (block? %)
+                                 (or (not= :error (first %))
+                                     (str/starts-with? (str (nth % 2 nil)) "[")))
+                          v))))))
 
 (defn- bracket-unit
   "The `[…]` at `i` of prose `s`, when it is a @parser/bracket: its first item
@@ -619,7 +623,12 @@
     (let [[items e] (read-items s (inc i) \] pos true)
           vs (mapv :v items)
           [head & more] items]
-      (if (and head (not (:prose head)) (keyword? (:v head)))
+      (cond
+        ;; a keyword that is the tag, and unreadable: the whole block is one
+        ;; error block (@parser/medn-unreadable)
+        (and head (not (:prose head)) (str/starts-with? (:src head) ":") (slashed-name? (:src head)))
+        [{:v (error-block (pos i) two-slashes (subs s i e))} e]
+        (and head (not (:prose head)) (keyword? (:v head)))
         [{:v (with-meta vs
                (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
                                                       (not (:prose (first more)))
@@ -634,7 +643,7 @@
                                              :when (and (not prose) (keyword? v))]
                                          [(pos at) (pos (+ at (count src)))])))))}
          e]
-        [{:v vs} e]))))
+        :else [{:v vs} e]))))
 
 (defn- read-next-non-discard
   "Read the next non-discarded medn item starting at `i` (skipping `#_`

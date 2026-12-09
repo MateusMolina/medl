@@ -138,6 +138,22 @@
   :input "[:x (f a/b/c) a/b /]" :expect [:x (f [:error [:message _] "a/b/c"]) a/b /]}
  {:name "keyword-with-two-slashes-as-a-map-key" :satisfy [:parser/medn-unreadable]
   :input "[:x {:a/b/c 1}]" :doc [:doc [:x {[:error [:message "a name holds at most one /"] ":a/b/c"] 1}]]}
+ {:name "an-unreadable-tag-makes-its-block-an-error-block" :satisfy [:parser/medn-unreadable]
+  :input "[:x [:a/b/c 1] 2]" :expect [:x [:error [:message _] "[:a/b/c 1]"] 2]}
+ {:name "an-unreadable-tag-in-a-row" :satisfy [:parser/medn-unreadable]
+  :input "[:x [[:a/b/c]]]" :expect [:x [[:error [:message _] "[:a/b/c]"]]]}
+ {:name "an-unreadable-tag-nested-in-a-block" :satisfy [:parser/medn-unreadable]
+  :input "[:x [:y [:a/b/c]] 1]" :expect [:x [:y [:error [:message _] "[:a/b/c]"]] 1]}
+ {:name "an-unreadable-tag-in-prose" :satisfy [:parser/medn-unreadable]
+  :input "a [:x/y/z] b" :doc [:doc [:p "a " [:error [:message _] "[:x/y/z]"] " b"]]}
+ {:name "an-unreadable-tag-at-the-start-of-a-line" :satisfy [:parser/medn-unreadable]
+  :input "[:x/y/z] text" :doc [:doc [:error [:message _] "[:x/y/z]" [:h "text"]]]}
+ {:name "an-unreadable-tag-on-a-fence-line" :satisfy [:parser/medn-unreadable :parser/code-fence]
+  :input "```[:a/b/c]\ncode\n```" :doc [:doc [:code-block [:error [:message _] "[:a/b/c]"] "code"]]}
+ {:name "an-unreadable-keyword-in-a-ref-keeps-its-place" :satisfy [:parser/medn-unreadable]
+  :input "a [:ref :a/b/c] b" :doc [:doc [:p "a " [:ref [:error [:message _] ":a/b/c"]] " b"]]}
+ {:name "an-unreadable-symbol-first-is-no-tag" :satisfy [:parser/medn-unreadable]
+  :input "[:x [x/y/z 1]]" :expect [:x [[:error [:message _] "x/y/z"] 1]]}
  {:name "in-a-string-it-stays" :satisfy [:parser/medn-edn]
   :input "[:x \"a/b/c\" :a/b]" :expect [:x "a/b/c" :a/b]}
 

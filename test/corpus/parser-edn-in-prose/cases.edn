@@ -108,8 +108,16 @@
 
  ;; @parser/bracket-place — in prose, a `[…]` is a bracket only when its first
  ;; item is written as a keyword, it is a `[#name]`, or it is glued
- {:name "an-unreadable-first-keyword-still-makes-a-bracket" :satisfy [:parser/bracket-place :parser/bracket-gives :parser/medn-unreadable]
-  :input "a [:a/b/c 1] b" :doc [:doc [:p "a " [[:error [:message _] ":a/b/c"] 1] " b"]]}
+ {:name "an-unreadable-tag-makes-the-bracket-an-error-block" :satisfy [:parser/bracket-place :parser/bracket-gives :parser/medn-unreadable]
+  :input "a [:a/b/c 1] b" :doc [:doc [:p "a " [:error [:message _] "[:a/b/c 1]"] " b"]]}
+ {:name "a-row-around-an-unreadable-tag-stays-a-bracket" :satisfy [:parser/bracket-place :parser/bracket-gives :parser/medn-unreadable]
+  :input "a [[:x/y/z]] b" :doc [:doc [:p "a " [:error [:message _] "[:x/y/z]"] " b"]]}
+ {:name "a-row-holding-an-unreadable-tag-and-a-block" :satisfy [:parser/bracket-gives :parser/medn-unreadable]
+  :input "a [[:x/y/z] [:k]] b" :doc [:doc [:p "a " [:error [:message _] "[:x/y/z]"] [:k] " b"]]}
+ {:name "an-unreadable-tag-glued-is-added-to-its-block" :satisfy [:parser/bracket-glued :parser/medn-unreadable]
+  :input "_y_[:a/b/c] z" :doc [:doc [:p [:i "y" [:error [:message _] "[:a/b/c]"]] " z"]]}
+ {:name "an-unreadable-symbol-is-no-row" :satisfy [:parser/bracket-gives :parser/edn-text]
+  :input "a [x/y/z] b" :doc [:doc [:p "a [x/y/z] b"]]}
  {:name "an-id-bracket-with-whitespace" :satisfy [:parser/bracket-place :parser/medn-id]
   :input "a [ #x ] b" :doc [:doc [:p "a " [:id :x] " b"]]}
  {:name "a-hash-that-is-no-id-is-text" :satisfy [:parser/bracket-place :parser/edn-text]
