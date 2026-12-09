@@ -116,7 +116,19 @@ A @analysis/reference's display (@parser/ref-display) is not part of its target,
     References at a @symbol MUST give the @parser/source-range of every @analysis/segment in the @analysis/workspace that names its block, and the @parser/source-range of each of its @analysis/id|pl when the editor asks to include the declaration, and no other.
 
 [:req [#lsp-hover]]
-    Hover at a @analysis/reference MUST show the first @parser/head of the block that the @analysis/segment the @position lies in names, or that its target resolves to when the @position lies in no @analysis/segment, or else its first @analysis/id, or else its @analysis/document-name, with the block's @block/tag; it MUST show nothing when that names no block, and nothing at any other @position.
+    Hover at a @analysis/reference MUST show the first @parser/head of the block that the @analysis/segment the @position lies in names, or that its target resolves to when the @position lies in no @analysis/segment, or else its first @analysis/id, or else its @analysis/document-name, with the block's @block/tag; it MUST show nothing when that names no block, and nothing at any other @position that @lsp-hover-block leaves.
+
+[:req [#lsp-hover-block]]
+    When the editor starts the server with the initialization option `hoverBlock` set to `true`, hover at a @position at no @analysis/reference that lies in the @parser/source-range of the @block/tag of a @block/block written as a @parser/bracket or read in @parser/medn MUST show the EDN of that block as it stands in the @block/document @parser compiles from the document's text.
+
+So an author sees what the text around a tag compiles to, its head and its glued brackets included (@parser/principles, Sugar desugars), before analysis marks or reports anything in it.
+The option is off unless the editor sets it, so a hover over every tag does not cover the text being written; an @editor/editor lets its user set it (@editor/editor-options).
+
+```medl
+[:fig [#f] [:n 2]] Cap     hover at :fig → [:fig [:id :f] [:n 2] [:h "Cap"]]
+_x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
+[:ref :a]                  hover at :ref → as @lsp-hover says, at a reference
+```
 
 [:req [#lsp-symbols]]
     Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other of the @block/blocks-of its @block/document with a @analysis/id, inside the innermost `:sec` that holds it or else at the top level; each named by its first @parser/head, else its first @analysis/id, else its @block/tag, at its @parser/source-range, with the @parser/source-range of that @parser/head or @analysis/id as its selection.
