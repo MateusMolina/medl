@@ -25,6 +25,9 @@ Requirements follow @workflow.
 [:req [#editor-files]]
     An @editor MUST treat every file whose name ends in `.medl` as medl.
 
+[:req [#editor-comment]]
+    An @editor MUST comment out a @parser/line outside a @parser/fence's body, where its program can, by writing `;; ` at its indentation (@parser/comment-open).
+
 [:req [#editor-highlight]]
     An @editor MUST highlight medl files with a @highlight/highlighter, giving each @highlight/class a colour of its theme.
 

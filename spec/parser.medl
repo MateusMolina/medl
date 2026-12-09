@@ -15,7 +15,7 @@ Requirements follow @workflow.
 ## Principles
 [#principles]
 
-- **A notation for what prose needs.** Headings, lists, code, math, emphasis, spans, ids and references have a concise notation; every other block is written as the EDN it is.
+- **A notation for what prose needs.** Headings, lists, code, math, emphasis, spans, comments, ids and references have a concise notation; every other block is written as the EDN it is.
 - **EDN anywhere.** Every @block/block can be written literally, in the middle of prose, as the EDN it compiles to.
 - **Sugar desugars.** Every shorthand stands for EDN an author could have written by hand.
 
@@ -49,7 +49,7 @@ A @head is a child like any other, so a block's name, caption or term is text li
     An opening @line of three backticks followed immediately by an optional language — characters other than whitespace, backtick and `[` — or of `$$`, then only zero or more @bracket|pl and whitespace; the @line|pl after it up to the next @line of the same three backticks or `$$` followed by zero or more @bracket|pl with no whitespace before or between them, which are its body; and that closing @line.
 
 [:def [#verbatim]] Verbatim Text
-    The body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and a `` `…` `` or `$…$` span of @inline-notations.
+    The body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and the text of a span of @inline-notations marked verbatim.
 
 [:def [#environment]] Environment
     The rules a span of text is read under: @prose or @medn.
@@ -70,11 +70,14 @@ A @head is a child like any other, so a block's name, caption or term is text li
     A `**`, `_` or `~~` in @prose.
 
 [:def [#opening-delimiter]] Opening Delimiter
-    In @prose: an @emphasis-delimiter that opens (@partner-emphasis); a run of backticks; a `$`; a `{`; the `@[` of @ref-bracket; and the `[` of a @bracket that does not start a @line.
+    In @prose: an @emphasis-delimiter that opens (@partner-emphasis); a run of backticks; a `$`; a `{`; the `@[` of @ref-bracket; the `[` of a @bracket that does not start a @line; and a run of `;` that opens a `;;…` span (@comment-open).
     In @medn: a `{{` standing directly in a vector or list, not as the form of `#_` or a tagged literal, whose first `{` is not the `{` of `#{`.
 
 [:def [#closing-partner]] Closing Partner
     The delimiter that ends what an @opening-delimiter begins.
+
+[:def [#nested-text]] Nested Text
+    The text between the braces of a `{…}` span of @inline-notations or of a `{{…}}` of @medn-prose; its @line|pl are the parts of the @line|pl it spans that lie between those braces.
 
 [:def [#bracket]] Bracket
     A balanced `[…]` standing outside another @bracket on a @fence's opening or closing @line, or a balanced `[…]` in @prose outside @verbatim text whose first item is written as a keyword, that is a `[#name]` of @medn-id, or that is @glued; neither part of an `@[` of @ref-bracket.
@@ -91,19 +94,27 @@ A @head is a child like any other, so a block's name, caption or term is text li
 ## Delimiters
 [#delimiters]
 
-Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @closing-partner whatever it holds, while the text of a @bracket, a `{…}` or an emphasis is read, so the spans and brackets in it hide its partner.
+Braces come first: a `{…}` or a `{{…}}` ends at the brace that balances it, whatever lies between (@partner-braces), and what lies between is a @nested-text, a text of its own that knows nothing of where it stands, so nothing in it pairs with anything outside it (@partner-texts).
+Code, math and comments are @verbatim, so a span of @inline-notations marked verbatim runs to its own end whatever it holds, while the text of a @bracket or an emphasis is read, so the spans and brackets in it hide its partner.
+A comment has no @closing-partner: it ends with its @line, which in a @nested-text ends at the closing brace (@comment-end).
 
 [:req [#partner-verbatim]]
-    A character between a run of backticks or a `$` and its @closing-partner MUST NOT be read as an @opening-delimiter.
+    A character of the text of a span of @inline-notations marked verbatim MUST NOT be read as an @opening-delimiter.
 
 [:req [#partner-escaped]]
-    An @opening-delimiter or a @closing-partner other than a run of backticks — and the `]` that balances any `[` — MUST NOT be read where one of its characters belongs to an @escape, or to a string or a comment read in @medn.
+    An @opening-delimiter or a @closing-partner other than a run of backticks — and the `]` that balances any `[` — MUST NOT be read where one of its characters belongs to an @escape, or, unless it is a `}` or a `}}`, to a string or a comment read in @medn.
 
 [:req [#partner-spans]]
-    The @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter — and the `]` that balances any `[` — MUST NOT be read where one of its characters belongs to a `` `…` `` or `$…$` span, or to a balanced `[…]`, `{…}` or `{{…}}` read by a notation of this document, that opens after it.
+    The @closing-partner of a `[` or an @emphasis-delimiter — and the `]` that balances any `[` other than that of an `@[` — MUST NOT be read where one of its characters belongs to a span of @inline-notations marked verbatim, or to a balanced `[…]` read by a notation of this document, that opens after it.
+
+[:req [#partner-braces]]
+    Among the `}` and `}}` that @partner-escaped and @partner-break leave, the @closing-partner of a `{` MUST be the first `}` after it, and that of a `{{` the first `}}` after it, such that the characters between them, outside @escape|pl, hold as many `{` as `}`, and no run of them from their start holds more `}` than `{`.
+
+[:req [#partner-texts]]
+    An @opening-delimiter and its @closing-partner MUST stand in the same @nested-text, or both in none.
 
 [:req [#partner-refs]]
-    A character of a name, a URL or a display that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[`, a `{`, a `{{` or an @emphasis-delimiter, or as the `]` that balances any `[`.
+    A character of a name, a URL, a display or an item of @ref-bracket that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[` or an @emphasis-delimiter, or as the `]` that balances any `[`.
 
 [:req [#partner-break]]
     A @closing-partner, or the `]` that balances a `[`, MUST NOT be read after a blank @line, or a @line that read on its own would open a @fence, that comes after its @opening-delimiter or its `[`.
@@ -112,13 +123,13 @@ Code and math are @verbatim, so a `` `…` `` or `$…$` span runs to its own @c
     An @emphasis-delimiter that opens between an @opening-delimiter and its @closing-partner MUST have its own @closing-partner before that one, or none.
 
 [:req [#partner-delimiters]]
-    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, that of a `{` the `}` that balances it, and that of a `{{` the next `}}` among those these requirements leave when the text after the `{{` is read in @prose.
+    Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-texts, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, and that of a `{` or a `{{` the one @partner-braces gives.
 
 [:req [#partner-emphasis]]
     Read from left to right, among the @emphasis-delimiter|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs, @partner-break and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
 
 [:req [#delim-unclosed]]
-    An @opening-delimiter with no @closing-partner MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
+    An @opening-delimiter other than a run of `;`, with no @closing-partner, MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
 
 ```medl
 `a``b` c`                 → [:p [:code "a``b"] " c`"]
@@ -138,7 +149,9 @@ x [@a; b]                 → [:p "x [" [:ref :a] "; b]"]
 a [:x \;] b               → [:p "a " [:x \;] " b"]
 [:x {{a ] b}}]            → [:x "a ] b"]
 [:x {{a {b}}}]            → [:x "a " [:span "b"]]
-[:x {{a \}} b}}]          → [:x "a }} b"]
+[:x {{a \}\} b}}]        → [:x "a }} b"]
+{see `}` here}            → [:p [:span "see `"] "` here}"]
+{see `\}` here}           → [:p [:span "see " [:code "\\}"] " here"]]
 ```
 
 ## Document
@@ -354,7 +367,7 @@ $$[#eq][:numbered]               → [:code-block [:lang :math] "E = mc^2" [:id 
 [#inlines]
 
 [:req [#inline-pairs]]
-    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner MUST produce the block that notation gives, except as @code-padding says.
+    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner, or the text of a `;;…` span (@comment-end), MUST produce the block that notation gives, except as @code-padding and @comment-trim say.
 
 [:notations [#inline-notations]]
   [:notation] `**…**`
@@ -369,6 +382,8 @@ $$[#eq][:numbered]               → [:code-block [:lang :math] "E = mc^2" [:id 
       [:gives] `[:code [:lang :math] "…"]`, verbatim
   [:notation] `{…}`
       [:gives] `[:span …]`
+  [:notation] `;;…`
+      [:gives] `[:comment "…"]`, verbatim
 
 Each emphasis has one delimiter, and emphasis of one delimiter nests.
 One that can neither open nor close, as a `**` between spaces or the `_` of `snake_case`, is text.
@@ -405,6 +420,43 @@ So a span can show backticks at its edges, and text that is all spaces, or padde
 $ a $           → [:p [:code [:lang :math] " a "]]
 ```
 
+[:req [#comment-open]]
+    In @prose, a run of two or more `;` at the start of a @line or after whitespace, and followed by whitespace or the end of the @line, MUST open a `;;…` span of @inline-notations.
+
+[:req [#comment-end]]
+    The text of a `;;…` span MUST run from the character after its `;`s to the end of the @line it opens on, a @line of the source text even where @continue, @bracket-balance, @bracket-lines or @medn-prose-lines read it with others, and in a @nested-text the part of it in that @nested-text.
+
+[:req [#comment-trim]]
+    The string of the `[:comment …]` that a `;;…` span gives MUST be its text without the whitespace at its start and at its end.
+
+A comment runs from a `;;` to the end of its @line, which in a `{…}` or a `{{…}}` ends at its closing brace, and holds its text as written: a bracket, a reference or an emphasis in it is text, so text commented out takes its blocks and references out of the document while the document keeps the comment, for a @block/backend to show or leave out.
+It is inline, as every notation of @inline-notations is, so a comment on a @line of its own is a paragraph holding it, and one on a @line that @continue adds to a paragraph or an item stays in that block.
+In the @prose of a `{{…}}` it is read as anywhere else in @prose; elsewhere inside a @bracket, a `;` is EDN's comment, which no block keeps.
+
+```medl
+This is a text ;; after this point is a comment
+                           → [:p "This is a text " [:comment "after this point is a comment"]]
+_a text ;; a comment _      → [:p "_a text " [:comment "a comment _"]]
+Look at {a text ;; a comment}, and this.
+                           → [:p "Look at " [:span "a text " [:comment "a comment"]] ", and this."]
+[:x {{a text ;; a comment}} 1]
+                           → [:x "a text " [:comment "a comment"] 1]
+[:x {{a ;; b
+  c}}]                     → [:x "a " [:comment "b"] " c"]
+a ;; b}} c                 → [:p "a " [:comment "b}} c"]]
+;; [:def [#x]] X           → [:p [:comment "[:def [#x]] X"]]
+The first claim.
+;; A claim left out.
+The last claim.            → [:p "The first claim. " [:comment "A claim left out."] " The last claim."]
+- a
+;; - b
+- c                        → [:list [:item "a " [:comment "- b"]] [:item "c"]]
+- ;; b                     → [:list [:item [:comment "b"]]]
+;;; banner                 → [:p [:comment "banner"]]
+a;; b and a ;;b            → [:p "a;; b and a ;;b"]
+a \;; b                    → [:p "a ;; b"]
+```
+
 ## EDN in prose
 [#edn-in-prose]
 
@@ -436,7 +488,7 @@ a [@r "text"] b                       → [:p "a [" [:ref :r] " \"text\"] b"]
 ```
 
 [:req [#edn-escape]]
-    In @prose outside a `` `…` `` or `$…$` span of @inline-notations, an @escape MUST produce its character alone, as text.
+    In @prose outside a span of @inline-notations marked verbatim, an @escape MUST produce its character alone, as text.
 
 [:req [#math-escape]]
     In a `$…$` span of @inline-notations, an @escape MUST be kept as written.
@@ -506,14 +558,14 @@ A map is data too.
 [:x $y$ {:c $d$} #{{:a 1}}]                  → [:x $y$ {:c $d$} #{{:a 1}}]
 [:x {{:a 1} {:b 2}}]                         → [:x {{:a 1} {:b 2}}]
 [:x { {:a 1} "}}"}]                          → [:x {{:a 1} "}}"}]
+[:x {{:a 1} "}}"}]                           → [:x {{:a 1} "}}"}]
 [:x [@a @b]]                                 → [:x [[:ref :a] [:ref :b]]]
 [:x [:ref :a/b/c]]                           → [:x [:ref [:error [:message m] ":a/b/c"]]]
 ```
 
 In EDN a tagged literal always takes a form after its tag, so `[#name]` never clashes with `#inst`, `#uuid`, `#ns/tag`, `#{…}`, `#_` or `##Inf`.
 `{{…}}` switches from @medn back into @prose directly inside a vector or list, so maps and sets stay plain EDN (`{:outer {{:a 1} :v}}`, `#{:a {{:b 1} :v}}`).
-A map whose first key is a map, written where a `{{` is an @opening-delimiter, also starts with `{{`, and stays EDN when no `}}` is left to close that `{{` (@delim-unclosed), as in `[:x {{:a 1} {:b 2}}]`.
-Its text is read in @prose (@medn-prose), where strings hide no `}}` (@partner-delimiters), so `[:x {{:a 1} "}}"}]` does not read as that map; with a space after the first `{` it does: `[:x { {:a 1} "}}"}]`.
+A map whose first key is a map, written where a `{{` is an @opening-delimiter, also starts with `{{`, and stays EDN when no `}}` closes that `{{` (@partner-braces, @delim-unclosed): in `[:x {{:a 1} {:b 2}}]` and `[:x {{:a 1} "}}"}]` the braces before each `}}` do not balance.
 
 ## References
 [#refs]
