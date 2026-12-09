@@ -59,7 +59,7 @@ Requirements follow @workflow.
       [:class] `:tag`
   [:part] a string read in @parser/medn
       [:class] `:string`
-  [:part] any other value of the data role of @parser/roles read in @parser/medn, including a @parser/bracket that is not a @block/block
+  [:part] any other value of the data role of @parser/roles read in @parser/medn
       [:class] `:data`
   [:part] an @parser/escape that @parser/edn-escape reads as its character alone
       [:class] `:escape`
@@ -84,7 +84,7 @@ Where an @parser/opening-delimiter has no @parser/closing-partner, or the @block
 On @well-formed text a @highlighter can tell where each part ends.
 
 [:req [#highlight-restart]]
-    On any medl text, for each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not added to the text of an earlier @parser/line (@parser/continue) nor read as one @parser/line with an earlier one (@parser/bracket-lines), and before which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape|pl, after the nearest blank @parser/line or @parser/fence above it, lacks a `]` that balances it and would begin a @parser/bracket had it one, a @highlighter MUST give the characters from its start to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
+    On any medl text, for each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not added to the text of an earlier @parser/line (@parser/continue) nor read as one @parser/line with an earlier one (@parser/bracket-lines), and before which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape|pl, after the nearest blank @parser/line or @parser/fence above it, lacks a `]` that balances it and could begin a @parser/bracket if a `]` came later, a @highlighter MUST give the characters from its start to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
 
 No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.
 A `]` on a later @parser/line can balance a `[`, and the @parser/line|pl between them are then read as one (@parser/bracket-lines), so after a `[` that no `]` balances, a @highlighter that reads one line at a time cannot tell where a text starts until the next blank @parser/line or @parser/fence, which no `]` reaches across (@parser/partner-break).

@@ -41,12 +41,12 @@ A @head is a child like any other, so a block's name, caption or term is text li
 
 [:def [#source-range]] Source Range
     The characters of a document's text that a part of its @block/document was read from.
-    A @block/block's run from the first character that writes it or any of its @block/children, at any depth, to the last, its delimiters and its @marker included.
+    A @block/block's run from the first character that writes it or any of its @block/children, at any depth, to the last, its delimiters, its @marker and the @bracket|pl @glued to it included.
     A @marker's and an @escape's are the characters they are, and a value read in @medn's the characters that write it.
     A @analysis/id's is the characters that write it: `#x` of `[#x]`, or the keyword `k` of its `[:id k]`, and the `:id` tag of `[:id k]` written as `[#k]` has none; a @analysis/reference-target's is the characters that write it: the `@` and the name, the name alone in @ref-bracket, or the keyword in @medn, without a display (@ref-display).
 
 [:def [#fence]] Fence
-    An opening @line of three backticks followed immediately by an optional language — characters other than whitespace, backtick and `[` — or of `$$`, then only zero or more @bracket|pl and whitespace; the @line|pl after it up to the next @line of the same three backticks or `$$` followed by zero or more @bracket|pl with no whitespace before or between them, which are its body; and that closing @line.
+    An opening @line of three backticks followed immediately by an optional language — characters other than whitespace, backtick and `[` — or of `$$`, then only zero or more balanced `[…]`s and whitespace; the @line|pl after it up to the next @line of the same three backticks or `$$` followed by zero or more balanced `[…]`s with no whitespace before or between them, which are its body; and that closing @line.
 
 [:def [#verbatim]] Verbatim Text
     The body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and the text of a span of @inline-notations marked verbatim.
@@ -80,10 +80,10 @@ A @head is a child like any other, so a block's name, caption or term is text li
     The text between the braces of a `{…}` span of @inline-notations or of a `{{…}}` of @medn-prose; its @line|pl are the parts of the @line|pl it spans that lie between those braces.
 
 [:def [#bracket]] Bracket
-    A balanced `[…]` standing outside another @bracket on a @fence's opening or closing @line, or a balanced `[…]` in @prose outside @verbatim text whose first item is written as a keyword, that is a `[#name]` of @medn-id, or that is @glued; neither part of an `@[` of @ref-bracket.
+    A balanced `[…]`, on a @fence's opening or closing @line outside another @bracket, or in @prose outside @verbatim text, whose first item is written as a keyword, that is a `[#name]` of @medn-id, or whose items, read in @medn, are one or more @block/block|pl; neither part of an `@[` of @ref-bracket.
 
 [:def [#glued]] Glued
-    A balanced `[…]` is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but balanced `[…]`s, and no whitespace, stands between that block and it.
+    A @bracket is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but @bracket|pl, and no whitespace, stands between that block and it.
 
 ## Reading
 [#reading]
@@ -286,7 +286,7 @@ a
 
 a
 [[:x 1]]
-b                      → [:p "a [" [:x 1] "] b"]
+b                      → [:p "a " [:x 1] " b"]
 
 a
 [:x 1]
@@ -351,7 +351,7 @@ A heading's text is its block's @head, and a @bracket in it stays there, as in a
     The join of ordered item @line|pl whose first number is not 1 MUST give `[:start n]`, `n` that number, after `[:ordered]`.
 
 [:req [#code-fence]]
-    A @fence MUST produce a `:code-block` holding `[:lang k]` when it has a language `k` (as a keyword) or is `$$` (`:math`), then what each @bracket on its opening @line gives, in order, then its body as @verbatim text, then what each @bracket on its closing @line gives, in order.
+    A @fence MUST produce a `:code-block` holding `[:lang k]` when it has a language `k` (as a keyword) or is `$$` (`:math`), then what each balanced `[…]` on its opening @line gives, in order, then its body as @verbatim text, then what each balanced `[…]` on its closing @line gives, in order: a @bracket what @bracket-gives says, and any other `[…]` an @error block.
 
 ```medl
 ```clj [#ex][:wide]
@@ -463,10 +463,10 @@ a \;; b                    → [:p "a ;; b"]
 A @bracket is read in @medn as a vector, or as `[:id :name]` for `[#name]` (@medn-id).
 
 [:req [#bracket-gives]]
-    A @bracket MUST give the value its content, read in @medn as a vector, reads as.
+    A @bracket MUST give the vector its content, read in @medn as a vector, reads as, or, when its first item is not written as a keyword and it is no `[#name]`, the items of that vector, in order.
 
 [:req [#bracket-glued]]
-    What a @bracket @glued to a block gives MUST be added to that block as a child, after its own @block/children and what the @bracket|pl glued to it before gave.
+    What a @bracket @glued to a block gives MUST be added to that block, after its own @block/children and what the @bracket|pl glued to it before gave.
 
 [:req [#bracket-place]]
     What a @bracket read in @prose gives, unless it is @glued, MUST stand in its place among the @block/children of the block its @prose belongs to.
@@ -477,14 +477,32 @@ What happens _here_ [#here]?          → [:p "What happens " [:i "here"] " " [:
 Text _x_[:k] y.                       → [:p "Text " [:i "x" [:k]] " y."]
 Text _x_ [:k] y.                      → [:p "Text " [:i "x"] " " [:k] " y."]
 A [x] and [1, 2] here.                → [:p "A [x] and [1, 2] here."]
-_x_[1 2] and x[1 2]                   → [:p [:i "x" [1 2]] " and x[1 2]"]
+_x_[1 2] and x[1 2]                   → [:p [:i "x"] "[1 2] and x[1 2]"]
 _amazing_[:blink][:colored :blue]     → [:p [:i "amazing" [:blink] [:colored :blue]]]
-_amazing_[[:blink] [:colored :blue]]  → [:p [:i "amazing" [[:blink] [:colored :blue]]]]
+_amazing_[[:blink] [:colored :blue]]  → [:p [:i "amazing" [:blink] [:colored :blue]]]
+_x_[[:a] 1] and _y_[]                 → [:p [:i "x"] "[" [:a] " 1] and " [:i "y"] "[]"]
+a [[:x 1] [#y]] b                     → [:p "a " [:x 1] [:id :y] " b"]
+see [@a] and {the claim}[@r]          → [:p "see " [:ref :a] " and " [:span "the claim" [:ref :r]]]
 [:block [:blink]][:colored :blue]     → [:block [:blink] [:colored :blue]]
 [:figure [#f]][:wide] A cat           → [:figure [:id :f] [:wide] [:h "A cat"]]
 - abc [#point1]                       → [:list [:item "abc " [:id :point1]]]
 a [@r "text"] b                       → [:p "a [" [:ref :r] " \"text\"] b"]
 ## Intro [:cite @r]                   → [:sec [:h "Intro " [:cite [:ref :r]]] …]
+```
+
+A @bracket is a block or a row of blocks, so what it adds to a document, @glued or in its place, is written as blocks, and a `[…]` that holds anything else stays text in @prose (@edn-text): data a block needs is written inside it, as `[:k :sd]`.
+One @bracket @glued to a block, laid out over @line|pl (@bracket-lines), adds to it what a row of @bracket|pl glued to it adds on one @line.
+A vector of blocks read in @medn, inside a @bracket, stays the vector it is (@medn-edn).
+
+```medl
+It holds _here_[
+  [#here]
+  [:checked "2026-12"]
+] and on.                             → [:p "It holds " [:i "here" [:id :here] [:checked "2026-12"]] " and on."]
+```clj [[#ex] [:wide]]
+(+ 1 2)
+```                                   → [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]
+[:x [[:a] [:b]]]                      → [:x [[:a] [:b]]]
 ```
 
 [:req [#edn-escape]]
