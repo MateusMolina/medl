@@ -497,7 +497,7 @@ a \;; b                    → [:p "a ;; b"]
 A @bracket is read in @medn as a vector, or as `[:id :name]` for `[#name]` (@medn-id).
 
 [:req [#bracket-gives]]
-    A @bracket MUST give the vector its content, read in @medn as a vector, reads as, or, when its first item is not written as a keyword and it is no `[#name]`, the items of that vector, in order.
+    A @bracket MUST give what its content, read in @medn as a vector, reads as, or, when its first item is not written as a keyword and it is no `[#name]`, the items of the vector it reads as, in order.
 
 [:req [#bracket-glued]]
     What a @bracket, or a `{…}` span, @glued to a block gives MUST be added to that block, after its own @block/children and what was @glued to it before.
@@ -516,6 +516,7 @@ _amazing_[:blink][:colored :blue]     → [:p [:i "amazing" [:blink] [:colored :
 _amazing_[[:blink] [:colored :blue]]  → [:p [:i "amazing" [:blink] [:colored :blue]]]
 _x_[[:a] 1] and _y_[]                 → [:p [:i "x"] "[" [:a] " 1] and " [:i "y"] "[]"]
 a [[:x 1] [#y]] b                     → [:p "a " [:x 1] [:id :y] " b"]
+a [[:x/y/z]] b                        → [:p "a " [:error [:message m] "[:x/y/z]"] " b"]
 see [@a] and {the claim}[@r]          → [:p "see " [:ref :a] " and " [:span "the claim" [:ref :r]]]
 [:block [:blink]][:colored :blue]     → [:block [:blink] [:colored :blue]]
 [:figure [#f]][:wide] A cat           → [:figure [:id :f] [:wide] [:h "A cat"]]
@@ -587,7 +588,7 @@ A map is data too.
     When a `{{…}}` span of @medn-prose, or a `{…}` span @glued to a block, spans more than one @line, its text MUST be the parts of those @line[:pl] inside its braces joined with a space, without trailing whitespace on any part before the last, without leading whitespace on any part after the first, and without a first or last part that holds nothing but whitespace.
 
 [:req [#medn-unreadable]]
-    A keyword or symbol that holds more than one `/` MUST produce an @error block in its place.
+    A keyword or symbol that holds more than one `/` MUST produce an @error block in place of the @block/block it is the @block/tag of, and otherwise in its own place.
 
 [:req [#medn-content]]
     An `@` of @refs MUST read in @medn as it does in @prose, where it starts a token; inside a string or a comment it stays text.
@@ -613,6 +614,7 @@ A map is data too.
 [:x {{:a 1} "}}"}]                           → [:x {{:a 1} "}}"}]
 [:x [@a @b]]                                 → [:x [[:ref :a] [:ref :b]]]
 [:x [:ref :a/b/c]]                           → [:x [:ref [:error [:message m] ":a/b/c"]]]
+[:x [:a/b/c 1] 2]                            → [:x [:error [:message m] "[:a/b/c 1]"] 2]
 ```
 
 In EDN a tagged literal always takes a form after its tag, so `[#name]` never clashes with `#inst`, `#uuid`, `#ns/tag`, `#{…}`, `#_` or `##Inf`.
