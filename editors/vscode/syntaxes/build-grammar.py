@@ -35,17 +35,23 @@ DISPLAY = display()
 
 MARK = "punctuation.definition.marker.medl"
 # A list item's marker looks as in Markdown: themes key it on the Markdown
-# grammar's scope, so the marker sits within that scope, MARK inside giving its class.
-LIST_MARK = "punctuation.definition.list.begin.markdown " + MARK
-# A head is plain text, not bold; classes.json names meta.heading for :heading.
-HEADING = "meta.heading.medl"
+# grammar's scope, so the marker sits within that scope, MARK inside giving its class
+# (keyword.other: see HEADING).
+LIST_MARK = "keyword.other.medl punctuation.definition.list.begin.markdown " + MARK
+# Where a theme bundled with VS Code colours none of a class's scopes, the class
+# also sits within a scope every such theme colours (@editor/editor-highlight),
+# outermost so that a theme's own rule for the inner scopes still wins: a head is
+# markup.heading, a link string.other.link, a reference markup.underline.link, a
+# value of the data role and an escape constant.language, a list marker
+# keyword.other, and code and math string.
+HEADING = "markup.heading.medl meta.heading.medl"
 # What writes or adds to a block's structure: the `[` and `]` of a bracketed
 # block or `[#id]`, and the `{`/`}` or `{{`/`}}` of spans. classes.json names
 # no such scope, so this scope adds no class: the character keeps its part's class.
 STRUCT = "punctuation.definition.structure.medl"
 # Code and math look alike: themes colour markup.inline.raw alone, so every code
-# and math part sits within it, its own scope inside giving its class.
-RAW = "markup.inline.raw.medl"
+# and math part sits within it, its own scope inside giving its class (string: see HEADING).
+RAW = "string.medl markup.inline.raw.medl"
 CODE_BLOCK = RAW + " markup.raw.block.medl"
 MATH_BLOCK = RAW + " markup.math.block.medl"
 MATH_INLINE = RAW + " markup.math.inline.medl"
@@ -90,9 +96,9 @@ repo["medn-prose"] = {
 def data(name, begin, end, inner):
     return {"name": name, "begin": begin, "end": end, "patterns": [{"include": inner}]}
 
-repo["data-vector"] = data("meta.data.vector.medl", r"\[", r"\]", "#medn")
-repo["data-list"] = data("meta.data.list.medl", r"\(", r"\)", "#medn")
-repo["data-map"] = data("meta.data.map.medl", r"#?\{", r"\}", "#medn-map")
+repo["data-vector"] = data("constant.language.medl meta.data.vector.medl", r"\[", r"\]", "#medn")
+repo["data-list"] = data("constant.language.medl meta.data.list.medl", r"\(", r"\)", "#medn")
+repo["data-map"] = data("constant.language.medl meta.data.map.medl", r"#?\{", r"\}", "#medn-map")
 
 def block(tag, name, glued, extra=None, lookahead=""):
     begin = r"(\[)([ \t]*)(:" + tag + r")" + END + lookahead
@@ -111,9 +117,9 @@ def blocks(glued):
         block("b", "markup.bold.medl", glued),
         block("i", "markup.italic.medl", glued),
         block("s", "markup.strikethrough.medl", glued),
-        block("link", "meta.link.inline.medl", glued),
+        block("link", "string.other.link.medl meta.link.inline.medl", glued),
         block("h", HEADING, glued),
-        block("refs?", "entity.name.reference.medl", glued),
+        block("refs?", "markup.underline.link.medl entity.name.reference.medl", glued),
         block("id", None, glued, extra=[{"name": "entity.other.attribute-name.id.medl", "match": ":[A-Za-z]" + TOK + "*"}]),
         block("[A-Za-z]" + TOK + "*", "meta.block.medl", glued),
     ]
@@ -131,9 +137,9 @@ def ref_bracket(glued, disp=DISPLAY):
     else references; a display after its `]` is part of it."""
     end = r"\]" + disp + (GLUED if glued else "")
     inner = [{"match": r'\|"(?:[^"\\]|\\.)*"'}]
-    rs = [{"name": "meta.link.inline.medl", "begin": r"@\[(?=[ \t]*" + SCHEME + r"[^\s\]]*[ \t]*\])", "end": end,
+    rs = [{"name": "string.other.link.medl meta.link.inline.medl", "begin": r"@\[(?=[ \t]*" + SCHEME + r"[^\s\]]*[ \t]*\])", "end": end,
            "patterns": inner},
-          {"name": "entity.name.reference.group.medl", "begin": r"@\[", "end": end, "patterns": inner}]
+          {"name": "markup.underline.link.medl entity.name.reference.group.medl", "begin": r"@\[", "end": end, "patterns": inner}]
     if glued:
         for r in rs: r["endCaptures"] = glued_caps(0)
     # an `@[` that ends its line: what it opens shows only at its first item, on
@@ -143,14 +149,14 @@ def ref_bracket(glued, disp=DISPLAY):
     g = GLUED if glued else ""
     late_end = (r"(?:(" + SCHEME + r"[^\s\]]*[ \t]*\]" + disp + r")" + g + r")"
                 + r"|(?:(\]" + disp + r")" + g + r")")
-    late_caps = {"1": {"name": "meta.link.inline.medl"}, ("3" if glued else "2"): {"name": "entity.name.reference.group.medl"}}
+    late_caps = {"1": {"name": "string.other.link.medl meta.link.inline.medl"}, ("3" if glued else "2"): {"name": "markup.underline.link.medl entity.name.reference.group.medl"}}
     if glued: late_caps.update({**glued_caps(1), **glued_caps(3)})
     late = {"begin": r"@\[(?=[ \t]*$)", "end": late_end, "endCaptures": late_caps,
-            "patterns": [{"name": "entity.name.reference.group.medl", "match": r'(?:[^\s\]"]|"(?:[^"\\]|\\.)*")+'}]}
+            "patterns": [{"name": "markup.underline.link.medl entity.name.reference.group.medl", "match": r'(?:[^\s\]"]|"(?:[^"\\]|\\.)*")+'}]}
     return [late] + rs
 
 def url(glued, disp=DISPLAY):
-    r = {"name": "meta.link.inline.medl", "match": URL + disp + (GLUED if glued else "")}
+    r = {"name": "string.other.link.medl meta.link.inline.medl", "match": URL + disp + (GLUED if glued else "")}
     if glued: r["captures"] = glued_caps(0)
     return r
 
@@ -165,7 +171,7 @@ def math(glued, lead=""):
     return r
 
 def ref(glued, lead=r"(?<![A-Za-z0-9/._-])", name=REF, disp=DISPLAY):
-    r = {"name": "entity.name.reference.medl", "match": lead + name + disp + (GLUED if glued else "")}
+    r = {"name": "markup.underline.link.medl entity.name.reference.medl", "match": lead + name + disp + (GLUED if glued else "")}
     if glued: r["captures"] = glued_caps(0)
     return r
 
@@ -178,7 +184,7 @@ repo["medn-map"] = {"patterns": [
     {"include": "#edn-comment"}, {"include": "#string"},
     {"include": "#id-bracket"}, {"include": "#blocks-medn"}, {"include": "#refs-medn"},
     {"include": "#data-vector"}, {"include": "#data-map"}, {"include": "#data-list"},
-    {"name": "constant.other.medl", "match": TOK + "+"}]}
+    {"name": "constant.language.medl constant.other.medl", "match": TOK + "+"}]}
 
 # Inside blocks, vectors and lists: `{{…}}` IS medn-prose (@parser/medn-prose)
 repo["medn"] = {"patterns": [
@@ -186,7 +192,7 @@ repo["medn"] = {"patterns": [
     {"include": "#id-bracket"}, {"include": "#blocks-medn"}, {"include": "#refs-medn"},
     {"include": "#medn-prose"},
     {"include": "#data-vector"}, {"include": "#data-map"}, {"include": "#data-list"},
-    {"name": "constant.other.medl", "match": TOK + "+"}]}
+    {"name": "constant.language.medl constant.other.medl", "match": TOK + "+"}]}
 
 # --- prose --------------------------------------------------------------------
 def emphasis(name, begin, end, stop=None):
@@ -211,7 +217,7 @@ repo["span"] = {
 # to an inline block (@parser/bracket); any other `[` is text (@parser/edn-text).
 repo["inline"] = {"patterns": [
     {"include": "#comment"},
-    {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
+    {"name": "constant.language.medl constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
     code_span(True), math(True),
     {"include": "#id-bracket"},
     {"include": "#blocks-prose"},
@@ -252,9 +258,6 @@ def one_line(rule):
     r.pop("end", None)
     r["while"] = NEVER
     return r
-
-# A section head (`## Title`) takes the theme's heading colour; other heads stay plain.
-SECTION = "markup.heading.medl " + HEADING
 
 def head(begin, name=HEADING):
     return {"name": name, "begin": begin, "end": r"$", "patterns": [{"include": "#inline"}]}
@@ -355,7 +358,7 @@ def line_rules(exact=False):
          "endCaptures": glued_caps(0)},
         one_line({"begin": r"^[ \t]*(#+)(?=[ \t]|$)",
                   "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
-                  "patterns": [head(r"\G[ \t]+(?=\S)", SECTION)]}),
+                  "patterns": [head(r"\G[ \t]+(?=\S)")]}),
         *item(exact=exact),
     ]
     openers = [opener(tag, name) for tag, name in OPENERS]
@@ -367,9 +370,9 @@ MATH_LANG = r"(?=[ \t\n]+\[[ \t]*:lang[ \t]+:math[ \t]*\])"
 OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
            ("code(?:-block)?" + END, CODE_BLOCK), ("b" + END, "markup.bold.medl"),
            ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
-           ("link" + END, "meta.link.inline.medl"),
+           ("link" + END, "string.other.link.medl meta.link.inline.medl"),
            ("h" + END, HEADING),
-           ("refs?" + END, "entity.name.reference.medl"), ("[A-Za-z]", None)]
+           ("refs?" + END, "markup.underline.link.medl entity.name.reference.medl"), ("[A-Za-z]", None)]
 
 def opener(tag, name):
     """A line that starts with a bracketed block: the block (with any glued
