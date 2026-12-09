@@ -217,7 +217,7 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
 [:req [#bracket-lines]]
     The @line[:pl] from the one a @bracket, or a `{…}` span @glued to a block, starts on to the one it closes on MUST be read as one @line.
 
-So a block is laid out freely between its brackets, and its glued text between its braces, wherever it starts: no @line there is a @line of its own, and a blank @line or a @fence ends the search for its `]` or `}` (@partner-break).
+So a block is laid out freely between its brackets, and its glued text broken over lines between its braces, each break a newline (@medn-prose-lines), wherever it starts: no @line there is a @line of its own, and a blank @line or a @fence ends the search for its `]` or `}` (@partner-break).
 A `[` that no `]` balances, or whose `[…]` is not a @bracket, and a `{` that no `}` balances, or whose `{…}` is glued to no block, join no @line[:pl].
 
 ```medl
@@ -257,10 +257,11 @@ Indentation and line adjacency decide the block structure.
 [#join-rules]
 
 A @line's text goes on until a blank @line or a @marker: a @line right after it with no @marker adds to it (@continue).
+Texts that @continue or @medn-prose-lines join are joined with a newline, so whether a broken line shows as a space or as a break is the choice of the @block/backend that shows the document.
 Lines whose @marker[:pl] `:joins` a block, as items do, join with their neighbours into that block.
 
 [:req [#continue]]
-    A non-blank @line that is not a @fence and starts with no @marker, or holds nothing but an @opener, and whose @line right before it is a sibling @line whose `:text` in @markers gives @block/children, or a @line this requirement adds to one, MUST be read with no @marker and have its text joined to that text with a space before it is read in @prose.
+    A non-blank @line that is not a @fence and starts with no @marker, or holds nothing but an @opener, and whose @line right before it is a sibling @line whose `:text` in @markers gives @block/children, or a @line this requirement adds to one, MUST be read with no @marker and have its text joined to that text with a newline (`\n`) before it is read in @prose.
 
 [:req [#continue-children]]
     A @line whose parent (@nest-parent) is a @line that @continue reads with no @marker MUST become a child of the block that the @line whose text @continue joins its parent's text to opens or joins into.
@@ -280,7 +281,7 @@ text
 
 a
     b
-  c                    → [:p "a" [:p "b c"]]
+  c                    → [:p "a" [:p "b\nc"]]
 
 - point
   - child point
@@ -294,29 +295,29 @@ a
 
 [:p [#x]]
   one
-  two                  → [:p [:id :x] "one two"]
+  two                  → [:p [:id :x] "one\ntwo"]
 
 a
 [[:x 1]]
-b                      → [:p "a " [:x 1] " b"]
+b                      → [:p "a\n" [:x 1] "\nb"]
 
 a
 [:x 1]
-b                      → [:p "a " [:x 1] " b"]
+b                      → [:p "a\n" [:x 1] "\nb"]
 
 - a
 more
 [:x]
-- b                    → [:list [:item "a more " [:x]] [:item "b"]]
+- b                    → [:list [:item "a\nmore\n" [:x]] [:item "b"]]
 
 - a
 more
 [#x]
-- b                    → [:list [:item "a more " [:id :x]] [:item "b"]]
+- b                    → [:list [:item "a\nmore\n" [:id :x]] [:item "b"]]
 
 [:list [#x]]
   - a
-  more                 → [:list [:id :x] [:item "a more"]]
+  more                 → [:list [:id :x] [:item "a\nmore"]]
 
 [:component [#c]] C
     [:output] x
@@ -474,17 +475,17 @@ Look at {a text ;; a comment}, and this.
 [:x {{a text ;; a comment}} 1]
                            → [:x "a text " [:comment "a comment"] 1]
 [:x {{a ;; b
-  c}}]                     → [:x "a " [:comment "b"] " c"]
+  c}}]                     → [:x "a " [:comment "b"] "\nc"]
 a ;; b}} c                 → [:p "a " [:comment "b}} c"]]
 a {;; b} c                 → [:p "a " [:span [:comment "b"]] " c"]
 a {b ;;} c                 → [:p "a " [:span "b " [:comment ""]] " c"]
 ;; [:def [#x]] X           → [:p [:comment "[:def [#x]] X"]]
 The first claim.
 ;; A claim left out.
-The last claim.            → [:p "The first claim. " [:comment "A claim left out."] " The last claim."]
+The last claim.            → [:p "The first claim.\n" [:comment "A claim left out."] "\nThe last claim."]
 - a
 ;; - b
-- c                        → [:list [:item "a " [:comment "- b"]] [:item "c"]]
+- c                        → [:list [:item "a\n" [:comment "- b"]] [:item "c"]]
 - ;; b                     → [:list [:item [:comment "b"]]]
 ;;; banner                 → [:p [:comment "banner"]]
 a;; b and a ;;b            → [:p "a;; b and a ;;b"]
@@ -591,7 +592,7 @@ A map is data too.
     In @medn, a `{{…}}` span whose `{{` is an @opening-delimiter MUST read its text in @prose and splice the items it produces into the vector or list it stands in.
 
 [:req [#medn-prose-lines]]
-    When a `{{…}}` span of @medn-prose, or a `{…}` span @glued to a block, spans more than one @line, its text MUST be the parts of those @line[:pl] inside its braces joined with a space, without trailing whitespace on any part before the last, without leading whitespace on any part after the first, and without a first or last part that holds nothing but whitespace.
+    When a `{{…}}` span of @medn-prose, or a `{…}` span @glued to a block, spans more than one @line, its text MUST be the parts of those @line[:pl] inside its braces joined with a newline (`\n`), without trailing whitespace on any part before the last, without leading whitespace on any part after the first, and without a first or last part that holds nothing but whitespace.
 
 [:req [#medn-unreadable]]
     A keyword or symbol that holds more than one `/` MUST produce an @error block in place of the @block/block it is the @block/tag of, and otherwise in its own place.
