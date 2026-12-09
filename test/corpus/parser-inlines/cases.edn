@@ -174,7 +174,7 @@
  {:name "an-emphasis-opening-inside-a-bracket-that-is-text" :satisfy [:parser/partner-nesting :parser/partner-emphasis :parser/partner-emphasis-open]
   :input "a [_x] y_" :doc [:doc [:p "a [" [:i "x] y"]]]}
  {:name "an-emphasis-opening-inside-a-bracket-that-is-text-on-a-continued-line" :satisfy [:parser/partner-nesting :parser/continue]
-  :input "a\n[_x] y_" :doc [:doc [:p "a [" [:i "x] y"]]]}
+  :input "a\n[_x] y_" :doc [:doc [:p "a\n[" [:i "x] y"]]]}
  {:name "an-emphasis-closing-inside-a-bracket-that-is-text" :satisfy [:parser/partner-emphasis :parser/partner-emphasis-open :parser/partner-spans]
   :input "_a [b_ c]" :doc [:doc [:p [:i "a [b"] " c]"]]}
  {:name "a-block-hides-an-emphasis-delimiter" :satisfy [:parser/partner-emphasis :parser/partner-emphasis-open :parser/partner-spans]

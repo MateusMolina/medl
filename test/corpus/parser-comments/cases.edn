@@ -14,7 +14,7 @@
   :doc [:doc [:x "a text " [:comment "a comment"] 1]]}
  {:name "a-comment-in-a-double-brace-ends-with-its-line" :satisfy [:parser/comment-end :parser/medn-prose-lines]
   :input "[:x {{a ;; b\n  c}}]"
-  :doc [:doc [:x "a " [:comment "b"] " c"]]}
+  :doc [:doc [:x "a " [:comment "b"] "\nc"]]}
  {:name "a-comment-holds-the-braces-after-it-outside-a-nested-text" :satisfy [:parser/comment-end]
   :input "a ;; b}} c"
   :doc [:doc [:p "a " [:comment "b}} c"]]]}
@@ -32,10 +32,10 @@
   :doc [:doc [:p "a " [:comment "see @r and **b**"]]]}
  {:name "a-comment-on-its-own-line-stays-in-the-paragraph" :satisfy [:parser/comment-end :parser/continue]
   :input "The first claim.\n;; A claim left out.\nThe last claim."
-  :doc [:doc [:p "The first claim. " [:comment "A claim left out."] " The last claim."]]}
+  :doc [:doc [:p "The first claim.\n" [:comment "A claim left out."] "\nThe last claim."]]}
  {:name "a-comment-on-a-continued-line-of-an-item" :satisfy [:parser/comment-end :parser/continue]
   :input "- a\n;; - b\n- c"
-  :doc [:doc [:list [:item "a " [:comment "- b"]] [:item "c"]]]}
+  :doc [:doc [:list [:item "a\n" [:comment "- b"]] [:item "c"]]]}
  {:name "a-comment-in-an-item" :satisfy [:parser/comment-open :parser/line-marker]
   :input "- ;; b"
   :doc [:doc [:list [:item [:comment "b"]]]]}
@@ -44,7 +44,7 @@
   :doc [:doc [:p [:comment "banner"]]]}
  {:name "a-comment-trims-the-whitespace-at-its-ends" :satisfy [:parser/comment-trim]
   :input "a ;;   spaced out  \nb"
-  :doc [:doc [:p "a " [:comment "spaced out"] " b"]]}
+  :doc [:doc [:p "a " [:comment "spaced out"] "\nb"]]}
  {:name "semicolons-glued-to-text-open-no-comment" :satisfy [:parser/comment-open]
   :input "a;; b and a ;;b"
   :doc [:doc [:p "a;; b and a ;;b"]]}
@@ -62,7 +62,7 @@
   :doc [:doc [:p "a " [:comment "[:x 1"]]]}
  {:name "a-comment-ends-at-the-end-of-its-source-line-though-a-bracket-reads-lines-as-one" :satisfy [:parser/comment-end :parser/bracket-lines]
   :input "_x_[:k\n  1] ;; c\nd"
-  :doc [:doc [:p [:i "x" [:k 1]] " " [:comment "c"] " d"]]}
+  :doc [:doc [:p [:i "x" [:k 1]] " " [:comment "c"] "\nd"]]}
  {:name "a-comment-in-a-heading" :satisfy [:parser/comment-open :parser/heading]
   :input "## Methods ;; todo"
   :doc [:doc [:sec [:h "Methods " [:comment "todo"]]]]}

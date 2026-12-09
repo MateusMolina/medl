@@ -50,7 +50,7 @@
  {:name "stars" :satisfy [:parser/delim-unclosed]
   :input "an **open delimiter" :doc [:doc [:p "an **open delimiter"]]}
  {:name "backtick-on-a-later-line" :satisfy [:parser/delim-unclosed]
-  :input "first line\nsecond `open" :doc [:doc [:p "first line second `open"]]}
+  :input "first line\nsecond `open" :doc [:doc [:p "first line\nsecond `open"]]}
  {:name "dollar" :satisfy [:parser/delim-unclosed]
   :input "costs $5" :expect [:p "costs $5"]}
  {:name "tildes" :satisfy [:parser/delim-unclosed]
@@ -90,7 +90,7 @@
  {:name "block-bracket-before-math-ending-the-line" :satisfy [:parser/edn-text]
   :input "a [:x $b$" :doc [:doc [:p "a [:x " [:code [:lang :math] "b"]]]}
  {:name "group-bracket-starting-a-line" :satisfy [:parser/edn-text]
-  :input "a\n[@a @b" :doc [:doc [:p "a [" [:ref :a] " " [:ref :b]]]}
+  :input "a\n[@a @b" :doc [:doc [:p "a\n[" [:ref :a] " " [:ref :b]]]}
 
  ;; a document is a block of tag :doc (@block/document), whatever the text
  {:name "empty-text" :satisfy [:parser/parse-total]

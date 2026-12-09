@@ -2,13 +2,13 @@
 [{:name "tab-is-four-columns" :satisfy [:parser/nest-columns]
   :input "a\n  b\n\tc" :doc [:doc [:p "a" [:p "b" [:p "c"]]]]}
  {:name "space-then-tab" :satisfy [:parser/nest-columns]
-  :input "a\n    b\n \tc" :doc [:doc [:p "a" [:p "b c"]]]}
+  :input "a\n    b\n \tc" :doc [:doc [:p "a" [:p "b\nc"]]]}
  {:name "tab-equals-four-spaces" :satisfy [:parser/nest-columns]
-  :input "[:x] X\n    one\n\ttwo" :doc [:doc [:x [:h "X"] [:p "one two"]]]}
+  :input "[:x] X\n    one\n\ttwo" :doc [:doc [:x [:h "X"] [:p "one\ntwo"]]]}
 
  {:name "children-of-one-parent-are-siblings" :satisfy [:parser/nest-parent]
   ;; the witness of the nest-parent escalation in b0f21a7
-  :input "a\n    b\n  c" :doc [:doc [:p "a" [:p "b c"]]]}
+  :input "a\n    b\n  c" :doc [:doc [:p "a" [:p "b\nc"]]]}
  {:name "deeper-is-a-child" :satisfy [:parser/nest-parent]
   :input "[:x]\n  a\n    b" :doc [:doc [:x [:p "a" [:p "b"]]]]}
  {:name "nearest-shallower-line-is-the-parent" :satisfy [:parser/nest-parent]
@@ -25,21 +25,21 @@
 
  ;; @parser/continue — lazy continuation of prose and item lines, and bare openers
  {:name "bare-opener-continues-prose" :satisfy [:parser/continue]
-  :input "a\n[:x 1]\nb" :doc [:doc [:p "a " [:x 1] " b"]]}
+  :input "a\n[:x 1]\nb" :doc [:doc [:p "a\n" [:x 1] "\nb"]]}
  {:name "emphasis-across-continued-lines" :satisfy [:parser/continue :parser/partner-emphasis :parser/partner-emphasis-open]
-  :input "a _b\nc_ d." :doc [:doc [:p "a " [:i "b c"] " d."]]}
+  :input "a _b\nc_ d." :doc [:doc [:p "a " [:i "b\nc"] " d."]]}
  {:name "lazy-continuation-of-item-with-child" :satisfy [:parser/continue :parser/continue-children]
-  :input "- a\nmore\n  child" :doc [:doc [:list [:item "a more" [:p "child"]]]]}
+  :input "- a\nmore\n  child" :doc [:doc [:list [:item "a\nmore" [:p "child"]]]]}
  {:name "lazy-continuation-of-item-between-items" :satisfy [:parser/continue :parser/join]
-  :input "- a\nmore\n- b" :doc [:doc [:list [:item "a more"] [:item "b"]]]}
+  :input "- a\nmore\n- b" :doc [:doc [:list [:item "a\nmore"] [:item "b"]]]}
  {:name "lazy-continuation-of-item-with-opener" :satisfy [:parser/continue :parser/join]
-  :input "- a\nmore\n[:x]\n- b" :doc [:doc [:list [:item "a more " [:x]] [:item "b"]]]}
+  :input "- a\nmore\n[:x]\n- b" :doc [:doc [:list [:item "a\nmore\n" [:x]] [:item "b"]]]}
  {:name "lazy-continuation-of-item-with-id" :satisfy [:parser/continue :parser/medn-id]
-  :input "- a\nmore\n[#x]\n- b" :doc [:doc [:list [:item "a more " [:id :x]] [:item "b"]]]}
+  :input "- a\nmore\n[#x]\n- b" :doc [:doc [:list [:item "a\nmore\n" [:id :x]] [:item "b"]]]}
  {:name "a-row-of-blocks-continues-prose" :satisfy [:parser/continue :parser/bracket-place]
-  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a " [:x 1] " b"]]}
+  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a\n" [:x 1] "\nb"]]}
  {:name "continued-item-inside-list-opener" :satisfy [:parser/continue :parser/join-parent :parser/continue-children]
-  :input "[:list [#x]]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a more"]]]}
+  :input "[:list [#x]]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a\nmore"]]]}
  {:name "bare-opener-after-opener-does-not-continue" :satisfy [:parser/continue :parser/line-marker :parser/line-text]
   :input "[:component [#c]] C\n    [:output] x\n    [:behavior]"
   :doc [:doc [:component [:id :c] [:h "C"] [:output [:h "x"]] [:behavior]]]}
@@ -52,7 +52,7 @@
 
  ;; @parser/join
  {:name "prose-lines" :satisfy [:parser/join :parser/continue]
-  :input "one\ntwo\nthree" :doc [:doc [:p "one two three"]]}
+  :input "one\ntwo\nthree" :doc [:doc [:p "one\ntwo\nthree"]]}
  {:name "items" :satisfy [:parser/join]
   :input "- a\n- b\n- c" :doc [:doc [:list [:item "a"] [:item "b"] [:item "c"]]]}
  {:name "ordered-items" :satisfy [:parser/join]
@@ -74,7 +74,7 @@
   :input "[:list [:style :roman]]\n  1. a\n  2. b"
   :doc [:doc [:list [:style :roman] [:ordered] [:item "a"] [:item "b"]]]}
  {:name "prose-into-a-p" :satisfy [:parser/join-parent]
-  :input "[:p [#x]]\n  one\n  two" :doc [:doc [:p [:id :x] "one two"]]}
+  :input "[:p [#x]]\n  one\n  two" :doc [:doc [:p [:id :x] "one\ntwo"]]}
  {:name "another-parent-gets-the-join" :satisfy [:parser/join-parent]
   :input "[:sec] S\n  - a" :doc [:doc [:sec [:h "S"] [:list [:item "a"]]]]}
  {:name "a-tag-the-parent-has-is-not-given-again" :satisfy [:parser/join-parent]

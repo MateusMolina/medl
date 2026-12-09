@@ -44,9 +44,9 @@
  {:digest "sha256:6ad78876c5750bc6d93e550306fed8f2fdab8a57644428b9ce551f30d626dc75"
   :deps {["spec/parser.medl" :bracket-balance] "sha256:7b6ce99213e8c82b879140e2c3a80e9c12ab058090377c809999afabbd7bd297"
          ["spec/parser.medl" :bracket-lines] "sha256:532be6b78d5a860095df0f2d79ed6fc254ef231ce67477fae8e11f4d56caebcf"
-         ["spec/parser.medl" :continue] "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
+         ["spec/parser.medl" :continue] "sha256:2af344387f8db588516bdac5fe139a49c9d5457e0e430b756767ba3b9bc9a774"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
-         ["spec/parser.medl" :medn-prose-lines] "sha256:d711aae252718b993e3ce313379edf079efff0b0d44e335cdec3504b05b32872"
+         ["spec/parser.medl" :medn-prose-lines] "sha256:de4d95ad679ce6756d4224d2df6b9c302a6352d5c9d319ff3eaff308d451b028"
          ["spec/parser.medl" :nested-text] "sha256:868c9039fd20833f47d401826b20c0f85741597c49ca56f9c899735cbb2adba8"}}
 
  ["spec/parser.medl" :comment-open]
@@ -60,7 +60,7 @@
  {:digest "sha256:0e71f09c940497ac034f18df986d767f50a462e24a0bf0a151c030e57c1223e1"}
 
  ["spec/parser.medl" :continue]
- {:digest "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
+ {:digest "sha256:2af344387f8db588516bdac5fe139a49c9d5457e0e430b756767ba3b9bc9a774"
   :deps {["spec/block.medl" :children] "sha256:8491ceaf49e7edb84e0225bf90c396d04a76f9970793a3366cb747259ce611fb"
          ["spec/parser.medl" :fence] "sha256:f364b787311aa2da5a6585b982ed84817e0c8fa8d3d7add4a6d192b1b1b0d59d"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
@@ -71,7 +71,7 @@
 
  ["spec/parser.medl" :continue-children]
  {:digest "sha256:f3a36b958f72a20fe55b523fd2bde03ba72ab1145fec8d6630d6b1034e024a18"
-  :deps {["spec/parser.medl" :continue] "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
+  :deps {["spec/parser.medl" :continue] "sha256:2af344387f8db588516bdac5fe139a49c9d5457e0e430b756767ba3b9bc9a774"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
          ["spec/parser.medl" :marker] "sha256:6e9b0c5119ea68739214bc8bfe1a740a679653e7c41e8bd5a7a0bbd8c02455ab"
          ["spec/parser.medl" :nest-parent] "sha256:2c8fd98d9a51c85f769246a68a2b95cd7e17befa7d1c512e051337e4dc59eba7"}}
@@ -117,7 +117,7 @@
 
  ["spec/parser.medl" :join]
  {:digest "sha256:2010a77b6e6469cab86e1ec7cd161187bd9389bfabe2d79547fc8a5201636bc1"
-  :deps {["spec/parser.medl" :continue] "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
+  :deps {["spec/parser.medl" :continue] "sha256:2af344387f8db588516bdac5fe139a49c9d5457e0e430b756767ba3b9bc9a774"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
          ["spec/parser.medl" :marker] "sha256:6e9b0c5119ea68739214bc8bfe1a740a679653e7c41e8bd5a7a0bbd8c02455ab"
          ["spec/parser.medl" :markers] "sha256:08e4ffe473713467a7f2860bb8f43321d15cb627b2a5710ad7ff22473df8aca9"}}
@@ -141,7 +141,7 @@
 
  ["spec/parser.medl" :line-marker]
  {:digest "sha256:6d9baee272a32726cad447bffb3bb93771248ca4a430762c917a4ad6c6042d97"
-  :deps {["spec/parser.medl" :continue] "sha256:94da5ef60befa75d4f8f4f81eeb8cd8328dd566661c7e257a8b64e2e64b604cb"
+  :deps {["spec/parser.medl" :continue] "sha256:2af344387f8db588516bdac5fe139a49c9d5457e0e430b756767ba3b9bc9a774"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
          ["spec/parser.medl" :marker] "sha256:6e9b0c5119ea68739214bc8bfe1a740a679653e7c41e8bd5a7a0bbd8c02455ab"
          ["spec/parser.medl" :markers] "sha256:08e4ffe473713467a7f2860bb8f43321d15cb627b2a5710ad7ff22473df8aca9"}}
@@ -190,7 +190,7 @@
          ["spec/parser.medl" :prose] "sha256:b00129bb5a8d5259bca5a01ca89519771ab98eb493b7befbc50f7966a58673fd"}}
 
  ["spec/parser.medl" :medn-prose-lines]
- {:digest "sha256:d711aae252718b993e3ce313379edf079efff0b0d44e335cdec3504b05b32872"
+ {:digest "sha256:de4d95ad679ce6756d4224d2df6b9c302a6352d5c9d319ff3eaff308d451b028"
   :deps {["spec/parser.medl" :glued] "sha256:f3da26a2d2f7c77c93cc51fda40a0cf3ee4e9fb759fff95f397ec6fa947aa78f"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"
          ["spec/parser.medl" :medn-prose] "sha256:ed6af09dd91274de1cf34fa08854cc7b3dcf6be07f1ec5ece28aca0f295eb742"}}

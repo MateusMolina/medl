@@ -788,18 +788,11 @@
 (defn- sb-length [sb]
   #?(:clj (.length ^StringBuilder sb) :cljs (.getLength ^StringBuffer sb)))
 
-(defn- line-ends->spaces
-  "Text read from lines joined with a `\n` (@parser/continue) reads them joined
-  with a space; the `\n` stands for where each line of the source ended
-  (@parser/comment-end)."
-  [^String t]
-  (if (str/includes? t "\n") (str/replace t "\n" " ") t))
-
 (defn- flush-text [sb out]
   (if (pos? (sb-length sb))
     (let [t #?(:clj (.toString ^StringBuilder sb) :cljs (.toString sb))]
       #?(:clj (.setLength ^StringBuilder sb 0) :cljs (.clear ^StringBuffer sb))
-      (conj out (line-ends->spaces t)))
+      (conj out t))
     out))
 
 (defn- tidy
@@ -859,7 +852,7 @@
              (= c \`)
              (if-let [e (code-span-end s i)]
                (let [m (run-length s i \`)
-                     [out e] (emit [:code (code-body (line-ends->spaces (subs s (+ i m) (- e m))))] e)]
+                     [out e] (emit [:code (code-body (subs s (+ i m) (- e m)))] e)]
                  (recur e out e))
                (let [m (run-length s i \`)]
                  (unclosed! (pos i) (apply str (repeat m \`)))
@@ -868,7 +861,7 @@
 
              (= c \$)
              (if-let [k (math-close s i)]
-               (let [[out e] (emit [:code [:lang :math] (line-ends->spaces (subs s (inc i) k))] (inc k))]
+               (let [[out e] (emit [:code [:lang :math] (subs s (inc i) k)] (inc k))]
                  (recur e out e))
                (do (unclosed! (pos i) "$")
                    (.append sb c)
@@ -1331,7 +1324,7 @@
 
 (defn- drop-line-ends
   "`segs` with the whitespace that ends each prose line dropped, unless the
-  text joined with spaces holds it in a verbatim part (@parser/line-end)."
+  text joined with newlines holds it in a verbatim part (@parser/line-end)."
   [segs]
   (let [ends (reduce (fn [[at out] {:keys [text]}]
                        (let [at (cond-> at (pos? at) inc)
@@ -1348,7 +1341,7 @@
 
 (defn- prose-joined
   "The text of a run of continued lines `segs` ({:text :line :col}), joined
-  with a space: [text pos]."
+  with a newline: [text pos]."
   [segs]
   (loop [segs (drop-line-ends segs), sb #?(:clj (StringBuilder.) :cljs (StringBuffer.)), spans []]
     (if-let [{:keys [text line col]} (first segs)]

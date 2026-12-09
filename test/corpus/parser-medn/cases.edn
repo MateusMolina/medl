@@ -53,14 +53,20 @@
   :input "[:x #{{:a 1}}]" :doc [:doc [:x #{{:a 1}}]]}
 
  ;; @parser/medn-prose-lines — multi-line {{…}} joins lines
+ {:name "prose-multiline-short" :satisfy [:parser/medn-prose-lines]
+  :input "[:note {{a\n  b}}]" :doc [:doc [:note "a\nb"]]}
+ {:name "glued-span-multiline" :satisfy [:parser/medn-prose-lines]
+  :input "[:quote]{\n  To be.\n}" :doc [:doc [:quote "To be."]]}
+ {:name "glued-span-multiline-two-lines" :satisfy [:parser/medn-prose-lines]
+  :input "[:quote]{To be,\n  or not.}" :doc [:doc [:quote "To be,\nor not."]]}
  {:name "prose-multiline" :satisfy [:parser/medn-prose-lines]
-  :input "[:x {{\n  a\n  b\n  }}]" :doc [:doc [:x "a b"]]}
+  :input "[:x {{\n  a\n  b\n  }}]" :doc [:doc [:x "a\nb"]]}
  {:name "prose-multiline-keeps-outer-spaces" :satisfy [:parser/medn-prose-lines]
-  :input "[:x {{  a  \n  b  }}]" :doc [:doc [:x "  a b  "]]}
+  :input "[:x {{  a  \n  b  }}]" :doc [:doc [:x "  a\nb  "]]}
  {:name "prose-multiline-blank-first-and-last-only" :satisfy [:parser/medn-prose-lines]
   :input "[:x {{\n  }}]" :doc [:doc [:x]]}
  {:name "prose-multiline-text-on-first-blank-last" :satisfy [:parser/medn-prose-lines]
-  :input "[:x {{a  \n  b  \n  }}]" :doc [:doc [:x "a b"]]}
+  :input "[:x {{a  \n  b  \n  }}]" :doc [:doc [:x "a\nb"]]}
 
  ;; @parser/medn-content — @ reads in medn where it starts a token; stays text in strings/comments
  {:name "refs-in-block" :satisfy [:parser/medn-content]
