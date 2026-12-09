@@ -78,40 +78,10 @@
 ;; --- fingerprints (@workflow/fingerprint-normalize, @workflow/fingerprint-digest)
 
 (defn normalize-block
-  "Normalize a compiled @block/block before digesting (@workflow/fingerprint-normalize):
-  drops a document's leading `[:path …]`, recursively normalizes child blocks,
-  and in blocks other than `:code` and `:code-block` merges adjacent strings,
-  collapses whitespace runs to a single ASCII space, omits blank string
-  children, trims leading whitespace from a leading string child, and trims
-  trailing whitespace from a trailing string child."
+  "Normalize a compiled @block/block before digesting
+  (@workflow/fingerprint-normalize), as `medl.query/normalized` does."
   [b]
-  (if-not (q/block? b)
-    b
-    (let [tag  (first b)
-          raw  (if (and (= :doc tag) (q/block? (second b)) (= :path (first (second b))))
-                 (drop 2 b)
-                 (rest b))
-          kids (map normalize-block raw)]
-      (if (#{:code :code-block} tag)
-        (into [tag] kids)
-        (let [merged (reduce (fn [acc p]
-                               (if (and (string? p) (string? (peek acc)))
-                                 (conj (pop acc) (str (peek acc) p))
-                                 (conj acc p)))
-                             [] kids)
-              clean  (into []
-                           (keep #(if (string? %)
-                                    (let [s (str/replace % #"\s+" " ")]
-                                      (when-not (str/blank? s) s))
-                                    %))
-                           merged)
-              n      (count clean)
-              trimmed (cond-> clean
-                        (and (pos? n) (string? (first clean)))
-                        (update 0 str/triml)
-                        (and (pos? n) (string? (peek clean)))
-                        (update (dec n) str/trimr))]
-          (into [tag] trimmed))))))
+  (q/normalized b))
 
 (defn- escape-edn-string [s]
   (let [sb (StringBuilder. "\"")]
@@ -775,22 +745,22 @@
   #"\b(?:MUST NOT|MUST|REQUIRED|SHALL NOT|SHALL|SHOULD NOT|SHOULD|NOT RECOMMENDED|RECOMMENDED|MAY|OPTIONAL)\b")
 
 (defn- plain-text
-  "The text of a node outside inline code (@parser/inline-notations)."
+  "The text of a node outside inline code and comments (@parser/inline-notations)."
   [x]
   (cond (string? x) x
-        (and (q/block? x) (= :code (q/tag x))) " "
+        (and (q/block? x) (#{:code :comment} (q/tag x))) " "
         (q/block? x) (str/join " " (map plain-text (q/children x)))
         :else ""))
 
 (defn- rationale-keywords
-  "Each RFC 2119 keyword in the rationale of `tree`, any text outside a `:req`
-  and inline code, as [owner keyword]."
+  "Each RFC 2119 keyword in the rationale of `tree`, any text outside a `:req`,
+  inline code and comments, as [owner keyword]."
   [tree]
   (letfn [(walk-block [owner b]
             (let [owner (or (q/id b) owner)]
               (mapcat (fn [x]
                         (cond (string? x) (map (fn [k] [owner k]) (re-seq rfc2119-re x))
-                              (and (q/block? x) (#{:req :code} (q/tag x))) nil
+                              (and (q/block? x) (#{:req :code :comment} (q/tag x))) nil
                               (q/block? x) (walk-block owner x)
                               :else nil))
                       (q/children b))))]

@@ -91,6 +91,53 @@
           {:request "textDocument/hover" :doc "x.medl" :at ["@[a" 2] :includes ["Alpha"]}
           {:request "textDocument/hover" :doc "x.medl" :at ["@[a b" 4] :includes ["Beta"]}]}
 
+ {:name "hover-in-the-text-glued-to-a-reference" :satisfy [:lsp/lsp-hover :lsp/lsp-definition]
+  :files {"x.medl" "[:def [#a]] Alpha\n\nSee @a{the _first_ one}.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "first" :includes ["Alpha" "def"]}
+          {:request "textDocument/definition" :doc "x.medl" :at "first" :expect [{:uri "x.medl" :range [0 7 0 9]}]}]}
+ {:name "hover-in-the-innermost-reference" :satisfy [:lsp/lsp-hover]
+  :files {"x.medl" "[:def [#a]] Alpha\n[:def [#b]] Beta\n\nSee @a{and @b} there.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@b" :includes ["Beta"]}
+          {:request "textDocument/hover" :doc "x.medl" :at "and" :includes ["Alpha"]}]}
+ {:name "hover-shows-nothing-where-no-block-is-named" :satisfy [:lsp/lsp-hover-none]
+  :files {"x.medl" "[:def [#a]] Alpha\n\nSee @nope{and so} on and @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@nope" :expect nil}
+          {:request "textDocument/hover" :doc "x.medl" :at "and so" :expect nil}
+          {:request "textDocument/hover" :doc "x.medl" :at "on and" :expect nil}]}
+ {:name "hover-shows-nothing-at-a-tag-without-the-option" :satisfy [:lsp/lsp-hover-none :lsp/lsp-hover-block]
+  :files {"x.medl" "[:fig [#f]] Cap\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ":fig" :expect nil}]}
+ {:name "hover-block-an-opener-with-its-head" :satisfy [:lsp/lsp-hover-block]
+  :init {:hoverBlock true}
+  :files {"x.medl" "[:fig [#f] [:n 2]] Cap\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ":fig" :includes ["[:fig [:id :f] [:n 2] [:h " "Cap"]}
+          {:request "textDocument/hover" :doc "x.medl" :at ["[:fig" 4] :includes ["[:fig [:id :f]"]}
+          {:request "textDocument/hover" :doc "x.medl" :at ":n" :includes ["[:n 2]"]}]}
+ {:name "hover-block-a-glued-bracket-and-the-text-of-a-block" :satisfy [:lsp/lsp-hover-block]
+  :init {:hoverBlock true}
+  :files {"x.medl" "_x_[:k {{see @a}}]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ":k" :includes ["[:k " "see " "[:ref :a]]"]}]}
+ {:name "hover-block-leaves-the-rest-of-a-block-and-what-is-no-bracket" :satisfy [:lsp/lsp-hover-block :lsp/lsp-hover-none]
+  :init {:hoverBlock true}
+  :files {"x.medl" "[:fig [#f] [:n 2]] Cap\n\n**bold** and [1 2]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ["[:n 2" 4] :expect nil}
+          {:request "textDocument/hover" :doc "x.medl" :at "Cap" :expect nil}
+          {:request "textDocument/hover" :doc "x.medl" :at "bold" :expect nil}
+          {:request "textDocument/hover" :doc "x.medl" :at "1 2" :expect nil}]}
+ {:name "hover-at-a-reference-written-as-a-block-keeps-the-hover-of-a-reference" :satisfy [:lsp/lsp-hover :lsp/lsp-hover-block]
+  :init {:hoverBlock true}
+  :files {"x.medl" "[:def [#a]] A\n\n[:x [:ref :a]]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ":ref" :includes ["**A**" ":def"]}
+          {:request "textDocument/hover" :doc "x.medl" :at [":x" 1] :includes ["[:x [:ref :a]]"]}]}
+
  {:name "hover-first-id-without-a-head" :satisfy [:lsp/lsp-hover]
   :files {"x.medl" "[:def [#token] [#tok]]\n\nSee @tok.\n"}
   :steps [{:open "x.medl"}

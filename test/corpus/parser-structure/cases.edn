@@ -26,9 +26,9 @@
  ;; @parser/continue — lazy continuation of prose and item lines, and bare openers
  {:name "bare-opener-continues-prose" :satisfy [:parser/continue]
   :input "a\n[:x 1]\nb" :doc [:doc [:p "a " [:x 1] " b"]]}
- {:name "emphasis-across-continued-lines" :satisfy [:parser/continue :parser/partner-emphasis]
+ {:name "emphasis-across-continued-lines" :satisfy [:parser/continue :parser/partner-emphasis :parser/partner-emphasis-open]
   :input "a _b\nc_ d." :doc [:doc [:p "a " [:i "b c"] " d."]]}
- {:name "lazy-continuation-of-item-with-child" :satisfy [:parser/continue]
+ {:name "lazy-continuation-of-item-with-child" :satisfy [:parser/continue :parser/continue-children]
   :input "- a\nmore\n  child" :doc [:doc [:list [:item "a more" [:p "child"]]]]}
  {:name "lazy-continuation-of-item-between-items" :satisfy [:parser/continue :parser/join]
   :input "- a\nmore\n- b" :doc [:doc [:list [:item "a more"] [:item "b"]]]}
@@ -36,16 +36,16 @@
   :input "- a\nmore\n[:x]\n- b" :doc [:doc [:list [:item "a more " [:x]] [:item "b"]]]}
  {:name "lazy-continuation-of-item-with-id" :satisfy [:parser/continue :parser/medn-id]
   :input "- a\nmore\n[#x]\n- b" :doc [:doc [:list [:item "a more " [:id :x]] [:item "b"]]]}
- {:name "non-block-vector-continues-prose" :satisfy [:parser/continue :parser/bracket-place]
-  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a [" [:x 1] "] b"]]}
- {:name "continued-item-inside-list-opener" :satisfy [:parser/continue :parser/join-parent]
+ {:name "a-row-of-blocks-continues-prose" :satisfy [:parser/continue :parser/bracket-place]
+  :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a " [:x 1] " b"]]}
+ {:name "continued-item-inside-list-opener" :satisfy [:parser/continue :parser/join-parent :parser/continue-children]
   :input "[:list [#x]]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a more"]]]}
- {:name "bare-opener-after-opener-does-not-continue" :satisfy [:parser/continue :parser/line-marker]
+ {:name "bare-opener-after-opener-does-not-continue" :satisfy [:parser/continue :parser/line-marker :parser/line-text]
   :input "[:component [#c]] C\n    [:output] x\n    [:behavior]"
   :doc [:doc [:component [:id :c] [:h "C"] [:output [:h "x"]] [:behavior]]]}
- {:name "indented-block-under-item-is-child-not-continued" :satisfy [:parser/continue :parser/nest-parent]
+ {:name "indented-block-under-item-is-child-not-continued" :satisfy [:parser/continue :parser/nest-parent :parser/continue-children]
   :input "- item\n  [:unverified]\n- two" :doc [:doc [:list [:item "item" [:unverified]] [:item "two"]]]}
- {:name "continuation-stopped-by-nested-child" :satisfy [:parser/continue :parser/nest-parent]
+ {:name "continuation-stopped-by-nested-child" :satisfy [:parser/continue :parser/nest-parent :parser/continue-children]
   :input "- a\n  - b\nc" :doc [:doc [:list [:item "a" [:list [:item "b"]]]] [:p "c"]]}
  {:name "fence-does-not-continue-prose" :satisfy [:parser/continue :parser/code-fence]
   :input "a\n```\nx\n```" :doc [:doc [:p "a"] [:code-block "x"]]}

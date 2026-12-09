@@ -1,4 +1,8 @@
 {
+  // `;;` comments out the rest of a line (@parser/comment-open); VS Code writes it
+  // with a space after it, at the line's indentation. It cannot leave out the
+  // lines of a fence, as it applies to every line.
+  "comments": { "lineComment": ";;" },
   "brackets": [
     ["[", "]"],
     ["{", "}"],

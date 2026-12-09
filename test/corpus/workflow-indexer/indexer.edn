@@ -4,7 +4,7 @@
 ;; case, any other case directory is one test whose relations come from its
 ;; satisfy.edn.
 {:cases
- [{:name "relations-from-the-cases" :satisfy [:workflow/trace-indexer]
+ [{:name "relations-from-the-cases" :satisfy [:workflow/trace-indexer :workflow/indexer-qualified]
    :areas {:test ["test/golden/**"]}
    :files {"test/golden/p/cases.edn" "[{:name \"one\" :satisfy [:d/r1]} {:name \"two\" :satisfy [:d/r1 :d/r2]}]"
            "test/golden/w/open.edn"  "{:cases [{:name \"o\" :satisfy [:d/r3]}]}"
@@ -14,7 +14,7 @@
            "test/golden/bare/input.medl" "y"
            "spec/d.medl" "[:req [#r1]]\n    It MUST hold.\n"}
    :expect #{[:p+one [:d/r1]] [:p+two [:d/r1 :d/r2]] [:w+o [:d/r3]] [:doc [:d/r4]] [:bare []]}}
-  {:name "a-case-directory-holds-its-subdirectories" :satisfy [:workflow/trace-indexer]
+  {:name "a-case-directory-holds-its-subdirectories" :satisfy [:workflow/trace-indexer :workflow/indexer-qualified]
    :areas {:test ["test/golden/**"]}
    :files {"test/golden/ws/satisfy.edn" "[:d/r5]"
            "test/golden/ws/expected.edn" "{}"

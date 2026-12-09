@@ -112,14 +112,13 @@
            "index.txt" "[:test [#one] [:satisfy @a/r1]]\n"
            "test/state/a.edn" "[:not-a-map]\n"}
    :expect {:exit 1 :lines [["error" "@workflow/state-format" "test/state/a.edn"]]}}
-  ;; @workflow/desc-names: a fix only names a requirement of the spec it leaves
   {:name "a-failing-implementation-test-is-an-error" :satisfy [:workflow/check-report :workflow/check-exit :workflow/impl-test-run]
    :tool "impl-test"
    :commits [{:message "tool: init"
               :files {"workflow.edn" "{:areas {:impl [\"src/**\"]} :impl-tests {\"src/**\" \"exit 3\"}}"}}]
    :files {"src/a.clj" "(ns a)"}
    :expect {:exit 1 :lines [["error" "@workflow/impl-test-run" "this change"]]}}
-  {:name "a-fix-naming-a-removed-requirement-is-rejected" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix-names]
+  {:name "a-fix-naming-a-removed-requirement-is-rejected" :satisfy [:workflow/check-report :workflow/kind-fix-names]
    :tool "check-commit"
    :commits [{:message "spec(a): old"
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"
@@ -129,7 +128,7 @@
    :message "fix(a): restores @a/old"
    :files {"src/a.clj" "(ns a) ;; fixed" "test/golden/t.edn" "{}"}
    :expect {:exit 1 :lines [["error" "@workflow/kind-fix-names"]]}}
-  {:name "a-fix-naming-a-current-requirement-passes" :satisfy [:workflow/check-report :workflow/desc-names :workflow/kind-fix-names]
+  {:name "a-fix-naming-a-current-requirement-passes" :satisfy [:workflow/check-report :workflow/kind-fix-names]
    :tool "check-commit"
    :commits [{:message "spec(a): r"
               :files {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :impl [\"src/**\"]}}"

@@ -104,6 +104,42 @@
   ([t] (filter block? (tree-seq block? child-blocks t)))
   ([t k] (filter #(= k (tag %)) (blocks t))))
 
+(defn normalized
+  "Normalize a compiled @block/block before digesting (@workflow/fingerprint-normalize):
+  drops a document's leading `[:path …]`, recursively normalizes child blocks,
+  and in blocks other than `:code` and `:code-block` merges adjacent strings,
+  collapses whitespace runs to a single ASCII space, omits blank string
+  children, trims leading whitespace from a leading string child, and trims
+  trailing whitespace from a trailing string child."
+  [b]
+  (if-not (block? b)
+    b
+    (let [tag  (first b)
+          raw  (if (and (= :doc tag) (block? (second b)) (= :path (first (second b))))
+                 (drop 2 b)
+                 (rest b))
+          kids (map normalized raw)]
+      (if (#{:code :code-block} tag)
+        (into [tag] kids)
+        (let [merged (reduce (fn [acc p]
+                               (if (and (string? p) (string? (peek acc)))
+                                 (conj (pop acc) (str (peek acc) p))
+                                 (conj acc p)))
+                             [] kids)
+              clean  (into []
+                           (keep #(if (string? %)
+                                    (let [s (str/replace % #"\s+" " ")]
+                                      (when-not (str/blank? s) s))
+                                    %))
+                           merged)
+              n      (count clean)
+              trimmed (cond-> clean
+                        (and (pos? n) (string? (first clean)))
+                        (update 0 str/triml)
+                        (and (pos? n) (string? (peek clean)))
+                        (update (dec n) str/trimr))]
+          (into [tag] trimmed))))))
+
 (defn refs
   "Every `[:ref …]` among the blocks of `node`."
   [node]
@@ -161,14 +197,14 @@
 
 (defn linking-refs
   "The references a child block links through (@query/edge-child): those among
-  its children or among those of a reference group among them, when these hold
-  no string; nil when they hold a string or no reference."
+  its children or among those of a reference group among them, when its
+  children hold no string; nil when they hold a string or no reference. The
+  text a group holds cuts no edge."
   [c]
   (let [kids   (children c)
         groups (filter #(= :refs (tag %)) kids)
-        all    (concat kids (mapcat children groups))
-        rs     (filter #(= :ref (tag %)) all)]
-    (when (and (seq rs) (not-any? string? all))
+        rs     (filter #(= :ref (tag %)) (concat kids (mapcat children groups)))]
+    (when (and (seq rs) (not-any? string? kids))
       rs)))
 
 (defn links?

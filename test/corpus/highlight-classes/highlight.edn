@@ -65,41 +65,37 @@
  {:name "reference-opening-an-emphasis" :satisfy [:highlight/highlight-class]
   :input "_@a_ and (_a_)"
   :spans [[:emphasis "_"] [:reference "@a"] [:emphasis "_"] [:emphasis "_a_"]]}
- {:name "display-ending-an-emphasis" :satisfy [:highlight/highlight-class]
-  :input "_a @x|pl_ b and **c @y|pl** d and ~~g @w|pl~~ h"
-  :spans [[:emphasis "_a"] [:reference "@x|pl"] [:emphasis "_"]
-          [:strong "**c"] [:reference "@y|pl"] [:strong "**"]
-          [:strikethrough "~~g"] [:reference "@w|pl"] [:strikethrough "~~"]]}
+ {:name "a-reference-ending-an-emphasis" :satisfy [:highlight/highlight-class]
+  :input "_a @x_ b and **c @y** d and ~~g @w~~ h"
+  :spans [[:emphasis "_a"] [:reference "@x"] [:emphasis "_"]
+          [:strong "**c"] [:reference "@y"] [:strong "**"]
+          [:strikethrough "~~g"] [:reference "@w"] [:strikethrough "~~"]]}
  {:name "double-backtick-code" :satisfy [:highlight/highlight-class]
   :input "``a`b`` c" :spans [[:code "``a`b``"]]}
  {:name "math-reads-to-the-next-dollar" :satisfy [:highlight/highlight-class]
   :input "costs $1 and $2" :spans [[:math "$1 and $"]]}
  {:name "link" :satisfy [:highlight/highlight-class]
-  :input "see @https://x.org/a?b=1. now" :spans [[:link "@https://x.org/a?b=1"]]}
- {:name "link-with-a-display" :satisfy [:highlight/highlight-class]
-  :input "see @https://x.org|\"the site\" and @mailto:me@x.org|pl." :spans [[:link "@https://x.org|\"the site\""] [:link "@mailto:me@x.org|pl"]]}
+  :input "see @[https://x.org/a?b=1]. now" :spans [[:link "@[https://x.org/a?b=1]"]]}
+ {:name "links-of-two-schemes" :satisfy [:highlight/highlight-class]
+  :input "see @[https://x.org] and @[mailto:me@x.org]." :spans [[:link "@[https://x.org]"] [:link "@[mailto:me@x.org]"]]}
  {:name "link-keeps-its-parentheses" :satisfy [:highlight/highlight-class]
-  :input "(see @https://w.org/Foo_(bar))" :spans [[:link "@https://w.org/Foo_(bar)"]]}
+  :input "(see @[https://w.org/Foo_(bar)])" :spans [[:link "@[https://w.org/Foo_(bar)]"]]}
  {:name "link-in-an-emphasis" :satisfy [:highlight/highlight-class]
-  :input "_see @https://x.org_" :spans [[:emphasis "_see"] [:link "@https://x.org"] [:emphasis "_"]]}
+  :input "_see @[https://x.org]_" :spans [[:emphasis "_see"] [:link "@[https://x.org]"] [:emphasis "_"]]}
  {:name "bracketed-link" :satisfy [:highlight/highlight-class]
-  :input "see @[https://x.org/a_]|\"x\" now" :spans [[:link "@[https://x.org/a_]|\"x\""]]}
+  :input "see @[https://x.org/a_] now" :spans [[:link "@[https://x.org/a_]"]]}
  {:name "a-bang-and-parentheses-are-text" :satisfy [:highlight/highlight-class]
   :input "x !(+ 1 \"s\") y" :spans []}
  {:name "a-bracketed-link-whose-url-starts-on-a-later-line" :satisfy [:highlight/highlight-class]
   :input "see @[\nhttps://x.org] y" :ignore ["@["] :spans [[:link "https://x.org]"]]}
- {:name "a-bracketed-link-on-a-later-line-with-a-display" :satisfy [:highlight/highlight-class]
-  :input "see @[\nhttps://x.org]|\"x\" y" :ignore ["@["] :spans [[:link "https://x.org]|\"x\""]]}
+ {:name "a-bracketed-link-on-a-later-line-and-text-after-it" :satisfy [:highlight/highlight-class]
+  :input "see @[\nhttps://x.org] y" :ignore ["@["] :spans [[:link "https://x.org]"]]}
  {:name "a-bracketed-reference-whose-first-item-starts-on-a-later-line" :satisfy [:highlight/highlight-class]
   :input "see @[\na b]." :ignore ["@["] :spans [[:reference "a b]"]]}
 
  ;; references
  {:name "glued-at-is-text" :satisfy [:highlight/highlight-class]
   :input "user@example.com and per-@a" :spans []}
- {:name "group-with-a-display" :satisfy [:highlight/highlight-class]
-  :input "see @[a b]|\"both sources\"." :spans [[:reference "@[a b]|\"both sources\""]]}
- {:name "group-with-displays-inside" :satisfy [:highlight/highlight-class]
-  :input "see @[ a|pl b|\"x\" ]|pl." :spans [[:reference "@[ a|pl b|\"x\" ]|pl"]]}
  {:name "group-across-lines" :satisfy [:highlight/highlight-class]
   :input "see @[a\nb] x" :spans [[:reference "@[a\nb]"]]}
  {:name "bracket-of-one" :satisfy [:highlight/highlight-class]

@@ -52,6 +52,11 @@
           "enum": ["shortest", "qualified"],
           "default": "shortest",
           "description": "What `@` completion inserts for an id in another document: the shortest reference that resolves to it (`shortest`), or always `doc/id` (`qualified`). Takes effect after a window reload."
+        },
+        "medl.hover.block": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hover at the tag of a block written as a bracket shows the EDN of the block as the parser compiles it. Takes effect after a window reload."
         }
       }
     }

@@ -3,6 +3,13 @@
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
          ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}
 
+ ["spec/editor.medl" :editor-comment]
+ {:digest "sha256:31380706aed685498b435c08debfe1989099c7978394fdce7974aba763b0c864"
+  :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
+         ["spec/parser.medl" :comment-open] "sha256:78c71f1ad81a8ac2e5189c2c9097553870166418135febb09d74c173d204a118"
+         ["spec/parser.medl" :fence] "sha256:f364b787311aa2da5a6585b982ed84817e0c8fa8d3d7add4a6d192b1b1b0d59d"
+         ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"}}
+
  ["spec/editor.medl" :editor-files]
  {:digest "sha256:398d14409fb480f3cd6d2373de3b264a4f04ed9e5f27a01ac13104aafb22cee9"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"}}
@@ -21,7 +28,7 @@
  ["spec/editor.medl" :editor-preview]
  {:digest "sha256:9ffdf6ff0c8e97804deb5b1483db28d8ffdfc4f50c882e9c4fba62aeedeba9a1"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
-         ["spec/highlight.medl" :classes] "sha256:d3eddcce60a22d11d8f34b14e2c7193a733562e8bf5e249c048c295283b571c8"}}
+         ["spec/highlight.medl" :classes] "sha256:ff04de70b1d40dfa028ac6980b01e20fd1e2f7cdac0e0e2907e554a08b480d18"}}
 
  ["spec/editor.medl" :editor-server]
  {:digest "sha256:8e02b5205033af153e5d4b54031bba7c6b61ed8bc39faa6279b71e54ef33a3b6"

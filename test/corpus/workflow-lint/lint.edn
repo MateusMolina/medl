@@ -25,6 +25,15 @@
   {:name "keyword-in-rationale-names-its-section" :satisfy [:workflow/rationale-normative :workflow/check-report]
    :spec {"a" "## Intro\n[#intro]\n\nEvery reader MUST see this.\n\n### Sub\n\nIt MAY too.\n\n[:req [#r1]]\n    It SHOULD hold.\n"}
    :expect #{[:rationale-normative :a/intro :warning]}}
+  {:name "a-keyword-in-a-comment-is-no-keyword-of-a-requirement" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req [#r1]]\n    It holds. ;; It MUST hold.\n"}
+   :expect #{[:req-normative :a/r1 :error]}}
+  {:name "a-keyword-in-a-comment-beside-a-keyword-outside-it" :satisfy [:workflow/req-normative]
+   :spec {"a" "[:req [#r1]]\n    It MUST hold. ;; It may not.\n"}
+   :expect #{}}
+  {:name "a-keyword-in-a-comment-of-the-rationale-is-no-keyword" :satisfy [:workflow/rationale-normative]
+   :spec {"a" "Every reader sees this. ;; It MUST be so.\n\n[:req [#r1]]\n    It SHOULD hold.\n"}
+   :expect #{}}
   {:name "keyword-in-rationale-code" :satisfy [:workflow/rationale-normative]
    :spec {"a" "The keywords `MUST` and `MAY` are used as in RFC 2119.\n\n[:req [#r1]]\n    It MAY hold.\n"}
    :expect #{}}

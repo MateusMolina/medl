@@ -537,6 +537,28 @@
 
 ;; --- the index -----------------------------------------------------------------
 
+(defn- tag-ranges
+  "[{:range :edn}] for each block of `tree` written as a @parser/bracket or
+  read in @parser/medn, whose `[` stands at the start of its source range and
+  is followed by its tag: the LSP range of the tag, and the EDN of the block
+  as @parser compiles it (@lsp/lsp-hover-block)."
+  [lines tree]
+  (vec (for [b (q/blocks tree) :when (not (identical? b tree))
+             :let [r (or (::p/block-range (meta b)) (::p/range (meta b)))]
+             :when r
+             :let [[line col] (first r)
+                   text (nth lines line "")
+                   tag  (pr-str (first b))
+                   at   (when (= \[ (nth text col nil))
+                          (let [j (loop [j (inc col)] (if (and (< j (count text)) (str/blank? (str (nth text j)))) (recur (inc j)) j))]
+                            (when (and (str/starts-with? (subs text j) tag)
+                                       (let [c (nth text (+ j (count tag)) nil)]
+                                         (or (nil? c) (str/blank? (str c)) (#{\[ \] \{ \} \( \) \" \;} c))))
+                              j)))]
+             :when at]
+         {:range (lsp-range [[line at] [line (+ at (count tag))]])
+          :edn   (pr-str b)})))
+
 (defn index
   "What the language server needs of one document, read by @parser: its
   references with their places and segments, ids, sections, its `:error`
@@ -563,6 +585,7 @@
     {:uri uri :basename (basename uri) :segs (path-segs uri)
      :lines lines :refs refs :defs defs :info info
      :tree tree
+     :tag-ranges (tag-ranges lines tree)
      :symbols (vec (symbols-of tree))
      ;; every block of the document but the document itself, by its range
      :folds (vec (for [b (q/blocks tree) :when (not (identical? b tree))
@@ -744,7 +767,11 @@
 ;; positions (@lsp/lsp-reading)
 ;; ---------------------------------------------------------------------------
 
-(defn- ref-at [idx pos] (first (filter #(in-range? (:range %) pos) (:refs idx))))
+(defn- ref-at
+  "The innermost reference whose range holds `pos` (@lsp/lsp-hover): the
+  references are in the order their ranges start."
+  [idx pos]
+  (last (filter #(in-range? (:range %) pos) (:refs idx))))
 
 (defn- segment-at
   "[reference segment] of the @analysis/segment whose range holds `pos`."
@@ -816,13 +843,19 @@
 
 (defn hover
   "@lsp/lsp-hover: for what the segment at `pos` names, or the target of the
-  reference there, when it resolves, the first head of its block, else its
-  first id or document name, with its tag."
-  [idx workspace pos]
-  (when-let [[t place] (at-reference idx pos)]
-    (let [res (resolve-target idx workspace t place)]
-      (when (= :ok (:status res))
-        {:contents {:kind "markdown" :value (describe workspace (:block res))}}))))
+  innermost reference there, when it resolves, the first head of its block,
+  else its first id or document name, with its tag. With `:hover-block` set,
+  at no reference, the EDN of the block whose tag the position lies in
+  (@lsp/lsp-hover-block)."
+  ([idx workspace pos] (hover idx workspace pos {}))
+  ([idx workspace pos {:keys [hover-block]}]
+   (if-let [[t place] (at-reference idx pos)]
+     (let [res (resolve-target idx workspace t place)]
+       (when (= :ok (:status res))
+         {:contents {:kind "markdown" :value (describe workspace (:block res))}}))
+     (when hover-block
+       (when-let [{:keys [edn]} (some #(when (in-range? (:range %) pos) %) (:tag-ranges idx))]
+         {:contents {:kind "markdown" :value (str "```edn\n" edn "\n```")}})))))
 
 (defn document-symbols [idx] (:symbols idx))
 

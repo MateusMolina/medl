@@ -8,9 +8,9 @@
   :input "a [:x [#i] [:f] \"s\" [:y \"t\"]] b" :expect [:p "a " [:x [:id :i] [:f] "s" [:y "t"]] " b"]}
  {:name "non-block-vectors-in-prose-are-text" :satisfy [:parser/bracket-place :parser/edn-text]
   :input "A [x] and [1, 2] here." :doc [:doc [:p "A [x] and [1, 2] here."]]}
- {:name "vector-of-blocks-is-not-spliced" :satisfy [:parser/bracket-gives :parser/bracket-glued]
+ {:name "a-vector-of-blocks-glued-adds-its-blocks" :satisfy [:parser/bracket-gives :parser/bracket-glued]
   :input "_amazing_[[:blink] [:colored :blue]]"
-  :doc [:doc [:p [:i "amazing" [[:blink] [:colored :blue]]]]]}
+  :doc [:doc [:p [:i "amazing" [:blink] [:colored :blue]]]]}
  {:name "empty-vector-is-text" :satisfy [:parser/bracket-place :parser/edn-text]
   :input "a [] b" :doc [:doc [:p "a [] b"]]}
  {:name "vector-of-ref-and-string-is-text-and-a-reference" :satisfy [:parser/bracket-place :parser/edn-text :parser/ref-at]
@@ -32,7 +32,7 @@
  {:name "glued-on-block-at-line-start" :satisfy [:parser/bracket-glued]
   :input "[:block [:blink]][:colored :blue]"
   :doc [:doc [:block [:blink] [:colored :blue]]]}
- {:name "glued-on-opener-with-head" :satisfy [:parser/bracket-glued :parser/line-marker]
+ {:name "glued-on-opener-with-head" :satisfy [:parser/bracket-glued :parser/line-marker :parser/line-text]
   :input "[:figure [#f]][:wide] A cat"
   :doc [:doc [:figure [:id :f] [:wide] [:h "A cat"]]]}
  {:name "glued-on-code" :satisfy [:parser/bracket-glued]
@@ -41,11 +41,9 @@
   :input "let $x$[#v] be" :expect [:p "let " [:code [:lang :math] "x" [:id :v]] " be"]}
  {:name "glued-on-reference" :satisfy [:parser/bracket-glued]
   :input "@a[:locator \"S\"]" :expect [:p [:ref :a [:locator "S"]]]}
- {:name "glued-on-reference-with-display" :satisfy [:parser/bracket-glued :parser/ref-display]
-  :input "@a|pl[:x]" :expect [:p [:ref :a [:display :pl] [:x]]]}
  {:name "glued-to-text-stays-in-place" :satisfy [:parser/bracket-glued :parser/bracket-place]
   :input "!(+ 1 2)[#x]" :expect [:p "!(+ 1 2)" [:id :x]]}
- {:name "not-glued-to-non-block-vector" :satisfy [:parser/bracket-glued :parser/bracket-place]
+ {:name "a-bracket-of-no-blocks-is-text-and-glues-nothing" :satisfy [:parser/bracket-glued :parser/bracket-place]
   :input "[1 2][:x][:y]" :doc [:doc [:p "[1 2]" [:x [:y]]]]}
 
  ;; @parser/bracket-place — unglued brackets stand in place, keeping surrounding spaces
@@ -64,7 +62,7 @@
   :input "**bold [:k 1]**" :expect [:b "bold " [:k 1]]}
  {:name "inside-medn-prose" :satisfy [:parser/bracket-place :parser/medn-prose]
   :input "[:x {{a [:y] b}}]" :doc [:doc [:x "a " [:y] " b"]]}
- {:name "opener-head-stays-in-head" :satisfy [:parser/bracket-place :parser/line-marker]
+ {:name "opener-head-stays-in-head" :satisfy [:parser/bracket-place :parser/line-marker :parser/line-text]
   :input "[:def] Term [:k 1]" :doc [:doc [:def [:h "Term " [:k 1]]]]}
 
  ;; @parser/edn-escape
@@ -104,9 +102,9 @@
   :input "a [:b and {:c" :doc [:doc [:p "a [:b and {:c"]]}
  {:name "any-character-no-requirement-reads-is-text" :satisfy [:parser/edn-text]
   :input "a < b & c" :expect [:p "a < b & c"]}
- {:name "semicolons-and-bars-and-gt-are-text" :satisfy [:parser/edn-text]
-  :input ";; note\n\n| a | b |\n\n> quoted"
-  :doc [:doc [:p ";; note"] [:p "| a | b |"] [:p "> quoted"]]}
+ {:name "bars-and-gt-are-text" :satisfy [:parser/edn-text]
+  :input "| a | b |\n\n> quoted"
+  :doc [:doc [:p "| a | b |"] [:p "> quoted"]]}
 
  ;; @parser/bracket-place — in prose, a `[…]` is a bracket only when its first
  ;; item is written as a keyword, it is a `[#name]`, or it is glued
@@ -118,22 +116,22 @@
   :input "a [#x y] b" :doc [:doc [:p "a [#x y] b"]]}
  {:name "an-escaped-colon-is-no-keyword" :satisfy [:parser/bracket-place :parser/edn-escape]
   :input "a [\\:x 1] b" :doc [:doc [:p "a [:x 1] b"]]}
- {:name "a-vector-of-blocks-in-prose-is-text-around-blocks" :satisfy [:parser/bracket-place :parser/edn-text]
-  :input "a [[:x] [:y]] b" :doc [:doc [:p "a [" [:x] " " [:y] "] b"]]}
- {:name "a-vector-that-is-text-at-the-start-of-a-line" :satisfy [:parser/bracket-place :parser/line-marker]
+ {:name "a-row-of-blocks-in-prose-stands-in-place" :satisfy [:parser/bracket-gives :parser/bracket-place]
+  :input "a [[:x] [:y]] b" :doc [:doc [:p "a " [:x] [:y] " b"]]}
+ {:name "a-vector-that-is-text-at-the-start-of-a-line" :satisfy [:parser/bracket-place :parser/line-marker :parser/line-text]
   :input "[1 2] and [:x]" :doc [:doc [:p "[1 2] and " [:x]]]}
 
  ;; @parser/bracket-glued — a `[…]` glued to an inline block is a bracket,
  ;; whatever it holds; glued to text, it is text
- {:name "a-vector-glued-to-emphasis-and-one-glued-to-text" :satisfy [:parser/bracket-glued :parser/bracket-place]
-  :input "_x_[1 2] and x[1 2]" :doc [:doc [:p [:i "x" [1 2]] " and x[1 2]"]]}
- {:name "vectors-glued-to-code-and-a-reference" :satisfy [:parser/bracket-glued :parser/bracket-gives]
-  :input "`f`[1] and @a[2 \"s\"]" :doc [:doc [:p [:code "f" [1]] " and " [:ref :a [2 "s"]]]]}
- {:name "a-vector-glued-to-a-span" :satisfy [:parser/bracket-glued]
-  :input "{a}[1]" :doc [:doc [:p [:span "a" [1]]]]}
- {:name "a-vector-glued-after-a-glued-block" :satisfy [:parser/bracket-glued]
-  :input "a [:x][2][3] b" :doc [:doc [:p "a " [:x [2] [3]] " b"]]}
- {:name "a-vector-glued-to-an-opener" :satisfy [:parser/bracket-glued :parser/line-marker]
-  :input "[:x 1][2 3] y" :doc [:doc [:x 1 [2 3] [:h "y"]]]}
- {:name "whitespace-unglues-a-vector" :satisfy [:parser/bracket-glued :parser/edn-text]
-  :input "_x_ [1]" :doc [:doc [:p [:i "x"] " [1]"]]}]
+ {:name "a-vector-of-no-blocks-is-text-glued-or-not" :satisfy [:parser/edn-text]
+  :input "_x_[1 2] and x[1 2]" :doc [:doc [:p [:i "x"] "[1 2] and x[1 2]"]]}
+ {:name "a-vector-of-no-blocks-after-code-or-a-reference-is-text" :satisfy [:parser/edn-text]
+  :input "`f`[1] and @a[2 \"s\"]" :doc [:doc [:p [:code "f"] "[1] and " [:ref :a] "[2 \"s\"]"]]}
+ {:name "a-vector-of-no-blocks-after-a-span-is-text" :satisfy [:parser/edn-text]
+  :input "{a}[1]" :doc [:doc [:p [:span "a"] "[1]"]]}
+ {:name "a-bracket-glued-after-a-glued-block" :satisfy [:parser/bracket-glued]
+  :input "a [:x][:y][:z] b" :doc [:doc [:p "a " [:x [:y] [:z]] " b"]]}
+ {:name "a-bracket-glued-to-an-opener" :satisfy [:parser/bracket-glued :parser/line-marker :parser/line-text]
+  :input "[:x 1][:y] z" :doc [:doc [:x 1 [:y] [:h "z"]]]}
+ {:name "whitespace-unglues-a-bracket" :satisfy [:parser/bracket-glued :parser/bracket-place]
+  :input "_x_ [:k]" :doc [:doc [:p [:i "x"] " " [:k]]]}]

@@ -1,0 +1,71 @@
+;; @parser/comment-open, @parser/comment-end, @parser/comment-trim — `;;` comments
+;; out the rest of a line, which in a nested text ends at its closing brace.
+[{:name "a-comment-after-text" :satisfy [:parser/comment-open :parser/comment-end :parser/comment-trim :parser/inline-pairs]
+  :input "This is a text ;; after this point is a comment"
+  :doc [:doc [:p "This is a text " [:comment "after this point is a comment"]]]}
+ {:name "a-comment-hides-the-partner-of-an-emphasis" :satisfy [:parser/comment-end :parser/partner-verbatim :parser/inline-pairs]
+  :input "_a text ;; a comment _"
+  :doc [:doc [:p "_a text " [:comment "a comment _"]]]}
+ {:name "a-comment-in-a-span-ends-at-its-brace" :satisfy [:parser/comment-open :parser/comment-end :parser/partner-texts]
+  :input "Look at {a text ;; a comment}, and this."
+  :doc [:doc [:p "Look at " [:span "a text " [:comment "a comment"]] ", and this."]]}
+ {:name "a-comment-in-the-prose-of-a-double-brace" :satisfy [:parser/comment-open :parser/comment-end :parser/medn-prose]
+  :input "[:x {{a text ;; a comment}} 1]"
+  :doc [:doc [:x "a text " [:comment "a comment"] 1]]}
+ {:name "a-comment-in-a-double-brace-ends-with-its-line" :satisfy [:parser/comment-end :parser/medn-prose-lines]
+  :input "[:x {{a ;; b\n  c}}]"
+  :doc [:doc [:x "a " [:comment "b"] " c"]]}
+ {:name "a-comment-holds-the-braces-after-it-outside-a-nested-text" :satisfy [:parser/comment-end]
+  :input "a ;; b}} c"
+  :doc [:doc [:p "a " [:comment "b}} c"]]]}
+ {:name "a-comment-at-the-start-of-a-nested-text" :satisfy [:parser/comment-open :parser/comment-end]
+  :input "a {;; b} c"
+  :doc [:doc [:p "a " [:span [:comment "b"]] " c"]]}
+ {:name "an-empty-comment-at-the-end-of-a-nested-text" :satisfy [:parser/comment-open :parser/comment-trim]
+  :input "a {b ;;} c"
+  :doc [:doc [:p "a " [:span "b " [:comment ""]] " c"]]}
+ {:name "a-comment-holds-what-would-be-a-block" :satisfy [:parser/comment-end :parser/comment-trim]
+  :input ";; [:def [#x]] X"
+  :doc [:doc [:p [:comment "[:def [#x]] X"]]]}
+ {:name "a-comment-holds-a-reference-and-an-emphasis" :satisfy [:parser/comment-end]
+  :input "a ;; see @r and **b**"
+  :doc [:doc [:p "a " [:comment "see @r and **b**"]]]}
+ {:name "a-comment-on-its-own-line-stays-in-the-paragraph" :satisfy [:parser/comment-end :parser/continue]
+  :input "The first claim.\n;; A claim left out.\nThe last claim."
+  :doc [:doc [:p "The first claim. " [:comment "A claim left out."] " The last claim."]]}
+ {:name "a-comment-on-a-continued-line-of-an-item" :satisfy [:parser/comment-end :parser/continue]
+  :input "- a\n;; - b\n- c"
+  :doc [:doc [:list [:item "a " [:comment "- b"]] [:item "c"]]]}
+ {:name "a-comment-in-an-item" :satisfy [:parser/comment-open :parser/line-marker]
+  :input "- ;; b"
+  :doc [:doc [:list [:item [:comment "b"]]]]}
+ {:name "a-run-of-more-than-two-semicolons" :satisfy [:parser/comment-open :parser/comment-trim]
+  :input ";;; banner"
+  :doc [:doc [:p [:comment "banner"]]]}
+ {:name "a-comment-trims-the-whitespace-at-its-ends" :satisfy [:parser/comment-trim]
+  :input "a ;;   spaced out  \nb"
+  :doc [:doc [:p "a " [:comment "spaced out"] " b"]]}
+ {:name "semicolons-glued-to-text-open-no-comment" :satisfy [:parser/comment-open]
+  :input "a;; b and a ;;b"
+  :doc [:doc [:p "a;; b and a ;;b"]]}
+ {:name "a-single-semicolon-opens-no-comment" :satisfy [:parser/comment-open]
+  :input "a ; b"
+  :doc [:doc [:p "a ; b"]]}
+ {:name "an-escaped-semicolon-opens-no-comment" :satisfy [:parser/comment-open :parser/edn-escape]
+  :input "a \\;; b"
+  :doc [:doc [:p "a ;; b"]]}
+ {:name "a-comment-inside-code-is-code" :satisfy [:parser/comment-open :parser/partner-verbatim]
+  :input "`a ;; b` and $c ;; d$"
+  :doc [:doc [:p [:code "a ;; b"] " and " [:code [:lang :math] "c ;; d"]]]}
+ {:name "a-comment-in-a-bracket-of-prose-hides-nothing-it-holds" :satisfy [:parser/comment-end :parser/partner-escaped]
+  :input "a ;; [:x 1"
+  :doc [:doc [:p "a " [:comment "[:x 1"]]]}
+ {:name "a-comment-ends-at-the-end-of-its-source-line-though-a-bracket-reads-lines-as-one" :satisfy [:parser/comment-end :parser/bracket-lines]
+  :input "_x_[:k\n  1] ;; c\nd"
+  :doc [:doc [:p [:i "x" [:k 1]] " " [:comment "c"] " d"]]}
+ {:name "a-comment-in-a-heading" :satisfy [:parser/comment-open :parser/heading]
+  :input "## Methods ;; todo"
+  :doc [:doc [:sec [:h "Methods " [:comment "todo"]]]]}
+ {:name "a-comment-in-an-emphasis-hides-nothing-after-it" :satisfy [:parser/comment-end :parser/partner-emphasis]
+  :input "**a ;; b** c"
+  :doc [:doc [:p "**a " [:comment "b** c"]]]}]

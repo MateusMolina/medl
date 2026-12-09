@@ -220,7 +220,10 @@ function activate(context) {
     // as workspace/didChangeWatchedFiles, so the scanned index never goes stale
     synchronize: { fileEvents: workspace.createFileSystemWatcher("**/*.{medl,md}") },
     // read once at server start; reload the window after changing it
-    initializationOptions: { refStyle: cfg.get("completion.refStyle") || "shortest" },
+    initializationOptions: {
+      refStyle: cfg.get("completion.refStyle") || "shortest",
+      hoverBlock: cfg.get("hover.block") === true,
+    },
   };
 
   client = new LanguageClient(

@@ -10,13 +10,13 @@
   :doc [:doc [:sec [:h "A"] [:p "text"] [:sec [:h "B"] [:p "more"]]] [:sec [:h "C"]]]}
  {:name "section-under-a-block" :satisfy [:parser/heading]
   :input "[:x]\n  ### A\n  t\nafter" :doc [:doc [:x [:sec [:h "A"] [:p "t"]]] [:p "after"]]}
- {:name "single-hash-heads-the-document" :satisfy [:parser/heading]
+ {:name "single-hash-heads-the-document" :satisfy [:parser/heading-doc]
   :input "# T\n\n## A\nx" :doc [:doc [:h "T"] [:sec [:h "A"] [:p "x"]]]}
- {:name "document-head-at-its-position" :satisfy [:parser/heading]
+ {:name "document-head-at-its-position" :satisfy [:parser/heading-doc]
   :input "text\n# Title" :doc [:doc [:p "text"] [:h "Title"]]}
- {:name "document-head-after-the-first-line-id" :satisfy [:parser/heading :parser/medn-id]
+ {:name "document-head-after-the-first-line-id" :satisfy [:parser/medn-id :parser/heading-doc]
   :input "[#x]\n# T" :doc [:doc [:id :x] [:h "T"]]}
- {:name "two-document-heads" :satisfy [:parser/heading]
+ {:name "two-document-heads" :satisfy [:parser/heading-doc]
   :input "# A\n\n# B" :doc [:doc [:h "A"] [:h "B"]]}
  {:name "section-id-on-line-below-heading" :satisfy [:parser/heading :parser/medn-id]
   :input "## Methods\n[#methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
@@ -73,10 +73,12 @@
 
  ;; a fence line's brackets are any balanced `[…]`, and go on over later lines
  ;; (@parser/bracket-lines)
- {:name "a-vector-on-a-fence-line" :satisfy [:parser/code-fence]
-  :input "```clj [x]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [x] "(+ 1 2)"]]}
- {:name "a-vector-on-a-closing-fence-line" :satisfy [:parser/code-fence]
-  :input "```\na\n```[1 2]" :doc [:doc [:code-block "a" [1 2]]]}
+ {:name "a-vector-of-no-blocks-on-a-fence-line-is-an-error" :satisfy [:parser/code-fence]
+  :input "```clj [x]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[x]"] "(+ 1 2)"]]}
+ {:name "a-vector-of-no-blocks-on-a-closing-fence-line-is-an-error" :satisfy [:parser/code-fence]
+  :input "```\na\n```[1 2]" :doc [:doc [:code-block "a" [:error [:message _] "[1 2]"]]]}
+ {:name "a-row-of-blocks-on-a-fence-line" :satisfy [:parser/code-fence :parser/bracket-gives]
+  :input "```clj [[#ex] [:wide]]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
  {:name "an-opening-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]
   :input "```clj [:x\n  1]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:x 1] "(+ 1 2)"]]}
  {:name "a-closing-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]

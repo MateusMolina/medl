@@ -37,13 +37,13 @@
   :expect {:exit 0
            :out {"e.medl" {:document [:doc [:path "e.medl"] [:x [:eval (f 1)] 2]]
                            :ranges {[] [[0 0] [0 20]], [2] [[0 0] [0 20]], [2 1] [[0 4] [0 17]]}}}}}
- {:name "analyze-ranges-a-display" :satisfy [:cli/analyze :cli/analyze-ranges]
+ {:name "analyze-ranges-a-glued-bracket" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
-  :files {"t.medl" "see @ox|pl.\n"}
+  :files {"t.medl" "see @ox[:pl].\n"}
   :expect {:exit 0
            :out {"t.medl" {:document [:doc [:path "t.medl"]
-                                      [:p "see " [:ref :ox [:display :pl] [:report :error :unresolved]] "."]]
-                           :ranges {[] [[0 0] [0 11]], [2] [[0 0] [0 11]], [2 2] [[0 4] [0 10]], [2 2 2] [[0 7] [0 10]]}}}}}
+                                      [:p "see " [:ref :ox [:pl] [:report :error :unresolved]] "."]]
+                           :ranges {[] [[0 0] [0 13]], [2] [[0 0] [0 13]], [2 2] [[0 4] [0 12]], [2 2 2] [[0 7] [0 12]]}}}}}
  {:name "analyze-ranges-an-id-written-out-by-its-whole-run" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
   :files {"i.medl" "[:x [:id :a] \"t\"]\n" "k.medl" "[:def [:id :a]] A\n"}
@@ -62,15 +62,15 @@
                            :ranges {[] [[0 0] [2 3]], [2] [[0 0] [2 3]], [2 1] [[0 3] [0 6]]}}
                  "g.medl" {:document [:doc [:path "g.medl"] [:p [:ref :a [:report :error :unresolved]] " and " [:ref :b [:report :error :unresolved]]]]
                            :ranges {[] [[1 0] [1 9]], [2] [[1 0] [1 9]], [2 1] [[1 0] [1 2]], [2 3] [[1 7] [1 9]]}}}}}
- {:name "analyze-ranges-the-display-of-a-group" :satisfy [:cli/analyze :cli/analyze-ranges]
+ {:name "analyze-ranges-the-text-glued-to-a-group" :satisfy [:cli/analyze :cli/analyze-ranges]
   :args ["analyze" "."]
-  :files {"g.medl" "see @[a b]|pl.\n"}
+  :files {"g.medl" "see @[a b]{both}.\n"}
   :expect {:exit 0
            :out {"g.medl" {:document [:doc [:path "g.medl"]
                                       [:p "see " [:refs [:ref :a [:report :error :unresolved]] [:ref :b [:report :error :unresolved]]
-                                                  [:display :pl]] "."]]
-                           :ranges {[] [[0 0] [0 14]], [2] [[0 0] [0 14]], [2 2] [[0 4] [0 13]],
-                                    [2 2 1] [[0 6] [0 7]], [2 2 2] [[0 8] [0 9]], [2 2 3] [[0 10] [0 13]]}}}}}
+                                                  "both"] "."]]
+                           :ranges {[] [[0 0] [0 17]], [2] [[0 0] [0 17]], [2 2] [[0 4] [0 16]],
+                                    [2 2 1] [[0 6] [0 7]], [2 2 2] [[0 8] [0 9]]}}}}}
  {:name "analyze-ranges-an-id-written-in-brackets-by-its-whole-run" :satisfy [:cli/analyze-ranges]
   ;; the run that writes the block is `[#a]`, brackets included; the id's own is `#a`, which rename rewrites
   :args ["analyze" "."]
@@ -218,13 +218,33 @@ See @k.
   :args ["rename" "." w.medl 0 7 z]
   :files {"x.medl" "[:def [#a]] A\n"}
   :expect {:exit-not 0 :out-empty true :err-some true}}
- {:name "remove-failing-the-check-on-a-trimmed-end" :satisfy [:cli/usage :cli/remove]
+ {:name "remove-a-block-that-ends-its-line-after-text" :satisfy [:cli/remove-line-end :cli/remove]
   :args ["remove" "." c.medl [2 2]]
   :files {"c.medl" "abc [#x]\n"}
-  :expect {:exit-not 0 :out-empty true :err-some true}}
- {:name "remove-failing-the-check-on-a-trailing-ref" :satisfy [:cli/usage]
+  :expect {:exit 0 :err-empty true :out [{:path "c.medl" :range [[0 3] [0 8]] :text ""}]}}
+ {:name "remove-a-block-that-ends-its-line-takes-the-whitespace-after-it-too" :satisfy [:cli/remove-line-end]
+  :args ["remove" "." c.medl [2 2]]
+  :files {"c.medl" "abc [#x]  \n"}
+  :expect {:exit 0 :out [{:path "c.medl" :range [[0 3] [0 10]] :text ""}]}}
+ {:name "remove-an-id-that-ends-a-heading" :satisfy [:cli/remove-line-end]
+  :args ["remove" "." e.medl [2 1 2]]
+  :files {"e.medl" "## Methods [#methods]\n"}
+  :expect {:exit 0 :out [{:path "e.medl" :range [[0 10] [0 21]] :text ""}]}}
+ {:name "remove-a-block-that-ends-its-line-and-leaves-the-next-line" :satisfy [:cli/remove-line-end :cli/remove]
+  :args ["remove" "." d.medl [2 2]]
+  :files {"d.medl" "abc [#x]\ndef\n"}
+  :expect {:exit 0 :out [{:path "d.medl" :range [[0 3] [0 8]] :text ""}]}}
+ {:name "remove-a-block-before-code-the-check-does-not-normalize" :satisfy [:cli/remove :cli/remove-line-end]
+  :args ["remove" "." g.medl [2 2]]
+  :files {"g.medl" "a [:x] `b  c`\n"}
+  :expect {:exit 0 :out [{:path "g.medl" :range [[0 2] [0 6]] :text ""}]}}
+ {:name "remove-a-reference-that-ends-the-line-takes-the-space-before-it" :satisfy [:cli/remove-line-end]
   :args ["remove" "." a.medl [2 2]]
   :files {"a.medl" "See @token\n"}
+  :expect {:exit 0 :out [{:path "a.medl" :range [[0 3] [0 10]] :text ""}]}}
+ {:name "remove-failing-the-check-when-the-text-left-reads-otherwise" :satisfy [:cli/usage :cli/remove]
+  :args ["remove" "." a.medl [2 2 2]]
+  :files {"a.medl" "x **a [:k]** y\n"}
   :expect {:exit-not 0 :out-empty true :err-some true}}
  {:name "remove-a-block-no-run-writes" :satisfy [:cli/usage]
   :args ["remove" "." a.medl [2 1]]

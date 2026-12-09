@@ -106,7 +106,8 @@
                          (#(try (java.io.File. (java.net.URI. %)) (catch Exception _ nil))))
             scanned (try (scan-root root) (catch Exception _ nil))]
         [(assoc state :scanned (or scanned {}) :root root
-                      :settings {:ref-style (get-in params [:initializationOptions :refStyle])})
+                      :settings {:ref-style (get-in params [:initializationOptions :refStyle])
+                                  :hover-block (true? (get-in params [:initializationOptions :hoverBlock]))})
          [(resp id {:capabilities server-capabilities
                     :serverInfo {:name "medl-lsp" :version "0.1.0"}})]])
 
@@ -128,7 +129,7 @@
 
       "textDocument/definition"     [state [(resp id (or (a/definition idx ws pos) []))]]
       "textDocument/references"     [state [(resp id (or (a/references idx ws pos (get-in params [:context :includeDeclaration])) []))]]
-      "textDocument/hover"          [state [(resp id (a/hover idx ws pos))]]
+      "textDocument/hover"          [state [(resp id (a/hover idx ws pos {:hover-block (get-in state [:settings :hover-block])}))]]
       "textDocument/documentSymbol" [state [(resp id (a/document-symbols idx))]]
       "textDocument/foldingRange"   [state [(resp id (a/folding-ranges idx))]]
       "textDocument/completion"     [state [(resp id (a/completion idx ws pos (:settings state)))]]

@@ -26,10 +26,10 @@
           {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "z"}
            :expect #{["x.medl" "[:def [:id :z]] A\n\nsee @z\n"]}}]}
  {:name "rename-in-a-group" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n[:def [#b]] B\n\nSee @[a b|both].\n"}
+  :files {"x.medl" "[:def [#a]] A\n[:def [#b]] B\n\nSee @[a b]{both}.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n[:def [#b]] B\n\nSee @[z b|both].\n"]}}]}
+           :expect #{["x.medl" "[:def [#z]] A\n[:def [#b]] B\n\nSee @[z b]{both}.\n"]}}]}
  {:name "rename-leaves-other-blocks" :satisfy [:lsp/lsp-rename]
   :files {"x.medl" "[:def [#a]] A\n" "w.medl" "[:def [#a]] W\n\nOwn @a.\n" "y.medl" "See @x/a.\n"}
   :steps [{:open "x.medl"}

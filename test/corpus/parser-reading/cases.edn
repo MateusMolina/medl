@@ -1,51 +1,40 @@
 ;; @parser/reading — the parser reads every input, and keeps what it cannot read as an `:error` block.
 ;; An `:error` block's message is the implementation's own (`_`).
-[{:name "unreadable-block" :satisfy [:parser/parse-total]
+[{:name "unreadable-block" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:def [#a] :symbol \\pi]\n\nStill here."
   :doc [:doc [:error [:message _] "[:def [#a] :symbol \\pi]"] [:p "Still here."]]}
  {:name "unclosed-block-is-text" :satisfy [:parser/edn-text :parser/bracket-place :parser/partner-break]
   :input "[:def [#b]\n\nAfter.]"
   :doc [:doc [:p "[:def " [:id :b]] [:p "After.]"]]}
- {:name "unreadable-bracket-in-prose" :satisfy [:parser/parse-total]
+ {:name "unreadable-bracket-in-prose" :satisfy [:parser/parse-total :parser/parse-error]
   :input "text [[:a 1x]] more\n\nnext"
   :doc [:doc [:p "text [" [:error [:message _] "[:a 1x]"] "] more"] [:p "next"]]}
- {:name "unreadable-block-in-prose" :satisfy [:parser/parse-total]
+ {:name "unreadable-block-in-prose" :satisfy [:parser/parse-total :parser/parse-error]
   :input "a [:x {1}] b [:y 1x] c"
   :doc [:doc [:p "a " [:error [:message _] "[:x {1}]"] " b " [:error [:message _] "[:y 1x]"] " c"]]}
- {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/medn-edn]
+ {:name "backtick-within-a-token" :satisfy [:parser/parse-total :parser/medn-edn :parser/parse-error]
   :input "[:x a`b]" :doc [:doc [:error [:message _] "[:x a`b]"]]}
- {:name "reads-on-after-each" :satisfy [:parser/parse-total]
+ {:name "reads-on-after-each" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:a 1x]\n\n[:b 1x]\n\nend"
   :doc [:doc [:error [:message _] "[:a 1x]"] [:error [:message _] "[:b 1x]"] [:p "end"]]}
- {:name "unreadable-fence-language" :satisfy [:parser/parse-total]
+ {:name "unreadable-fence-language" :satisfy [:parser/parse-total :parser/parse-error]
   ;; `::x` does not read back as EDN
   :input "```:x\nbody\n```"
   :doc [:doc [:code-block [:error [:message _] ":x"] "body"]]}
- {:name "unreadable-fence-bracket" :satisfy [:parser/parse-total]
+ {:name "unreadable-fence-bracket" :satisfy [:parser/parse-total :parser/parse-error]
   :input "```clj [[:a 1x]]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[[:a 1x]]"] "x"]]}
- {:name "unreadable-value-in-a-fence-bracket" :satisfy [:parser/parse-total]
+ {:name "unreadable-value-in-a-fence-bracket" :satisfy [:parser/parse-total :parser/parse-error]
   :input "```clj [#a 1x]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[#a 1x]"] "x"]]}
- {:name "unreadable-reference-target" :satisfy [:parser/parse-total]
+ {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/parse-error]
   ;; found by the generative parser test: `:a/0` does not read back as EDN
   :input "@a/0"
   :doc [:doc [:p [:error [:message _] "@a/0"]]]}
- {:name "unreadable-link-display" :satisfy [:parser/parse-total]
-  ;; found by the generative parser test: the display `|@` gives `:@`, which does not read back as EDN
-  :input "see @https://x.org|@ now"
-  :doc [:doc [:p "see " [:error [:message _] "@https://x.org|@"] " now"]]}
- {:name "unreadable-tokens" :satisfy [:parser/parse-total]
+ {:name "unreadable-tokens" :satisfy [:parser/parse-total :parser/parse-error]
   ;; found by the generative parser test: `.f:`, `:k::` and `.a/` are no EDN; `.ok` is a symbol
   :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"
   :doc [:doc [:error [:message _] "[:def .f:]"] [:error [:message _] "[:x :k:: 1]"] [:error [:message _] "[:y .a/]"] [:z .ok]]}
- {:name "unreadable-reference-display" :satisfy [:parser/parse-total]
-  ;; found by the generative parser test: `:k` and `)#` give displays that do not read back as EDN
-  :input "@a|:k: and @b|)# and @c|pl"
-  :doc [:doc [:p [:error [:message _] "@a|:k"] ": and " [:error [:message _] "@b|)#"] " and " [:ref :c [:display :pl]]]]}
- {:name "unreadable-display-in-a-group" :satisfy [:parser/parse-total]
-  :input "see @[a|:k b]."
-  :doc [:doc [:p "see " [:error [:message _] "@[a|:k b]"] "."]]}
 
  ;; @parser/delim-unclosed — what has no closing partner reads as text; the error
  ;; block of another part stays. A `[` that no `]` balances begins no bracket, so
@@ -56,8 +45,8 @@
   :input "a $b c." :doc [:doc [:p "a $b c."]]}
  {:name "left-open-before-a-paragraph" :satisfy [:parser/delim-unclosed]
   :input "a _b c.\n\nNext _p_." :doc [:doc [:p "a _b c."] [:p "Next " [:i "p"] "."]]}
- {:name "left-open-beside-an-unreadable-part" :satisfy [:parser/delim-unclosed :parser/parse-total]
-  :input "a **b @a|:k c" :doc [:doc [:p "a **b " [:error [:message _] "@a|:k"] " c"]]}
+ {:name "left-open-beside-an-unreadable-part" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/parse-error]
+  :input "a **b @a::k c" :doc [:doc [:p "a **b " [:error [:message _] "@a::k"] " c"]]}
  {:name "stars" :satisfy [:parser/delim-unclosed]
   :input "an **open delimiter" :doc [:doc [:p "an **open delimiter"]]}
  {:name "backtick-on-a-later-line" :satisfy [:parser/delim-unclosed]
@@ -106,17 +95,17 @@
  ;; a document is a block of tag :doc (@block/document), whatever the text
  {:name "empty-text" :satisfy [:parser/parse-total]
   :input "" :doc [:doc]}
- {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/bracket-gives :parser/line-marker]
+ {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/bracket-gives :parser/line-marker :parser/line-text]
   :input "[:doc [:k 1]\n [:p \"x\"]]" :doc [:doc [:doc [:k 1] [:p "x"]]]}
  {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-edn :parser/medn-prose]
   :input "[:doc\n [:x [#a] .f {:n 1} {{$m$}}]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
- {:name "a-keyword-ending-in-a-colon-does-not-read" :satisfy [:parser/parse-total]
+ {:name "a-keyword-ending-in-a-colon-does-not-read" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:x :k: 1]\n\nafter"
   :doc [:doc [:error [:message _] "[:x :k: 1]"] [:p "after"]]}
 
  ;; a delimiter with no closing partner reads as if it were none, text in prose
  ;; and EDN in medn
- {:name "opening-emphasis-left-unclosed" :satisfy [:parser/delim-unclosed :parser/partner-emphasis]
+ {:name "opening-emphasis-left-unclosed" :satisfy [:parser/delim-unclosed :parser/partner-emphasis :parser/partner-emphasis-open]
   :input "***a" :expect [:p "***a"]}
  {:name "emphasis-opened-inside-a-pair-closes-before-it-or-never" :satisfy [:parser/delim-unclosed :parser/inline-pairs :parser/partner-nesting]
   :input "**a _b** c_" :expect [:p [:b "a _b"] " c_"]}
@@ -128,5 +117,5 @@
   :input "[:x {{:a} 1}]" :doc [:doc [:error [:message _] "[:x {{:a} 1}]"]]}
  {:name "a-dollar-in-medn-is-plain-edn" :satisfy [:parser/medn-edn]
   :input "[:x $a b]" :doc [:doc [:x $a b]]}
- {:name "a-backtick-in-medn-is-no-edn" :satisfy [:parser/parse-total]
+ {:name "a-backtick-in-medn-is-no-edn" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:x `a]" :doc [:doc [:error [:message _] "[:x `a]"]]}]

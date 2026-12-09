@@ -1,35 +1,35 @@
 ;; @parser/lines — a line's marker decides the block it opens and what its text becomes.
-[{:name "item" :satisfy [:parser/line-marker]
+[{:name "item" :satisfy [:parser/line-marker :parser/line-text]
   :input "- milk" :doc [:doc [:list [:item "milk"]]]}
- {:name "opener-text-is-its-head" :satisfy [:parser/line-marker]
+ {:name "opener-text-is-its-head" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:figure [:src \"cat.png\"]] A **big** cat"
   :doc [:doc [:figure [:src "cat.png"] [:h "A " [:b "big"] " cat"]]]}
- {:name "head-before-the-children" :satisfy [:parser/line-marker]
+ {:name "head-before-the-children" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:def [#line]] Line\n    One line of the source text."
   :doc [:doc [:def [:id :line] [:h "Line"] [:p "One line of the source text."]]]}
- {:name "cell-text" :satisfy [:parser/line-marker]
+ {:name "cell-text" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:cell] an @opener" :doc [:doc [:cell [:h "an " [:ref :opener]]]]}
- {:name "heading-text-is-its-head" :satisfy [:parser/line-marker]
+ {:name "heading-text-is-its-head" :satisfy [:parser/line-marker :parser/line-text]
   :input "## Methods and _tools_" :doc [:doc [:sec [:h "Methods and " [:i "tools"]]]]}
- {:name "bare-block-has-no-head" :satisfy [:parser/line-marker]
+ {:name "bare-block-has-no-head" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:ablock]" :doc [:doc [:ablock]]}
- {:name "a-block-with-children-then-text-opens" :satisfy [:parser/line-marker]
+ {:name "a-block-with-children-then-text-opens" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:b \"bold text\"]. tail" :doc [:doc [:b "bold text" [:h ". tail"]]]}
- {:name "an-opener-line-does-not-join-the-prose-before-it" :satisfy [:parser/line-marker :parser/join]
+ {:name "an-opener-line-does-not-join-the-prose-before-it" :satisfy [:parser/line-marker :parser/join :parser/line-text]
   :input "intro\n[:b \"x\"] more" :doc [:doc [:p "intro"] [:b "x" [:h "more"]]]}
- {:name "an-opener-takes-a-head" :satisfy [:parser/line-marker]
+ {:name "an-opener-takes-a-head" :satisfy [:parser/line-marker :parser/line-text]
   :input "[:b] text" :doc [:doc [:b [:h "text"]]]}
- {:name "inline-notation-is-prose" :satisfy [:parser/line-marker :parser/inline-pairs]
+ {:name "inline-notation-is-prose" :satisfy [:parser/line-marker :parser/inline-pairs :parser/line-text]
   :input "**x** more" :doc [:doc [:p [:b "x"] " more"]]}
- {:name "a-reference-group-does-not-open" :satisfy [:parser/line-marker :parser/ref-bracket]
+ {:name "a-reference-group-does-not-open" :satisfy [:parser/line-marker :parser/ref-bracket :parser/line-text]
   :input "@[a b] show that" :doc [:doc [:p [:refs [:ref :a] [:ref :b]] " show that"]]}
- {:name "a-non-block-vector-does-not-open" :satisfy [:parser/line-marker :parser/edn-text]
-  :input "[@a @b] show that" :doc [:doc [:p "[" [:ref :a] " " [:ref :b] "] show that"]]}
- {:name "a-link-does-not-open" :satisfy [:parser/line-marker :parser/ref-url]
-  :input "@https://x.org is text" :doc [:doc [:p [:link [:href "https://x.org"] "https://x.org"] " is text"]]}
- {:name "star-is-not-a-list-marker" :satisfy [:parser/line-marker]
+ {:name "a-row-of-blocks-does-not-open" :satisfy [:parser/line-marker :parser/bracket-gives :parser/line-text]
+  :input "[@a @b] show that" :doc [:doc [:p [:ref :a] [:ref :b] " show that"]]}
+ {:name "a-link-does-not-open" :satisfy [:parser/line-marker :parser/ref-url :parser/line-text]
+  :input "@[https://x.org] is text" :doc [:doc [:p [:link [:href "https://x.org"]] " is text"]]}
+ {:name "star-is-not-a-list-marker" :satisfy [:parser/line-marker :parser/line-text]
   :input "* item" :doc [:doc [:p "* item"]]}
- {:name "gt-is-not-a-quote-marker" :satisfy [:parser/line-marker]
+ {:name "gt-is-not-a-quote-marker" :satisfy [:parser/line-marker :parser/line-text]
   :input "> text" :doc [:doc [:p "> text"]]}
 
  {:name "marker-children-first" :satisfy [:parser/marker-children]
@@ -55,30 +55,28 @@
   :input "[:k \"a  \nb\"]" :doc [:doc [:k "a  \nb"]]}
  {:name "kept-in-a-code-span-in-prose" :satisfy [:parser/line-end]
   :input "`a \nb`" :doc [:doc [:p [:code "a  b"]]]}
- {:name "kept-in-a-display-string" :satisfy [:parser/line-end]
-  :input "@a|\"x  \ny\"" :doc [:doc [:p [:ref :a [:display "x   y"]]]]}
 
  ;; @parser/bracket-lines — an opener closing on a later line is read as one line
- {:name "an-opener-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/line-marker]
+ {:name "an-opener-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/line-marker :parser/line-text]
   :input "[:k\n 1] tail" :doc [:doc [:k 1 [:h "tail"]]]}
- {:name "an-opener-closing-on-a-later-line-with-children" :satisfy [:parser/bracket-lines :parser/line-marker :parser/marker-children]
+ {:name "an-opener-closing-on-a-later-line-with-children" :satisfy [:parser/bracket-lines :parser/line-marker :parser/marker-children :parser/line-text]
   :input "[:figure [#f]\n    [:src \"x\"]] A cat" :doc [:doc [:figure [:id :f] [:src "x"] [:h "A cat"]]]}
- {:name "an-opener-closing-on-a-later-line-and-its-child-lines" :satisfy [:parser/bracket-lines :parser/line-marker :parser/nest-parent]
+ {:name "an-opener-closing-on-a-later-line-and-its-child-lines" :satisfy [:parser/bracket-lines :parser/line-marker :parser/nest-parent :parser/line-text]
   :input "[:k\n 1] tail\n  child" :doc [:doc [:k 1 [:h "tail"] [:p "child"]]]}
  {:name "glued-opener-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/bracket-glued]
   :input "[:fig [#f]][:wide\n  [:k 1]] Cap" :doc [:doc [:fig [:id :f] [:wide [:k 1]] [:h "Cap"]]]}
 
  ;; a heading marker may end the line; an empty text adds no child
- {:name "a-heading-marker-alone" :satisfy [:parser/line-marker]
+ {:name "a-heading-marker-alone" :satisfy [:parser/line-marker :parser/line-text]
   :input "##" :doc [:doc [:sec]]}
- {:name "a-heading-marker-alone-heads-what-follows" :satisfy [:parser/line-marker]
+ {:name "a-heading-marker-alone-heads-what-follows" :satisfy [:parser/line-marker :parser/line-text]
   :input "##\ntext" :doc [:doc [:sec [:p "text"]]]}
  ;; an item marker needs text after its whitespace
- {:name "a-dash-alone-is-prose" :satisfy [:parser/line-marker]
+ {:name "a-dash-alone-is-prose" :satisfy [:parser/line-marker :parser/line-text]
   :input "-" :doc [:doc [:p "-"]]}
- {:name "a-dash-and-whitespace-is-prose" :satisfy [:parser/line-marker :parser/line-end :parser/continue :parser/join]
+ {:name "a-dash-and-whitespace-is-prose" :satisfy [:parser/line-marker :parser/line-end :parser/continue :parser/join :parser/line-text]
   :input "- a\n- \n- b" :doc [:doc [:list [:item "a -"] [:item "b"]]]}
- {:name "a-number-ending-wrapped-prose" :satisfy [:parser/line-marker]
+ {:name "a-number-ending-wrapped-prose" :satisfy [:parser/line-marker :parser/line-text]
   :input "published in\n2026." :doc [:doc [:p "published in 2026."]]}
 
  ;; @parser/line-end edge cases
@@ -88,11 +86,9 @@
   :input "a\nSee @a \nb" :doc [:doc [:p "a See " [:ref :a] " b"]]}
  {:name "kept-in-a-code-span-on-a-later-line" :satisfy [:parser/line-end]
   :input "a\n`a \nb`\nb" :doc [:doc [:p "a " [:code "a  b"] " b"]]}
- {:name "kept-in-a-display-string-on-a-later-line" :satisfy [:parser/line-end]
-  :input "a\n@a|\"x  \ny\"\nb" :doc [:doc [:p "a " [:ref :a [:display "x   y"]] " b"]]}
  {:name "a-tab-ending-a-line" :satisfy [:parser/line-end]
   :input "@a\t\n| b" :doc [:doc [:p [:ref :a] " | b"]]}
- {:name "dropped-before-the-marker-is-read" :satisfy [:parser/line-end :parser/line-marker]
+ {:name "dropped-before-the-marker-is-read" :satisfy [:parser/line-end :parser/line-marker :parser/line-text]
   :input "- \n@a" :doc [:doc [:p "- " [:ref :a]]]}
 
  ;; @parser/bracket-lines — the lines from the one a bracket starts on to the one
@@ -105,18 +101,18 @@
   :input "a [:x 1\n    2] b\n    child" :doc [:doc [:p "a " [:x 1 2] " b" [:p "child"]]]}
  {:name "a-bracket-in-a-heading-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/heading]
   :input "## A [:x\n1] b\ntext" :doc [:doc [:sec [:h "A " [:x 1] " b"] [:p "text"]]]}
- {:name "a-bracket-in-an-opener-head-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/line-marker]
+ {:name "a-bracket-in-an-opener-head-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/line-marker :parser/line-text]
   :input "[:def] T [:k\n  1] u\n  body" :doc [:doc [:def [:h "T " [:k 1] " u"] [:p "body"]]]}
  {:name "a-bracket-on-a-continued-line-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/continue]
   :input "a\nb [:x\n    1] c" :doc [:doc [:p "a b " [:x 1] " c"]]}
  {:name "several-brackets-each-closing-on-a-later-line" :satisfy [:parser/bracket-lines]
   :input "a [:x\n1] b [:y\n2] c\nd" :doc [:doc [:p "a " [:x 1] " b " [:y 2] " c d"]]}
- {:name "a-marker-between-the-brackets-opens-nothing" :satisfy [:parser/bracket-lines :parser/line-marker]
+ {:name "a-marker-between-the-brackets-opens-nothing" :satisfy [:parser/bracket-lines :parser/line-marker :parser/line-text]
   :input "a [:x\n- 1\n[:y] t] b" :doc [:doc [:p "a " [:x - 1 [:y] t] " b"]]}
  {:name "a-less-indented-line-between-the-brackets-is-no-line-of-its-own" :satisfy [:parser/bracket-lines :parser/join]
   :input "- a [:x\n1] b\n- c" :doc [:doc [:list [:item "a " [:x 1] " b"] [:item "c"]]]}
  {:name "a-glued-bracket-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/bracket-glued]
-  :input "- _x_[1\n    2] y" :doc [:doc [:list [:item [:i "x" [1 2]] " y"]]]}
+  :input "- _x_[:k 1\n    2] y" :doc [:doc [:list [:item [:i "x" [:k 1 2]] " y"]]]}
  {:name "an-id-bracket-closing-on-a-later-line" :satisfy [:parser/bracket-lines :parser/medn-id]
   :input "- a [#x\n  ] b" :doc [:doc [:list [:item "a " [:id :x] " b"]]]}
  {:name "a-string-in-a-bracket-keeps-its-lines" :satisfy [:parser/bracket-lines :parser/bracket-gives]
@@ -128,7 +124,7 @@
   :input "- a [\n  :x 1] b" :doc [:doc [:list [:item "a " [:x 1] " b"]]]}
  {:name "a-vector-of-a-map-joins-no-lines" :satisfy [:parser/bracket-balance :parser/nest-parent]
   :input "[{\n  :a :b\n}]" :doc [:doc [:p "[{" [:p ":a :b"]] [:p "}]"]]}
- {:name "a-bracket-that-is-text-joins-no-lines" :satisfy [:parser/bracket-balance :parser/line-marker :parser/partner-emphasis]
+ {:name "a-bracket-that-is-text-joins-no-lines" :satisfy [:parser/bracket-balance :parser/line-marker :parser/partner-emphasis :parser/partner-emphasis-open :parser/line-text]
   :input "a [x\n- _c] d_" :doc [:doc [:p "a [x"] [:list [:item [:i "c] d"]]]]}
  {:name "a-vector-in-an-item-joins-no-lines" :satisfy [:parser/bracket-balance :parser/nest-parent]
   :input "- [1\n  2]\n- [:x\n  2]" :doc [:doc [:list [:item "[1" [:p "2]"]] [:item [:x 2]]]]}
@@ -151,5 +147,5 @@
   :input "[:x\n$$ [#e]\n]\n$$" :doc [:doc [:p "[:x"] [:code-block [:lang :math] [:id :e] "]"]]}
  {:name "a-blank-line-ends-a-medn-prose-span" :satisfy [:parser/partner-break :parser/edn-text]
   :input "[:x {{a\n\nb}}]" :doc [:doc [:p "[:x {{a"] [:p "b}}]"]]}
- {:name "a-blank-line-ends-the-search-for-an-emphasis" :satisfy [:parser/partner-break :parser/partner-emphasis :parser/delim-unclosed]
+ {:name "a-blank-line-ends-the-search-for-an-emphasis" :satisfy [:parser/partner-break :parser/partner-emphasis :parser/partner-emphasis-open :parser/delim-unclosed]
   :input "_a\n\nb_" :doc [:doc [:p "_a"] [:p "b_"]]}]

@@ -1,4 +1,4 @@
-;; @analysis/resolve-ambiguous — a target with more than one candidate does not
+;; @analysis/resolve-ambiguous and @analysis/report-ambiguous — a target with more than one candidate does not
 ;; resolve, and its reference holds an :error report naming each candidate.
 {"c.medl" {:doc [:doc [:path "c.medl"]
                   [:p "See " [:ref :block [:report :error :ambiguous ["a.medl" :block] ["b.medl" :block]]] "."]]}}

@@ -198,16 +198,11 @@
 ;; --- remove --------------------------------------------------------------------
 
 (defn- without
-  "`doc` with the block at block path `k` taken out, and the strings it leaves
-  side by side joined into one (@cli/remove-check)."
+  "`doc` with the block at block path `k` taken out (@cli/remove-check)."
   [doc k]
   (let [at  (vec (butlast k))
         i   (last k)
-        cut (fn [v]
-              (let [v (into (subvec v 0 i) (subvec v (inc i)))]
-                (if (and (< 0 i (count v)) (string? (v (dec i))) (string? (v i)))
-                  (into (conj (subvec v 0 (dec i)) (str (v (dec i)) (v i))) (subvec v (inc i)))
-                  v)))]
+        cut (fn [v] (into (subvec v 0 i) (subvec v (inc i))))]
     (if (empty? at) (cut doc) (update-in doc at cut))))
 
 (defn- blank-run? [^String s] (every? #{\space \tab} s))
@@ -215,16 +210,18 @@
 (defn- removal
   "[start end], the indices of `src` that removing the block at `[from to]`
   deletes: its own run (@cli/remove), extended to the lines it leaves blank
-  (@cli/remove-line)."
+  (@cli/remove-line), or else, when it ends its line, to the whitespace
+  around it (@cli/remove-line-end)."
   [src [from to]]
   (let [s  (offset src from)
         e  (offset src to)
         n  (count src)
         ls (if-let [nl (when (pos? s) (str/last-index-of src "\n" (dec s)))] (inc nl) 0)
         le (or (str/index-of src "\n" e) n)]
-    (if (and (blank-run? (subs src ls s)) (blank-run? (subs src e le)))
-      [ls (min n (inc le))]
-      [s e])))
+    (cond
+      (and (blank-run? (subs src ls s)) (blank-run? (subs src e le))) [ls (min n (inc le))]
+      (blank-run? (subs src e le) ) [(loop [k s] (if (and (> k ls) (#{\space \tab} (nth src (dec k)))) (recur (dec k)) k)) le]
+      :else [s e])))
 
 (defn remove-cmd
   "Print the edit that removes the block at block path `k` of `f` in the workspace
@@ -244,7 +241,7 @@
             [s e]  (removal src rng)
             after  (str (subs src 0 s) (subs src e))
             again  (into [:doc [:path f]] (rest (p/parse after)))]
-        (if (not= again (without (:doc doc) k))
+        (if (not= (q/normalized again) (q/normalized (without (:doc doc) k)))
           (fail (str "medl: removing " (pr-str k) " from " f " would change more than that block"))
           (do (prn [{:path f :range [(position src s) (position src e)] :text ""}])
               0))))))

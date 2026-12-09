@@ -1,1 +1,1 @@
-[:analysis/resolve-nearest :analysis/resolve-ambiguous :analysis/resolved-mark]
+[:analysis/resolve-nearest :analysis/resolve-ambiguous :analysis/resolved-mark :analysis/report-ambiguous]

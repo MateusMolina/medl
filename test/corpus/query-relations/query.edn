@@ -16,6 +16,15 @@
           "q.medl" "[:query [:select [:edge-out :satisfy]]]\n[:query [:select [:edge-in :satisfy @i]]]"}
   :adds [[[:result [[:ref _ [:resolved "a.medl" :i]]]]]
          [[:result [[:ref _ [:resolved "a.medl" :r1]]] [[:ref _ [:resolved "a.medl" :r2]]]]]]}
+ {:name "the-text-a-group-holds-cuts-no-edge" :satisfy [:query/edge-child]
+  :files {"a.medl" "[:test [#t]]\n    @[r1 r2]{both}\n[:r [#r1]]\n[:r [#r2]]"
+          "q.medl" "[:query [:select [:edge-out :p]]]\n[:query [:select [:edge-in :p @t]]]"}
+  :adds [[[:result [[:ref _ [:resolved "a.medl" :t]]]]]
+         [[:result [[:ref _ [:resolved "a.medl" :r1]]] [[:ref _ [:resolved "a.medl" :r2]]]]]]}
+ {:name "a-string-beside-a-group-cuts-the-edge" :satisfy [:query/edge-child]
+  :files {"a.medl" "[:test [#t]]\n    see @[r1 r2]\n[:r [#r1]]\n[:r [#r2]]"
+          "q.medl" "[:query [:select [:edge-out :p]]]"}
+  :adds [[[:result]]]}
  {:name "a-bracket-of-references-in-a-block-is-data" :satisfy [:query/edge-child]
   :files {"a.medl" "[:inspection [#i] [:satisfy [@r1 @r2]]]\n[:r [#r1]]\n[:r [#r2]]"
           "q.medl" "[:query [:select [:or [:edge-out :satisfy] [:edge-in :satisfy]]]]"}

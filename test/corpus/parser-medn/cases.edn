@@ -14,7 +14,7 @@
   :input "[:x #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"]" :expect [:x #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"]}
  {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x #geo/point [1 2]]" :expect [:x #geo/point [1 2]]}
- {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total]
+ {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
   :input "[:x #f]" :doc [:doc [:error [:message _] "[:x #f]"]]}
  {:name "several-ids" :satisfy [:parser/medn-id]
   :input "[:def [#token] [#tok]]" :expect [:def [:id :token] [:id :tok]]}
@@ -25,9 +25,9 @@
   :input "[:x [:k [#a]]]" :expect [:x [:k [:id :a]]]}
  {:name "id-excludes-symbolic-value" :satisfy [:parser/medn-id :parser/medn-edn]
   :input "[:x [##Inf]]" :expect [:x [##Inf]]}
- {:name "id-excludes-discard" :satisfy [:parser/medn-id :parser/parse-total]
+ {:name "id-excludes-discard" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
   :input "[:x [#_]]" :doc [:doc [:error [:message _] "[:x [#_]]"]]}
- {:name "id-excludes-namespaced" :satisfy [:parser/medn-id :parser/parse-total]
+ {:name "id-excludes-namespaced" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
   :input "[:x [#a/b]]" :doc [:doc [:error [:message _] "[:x [#a/b]]"]]}
 
  ;; @parser/medn-prose — {{…}} directly in a vector or list enters prose and splices
@@ -75,8 +75,8 @@
   :input "[:eval (f @x)]" :doc [:doc [:eval (f [:ref :x])]]}
  {:name "reference-in-a-vector" :satisfy [:parser/medn-content]
   :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
- {:name "reference-child-with-display" :satisfy [:parser/medn-content]
-  :input "[:x @a|pl]" :expect [:x [:ref :a [:display :pl]]]}
+ {:name "a-bracket-after-a-reference-is-an-item-of-its-own" :satisfy [:parser/medn-content]
+  :input "[:x @a[:pl]]" :expect [:x [:ref :a] [:pl]]}
  {:name "inside-a-string" :satisfy [:parser/medn-content]
   :input "[:x \"@a\"]" :expect [:x "@a"]}
  {:name "inside-a-comment" :satisfy [:parser/medn-content]
@@ -149,8 +149,6 @@
  {:name "a-character-literal-is-no-comment" :satisfy [:parser/partner-escaped :parser/medn-edn]
   :input "a [:x \\;] b" :expect [:p "a " [:x \;] " b"]}
  {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
-  :input "see [:x @https://x.org/a;b]" :expect [:p "see " [:x [:link [:href "https://x.org/a;b"] "https://x.org/a;b"]]]}
- {:name "a-semicolon-in-a-display-string-is-no-comment" :satisfy [:parser/partner-escaped]
-  :input "x [:y @a|\"p;q\"] y" :expect [:p "x " [:y [:ref :a [:display "p;q"]]] " y"]}
+  :input "see [:x @[https://x.org/a;b]]" :expect [:p "see " [:x [:link [:href "https://x.org/a;b"]]]]}
  {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
   :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}]

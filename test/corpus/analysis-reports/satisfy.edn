@@ -1,1 +1,1 @@
-[:analysis/resolved-mark :analysis/resolved-only :analysis/report-duplicate :analysis/resolve-ambiguous :analysis/resolve-unresolved :analysis/resolve-local :analysis/report-order]
+[:analysis/resolved-mark :analysis/resolved-only :analysis/report-duplicate :analysis/resolve-ambiguous :analysis/resolve-unresolved :analysis/resolve-local :analysis/report-order :analysis/report-ambiguous]

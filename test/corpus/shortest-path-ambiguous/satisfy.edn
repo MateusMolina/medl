@@ -1,1 +1,1 @@
-[:analysis/resolve-ambiguous]
+[:analysis/resolve-ambiguous :analysis/report-ambiguous]

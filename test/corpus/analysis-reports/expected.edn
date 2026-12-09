@@ -7,7 +7,7 @@
         [:path "a.medl"]
         [:def [:id :t] [:h "T"]]
         [:p "See "
-         [:ref :t [:display :pl] [:resolved "a.medl" :t]]
+         [:ref :t [:pl] [:resolved "a.medl" :t]]
          ", "
          [:refs [:ref :t [:resolved "a.medl" :t]] [:ref :nowhere [:report :error :unresolved]]]
          ", and "

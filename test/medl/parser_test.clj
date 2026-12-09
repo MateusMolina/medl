@@ -15,8 +15,8 @@
 (deftest errors-carry-their-range
   (testing "an error block carries the 0-based range of what it keeps, in a line, a continued line or a map"
     (is (= [[1 5]] (error-starts "line one
-line @a|:k")))
-    (is (= [[1 2]] (error-starts "a\nb @a|:k")))
+line @a::k")))
+    (is (= [[1 2]] (error-starts "a\nb @a::k")))
     (is (= [[0 8]] (error-starts "[:x {:k @a/b/c}]"))))
   (testing "parse* returns the document and its unclosed delimiters together"
     (let [{:keys [tree unclosed] :as r} (p/parse* "an **open")]
@@ -34,7 +34,7 @@ line @a|:k")))
             (escalations/esc-unbalanced-bracket-well-formed.medl)"
     (is (= [{:line 0 :col 2 :delimiter "["}] (:unclosed (p/parse* "a [:x 1"))))
     (is (= [{:line 0 :col 0 :delimiter "["}] (:unclosed (p/parse* "[:x 1"))))
-    (is (= [{:line 0 :col 3 :delimiter "["}] (:unclosed (p/parse* "_a_[1"))))
+    (is (= [{:line 0 :col 3 :delimiter "["}] (:unclosed (p/parse* "_a_[:k"))))
     (is (empty? (:unclosed (p/parse* "a [1 and [x"))))
     (is (empty? (:unclosed (p/parse* "a [:x\n1]")))))
   (testing "a delimiter that closes is not noted"
