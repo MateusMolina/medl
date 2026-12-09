@@ -80,7 +80,7 @@ A @head is a child like any other, so a block's name, caption or term is text li
     The text between the braces of a `{…}` span of @inline-notations or of a `{{…}}` of @medn-prose.
 
 [:def [#bracket]] Bracket
-    A balanced `[…]`, on a @fence's opening or closing @line outside another @bracket, or in @prose outside @verbatim text, whose first item is written as a keyword, that is a `[#name]` of @medn-id, or whose items, read in @medn, are one or more @block/block[:pl]; neither part of an `@[` of @ref-bracket.
+    A balanced `[…]`, on a @fence's opening or closing @line outside another @bracket, or in @prose outside @verbatim text, whose first item is written as a keyword, that is a `[#name]` of @medn-id, or whose content, read in @medn, holds one or more values whose role in @roles is a @block/block and no value of any other role; neither part of an `@[` of @ref-bracket.
 
 [:def [#glued]] Glued
     A @bracket, or a `{…}` span of @inline-notations, is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but @bracket[:pl] and `{…}` spans, and no whitespace, stands between that block and it.
@@ -522,10 +522,14 @@ see [@a] and {the claim}[@r]          → [:p "see " [:ref :a] " and " [:span "t
 [:figure [#f]][:wide] A cat           → [:figure [:id :f] [:wide] [:h "A cat"]]
 - abc [#point1]                       → [:list [:item "abc " [:id :point1]]]
 a [@r "text"] b                       → [:p "a [" [:ref :r] " \"text\"] b"]
+a [@a/b/c] b                          → [:p "a " [:error [:message m] "@a/b/c"] " b"]
+the file [src/medl/x.clj] here        → [:p "the file [src/medl/x.clj] here"]
+a [@r.] b                             → [:p "a [" [:ref :r] ".] b"]
 ## Intro [:cite @r]                   → [:sec [:h "Intro " [:cite [:ref :r]]] …]
 ```
 
-A @bracket is written as a block or a row of blocks, so what it adds to a document, @glued or in its place, is written as blocks, and a `[…]` written otherwise stays text in @prose (@edn-text): data a block needs is written inside it, as `[:k :sd]`.
+An `@` and a `[#name]` play the role of blocks (@roles), so a @bracket is written as a block or a row of blocks, told from text by how its items are written.
+What it adds to a document, @glued or in its place, is blocks, and a `[…]` written otherwise stays text in @prose (@edn-text): data a block needs is written inside it, as `[:k :sd]`, and a @bracket @glued to it adds blocks, never data.
 One @bracket @glued to a block, laid out over @line[:pl] (@bracket-lines), adds to it what a row of @bracket[:pl] glued to it adds on one @line.
 A vector of blocks read in @medn, inside a @bracket, stays the vector it is (@medn-edn).
 
@@ -570,8 +574,10 @@ Every item written in a block plays one of these roles:
       [:role] a @block/block: the one @medn-id gives
   [:written] `{{…}}`
       [:role] the values @medn-prose reads
-  [:written] a string, a block, `@…`
-      [:role] the string or @block/block it reads as
+  [:written] a string
+      [:role] the string
+  [:written] a block, `@…`
+      [:role] the @block/block it reads as
   [:written] any other EDN value, a map included
       [:role] data, for whatever knows the @block/tag
 
