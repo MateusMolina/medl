@@ -254,4 +254,52 @@
  {:name "underscore-between-letters-is-text" :satisfy [:highlight/highlight-class]
   :input "snake_case" :spans []}
  {:name "underscore-between-letters-then-one-that-cannot-open" :satisfy [:highlight/highlight-class]
-  :input "a b_c,_ d." :spans []}]
+  :input "a b_c,_ d." :spans []}
+
+ ;; a `;;` comment (@parser/comment-open, @parser/comment-end) is a :comment block from its `;;` to the end of its line; what it holds takes no class of its own
+ {:name "comment-on-its-own-line" :satisfy [:highlight/highlight-class]
+  :input ";; see @a" :spans [[:comment ";; see @a"]]}
+ {:name "comment-after-text" :satisfy [:highlight/highlight-class]
+  :input "a ;; b" :spans [[:comment ";; b"]]}
+ {:name "semicolons-glued-to-text-are-text" :satisfy [:highlight/highlight-class]
+  :input "a;; b" :spans []}
+ {:name "semicolons-followed-by-text-are-text" :satisfy [:highlight/highlight-class]
+  :input "a ;;b" :spans []}
+ {:name "empty-comment-at-the-end-of-the-text" :satisfy [:highlight/highlight-class]
+  :input "a ;;" :spans [[:comment ";;"]]}
+ {:name "empty-comment-before-a-line-break" :satisfy [:highlight/highlight-class]
+  :input "a ;;\nb" :spans [[:comment ";;"]]}
+ {:name "run-of-more-than-two-semicolons" :satisfy [:highlight/highlight-class]
+  :input "a ;;;; b" :spans [[:comment ";;;; b"]]}
+ {:name "run-of-semicolons-followed-by-text-is-text" :satisfy [:highlight/highlight-class]
+  :input "a ;;;b" :spans []}
+ {:name "comment-holds-brackets-emphasis-and-references" :satisfy [:highlight/highlight-class]
+  :input "x ;; **b** [:i \"c\"] _d_ @e `f`" :spans [[:comment ";; **b** [:i \"c\"] _d_ @e `f`"]]}
+ {:name "comment-ends-with-its-line" :satisfy [:highlight/highlight-class]
+  :input "a ;; b\nc" :spans [[:comment ";; b"]]}
+ {:name "comment-on-two-lines-of-a-paragraph" :satisfy [:highlight/highlight-class]
+  :input ";; a\nb\n;; c" :spans [[:comment ";; a"] [:comment ";; c"]]}
+ {:name "comment-in-a-list-item" :satisfy [:highlight/highlight-class]
+  :input "- a ;; b" :spans [[:marker "-"] [:comment ";; b"]]}
+ {:name "comment-in-a-heading" :satisfy [:highlight/highlight-class]
+  :input "# a ;; b" :spans [[:marker "#"] [:heading "a"] [:comment ";; b"]]}
+ {:name "comment-in-a-span-ends-at-its-brace" :satisfy [:highlight/highlight-class]
+  :input "a {b ;; c} d" :spans [[:comment ";; c"]]}
+ {:name "comment-alone-in-a-span" :satisfy [:highlight/highlight-class]
+  :input "a {;; b} c" :spans [[:comment ";; b"]]}
+ {:name "comment-after-an-emphasis-span" :satisfy [:highlight/highlight-class]
+  :input "_a_ ;; b" :spans [[:emphasis "_a_"] [:comment ";; b"]]}
+ {:name "comment-in-a-nested-text" :satisfy [:highlight/highlight-class]
+  :input "[:x {{a ;; b}} 1]" :spans [[:tag ":x"] [:comment ";; b"] [:data "1"]]}
+ {:name "comment-in-a-nested-text-ends-at-its-braces" :satisfy [:highlight/highlight-class]
+  :input "[:x {{;; b}} 1]" :spans [[:tag ":x"] [:comment ";; b"] [:data "1"]]}
+ {:name "edn-comment-in-a-bracket-takes-no-class" :satisfy [:highlight/highlight-class]
+  :input "[:x ;; b\n 1]" :spans [[:tag ":x"] [:data "1"]]}
+ {:name "semicolons-in-inline-code-are-code" :satisfy [:highlight/highlight-class]
+  :input "`a ;; b`" :spans [[:code "`a ;; b`"]]}
+ {:name "semicolons-in-a-code-fence-are-code" :satisfy [:highlight/highlight-class]
+  :input "```\n;; a\n```" :spans [[:code "```\n;; a\n```"]]}
+
+ ;; a `[` that a later line balances begins a bracket, which an unbalanced one does not (@highlight/well-formed)
+ {:name "bracket-balanced-on-a-later-line" :satisfy [:highlight/highlight-class]
+  :input "a [:x\n1]" :spans [[:tag ":x"] [:data "1"]]}]

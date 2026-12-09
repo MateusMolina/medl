@@ -1282,6 +1282,14 @@
       "name": "comment.line.semicolon.medl",
       "match": ";.*$"
     },
+    "comment": {
+      "name": "comment.line.double-semicolon.medl",
+      "match": "(?<!\\S);{2,}(?=\\s|$)[^\\n]*"
+    },
+    "comment-nested": {
+      "name": "comment.line.double-semicolon.medl",
+      "match": "(?<![^\\s{]);{2,}(?=\\s|$)[^\\n]*?(?=\\}|$)"
+    },
     "id-bracket": {
       "match": "(\\[)[ \\t,]*(#(?!_(?:[ \\t,]*\\])|#)(?:[^\\s,;()\\[\\]{}\\\"/]+))[ \\t,]*(\\])",
       "captures": {
@@ -1310,6 +1318,9 @@
         }
       },
       "patterns": [
+        {
+          "include": "#comment-nested"
+        },
         {
           "include": "#inline"
         }
@@ -2041,12 +2052,18 @@
       },
       "patterns": [
         {
+          "include": "#comment-nested"
+        },
+        {
           "include": "#inline"
         }
       ]
     },
     "inline": {
       "patterns": [
+        {
+          "include": "#comment"
+        },
         {
           "name": "constant.character.escape.medl",
           "match": "\\\\[!-/:-@\\[-`{-~]"

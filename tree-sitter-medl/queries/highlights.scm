@@ -72,3 +72,4 @@
 (id) @label
 (string) @string
 (escape) @string.escape
+(comment) @comment

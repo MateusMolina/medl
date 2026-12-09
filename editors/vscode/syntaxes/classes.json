@@ -14,5 +14,6 @@
   "string.quoted": "string",
   "meta.data": "data",
   "constant.other": "data",
+  "comment.line.double-semicolon": "comment",
   "constant.character.escape": "escape"
 }

@@ -62,6 +62,14 @@ repo["string"] = {"name": "string.quoted.double.medl", "begin": '"', "end": '"',
 # EDN `;` comments inside medn take no @highlight/class (unmapped in classes.json)
 repo["edn-comment"] = {"name": "comment.line.semicolon.medl", "match": r";.*$"}
 
+# A `;;…` comment (@parser/comment-open, @parser/comment-end): a run of two or
+# more `;` after whitespace or at the start of a line, followed by whitespace or
+# the end of the line, to the end of the line; in a `{…}` or `{{…}}` it stops
+# before the closing brace. What it holds takes no class of its own.
+COMMENT = r"(?<!\S);{2,}(?=\s|$)"
+repo["comment"] = {"name": "comment.line.double-semicolon.medl", "match": COMMENT + r"[^\n]*"}
+repo["comment-nested"] = {"name": "comment.line.double-semicolon.medl", "match": COMMENT.replace(r"\S", r"[^\s{]") + r"[^\n]*?(?=\}|$)"}
+
 # `[#name]` (@parser/medn-id): a block `[:id :name]`, its `[` and `]` unclassed
 repo["id-bracket"] = {
     "match": r"(\[)[ \t,]*(#(?!_(?:[ \t,]*\])|#)(?:[^\s,;()\[\]{}\"/]+))[ \t,]*(\])",
@@ -76,7 +84,7 @@ repo["id-bracket"] = {
 repo["medn-prose"] = {
     "begin": r"\{\{", "beginCaptures": {"0": {"name": STRUCT}},
     "end": r"\}\}", "endCaptures": {"0": {"name": STRUCT}},
-    "patterns": [{"include": "#inline"}],
+    "patterns": [{"include": "#comment-nested"}, {"include": "#inline"}],
 }
 
 def data(name, begin, end, inner):
@@ -196,12 +204,13 @@ US_DELIM = r"(?:(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}]))"
 repo["span"] = {
     "begin": r"\{", "beginCaptures": {"0": {"name": STRUCT}},
     "end": r"(\})" + GLUED, "endCaptures": {"1": {"name": STRUCT}, **glued_caps(1)},
-    "patterns": [{"include": "#inline"}],
+    "patterns": [{"include": "#comment-nested"}, {"include": "#inline"}],
 }
 
 # In prose a `[…]` is a bracket only when it is a block, a `[#name]`, or glued
 # to an inline block (@parser/bracket); any other `[` is text (@parser/edn-text).
 repo["inline"] = {"patterns": [
+    {"include": "#comment"},
     {"name": "constant.character.escape.medl", "match": r"\\[!-/:-@\[-`{-~]"},
     code_span(True), math(True),
     {"include": "#id-bracket"},

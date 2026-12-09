@@ -90,6 +90,11 @@
     }
   },
   {
+    "type": "comment",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "data_list",
     "named": true,
     "fields": {},
@@ -347,6 +352,10 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "emphasis",
           "named": true
         },
@@ -563,6 +572,10 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "emphasis",
           "named": true
         },
@@ -642,6 +655,10 @@
       "types": [
         {
           "type": "code",
+          "named": true
+        },
+        {
+          "type": "comment",
           "named": true
         },
         {
@@ -813,6 +830,10 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "emphasis",
           "named": true
         },
@@ -938,6 +959,10 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "emphasis",
           "named": true
         },
@@ -1052,6 +1077,10 @@
         },
         {
           "type": "code",
+          "named": true
+        },
+        {
+          "type": "comment",
           "named": true
         },
         {

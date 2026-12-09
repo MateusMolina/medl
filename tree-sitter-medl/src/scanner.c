@@ -18,6 +18,7 @@ enum TokenType {
   LINE_START, TEXT_NL,
   CODE_WHOLE, CODE_FIRST, CODE_MID, CODE_LAST,
   MATH_WHOLE, MATH_FIRST, MATH_MID, MATH_LAST,
+  COMMENT, COMMENT_NESTED,
   ERROR_SENTINEL
 };
 
@@ -754,6 +755,22 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
   }
   if (!fence_line && lexer->lookahead == '$' && (valid_symbols[MATH_WHOLE] || valid_symbols[MATH_FIRST])) {
     return scan_span(s, lexer, valid_symbols, true);
+  }
+
+  // a run of two or more `;` followed by whitespace, the end of the text or, in a
+  // `{…}`, its closing brace, to the end of the line (@parser/comment-open)
+  if (lexer->lookahead == ';' && (valid_symbols[COMMENT] || valid_symbols[COMMENT_NESTED])) {
+    bool nested = valid_symbols[COMMENT_NESTED];
+    lexer->mark_end(lexer);
+    int n = 0;
+    while (lexer->lookahead == ';') { advance(lexer); n++; }
+    if (n < 2) return false;
+    int32_t c = lexer->lookahead;
+    if (!(lexer->eof(lexer) || iswspace((wint_t)c) || (nested && c == '}'))) return false;
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
+           !(nested && lexer->lookahead == '}')) advance(lexer);
+    lexer->mark_end(lexer);
+    return emit(lexer, nested ? COMMENT_NESTED : COMMENT);
   }
 
   if (delimiter_valid(valid_symbols, lexer->lookahead)) {

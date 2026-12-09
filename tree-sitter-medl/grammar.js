@@ -106,6 +106,7 @@ module.exports = grammar({
     $._line_start, $._text_nl,
     $._code_whole, $._code_first, $._code_mid, $._code_last,
     $._math_whole, $._math_first, $._math_mid, $._math_last,
+    $._comment, $._comment_nested,
     $._error_sentinel,
   ],
 
@@ -142,7 +143,7 @@ module.exports = grammar({
       alias($._heading_alone, $.heading_marker)),
     heading_marker: () => token(prec(5, /#+[ \t]+/)),
 
-    head: $ => seq($._atom, repeat(seq(optional($._ws), $._atom)), optional($._ws)),
+    head: $ => seq(choice($._atom, $.comment), repeat(choice(seq(optional($._ws), $._atom), seq($._ws, $.comment))), optional($._ws)),
 
     list_item_line: $ => seq($.list_marker, optional($._prose)),
     list_marker: () => token(prec(5, /(-|[0-9]+\.)[ \t]+/)),
@@ -176,7 +177,13 @@ module.exports = grammar({
       $._held_end),
     _held_child: $ => seq($._line_start, choice($.held_block, seq(optional($._ws), $._line_body))),
 
-    _prose: $ => seq($._atom, repeat(seq(optional($._ws), $._atom)), optional($._ws)),
+    _prose: $ => seq(choice($._atom, $.comment), repeat(choice(seq(optional($._ws), $._atom), seq($._ws, $.comment))), optional($._ws)),
+
+    // a `;;…` comment (@parser/comment-open, @parser/comment-end): the scanner reads
+    // it where the grammar allows one, at the start of a line or part, or after whitespace;
+    // in a `{…}` or `{{…}}` it stops before the closing brace
+    comment: $ => $._comment,
+    _nested_comment: $ => alias($._comment_nested, $.comment),
 
     // --- prose ------------------------------------------------------------------
     _atom: $ => atoms($, $.reference, $.link, $.group),
@@ -205,7 +212,7 @@ module.exports = grammar({
     strikethrough: $ => glued($, $._tilde_o, $._inner_tilde, $._tilde_c),
 
     // `{…}` inline span (@parser/inline-pairs): braces unclassed, supports glued brackets
-    span: $ => glued($, '{', repeat(choice($._ws, $._text_nl, $._atom)), '}'),
+    span: $ => glued($, '{', optional($._nested_comment), repeat(choice(seq($._ws, optional($._nested_comment)), seq($._text_nl, optional($._nested_comment)), $._atom)), '}'),
 
     // a link (@parser/ref-url), bare or in `@[…]`
     link: $ => link($, $.display),
@@ -250,7 +257,7 @@ module.exports = grammar({
     _mws: $ => repeat1(choice($._ws, ',', $._text_nl, $.edn_comment)),
 
     // `{{…}}` prose escape directly inside a block, vector or list (@parser/medn-prose)
-    medn_prose: $ => prec(2, seq('{{', repeat(choice($._ws, $._text_nl, $._atom)), '}}')),
+    medn_prose: $ => prec(2, seq('{{', optional($._nested_comment), repeat(choice(seq($._ws, optional($._nested_comment)), seq($._text_nl, optional($._nested_comment)), $._atom)), '}}')),
 
     _medn_seq_item: $ => choice(
       $._mws, $.string, $.id_bracket, $.block, $.medn_prose,

@@ -1,4 +1,12 @@
-{["spec/highlight.medl" :highlight-restart]
+{["spec/highlight.medl" :highlight-class]
+ {:digest "sha256:b40818e2908099834e023eba85d8ee6ee99b6146bca87bbe365bc6e199e23618"
+  :deps {["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
+         ["spec/highlight.medl" :classes] "sha256:ff04de70b1d40dfa028ac6980b01e20fd1e2f7cdac0e0e2907e554a08b480d18"
+         ["spec/highlight.medl" :innermost] "sha256:a72e484e042c24bae5bf87d4caf860c833ee7750e2d1f11ce57369f5c092c612"
+         ["spec/highlight.medl" :well-formed] "sha256:209254961ebbe6c41ce18feb404c2434af4404815a52b1bc576dddbf445ff375"
+         ["spec/parser.medl" :ref-bracket] "sha256:dd63d25504ab20f2aef64efba0e74c2d45199fe3590963ab205c3e5127b5c627"}}
+
+ ["spec/highlight.medl" :highlight-restart]
  {:digest "sha256:a6ed2af2761fe5e840634b8ed90b8cda5593af1ee9b2e131b46c8bc19f07b27f"
   :deps {["spec/highlight.medl" :class] "sha256:67f51ed2ba0a02f6f2fadd3f652a67b55e7282cedd124e1d54a0ade1c9a82765"
          ["spec/highlight.medl" :highlighter] "sha256:4847c41c84a3d3cbdc3a04f83a6421c1524be8988578742e0013c8e0fab83ffd"

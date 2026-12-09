@@ -13,5 +13,6 @@
   "property": "property",
   "string": "string",
   "string.escape": "escape",
+  "comment": "comment",
   "constant": "data"
 }
