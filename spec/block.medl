@@ -1,8 +1,8 @@
 # medl — block
 
-The @parser compiles medl text to a @document, and @backend|pl read @document|pl, as @analysis and @query do.
+The @parser compiles medl text to a @document, and @backend[:pl] read @document[:pl], as @analysis and @query do.
 This document defines what a block is.
-How medl text compiles to blocks and how @analysis/reference|pl resolve are specified by @parser and @analysis; what is made of a document is the choice of the @backend that reads it.
+How medl text compiles to blocks and how @analysis/reference[:pl] resolve are specified by @parser and @analysis; what is made of a document is the choice of the @backend that reads it.
 
 ## Principles
 [#principles]
@@ -13,7 +13,7 @@ How medl text compiles to blocks and how @analysis/reference|pl resolve are spec
 
 Every child's role follows from its kind alone: a string is text, a @block is a block of its own, and any other value is for whatever knows the @tag.
 What a child means is up to whatever knows it: a section's heading, a figure's caption, an `[:id …]` naming it, or a child such as `[:src "cat.png"]` or `[:wide]`.
-A @backend reads the @tag|pl it knows and can pass over the others: one that shows a document can leave out every @block whose @tag it does not know.
+A @backend reads the @tag[:pl] it knows and can pass over the others: one that shows a document can leave out every @block whose @tag it does not know.
 Any keyword is a @tag, so authors can attach any metadata to any @block as a child, as `[:author "m"]`, `[:revised "2026-11-22"]` or `[:unverified]`.
 
 ## Concepts

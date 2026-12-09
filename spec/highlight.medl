@@ -15,7 +15,7 @@ Requirements follow @workflow.
 [#principles]
 
 - **One reading.** A highlighter shows a text as @parser reads it, as the language server does (@lsp/principles), so the colours an author sees never disagree with what the document compiles to.
-- **Any editor.** A @class names what @parser reads, never how an editor shows it: every @highlighter, in any editor, maps its own scopes to the @class|pl and is checked by the same cases.
+- **Any editor.** A @class names what @parser reads, never how an editor shows it: every @highlighter, in any editor, maps its own scopes to the @class[:pl] and is checked by the same cases.
 
 ## Concepts
 [#concepts]
@@ -73,7 +73,7 @@ Whether an `@[` opens a `:link` or an @analysis/reference depends on its first i
 
 ```medl
 ## Methods **now**      → :marker "##", :heading "Methods", :strong "**now**"
-- see {@x|pl}.          → :marker "-", :reference "@x|pl"
+- see @x[:pl].          → :marker "-", :reference "@x[", :tag ":pl", :reference "]"
 [:fig [#f] [:n 2]] Cap → :tag ":fig", :id "#f", :tag ":n", :data "2", :heading "Cap"
 `@a` and $x$            → :code "`@a`", :math "$x$"
 ;; see @a               → :comment ";; see @a"
@@ -84,10 +84,10 @@ Where an @parser/opening-delimiter has no @parser/closing-partner, or the @block
 On @well-formed text a @highlighter can tell where each part ends.
 
 [:req [#highlight-restart]]
-    On any medl text, for each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not added to the text of an earlier @parser/line (@parser/continue) nor read as one @parser/line with an earlier one (@parser/bracket-lines), and before which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape|pl, after the nearest blank @parser/line or @parser/fence above it, lacks a `]` that balances it and could begin a @parser/bracket if a `]` came later, a @highlighter MUST give the characters from its start to the end of that text the @class|pl it gives them in the text that starts at that @parser/line.
+    On any medl text, for each @parser/line whose text is read in @parser/prose (@parser/line-marker) and not added to the text of an earlier @parser/line (@parser/continue) nor read as one @parser/line with an earlier one (@parser/bracket-lines), and before which no `[` or `{` of @parser/prose outside @parser/verbatim text and @parser/escape[:pl], after the nearest blank @parser/line or @parser/fence above it, lacks a `]` or `}` that balances it and could begin a @parser/bracket, or a `{…}` span @parser/glued to a block, if a `]` or `}` came later, a @highlighter MUST give the characters from its start to the end of that text the @class[:pl] it gives them in the text that starts at that @parser/line.
 
 No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.
-A `]` on a later @parser/line can balance a `[`, and the @parser/line|pl between them are then read as one (@parser/bracket-lines), so after a `[` that no `]` balances, a @highlighter that reads one line at a time cannot tell where a text starts until the next blank @parser/line or @parser/fence, which no `]` reaches across (@parser/partner-break).
+A `]` or a `}` on a later @parser/line can balance a `[` or a glued `{`, and the @parser/line[:pl] between them are then read as one (@parser/bracket-lines), so after a `[` or a glued `{` that nothing balances, a @highlighter that reads one line at a time cannot tell where a text starts until the next blank @parser/line or @parser/fence, which no `]` or `}` reaches across (@parser/partner-break).
 
 ```medl
 a _b c.

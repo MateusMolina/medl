@@ -2,7 +2,7 @@
 
 The parser compiles medl text, markdown with EDN wherever markdown runs out, into a @block/document.
 This document specifies the syntax: how lines become blocks, which markdown notations medl reads, and how EDN is read in the middle of prose.
-What a block is, is defined in @block; how @analysis/reference|pl resolve, in @analysis.
+What a block is, is defined in @block; how @analysis/reference[:pl] resolve, in @analysis.
 
 [:component [#parser]] Parser
     [:input] medl text
@@ -37,25 +37,25 @@ A @head is a child like any other, so a block's name, caption or term is text li
     The start of a @line that decides, by @markers, the block the @line opens; what follows it, on the @line where it ends, is the @line's text.
 
 [:def [#opener]] Opener
-    A @bracket that is a @block/block at the start of a @line, together with the @bracket|pl @glued to it, as `[:figure [#f] [:wide] [:src "cat.png"]]` in `[:figure [#f] [:wide] [:src "cat.png"]] A cat`.
+    A @bracket that is a @block/block at the start of a @line, together with the @bracket[:pl] and the `{…}` spans @glued to it, as `[:figure [#f] [:wide] [:src "cat.png"]]` in `[:figure [#f] [:wide] [:src "cat.png"]] A cat`.
 
 [:def [#source-range]] Source Range
     The characters of a document's text that a part of its @block/document was read from.
-    A @block/block's run from the first character that writes it or any of its @block/children, at any depth, to the last, its delimiters, its @marker and the @bracket|pl @glued to it included.
+    A @block/block's run from the first character that writes it or any of its @block/children, at any depth, to the last, its delimiters, its @marker and the @bracket[:pl] and `{…}` spans @glued to it included.
     A @marker's and an @escape's are the characters they are, and a value read in @medn's the characters that write it.
-    A @analysis/id's is the characters that write it: `#x` of `[#x]`, or the keyword `k` of its `[:id k]`, and the `:id` tag of `[:id k]` written as `[#k]` has none; a @analysis/reference-target's is the characters that write it: the `@` and the name, the name alone in @ref-bracket, or the keyword in @medn, without a display (@ref-display).
+    A @analysis/id's is the characters that write it: `#x` of `[#x]`, or the keyword `k` of its `[:id k]`, and the `:id` tag of `[:id k]` written as `[#k]` has none; a @analysis/reference-target's is the characters that write it: the `@` and the name, the name alone in @ref-bracket, or the keyword in @medn.
 
 [:def [#fence]] Fence
-    An opening @line of three backticks followed immediately by an optional language — characters other than whitespace, backtick and `[` — or of `$$`, then only zero or more balanced `[…]`s and whitespace; the @line|pl after it up to the next @line of the same three backticks or `$$` followed by zero or more balanced `[…]`s with no whitespace before or between them, which are its body; and that closing @line.
+    An opening @line of three backticks followed immediately by an optional language — characters other than whitespace, backtick and `[` — or of `$$`, then only zero or more balanced `[…]`s and whitespace; the @line[:pl] after it up to the next @line of the same three backticks or `$$` followed by zero or more balanced `[…]`s with no whitespace before or between them, which are its body; and that closing @line.
 
 [:def [#verbatim]] Verbatim Text
-    The body of a @fence, a string read in @medn, the string of a `|"s"` of @ref-display, and the text of a span of @inline-notations marked verbatim.
+    The body of a @fence, a string read in @medn, and the text of a span of @inline-notations marked verbatim.
 
 [:def [#environment]] Environment
     The rules a span of text is read under: @prose or @medn.
 
 [:def [#prose]] Prose
-    The @environment of running text: the markdown notations of @inline-notations, the @bracket|pl and the `@`s of @refs are read.
+    The @environment of running text: the markdown notations of @inline-notations, the @bracket[:pl] and the `@`s of @refs are read.
 
 [:def [#escape]] Escape
     A `\` and the ASCII punctuation character right after it, read from left to right, so that `\\` is one escape and a character after it starts afresh.
@@ -83,7 +83,7 @@ A @head is a child like any other, so a block's name, caption or term is text li
     A balanced `[…]`, on a @fence's opening or closing @line outside another @bracket, or in @prose outside @verbatim text, whose first item is written as a keyword, that is a `[#name]` of @medn-id, or whose items, read in @medn, are one or more @block/block|pl; neither part of an `@[` of @ref-bracket.
 
 [:def [#glued]] Glued
-    A @bracket is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but @bracket|pl, and no whitespace, stands between that block and it.
+    A @bracket, or a `{…}` span of @inline-notations, is glued to a block written as an @inline-block, or as a @bracket at the start of a @line, that is not itself glued, when nothing but @bracket[:pl] and `{…}` spans, and no whitespace, stands between that block and it.
 
 ## Reading
 [#reading]
@@ -114,7 +114,7 @@ A comment has no @closing-partner: it ends with its @line, which in a @nested-te
     An @opening-delimiter and its @closing-partner MUST stand in the same @nested-text, or both in none.
 
 [:req [#partner-refs]]
-    A character of a name, a URL, a display or an item of @ref-bracket that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[` or an @emphasis-delimiter, or as the `]` that balances any `[`.
+    A character of a name, a URL or an item of @ref-bracket that an `@` of @refs reads MUST NOT be read as an @opening-delimiter, as the @closing-partner of a `[`, an `@[` or an @emphasis-delimiter, or as the `]` that balances any `[`.
 
 [:req [#partner-break]]
     A @closing-partner, or the `]` that balances a `[`, MUST NOT be read after a blank @line, or a @line that read on its own would open a @fence, that comes after its @opening-delimiter or its `[`.
@@ -126,7 +126,7 @@ A comment has no @closing-partner: it ends with its @line, which in a @nested-te
     Among the delimiters that @partner-verbatim, @partner-escaped, @partner-spans, @partner-texts, @partner-refs and @partner-break leave, the @closing-partner of a run of backticks MUST be the next run of as many backticks, that of a `$` the next `$`, that of a `[` or an `@[` — and the `]` that balances any other `[` — the `]` that balances it, and that of a `{` or a `{{` the one @partner-braces gives.
 
 [:req [#partner-emphasis]]
-    Read from left to right, among the @emphasis-delimiter|pl that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs, @partner-break and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
+    Read from left to right, among the @emphasis-delimiter[:pl] that @partner-verbatim, @partner-escaped, @partner-spans, @partner-refs, @partner-break and @partner-nesting leave, one that can close — preceded by a character other than whitespace, and for `_` not between two letters or digits — MUST be the @closing-partner of the innermost open one of the same delimiter when a character stands between them, and any that does not close one and can open — followed by a character other than whitespace, and for `_` not between two letters or digits — MUST open.
 
 [:req [#delim-unclosed]]
     An @opening-delimiter other than a run of `;`, with no @closing-partner, MUST be read as if it were no delimiter, as text in @prose and as EDN in @medn.
@@ -139,7 +139,7 @@ $[:x$ 1]                  → [:p [:code [:lang :math] "[:x"] " 1]"]
 ***a**                    → [:p [:b "*a"]]
 **a** b**                 → [:p [:b "a"] " b**"]
 **a [:x "**"] b**         → [:p [:b "a " [:x "**"] " b"]]
-**a @https://x.org/**b c** → [:p [:b "a " [:link [:href "https://x.org/**b"] "https://x.org/**b"] " c"]]
+**a @[https://x.org/**b] c** → [:p [:b "a " [:link [:href "https://x.org/**b"]] " c"]]
 **a _b** c_               → [:p [:b "a _b"] " c_"]
 **a {b** c} d**           → [:p [:b "a " [:span "b** c"] " d"]]
 a {b} c} d                → [:p "a " [:span "b"] " c} d"]
@@ -203,13 +203,13 @@ A @line's @marker decides what it is, as @inline-notations does for a span of @p
 ```
 
 [:req [#bracket-balance]]
-    A `]` on a @line after the one a `[` stands on MUST balance that `[` when, were it on the same @line, it would balance it and the `[…]` they enclose would be a @bracket.
+    A `]` or a `}` on a @line after the one a `[` or a `{` stands on MUST balance that `[` or `{` when, were it on the same @line, it would balance it and the `[…]` they enclose would be a @bracket, or the `{…}` a span @glued to a block.
 
 [:req [#bracket-lines]]
-    The @line|pl from the one a @bracket starts on to the one it closes on MUST be read as one @line.
+    The @line[:pl] from the one a @bracket, or a `{…}` span @glued to a block, starts on to the one it closes on MUST be read as one @line.
 
-So a block is laid out freely between its brackets, wherever it starts: no @line there is a @line of its own, and a blank @line or a @fence ends the search for its `]` (@partner-break).
-A `[` that no `]` balances, or whose `[…]` is not a @bracket, joins no @line|pl.
+So a block is laid out freely between its brackets, and its glued text between its braces, wherever it starts: no @line there is a @line of its own, and a blank @line or a @fence ends the search for its `]` or `}` (@partner-break).
+A `[` that no `]` balances, or whose `[…]` is not a @bracket, and a `{` that no `}` balances, or whose `{…}` is glued to no block, join no @line[:pl].
 
 ```medl
 see [:x {
@@ -239,7 +239,7 @@ a [:x 1
 Indentation and line adjacency decide the block structure.
 
 [:req [#nest-parent]]
-    Apart from the sections of @heading and blank @line|pl, a @line's parent MUST be the nearest non-blank @line above it with strictly less indentation; @line|pl with the same parent are siblings, whatever their indentation.
+    Apart from the sections of @heading and blank @line[:pl], a @line's parent MUST be the nearest non-blank @line above it with strictly less indentation; @line[:pl] with the same parent are siblings, whatever their indentation.
 
 [:req [#nest-columns]]
     Indentation MUST be measured in columns, a tab advancing to the next multiple of 4.
@@ -248,19 +248,19 @@ Indentation and line adjacency decide the block structure.
 [#join-rules]
 
 A @line's text goes on until a blank @line or a @marker: a @line right after it with no @marker adds to it (@continue).
-Lines whose @marker|pl `:joins` a block, as items do, join with their neighbours into that block.
+Lines whose @marker[:pl] `:joins` a block, as items do, join with their neighbours into that block.
 
 [:req [#continue]]
     A non-blank @line that is not a @fence and starts with no @marker, or holds nothing but an @opener, and whose @line right before it is a sibling @line whose `:text` in @markers gives @block/children, or a @line this requirement adds to one, MUST be read with no @marker and have its text joined to that text with a space before it is read in @prose; any @line whose parent (@nest-parent) is that @line MUST become a child of the block the earlier @line opens or joins into.
 
 [:req [#join]]
-    Consecutive sibling @line|pl whose @marker|pl `:joins` the same block in @markers, those @continue adds to another @line's text left out, MUST join into one block of it, holding first the children the join gives, then for each @line the block it opens or, when it opens none, its text; no other sibling @line|pl join.
+    Consecutive sibling @line[:pl] whose @marker[:pl] `:joins` the same block in @markers, those @continue adds to another @line's text left out, MUST join into one block of it, holding first the children the join gives, then for each @line the block it opens or, when it opens none, its text; no other sibling @line[:pl] join.
 
 [:req [#join-parent]]
-    When the parent of joining @line|pl is a block of the @block/tag they join into, they MUST join into that parent, the children the join gives following those the parent's @marker gave (@marker-children), less each whose @block/tag one of those already has.
+    When the parent of joining @line[:pl] is a block of the @block/tag they join into, they MUST join into that parent, the children the join gives following those the parent's @marker gave (@marker-children), less each whose @block/tag one of those already has.
 
 [:req [#join-break]]
-    A blank @line, or a @line whose parent (@nest-parent) is one of the joined @line|pl and whose block becomes a child of the joined block, MUST end a join.
+    A blank @line, or a @line whose parent (@nest-parent) is one of the joined @line[:pl] and whose block becomes a child of the joined block, MUST end a join.
 
 ```medl
 text
@@ -322,7 +322,7 @@ world                  → [:p [:h "Hello"]] [:p "world"]
 [#md-blocks]
 
 [:req [#heading]]
-    A @line marked by a single `#` MUST open the `:doc` block itself, wherever it stands, its @head standing among the `:doc` block's @block/children at the @line's position; a @line marked by `n` `#` characters, `n` at least 2, MUST open a `:sec` whose @block/children are its sibling @line|pl after it, up to the next @line marked by `n` or fewer, with their own children.
+    A @line marked by a single `#` MUST open the `:doc` block itself, wherever it stands, its @head standing among the `:doc` block's @block/children at the @line's position; a @line marked by `n` `#` characters, `n` at least 2, MUST open a `:sec` whose @block/children are its sibling @line[:pl] after it, up to the next @line marked by `n` or fewer, with their own children.
 
 The document is the outermost level: `#` heads it, and `##` opens a top-level section.
 A section nests in the section before it of a lower level, whatever their difference, and a section with none before it is a child of its heading @line's parent:
@@ -348,7 +348,7 @@ A heading's text is its block's @head, and a @bracket in it stays there, as in a
 ```
 
 [:req [#list-start]]
-    The join of ordered item @line|pl whose first number is not 1 MUST give `[:start n]`, `n` that number, after `[:ordered]`.
+    The join of ordered item @line[:pl] whose first number is not 1 MUST give `[:start n]`, `n` that number, after `[:ordered]`.
 
 [:req [#code-fence]]
     A @fence MUST produce a `:code-block` holding `[:lang k]` when it has a language `k` (as a keyword) or is `$$` (`:math`), then what each balanced `[…]` on its opening @line gives, in order, then its body as @verbatim text, then what each balanced `[…]` on its closing @line gives, in order: a @bracket what @bracket-gives says, and any other `[…]` an @error block.
@@ -367,7 +367,7 @@ $$[#eq][:numbered]               → [:code-block [:lang :math] "E = mc^2" [:id 
 [#inlines]
 
 [:req [#inline-pairs]]
-    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner, or the text of a `;;…` span (@comment-end), MUST produce the block that notation gives, except as @code-padding and @comment-trim say.
+    In @prose, the text between the @opening-delimiter of a notation of @inline-notations and its @closing-partner, or the text of a `;;…` span (@comment-end), MUST produce the block that notation gives, except as @code-padding, @comment-trim and @span-glued say.
 
 [:notations [#inline-notations]]
   [:notation] `**…**`
@@ -399,6 +399,23 @@ snake_case        → [:p "snake_case"]
 ```
 
 A `:span` carries no style of its own: it groups text, for a @glued @bracket or a query to reach.
+
+[:req [#span-glued]]
+    A `{…}` span @glued to a block MUST give, in place of the `[:span …]` of @inline-notations, the items its text produces, read in @prose.
+
+So a glued `{…}` gives a block the text that `{{…}}` gives it in @medn (@medn-prose): `[:i]{abc}`, `[:i {{abc}}]`, `[:i "abc"]` and `_abc_` are one block.
+In @medn a `{…}` is a map, so inside a @bracket the text is written `{{…}}`.
+
+```medl
+[:quote]{Be brief.} Strunk                → [:quote "Be brief." [:h "Strunk"]]
+_abc_ and [:i]{abc}                       → [:p [:i "abc"] " and " [:i "abc"]]
+A [:k]{claim with _help_}[#c] here.       → [:p "A " [:k "claim with " [:i "help"] [:id :c]] " here."]
+{a}{b} and **c**{d}                       → [:p [:span "a" "b"] " and " [:b "c" "d"]]
+[:x]{}                                    → [:x]
+[:quote]{
+  To be, or not to be.
+}                                         → [:quote "To be, or not to be."]
+```
 
 ```medl
 A claim {made with help}[:k] here.     → [:p "A claim " [:span "made with help" [:k]] " here."]
@@ -466,7 +483,7 @@ A @bracket is read in @medn as a vector, or as `[:id :name]` for `[#name]` (@med
     A @bracket MUST give the vector its content, read in @medn as a vector, reads as, or, when its first item is not written as a keyword and it is no `[#name]`, the items of that vector, in order.
 
 [:req [#bracket-glued]]
-    What a @bracket @glued to a block gives MUST be added to that block, after its own @block/children and what the @bracket|pl glued to it before gave.
+    What a @bracket, or a `{…}` span, @glued to a block gives MUST be added to that block, after its own @block/children and what was @glued to it before.
 
 [:req [#bracket-place]]
     What a @bracket read in @prose gives, unless it is @glued, MUST stand in its place among the @block/children of the block its @prose belongs to.
@@ -491,7 +508,7 @@ a [@r "text"] b                       → [:p "a [" [:ref :r] " \"text\"] b"]
 ```
 
 A @bracket is a block or a row of blocks, so what it adds to a document, @glued or in its place, is written as blocks, and a `[…]` that holds anything else stays text in @prose (@edn-text): data a block needs is written inside it, as `[:k :sd]`.
-One @bracket @glued to a block, laid out over @line|pl (@bracket-lines), adds to it what a row of @bracket|pl glued to it adds on one @line.
+One @bracket @glued to a block, laid out over @line[:pl] (@bracket-lines), adds to it what a row of @bracket[:pl] glued to it adds on one @line.
 A vector of blocks read in @medn, inside a @bracket, stays the vector it is (@medn-edn).
 
 ```medl
@@ -550,7 +567,7 @@ A map is data too.
     In @medn, a `{{…}}` span standing directly in a vector or list, and not as the form of `#_` or a tagged literal, MUST read its text in @prose and splice the items it produces into that vector or list.
 
 [:req [#medn-prose-lines]]
-    When a `{{…}}` span of @medn-prose spans more than one @line, its text MUST be the parts of those @line|pl inside `{{…}}` joined with a space, without trailing whitespace on any part before the last, without leading whitespace on any part after the first, and without a first or last part that holds nothing but whitespace.
+    When a `{{…}}` span of @medn-prose, or a `{…}` span @glued to a block, spans more than one @line, its text MUST be the parts of those @line[:pl] inside its braces joined with a space, without trailing whitespace on any part before the last, without leading whitespace on any part after the first, and without a first or last part that holds nothing but whitespace.
 
 [:req [#medn-unreadable]]
     A keyword or symbol that holds more than one `/` MUST produce an @error block in its place.
@@ -591,46 +608,45 @@ A map whose first key is a map, written where a `{{` is an @opening-delimiter, a
 An `@` points at something: a block, by a @analysis/reference-target (@analysis/resolution), or a page outside the workspace, by a URL.
 
 [:req [#ref-at]]
-    `@name`, where the characters after the `@` start no URL of @ref-url and no `[`, `name` the characters a keyword name takes, `/` among them, MUST produce `[:ref :name]` when `name` holds at most one `/`, so that `@doc/id` produces `[:ref :doc/id]`.
+    `@name`, where the characters after the `@` start no `[`, `name` the run of letters, digits and the characters `.` `*` `+` `!` `-` `_` `?` `$` `%` `&` `=` `<` `>` `:` `#` `/` right after it, MUST produce `[:ref :name]` when `name` holds at most one `/`, so that `@doc/id` produces `[:ref :doc/id]`.
 
 [:req [#ref-url]]
-    An `@` followed by a URI scheme, a letter then letters, digits, `+`, `-` or `.`, and `://`, or by `mailto:`, MUST produce `[:link [:href u] u]`, `u` the characters from the scheme up to the next whitespace, `|` or `[`.
+    An item of @ref-bracket that starts with a URI scheme, a letter then letters, digits, `+`, `-` or `.`, and `://`, or with `mailto:`, MUST produce `[:link [:href u]]`, `u` that item.
 
 [:req [#ref-bracket]]
-    `@[i …]`, in @prose as in @medn, its items separated by whitespace, with or without whitespace after the `@[` and before the `]`, each the characters up to whitespace, a `|` or the `]` that closes it, and each a @analysis/reference-target written without its `@` or a URL of @ref-url, MUST produce `[:ref :i]` or the `:link` of @ref-url for its item when it holds one, and `[:refs r …]` of the @analysis/reference|pl its items give when it holds more.
+    `@[i …]`, in @prose as in @medn, its items separated by whitespace, with or without whitespace after the `@[` and before the `]`, each the characters up to whitespace or the `]` that closes it, and each a @analysis/reference-target written without its `@` or a URL of @ref-url, MUST produce `[:ref :i]` or the `:link` of @ref-url for its item when it holds one, and `[:refs r …]` of the @analysis/reference[:pl] its items give when it holds more.
 
 [:req [#ref-error]]
     An `@name` of @ref-at whose `name` holds more than one `/`, an `@[…]` that holds no item, or one that holds an item that is neither a URL of @ref-url nor a `name` of @ref-at with at most one `/`, or a URL beside another item, MUST produce an @error block.
 
+A @analysis/reference, a @analysis/reference-group or a `:link` takes what it holds beside its target as any block does: text from a glued `{…}` (@span-glued), as `@r{the paper}` gives it, and blocks from a glued @bracket (@bracket-glued), as `@r[:pl]` does; a `:link` holds its URL in its `:href`, and the text it holds is the text that shows it.
+A URL is written in `@[…]` (@ref-url), so what follows a bare `@` is always a name: `@https://medl.dev` holds more than one `/` and is an @error block (@ref-error), and `@mailto:me@x.org` is `[:ref :mailto:me]` before the text `@x.org`, which analysis reports unresolved (@analysis/resolve-unresolved).
 A namespace names folders with `.` (@analysis/resolve-namespace-folder), so a name needs one `/` at most, and `@auth.session/token` names the document `auth/session.medl`.
 
 [:req [#ref-glued]]
     Outside a URL of @ref-url, an `@` right after a letter, a digit, `/`, `.`, `-` or an `_` that is text, and not followed by `[`, MUST stay text: `user@example.com` and `per-@a` hold no @analysis/reference, while `per-@[a]` and `_@a_` hold one.
 
-[:req [#ref-display]]
-    A `|` right after the target of an @analysis/reference or the URL of @ref-url, or right after the `]` of @ref-bracket, MUST add `[:display d]` to the @analysis/reference, @analysis/reference-group or `:link` it ends, after its target, its @analysis/reference|pl or its text and the displays added before it: `d` the keyword `:word` for `|word`, `word` running to the next whitespace, `|` or `]`, and the string `s` for `|"s"`.
-
 [:req [#ref-punctuation]]
-    A trailing run of the characters `.` `,` `;` `:` `!` `?` `)` `]` `}` `"` `'` `_` `*` `~` that ends a bare `@name` of @ref-at, a URL right after an `@` (@ref-url) or a `|word` of @ref-display MUST stay text after it, except a `)` that closes a `(` within the URL.
+    A trailing run of the characters `.` `:` `!` `?` `_` `*` that ends a bare `@name` of @ref-at MUST stay text after it.
 
 ```medl
 see @[a b].                      → [:p "see " [:refs [:ref :a] [:ref :b]] "."]
 per-@[a]                         → [:p "per-" [:ref :a]]
 _see @a_ and @[x_]               → [:p [:i "see " [:ref :a]] " and " [:ref :x_]]
-@[a b]|"both sources"            → [:p [:refs [:ref :a] [:ref :b] [:display "both sources"]]]
-@[a b|pl]                        → [:p [:refs [:ref :a] [:ref :b [:display :pl]]]]
-see @ox|pl.                      → [:p "see " [:ref :ox [:display :pl]] "."]
+@[a b]{both sources}             → [:p [:refs [:ref :a] [:ref :b] "both sources"]]
+see @ox[:pl].                    → [:p "see " [:ref :ox [:pl]] "."]
+see @r{the _first_ paper}.       → [:p "see " [:ref :r "the " [:i "first"] " paper"] "."]
 @a[:locator "S"]                 → [:p [:ref :a [:locator "S"]]]
 [:cite @a @b [:pages "3"]]       → [:cite [:ref :a] [:ref :b] [:pages "3"]]
 [:satisfy @[a b]]                → [:satisfy [:refs [:ref :a] [:ref :b]]]
-see @https://medl.dev.           → [:p "see " [:link [:href "https://medl.dev"] "https://medl.dev"] "."]
-@https://medl.dev|"the site"     → [:p [:link [:href "https://medl.dev"] "https://medl.dev" [:display "the site"]]]
-@https://w.org/Foo_(bar).        → [:p [:link [:href "https://w.org/Foo_(bar)"] "https://w.org/Foo_(bar)"] "."]
-@[mailto:me@x.org]|"me"          → [:p [:link [:href "mailto:me@x.org"] "mailto:me@x.org" [:display "me"]]]
+see @[https://medl.dev].         → [:p "see " [:link [:href "https://medl.dev"]] "."]
+@[https://medl.dev]{the site}    → [:p [:link [:href "https://medl.dev"] "the site"]]
+@[https://w.org/Foo_(bar)].      → [:p [:link [:href "https://w.org/Foo_(bar)"]] "."]
+see @https://medl.dev.           → [:p "see " [:error [:message m] "@https://medl.dev"] "."]
+@[mailto:me@x.org]{me}           → [:p [:link [:href "mailto:me@x.org"] "me"]]
 @r:1                             → [:p [:ref :r:1]]
-@[a|pl]|"x"                      → [:p [:ref :a [:display :pl] [:display "x"]]]
-@https://x.org[#site]            → [:p [:link [:href "https://x.org"] "https://x.org" [:id :site]]]
-@https://a.org|pl.               → [:p [:link [:href "https://a.org"] "https://a.org" [:display :pl]] "."]
+@[a][:pl]{x}                     → [:p [:ref :a [:pl] "x"]]
+@[https://x.org][#site]          → [:p [:link [:href "https://x.org"] [:id :site]]]
 see @[ a ]                       → [:p "see " [:ref :a]]
 see @a/b/c.                      → [:p "see " [:error [:message m] "@a/b/c"] "."]
 @[a ;; b]                        → [:p [:error [:message m] "@[a ;; b]"]]

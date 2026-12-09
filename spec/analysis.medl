@@ -1,13 +1,13 @@
 # medl — analysis
 
-Analysis reads the @block/document|pl of a @workspace together, and the language server builds on it (@lsp).
+Analysis reads the @block/document[:pl] of a @workspace together, and the language server builds on it (@lsp).
 This document specifies how a @reference-target resolves, and what analysis reports.
 
 [:component [#analysis]] Analysis
     [:input @workspace] its documents
     [:output @resolved-workspace] the @workspace, each @reference marked with what it resolves to (@resolution) and each fault with a @report (@reporting)
     [:behavior]
-        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id|pl that blocks of one @scope share, and the @id|pl and @document-name|pl that hold a `.`.
+        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id[:pl] that blocks of one @scope share, and the @id[:pl] and @document-name[:pl] that hold a `.`.
 
 Requirements follow @workflow.
 
@@ -24,7 +24,7 @@ Requirements follow @workflow.
     A @block/block of @block/tag `:ref`, holding exactly one keyword child, its @reference-target, that @block/lies-in a @block/document.
 
 [:def [#reference-group]] Reference Group
-    A @block/block of @block/tag `:refs` holding @reference|pl, which point together.
+    A @block/block of @block/tag `:refs` holding @reference[:pl], which point together.
 
 [:def [#reference-target]] Reference Target
     What a @reference points at: a keyword.
@@ -45,23 +45,23 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
     Of a @block/block of a @block/document, the nearest of its @enclosing blocks that has an @id, or the @block/document when none has.
 
 [:def [#in-scope]] In Scope
-    The @block/block|pl among the @block/blocks-of a given block, other than itself, whose @scope is that block or one of its @enclosing blocks: those not inside a block with an @id inside it.
+    The @block/block[:pl] among the @block/blocks-of a given block, other than itself, whose @scope is that block or one of its @enclosing blocks: those not inside a block with an @id inside it.
 
 [:def [#lookup]] Lookup
-    The @block/block|pl with a given @id among the @block/blocks-of a given @block/block other than itself: those @in-scope of it, or, when none is, all of them.
+    The @block/block[:pl] with a given @id among the @block/blocks-of a given @block/block other than itself: those @in-scope of it, or, when none is, all of them.
 
 [:def [#own-lookup]] Own Lookup
-    The @block/block|pl a given @id finds in a given @block/block, itself included: the block itself when it carries that @id and no block @in-scope of it does, and otherwise the @lookup of that @id in it.
+    The @block/block[:pl] a given @id finds in a given @block/block, itself included: the block itself when it carries that @id and no block @in-scope of it does, and otherwise the @lookup of that @id in it.
 
 [:def [#used]] Used Block
     Of a @block/block, each block that a @reference resolves to, the @reference standing among the @block/children of a child of @block/tag `:use` of the @block/block, or among those of a @reference-group among them.
 
-A @block/block may carry several @id|pl, as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
+A @block/block may carry several @id[:pl], as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
 A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those among the @block/children of its children build relations (@query/relations).
-A `[:display …]` child of a @reference, a @reference-group or a `:link` (@parser/ref-display) is a hint to a @block/backend that shows the document.
+What a @reference or a @reference-group holds beside its @reference-target[:pl], as the text of `@x{the x}` or the `[:pl]` of `@x[:pl]`, is for a @block/backend that shows the document; a @reference among it resolves as any other.
 
 [:def [#workspace]] Workspace
-    The @block/document|pl a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds to them, the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
+    The @block/document[:pl] a @reference-target resolves against: one for each medl file under one root folder and for each other medl file a component adds to them, the one @parser compiles from the file's text with a first child `[:path p]` added, `p` the file's path relative to that root, as a string.
     The blocks of a document are its @block/blocks-of.
 
 [:def [#resolved-workspace]] Resolved Workspace
@@ -74,7 +74,7 @@ A `[:display …]` child of a @reference, a @reference-group or a `:link` (@pars
     Of a @block/document, each @parser/error block and each @report that @block/lies-in it and in no @query/result.
 
 [:def [#id-chain]] Id Chain
-    Of a @block/block with an @id, the first @id|pl of its @enclosing blocks that have one, outermost first, then its own first @id.
+    Of a @block/block with an @id, the first @id[:pl] of its @enclosing blocks that have one, outermost first, then its own first @id.
 
 [:def [#endpoint]] Endpoint
     A vector naming a @block/block of the @workspace: `[p & ks]`, `p` the path its document carries and `ks` the shortest final run of its @id-chain that ends the @id-chain of no other block of its document, or its whole @id-chain when every run does; or `[p]` when the block is a document.
@@ -84,10 +84,10 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 [:def [#spelling]] Spelling
     A @reference-target that resolves to a given block alone from a given place in a document, as a @reference standing there would, and whose @last-name is a given @id of that block, or its @document-name when the block is a document (@resolution).
     It is that name, bare or, for a block, after a path of an @id of each of some of the block's @enclosing blocks, outermost first; with no namespace, or after a namespace naming the block's document by its @document-name, before which stand the names of none, one or more of the folders that hold it, the innermost last.
-    Spellings are ordered by their number of @segment|pl, then by the number of parts of their namespace, fewer first, then item by item by the blocks their paths name, a block before those that lie in it.
+    Spellings are ordered by their number of @segment[:pl], then by the number of parts of their namespace, fewer first, then item by item by the blocks their paths name, a block before those that lie in it.
 
 [:def [#shortest-spelling]] Shortest Spelling
-    Of a set of @spelling|pl, those with the fewest characters that come first in the order of @spelling: one, or several when that order does not tell them apart; a block's are those of all its @spelling|pl, and it has none when it has no @spelling.
+    Of a set of @spelling[:pl], those with the fewest characters that come first in the order of @spelling: one, or several when that order does not tell them apart; a block's are those of all its @spelling[:pl], and it has none when it has no @spelling.
 
 [:def [#folder-distance]] Folder Distance
     The number of steps between the folders of two documents in the folder tree: 0 for one folder, 1 between a folder and its parent, 2 between two sibling folders.
@@ -146,7 +146,7 @@ A document is named by its @document-name, which is no @id: a @block/block it se
 So `[:component [#analysis]]` in `analysis.medl` is what `@analysis` names from any document that sees no other block `analysis` as near or nearer and no nearer document `analysis`, and `@analysis/analysis` names it from anywhere.
 
 A `.` means inside in both parts of a @reference-target: `dir.doc/fig.c` names the block `c` inside the block `fig` of the document `doc` in the folder `dir`.
-Blocks may share an @id when their @scope|pl differ, as the parts of two figures do; each is named by its own @id from inside the block that holds it, and by a path from outside.
+Blocks may share an @id when their @scope[:pl] differ, as the parts of two figures do; each is named by its own @id from inside the block that holds it, and by a path from outside.
 
 ```medl
 ;; /glossary.medl  [:def [#term]] Term
@@ -201,16 +201,16 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 [#reporting]
 
 [:req [#resolve-ambiguous]]
-    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :error :ambiguous & es]`, `es` the @endpoint|pl of every candidate in @sequence-order, their paths and the names of their @id|pl compared in @string-order.
+    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :error :ambiguous & es]`, `es` the @endpoint[:pl] of every candidate in @sequence-order, their paths and the names of their @id[:pl] compared in @string-order.
 
 [:req [#resolve-unresolved]]
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
 
 [:req [#report-duplicate]]
-    Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold, for each such `k`, one `[:report :warning :duplicate k]`, in the order in which each `k` first stands among its @id|pl.
+    Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold, for each such `k`, one `[:report :warning :duplicate k]`, in the order in which each `k` first stands among its @id[:pl].
 
 [:req [#report-dotted-id]]
-    Each of the @block/blocks-of a @block/document MUST hold, for each `k` among its @id|pl that holds a `.`, one `[:report :warning :dotted-id k]`, in the order in which each `k` first stands among its @id|pl.
+    Each of the @block/blocks-of a @block/document MUST hold, for each `k` among its @id[:pl] that holds a `.`, one `[:report :warning :dotted-id k]`, in the order in which each `k` first stands among its @id[:pl].
 
 [:req [#report-dotted-name]]
     Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
@@ -218,7 +218,7 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names such a block or document by that name.
 
 [:req [#report-order]]
-    In the @resolved-workspace, the @report|pl that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
+    In the @resolved-workspace, the @report[:pl] that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
 A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), a @reference-target that names one block (@resolve-ambiguous, @resolve-unresolved), a @query/result (@query/malformed), or an expectation that holds (@query/expect-empty).
 It is a `:warning` when nothing is lacking, but no @reference-target can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-dotted-id, @report-dotted-name): the block is still there for a reader, and a @reference that tries that name names another block or is an `:error` of its own.
