@@ -201,7 +201,10 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 [#reporting]
 
 [:req [#resolve-ambiguous]]
-    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve, and its @reference MUST hold `[:report :error :ambiguous & es]`, `es` the @endpoint[:pl] of every candidate in @sequence-order, their paths and the names of their @id[:pl] compared in @string-order.
+    When the requirement of @resolution that applies to a @reference-target gives it more than one candidate, the target MUST NOT resolve.
+
+[:req [#report-ambiguous]]
+    A @reference whose @reference-target has more than one candidate (@resolve-ambiguous) MUST hold `[:report :error :ambiguous & es]`, `es` the @endpoint[:pl] of every candidate in @sequence-order, their paths and the names of their @id[:pl] compared in @string-order.
 
 [:req [#resolve-unresolved]]
     A @reference whose @reference-target resolves to nothing MUST hold `[:report :error :unresolved]`.
@@ -220,6 +223,6 @@ A @reference-target reads a `.` in a name as a path (@resolve-path) and in a nam
 [:req [#report-order]]
     In the @resolved-workspace, the @report[:pl] that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
-A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), a @reference-target that names one block (@resolve-ambiguous, @resolve-unresolved), a @query/result (@query/malformed), or an expectation that holds (@query/expect-empty).
+A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), a @reference-target that names one block (@report-ambiguous, @resolve-unresolved), a @query/result (@query/malformed), or an expectation that holds (@query/expect-empty).
 It is a `:warning` when nothing is lacking, but no @reference-target can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-dotted-id, @report-dotted-name): the block is still there for a reader, and a @reference that tries that name names another block or is an `:error` of its own.
 How a @finding is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).

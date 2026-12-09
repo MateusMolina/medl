@@ -49,7 +49,7 @@ They are @rationale, not @requirement[:pl].
     Its `[:satisfy …]` children reference those @requirement[:pl] (@query/edge-child) and record their @fingerprint[:pl] (@current); its other content says what was checked.
 
 [:def [#indexer]] Indexer
-    A command the project declares that reads its conformance corpus and prints medl text whose @block/document holds one `:test` block per @test with that test's @satisfy relations, its @analysis/reference-target[:pl] namespaced (@analysis/resolve-qualified).
+    A command the project declares that reads its conformance corpus and prints medl text whose @block/document holds one `:test` block per @test with that test's @satisfy relations.
 
 [:def [#relation-graph]] Relation Graph
     The set of the @query/edge[:pl] of every document of the @analysis/resolved-workspace of the project's root folder, the @indexer's document among them at the path the project declares for it.
@@ -74,7 +74,7 @@ They are @rationale, not @requirement[:pl].
     An @escalation with a `[:settled …]` child among its @block/children is settled; one without is unsettled.
 
 [:def [#current]] Current
-    A @stamp `k v` is current for a @requirement of the @specification when `k` is that @requirement's @analysis/endpoint, `v` is a map whose `:digest` equals that @requirement's @fingerprint, and whose `:deps` (absent or an empty map when the @requirement references no other block of the @specification) is a map pairing every @block/block of the @specification other than that @requirement itself that an @analysis/reference among the @block/blocks-of that @requirement resolves to in the @specification's @analysis/resolved-workspace, by its @analysis/endpoint, with that block's @fingerprint, and no other key.
+    A @stamp `k v` is current for a @requirement of the @specification when `k` is that @requirement's @analysis/endpoint, `v` is a map whose `:digest` equals that @requirement's @fingerprint, and whose `:deps` (absent or an empty map when the @requirement references no other block of the @specification) is a map that pairs every @block/block of the @specification other than that @requirement itself that an @analysis/reference among the @block/blocks-of that @requirement resolves to in the @specification's @analysis/resolved-workspace, by its @analysis/endpoint, with that block's @fingerprint and holds no other key.
     A `[:satisfy …]` child of an @inspection is current for a @requirement of the @specification when its @block/children hold no string, its sole @analysis/reference among its @block/children resolves to that @requirement, its sole `[:digest d]` child among its @block/children holds that @requirement's @fingerprint, and its `[:dep …]` children among its @block/children each hold a sole @analysis/reference and a sole `[:digest h]` among their @block/children, pairing one-to-one every such referenced @block/block with its @fingerprint.
 
 [:def [#covered]] Covered
@@ -85,7 +85,7 @@ They are @rationale, not @requirement[:pl].
     A key `k` of a @stamp in the `state` @area that is the @analysis/endpoint of no @requirement of the @specification outside any @external-spec is open as removed.
 
 [:def [#area]] Area
-    One of the six parts a project's files divide into, `spec`, `test`, `inspection`, `state`, `escalation` and `impl`, each declared by the project as a set of @path-pattern[:pl].
+    One of six named sets of a project's files, `spec`, `test`, `inspection`, `state`, `escalation` and `impl`, each declared by the project as a set of @path-pattern[:pl].
     The `test` area holds the @test[:pl], the `inspection` area the @inspection[:pl], the `state` area the @stamp[:pl], the `escalation` area the @escalation[:pl], and the `impl` area the implementation and its @impl-test[:pl].
 
 [:def [#path-pattern]] Path Pattern
@@ -99,6 +99,9 @@ They are @rationale, not @requirement[:pl].
 
 [:def [#change-kind]] Change Kind
     One of `spec`, `inspect`, `unfold`, `spec+unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+
+[:def [#unfold]] Unfold
+    The work of an `unfold` or `spec+unfold` @change that turns @open @requirement[:pl], all of them or any chosen subset, into @test[:pl], implementation and @current @stamp[:pl], or escalates them.
 
 [:def [#witness]] Witness
     A concrete input that demonstrates a problem in the @specification.
@@ -118,10 +121,10 @@ Why it changed, and what it no longer says, belong to the @change that changed i
     Every @requirement MUST carry a @analysis/id that no other @block/block of its document carries.
 
 [:req [#req-normative]]
-    The strings among the @block/children of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
+    The strings among the @block/children of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code and comments (@parser/inline-notations).
 
 [:req [#rationale-normative]]
-    @rationale SHOULD NOT contain an RFC 2119 keyword in capitals outside inline code (@parser/inline-notations).
+    @rationale SHOULD NOT contain an RFC 2119 keyword in capitals outside inline code and comments (@parser/inline-notations).
 
 ## Traceability
 [#traceability]
@@ -152,6 +155,9 @@ Why it changed, and what it no longer says, belong to the @change that changed i
 
 [:req [#trace-indexer]]
     The @indexer MUST take each @test's @satisfy relations from the test's own data, so that adding, changing or removing a @test never requires editing the @specification.
+
+[:req [#indexer-qualified]]
+    Every @analysis/reference-target in the @indexer's document MUST be namespaced (@analysis/resolve-qualified).
 
 A @test that satisfies no @requirement checks either a @requirement nobody has written or something the @specification does not ask for.
 @trace-orphan makes that visible, and the resolution is a `spec` @change or the test's removal.
@@ -211,23 +217,30 @@ A changed block opens only the @requirement[:pl] that reference it directly, not
 A block is referenced as a whole, so a change anywhere in a section, a table or a document opens every @requirement that references it.
 Deeper effects are left to the @test[:pl]: every @unfold runs the whole suite (@kind-pass), and a failure outside the @requirement[:pl] it handles is handled by @esc-inconsistent and @esc-defect.
 
+A @stamp, an @inspection and an @escalation look like this, their digests cut short:
+
 ```clojure
 ;; test/state/parser.edn
 {["spec/parser.medl" :medn-prose]
  {:digest "sha256:9f2a…"
-  :deps {["spec/parser.medl" :prose] "sha256:3c11…"}}}
+  :deps {["spec/parser.medl" :medn] "sha256:3c11…"
+         ["spec/parser.medl" :opening-delimiter] "sha256:7d02…"
+         ["spec/parser.medl" :prose] "sha256:a4e9…"}}}
 ```
 
 ```medl
 [:inspection [#insp-spec-review]
   [:satisfy @workflow/spec-review
     [:digest "sha256:88aa…"]
-    [:dep @workflow/principles [:digest "sha256:44bb…"]]]
+    [:dep @workflow/area [:digest "sha256:12cd…"]]
+    [:dep @workflow/change [:digest "sha256:31ef…"]]
+    [:dep @workflow/principles [:digest "sha256:44bb…"]]
+    [:dep @workflow/specification [:digest "sha256:5a07…"]]]
   "Checked that drafting invokes an independent reviewer subagent."]
 
-[:escalation [#esc-medn-prose-brace]
-  [:escalates @parser/medn-prose @parser/partner-spans]
-  "Witness: [:x {{:a 1} {:b 2}}] — reading 1 (followed): EDN map; reading 2: prose splice."]
+[:escalation [#esc-round-half]
+  [:escalates @billing/round]
+  "Witness: 2.5 — reading 1 (followed): 3; reading 2: 2."]
 ```
 
 ## Describing a change
@@ -236,11 +249,11 @@ Deeper effects are left to the @test[:pl]: every @unfold runs the whole suite (@
 The workflow reads two things from a @change's @description: the name it declares and the @requirement[:pl] it names.
 The rest of the @description is free, for the people and agents who read it.
 
-[:req [#desc-kind]]
-    The name a @change declares MUST be one or more runs of letters joined by `+` that its @description's first line starts with, when an optional scope in parentheses, which may be empty, then `: ` and a character other than whitespace follow it, so that `unfold(parser): what`, `unfold(): what` and `spec+unfold(parser): what` declare `unfold`, `unfold` and `spec+unfold`; a @change whose first line starts otherwise declares no name.
+[:def [#desc-kind]] Declared Name
+    The name a @change declares: one or more runs of letters joined by `+` that its @description's first line starts with, when an optional scope in parentheses, which may be empty, then `: ` and a character other than whitespace follow it, as `unfold(parser): what`, `unfold(): what` and `spec+unfold(parser): what` declare `unfold`, `unfold` and `spec+unfold`; a @change whose first line starts otherwise declares no name.
 
-[:req [#desc-names]]
-    A @change MUST count as naming a @requirement of the @specification the @change leaves when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
+[:def [#desc-names]] Naming
+    A @change names a @requirement of the @specification the @change leaves when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
 
 ## Change kinds
 [#kinds]
@@ -344,9 +357,8 @@ A `fix` names a @requirement because a defect that no @requirement covers is not
 It is corrected by a `spec` @change and the @unfold that follows it.
 
 ## Unfold
-[#unfold]
+[#unfolding]
 
-An unfold turns @open @requirement[:pl] — all of them, or any chosen subset — into @test[:pl], implementation and @current @stamp[:pl].
 Every @requirement already in the @specification is part of the agreed contract, so a standalone `unfold` can run without altering `spec`, and independent subsets can unfold in parallel without touching each other's @stamp[:pl].
 
 [:req [#unfold-stamp]]
@@ -355,14 +367,11 @@ Every @requirement already in the @specification is part of the agreed contract,
 [:req [#unfold-complete]]
     Every @requirement of the @specification whose @stamp an `unfold` or `spec+unfold` @change adds or updates MUST be @covered unless no @test can check it.
 
-[:req [#unfold-test-checked]]
-    Every @test satisfying a @requirement of the @specification whose @stamp an `unfold` or `spec+unfold` @change adds or updates MUST have been checked against that @requirement's current content.
-
 [:req [#unfold-remove]]
     For every removed @requirement that an `unfold` or `spec+unfold` @change handles, it MUST remove every @stamp whose key was that @requirement's @analysis/endpoint.
 
 [:req [#unfold-repoint]]
-    For every removed @requirement that an `unfold` or `spec+unfold` @change handles, it MUST point each @test's `[:satisfy …]` reference to that @requirement at the @requirement[:pl] that now ask what its @test checks, or drop it when none does.
+    For every removed @requirement that an `unfold` or `spec+unfold` @change handles, it MUST point each @satisfy relation from a @test to that @requirement, in the test's own data, at the @requirement[:pl] of the @specification the @change leaves that ask what its @test checks, or drop it when none does.
 
 [:req [#unfold-remove-code]]
     An `unfold` or `spec+unfold` @change SHOULD remove implementation that only the @test[:pl] it removes needed.

@@ -28,4 +28,6 @@
               ".agents/skills/spec/**"    nil}
  ;; the indexer (@workflow/indexer): a command, run from the root through the
  ;; shell, that prints the corpus's tests as medl text
- :indexer "bb corpus-index"}
+ :indexer "bb corpus-index"
+ ;; where the indexer's document stands in the workspace (@workflow/relation-graph)
+ :index "test/index.medl"}
