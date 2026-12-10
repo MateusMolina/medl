@@ -44,7 +44,12 @@ LIST_MARK = "keyword.other.medl punctuation.definition.list.begin.markdown " + M
 # markup.heading, a link string.other.link, a reference markup.underline.link, a
 # value of the data role and an escape constant.language, a list marker
 # keyword.other, and code and math string.
-HEADING = "markup.heading.medl meta.heading.medl"
+# A head is as loud as the block it heads: a section's head (`#`, `[:sec]`) is
+# markup.heading, coloured and bold in every such theme; any other head is
+# strong, bold in the text's own colour, so that the heads of the many openers
+# (`[:def [#x]] Name`, `[:input] text`) stay quiet beside the sections.
+SECTION_HEADING = "markup.heading.medl meta.heading.medl"
+HEADING = "strong.medl meta.heading.medl"
 # What writes or adds to a block's structure: the `[` and `]` of a bracketed
 # block or `[#id]`, and the `{`/`}` or `{{`/`}}` of spans. classes.json names
 # no such scope, so this scope adds no class: the character keeps its part's class.
@@ -358,10 +363,10 @@ def line_rules(exact=False):
          "endCaptures": glued_caps(0)},
         one_line({"begin": r"^[ \t]*(#+)(?=[ \t]|$)",
                   "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
-                  "patterns": [head(r"\G[ \t]+(?=\S)")]}),
+                  "patterns": [head(r"\G[ \t]+(?=\S)", SECTION_HEADING)]}),
         *item(exact=exact),
     ]
-    openers = [opener(tag, name) for tag, name in OPENERS]
+    openers = [opener(*o) for o in OPENERS]
     rules = held(rules[0], True) + held(rules[1], True) + rules[2:]
     openers = [h for o in openers for h in held_opener(o)]
     return rules + openers
@@ -372,16 +377,17 @@ OPENERS = [("code(?:-block)?" + END + MATH_LANG, MATH_BLOCK),
            ("i" + END, "markup.italic.medl"), ("s" + END, "markup.strikethrough.medl"),
            ("link" + END, "string.other.link.medl meta.link.inline.medl"),
            ("h" + END, HEADING),
-           ("refs?" + END, "markup.underline.link.medl entity.name.reference.medl"), ("[A-Za-z]", None)]
+           ("refs?" + END, "markup.underline.link.medl entity.name.reference.medl"),
+           ("sec" + END, None, SECTION_HEADING), ("[A-Za-z]", None)]
 
-def opener(tag, name):
+def opener(tag, name, head_name=HEADING):
     """A line that starts with a bracketed block: the block (with any glued
     brackets), then its head, all within that block (@parser/opener), so they
     take its class where its tag has one."""
     r = {"begin": r"^[ \t]*(?=\[[ \t]*:" + tag + ")", "end": r"$|(?!\G)^",
          "patterns": [{"include": "#blocks-prose"},
                       one_line({"begin": r"(?=(?<=\])[ \t]+\S)",
-                                "patterns": [head(r"\G[ \t]+(?=\S)")]})]}
+                                "patterns": [head(r"\G[ \t]+(?=\S)", head_name)]})]}
     if name: r["name"] = name
     return r
 

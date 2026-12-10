@@ -237,7 +237,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -274,7 +274,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -318,7 +318,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -352,7 +352,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -389,7 +389,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -433,7 +433,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -467,7 +467,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -504,7 +504,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -548,7 +548,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -582,7 +582,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -619,7 +619,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -663,7 +663,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -697,7 +697,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -734,7 +734,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -778,7 +778,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -812,7 +812,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -849,7 +849,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -893,7 +893,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -927,7 +927,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -940,14 +940,14 @@
               "while": "(?!)"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl",
+          "name": "strong.medl meta.heading.medl",
           "while": "(?!)"
         },
         {
           "include": "$self"
         }
       ],
-      "name": "markup.heading.medl meta.heading.medl"
+      "name": "strong.medl meta.heading.medl"
     },
     {
       "begin": "^(?=()(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$)))",
@@ -964,7 +964,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -991,7 +991,7 @@
           "include": "#lines-exact"
         }
       ],
-      "name": "markup.heading.medl meta.heading.medl"
+      "name": "strong.medl meta.heading.medl"
     },
     {
       "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$)))",
@@ -1008,7 +1008,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1026,7 +1026,7 @@
           "include": "#lines-exact"
         }
       ],
-      "name": "markup.heading.medl meta.heading.medl"
+      "name": "strong.medl meta.heading.medl"
     },
     {
       "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$)))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
@@ -1042,7 +1042,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1079,7 +1079,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1123,7 +1123,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1144,6 +1144,117 @@
       "name": "markup.underline.link.medl entity.name.reference.medl"
     },
     {
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
+      "while": "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
+      "patterns": [
+        {
+          "begin": "^[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+          "patterns": [
+            {
+              "include": "#blocks-prose"
+            },
+            {
+              "begin": "(?=(?<=\\])[ \\t]+\\S)",
+              "patterns": [
+                {
+                  "name": "markup.heading.medl meta.heading.medl",
+                  "begin": "\\G[ \\t]+(?=\\S)",
+                  "end": "$",
+                  "patterns": [
+                    {
+                      "include": "#inline"
+                    }
+                  ]
+                }
+              ],
+              "while": "(?!)"
+            }
+          ],
+          "while": "(?!)"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "begin": "^(?=()(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
+      "patterns": [
+        {
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$|(?!\\G)^",
+          "patterns": [
+            {
+              "include": "#blocks-prose"
+            },
+            {
+              "begin": "(?=(?<=\\])[ \\t]+\\S)",
+              "patterns": [
+                {
+                  "name": "markup.heading.medl meta.heading.medl",
+                  "begin": "\\G[ \\t]+(?=\\S)",
+                  "end": "$",
+                  "patterns": [
+                    {
+                      "include": "#inline"
+                    }
+                  ]
+                }
+              ],
+              "while": "(?!)"
+            }
+          ]
+        },
+        {
+          "begin": "^(?=[ \\t]+\\S)",
+          "while": "^(?=[ \\t]+\\S|[ \\t]*$)",
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "include": "#lines-exact"
+        }
+      ]
+    },
+    {
+      "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))",
+      "end": "(?!\\G)^(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
+      "patterns": [
+        {
+          "begin": "\\G[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+          "end": "$|(?!\\G)^",
+          "patterns": [
+            {
+              "include": "#blocks-prose"
+            },
+            {
+              "begin": "(?=(?<=\\])[ \\t]+\\S)",
+              "patterns": [
+                {
+                  "name": "markup.heading.medl meta.heading.medl",
+                  "begin": "\\G[ \\t]+(?=\\S)",
+                  "end": "$",
+                  "patterns": [
+                    {
+                      "include": "#inline"
+                    }
+                  ]
+                }
+              ],
+              "while": "(?!)"
+            }
+          ]
+        },
+        {
+          "include": "#lines-exact"
+        }
+      ]
+    },
+    {
       "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:[A-Za-z]))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
       "while": "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
       "patterns": [
@@ -1157,7 +1268,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1192,7 +1303,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1235,7 +1346,7 @@
               "begin": "(?=(?<=\\])[ \\t]+\\S)",
               "patterns": [
                 {
-                  "name": "markup.heading.medl meta.heading.medl",
+                  "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
                   "end": "$",
                   "patterns": [
@@ -1517,7 +1628,7 @@
               "include": "#medn"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl"
+          "name": "strong.medl meta.heading.medl"
         },
         {
           "begin": "(\\[)([ \\t]*)(:refs?)(?=[\\s,;()\\[\\]{}\"]|$)",
@@ -1803,7 +1914,7 @@
               "include": "#medn"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl"
+          "name": "strong.medl meta.heading.medl"
         },
         {
           "begin": "(\\[)([ \\t]*)(:refs?)(?=[\\s,;()\\[\\]{}\"]|$)",
@@ -2822,7 +2933,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -2859,7 +2970,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -2903,7 +3014,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -2937,7 +3048,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -2974,7 +3085,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3018,7 +3129,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3052,7 +3163,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3089,7 +3200,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3133,7 +3244,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3167,7 +3278,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3204,7 +3315,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3248,7 +3359,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3282,7 +3393,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3319,7 +3430,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3363,7 +3474,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3397,7 +3508,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3434,7 +3545,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3478,7 +3589,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3512,7 +3623,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3525,14 +3636,14 @@
                   "while": "(?!)"
                 }
               ],
-              "name": "markup.heading.medl meta.heading.medl",
+              "name": "strong.medl meta.heading.medl",
               "while": "(?!)"
             },
             {
               "include": "$self"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl"
+          "name": "strong.medl meta.heading.medl"
         },
         {
           "begin": "^(?=()(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$)))",
@@ -3549,7 +3660,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3576,7 +3687,7 @@
               "include": "#lines-exact"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl"
+          "name": "strong.medl meta.heading.medl"
         },
         {
           "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:h(?=[\\s,;()\\[\\]{}\"]|$)))",
@@ -3593,7 +3704,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3611,7 +3722,7 @@
               "include": "#lines-exact"
             }
           ],
-          "name": "markup.heading.medl meta.heading.medl"
+          "name": "strong.medl meta.heading.medl"
         },
         {
           "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:refs?(?=[\\s,;()\\[\\]{}\"]|$)))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
@@ -3627,7 +3738,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3664,7 +3775,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3708,7 +3819,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3729,6 +3840,117 @@
           "name": "markup.underline.link.medl entity.name.reference.medl"
         },
         {
+          "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
+          "while": "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
+          "patterns": [
+            {
+              "begin": "^[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+              "patterns": [
+                {
+                  "include": "#blocks-prose"
+                },
+                {
+                  "begin": "(?=(?<=\\])[ \\t]+\\S)",
+                  "patterns": [
+                    {
+                      "name": "markup.heading.medl meta.heading.medl",
+                      "begin": "\\G[ \\t]+(?=\\S)",
+                      "end": "$",
+                      "patterns": [
+                        {
+                          "include": "#inline"
+                        }
+                      ]
+                    }
+                  ],
+                  "while": "(?!)"
+                }
+              ],
+              "while": "(?!)"
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "begin": "^(?=()(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))",
+          "end": "(?!\\G)^(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
+          "patterns": [
+            {
+              "begin": "\\G[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+              "end": "$|(?!\\G)^",
+              "patterns": [
+                {
+                  "include": "#blocks-prose"
+                },
+                {
+                  "begin": "(?=(?<=\\])[ \\t]+\\S)",
+                  "patterns": [
+                    {
+                      "name": "markup.heading.medl meta.heading.medl",
+                      "begin": "\\G[ \\t]+(?=\\S)",
+                      "end": "$",
+                      "patterns": [
+                        {
+                          "include": "#inline"
+                        }
+                      ]
+                    }
+                  ],
+                  "while": "(?!)"
+                }
+              ]
+            },
+            {
+              "begin": "^(?=[ \\t]+\\S)",
+              "while": "^(?=[ \\t]+\\S|[ \\t]*$)",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "#lines-exact"
+            }
+          ]
+        },
+        {
+          "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$)))",
+          "end": "(?!\\G)^(?!\\1[ \\t]+\\S)(?![ \\t]*$)",
+          "patterns": [
+            {
+              "begin": "\\G[ \\t]*(?=\\[[ \\t]*:sec(?=[\\s,;()\\[\\]{}\"]|$))",
+              "end": "$|(?!\\G)^",
+              "patterns": [
+                {
+                  "include": "#blocks-prose"
+                },
+                {
+                  "begin": "(?=(?<=\\])[ \\t]+\\S)",
+                  "patterns": [
+                    {
+                      "name": "markup.heading.medl meta.heading.medl",
+                      "begin": "\\G[ \\t]+(?=\\S)",
+                      "end": "$",
+                      "patterns": [
+                        {
+                          "include": "#inline"
+                        }
+                      ]
+                    }
+                  ],
+                  "while": "(?!)"
+                }
+              ]
+            },
+            {
+              "include": "#lines-exact"
+            }
+          ]
+        },
+        {
           "begin": "^(?=([ \\t]*)(?=\\[[ \\t]*:[A-Za-z]))(?=[ \\t]*(?:\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\"|\\[(?:[^\\[\\]\"\\n]|\"(?:[^\"\\\\]|\\\\.)*\")*\\])*\\])*\\])+(?!\\[))",
           "while": "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
           "patterns": [
@@ -3742,7 +3964,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3777,7 +3999,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
@@ -3820,7 +4042,7 @@
                   "begin": "(?=(?<=\\])[ \\t]+\\S)",
                   "patterns": [
                     {
-                      "name": "markup.heading.medl meta.heading.medl",
+                      "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
                       "end": "$",
                       "patterns": [
