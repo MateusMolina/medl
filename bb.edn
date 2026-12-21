@@ -65,8 +65,13 @@
 
   check-mutant-case
   {:doc "Check a pull request that adds corpus cases to kill surviving mutants: bb check-mutant-case [--base <rev>] '<mutant key>' …"
-   :task (do (require 'mutant-case)
-             (System/exit (apply (resolve 'mutant-case/-main) *command-line-args*)))}
+   :task (do (require 'contribution)
+             (System/exit (apply (resolve 'contribution/mutant-case) *command-line-args*)))}
+
+  check-fix
+  {:doc "Check a small fix from outside: src/ plus corpus cases that fail without it: bb check-fix [--base <rev>]"
+   :task (do (require 'contribution)
+             (System/exit (apply (resolve 'contribution/fix) *command-line-args*)))}
 
   check-change
   {:doc "Check a pull request or commit change range (workflow/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
