@@ -26,7 +26,7 @@
   (:import [java.security MessageDigest]))
 
 ;; @workflow/kinds-table — the areas each kind may touch. Files in no area are
-;; free in every kind; a chore may also rename a file inside an area.
+;; free in every kind except docs.
 (def footprints
   {"spec"        #{:spec :escalation}
    "inspect"     #{:inspection}
@@ -35,8 +35,8 @@
    "fix"         #{:test :impl}
    "test"        #{:test}
    "refactor"    #{:impl}
-   "tool"        #{}
-   "chore"       #{}})
+   "workflow"    #{}
+   "docs"        #{:docs}})
 
 (def ^:private header-re #"^([A-Za-z]+(?:\+[A-Za-z]+)*)(\([^)]*\))?: \S")
 
@@ -1022,7 +1022,6 @@
 
       :else
       (let [allowed (footprints kind)
-            pure-rename? #(= "R100" (:status %))
             touched-areas (set (for [f files
                                      p (distinct (remove nil? [(:from f) (:path f)]))
                                      :let [area (area-of areas p)]
@@ -1031,9 +1030,9 @@
             outside (for [f files
                           p (distinct (remove nil? [(:from f) (:path f)]))
                           :let [area (area-of areas p)]
-                          :when (and area
-                                     (not (allowed area))
-                                     (not (and (= kind "chore") (pure-rename? f))))]
+                          :when (if area
+                                  (not (allowed area))
+                                  (= kind "docs"))]
                       [p area])
             refs       (message-refs message)
             req-set    (or (when (seq reqs) (set reqs))
@@ -1059,7 +1058,8 @@
                 (seq outside)
                 (conj (violation kind-req
                                  (str kind " changes may not touch "
-                                      (str/join ", " (for [[p a] outside] (str p " (" (name a) ")"))))))
+                                      (str/join ", " (for [[p a] outside]
+                                                       (str p " (" (if a (name a) "outside any area") ")"))))))
 
                 (and (= kind "fix") (not-any? #(names-req? req-set %) refs))
                 (conj (violation :kind-fix-names "a fix must name a requirement it restores, as @doc/id"))

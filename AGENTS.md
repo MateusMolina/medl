@@ -8,7 +8,7 @@ medl is specified in medl. The requirements in `spec/` are the contract; read `w
 - `test/corpus/` — implementation-independent conformance corpus (`:test` area)
 - `test/inspections.medl` — human inspections for requirements no test can check (`:inspection` area)
 - `src/medl/`, `test/medl/`, `editors/`, `tree-sitter-medl/` — implementation and implementation tests (`:impl` area)
-- `.agents/skills/` — workflow skills (`unfold`, `fix`, `spec` belong to `:impl`; `triage`, `audit`, `exhaust` are tooling)
+- `.agents/skills/` — workflow skills (`unfold`, `fix`, `spec`, `triage`, `audit`, `exhaust`; all tooling, in no area)
 - `tools/` — project tooling (mutation testing, etc.)
 
 ## Commands
@@ -28,7 +28,7 @@ bb medl <args>    # medl CLI (parse, analyze, rename, remove, lsp)
 
 ## Workflow rules
 
-- Every commit or PR declares one change kind (`spec`, `inspect`, `unfold`, `spec+unfold`, `fix`, `test`, `refactor`, `tool`, `chore`), checked by `.githooks/commit-msg` and `bb check-change` against `workflow.edn`.
+- Every commit or PR declares one change kind (`spec`, `inspect`, `unfold`, `spec+unfold`, `fix`, `test`, `refactor`, `workflow`, `docs`), checked by `.githooks/commit-msg` and `bb check-change` against `workflow.edn`.
 - Do not commit or stage `spec` or `inspect` changes without the person's approval (repository governance policy).
 - Include a `Co-Authored-By:` trailer on agent commits.
 - Never bypass hooks with `--no-verify`.

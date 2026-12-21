@@ -8,7 +8,7 @@ argument-hint: "[@doc/id ...]"
 
 Every requirement already in the specification is part of the agreed contract. Your job is to bring the conformance corpus, the implementation, and the working-tree EDN stamps (`test/state/**/*.edn`) into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's stamps.
 
-Read before starting: `spec/workflow.medl` (sections Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
+Read before starting: `workflow/workflow.medl` (sections Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
 
 ## 0. Preconditions
 

@@ -28,7 +28,7 @@
 (deftest a-failing-indexer-stops-the-tool
   (let [dir (temp-repo {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"echo broken >&2; exit 3\"}"
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
-                       ["tool: x"])]
+                       ["workflow: x"])]
     (sh/with-sh-dir dir
       (let [e (try (wf/trace-cmd) nil (catch clojure.lang.ExceptionInfo e e))]
         (is (some? e) "trace throws instead of reading no tests")
@@ -45,14 +45,14 @@
   "{:areas {:spec [\"spec/**/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"] :impl [\"src/**\"]}}")
 
 (deftest a-merge-declares-no-kind
-  (let [dir (temp-repo {"workflow.edn" config} ["tool: base"])]
+  (let [dir (temp-repo {"workflow.edn" config} ["workflow: base"])]
     (sh/with-sh-dir dir
       (testing "a message that declares no kind, on a change that joins none"
         (is (= 1 (commit-msg "joined b"))))
       (sh/sh "git" "checkout" "-q" "-b" "b")
-      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "tool: on b")
+      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "workflow: on b")
       (sh/sh "git" "checkout" "-q" "-")
-      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "tool: on main")
+      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "workflow: on main")
       (sh/sh "git" "merge" "-q" "--no-ff" "--no-commit" "b")
       (testing "while git joins b, the same message breaks nothing"
         (is (= 0 (commit-msg "joined b")))))))
@@ -114,7 +114,7 @@
         dir (temp-repo {"workflow.edn" cfg
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
                         "index.txt" "[:test [#t-orphan]]\n"}
-                       ["tool: base"])]
+                       ["workflow: base"])]
     (sh/with-sh-dir dir
       (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
       (let [tf (io/file dir "test/golden/t.edn")]
@@ -161,4 +161,22 @@
            (wf/impl-test-plan ["editors/vscode/extension.js"] parts))))
   (testing "files outside the impl area run nothing"
     (is (= {:run [] :untested []}
-           (wf/impl-test-plan ["spec/workflow.medl" "test/corpus/a/cases.edn" "README.md"] parts)))))
+           (wf/impl-test-plan ["workflow/workflow.medl" "test/corpus/a/cases.edn" "README.md"] parts)))))
+
+(deftest docs-and-workflow-footprints
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :docs [\"README.md\" \"CONTRIBUTING.md\" \"docs/**\"]}}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "README.md" "hello\n"
+                        "bb.edn" "{}\n"}
+                       ["workflow: base"])]
+    (sh/with-sh-dir dir
+      (testing "docs change touching only README.md passes"
+        (spit (io/file dir "README.md") "hello world\n")
+        (sh/sh "git" "add" "README.md")
+        (is (= 0 (commit-msg "docs: update readme"))))
+      (testing "workflow change touching README.md is refused"
+        (is (= 1 (commit-msg "workflow: touch readme"))))
+      (testing "docs change touching a file outside every area is refused"
+        (spit (io/file dir "bb.edn") "{:tasks {}}\n")
+        (sh/sh "git" "add" "bb.edn")
+        (is (= 1 (commit-msg "docs: touch bb.edn")))))))

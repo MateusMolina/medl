@@ -83,8 +83,8 @@ They guide judgement; no tool checks them.
     A key `k` of a @stamp in the `state` @area that is the @analysis/endpoint of no @requirement of the @specification is open as removed.
 
 [:def [#area]] Area
-    One of six named sets of a project's files, `spec`, `test`, `inspection`, `state`, `escalation` and `impl`, each declared by the project as a set of @path-pattern[:pl].
-    The `test` area holds the @test[:pl], the `inspection` area the @inspection[:pl], the `state` area the @stamp[:pl], the `escalation` area the @escalation[:pl], and the `impl` area the implementation and its @impl-test[:pl].
+    One of seven named sets of a project's files, `spec`, `test`, `inspection`, `state`, `escalation`, `impl` and `docs`, each declared by the project as a set of @path-pattern[:pl].
+    The `test` area holds the @test[:pl], the `inspection` area the @inspection[:pl], the `state` area the @stamp[:pl], the `escalation` area the @escalation[:pl], the `impl` area the implementation and its @impl-test[:pl], and the `docs` area the project's documentation.
 
 [:def [#path-pattern]] Path Pattern
     A pattern that matches a file's path from the project's root: `*` matches zero or more characters within one segment, `?` one character within one segment, `**/` zero or more whole segments with the `/` after each, a final `/**` every path below, and every other character itself.
@@ -96,7 +96,7 @@ They guide judgement; no tool checks them.
     The text a @change carries about itself as it is recorded, such as a commit's message or a pull request's title and body.
 
 [:def [#change-kind]] Change Kind
-    One of `spec`, `inspect`, `unfold`, `spec+unfold`, `fix`, `test`, `refactor`, `tool` and `chore`, each with its own allowed footprint (@kinds).
+    One of `spec`, `inspect`, `unfold`, `spec+unfold`, `fix`, `test`, `refactor`, `workflow` and `docs`, each with its own allowed footprint (@kinds).
 
 [:def [#unfold]] Unfold
     The work of an `unfold` or `spec+unfold` @change that turns @open @requirement[:pl], all of them or any chosen subset, into @test[:pl], implementation and @current @stamp[:pl], or escalates them.
@@ -251,55 +251,55 @@ The rest of the @description is free, for the people and agents who read it.
 [#kinds]
 
 Each @change-kind touches a fixed set of @area[:pl].
-Files in no area (documentation, discussions, tooling) may be touched by every @change-kind.
-Changes to `spec` and `inspection` (`spec`, `inspect` and `spec+unfold`) alter the contract or its human verdicts and typically receive higher maintainer scrutiny; `unfold`, `fix`, `test` and `refactor` @change[:pl] are where automation does most of the work; `tool` and `chore` @change[:pl] stay outside every @area.
+Files in no area (discussions, tooling) may be touched by every @change-kind other than `docs`.
+Changes to `spec` and `inspection` (`spec`, `inspect` and `spec+unfold`) alter the contract or its human verdicts and typically receive higher maintainer scrutiny; `unfold`, `fix`, `test` and `refactor` @change[:pl] are where automation does most of the work; `workflow` @change[:pl] stay outside every @area, and `docs` @change[:pl] stay inside `docs`.
 
 [:kinds [#kinds-table]]
   [:kind] `spec`
       [:does] adds, rewrites or removes @requirement[:pl] or @rationale, and settles or removes @escalation[:pl]
       [:touches] spec, escalation
-      [:never-touches] test, inspection, state, impl
+      [:never-touches] test, inspection, state, impl, docs
       [:complete-when] it has landed
   [:kind] `inspect`
       [:does] adds, rewrites or removes @inspection[:pl]
       [:touches] inspection
-      [:never-touches] spec, test, state, escalation, impl
+      [:never-touches] spec, test, state, escalation, impl, docs
       [:complete-when] it has landed
   [:kind] `unfold`
       [:does] brings @test[:pl], implementation, @stamp[:pl] and @escalation[:pl] into line with the @specification
       [:touches] test, state, escalation, impl
-      [:never-touches] spec, inspection
+      [:never-touches] spec, inspection, docs
       [:complete-when] every handled requirement is stamped or escalated, all tests pass
   [:kind] `spec+unfold`
       [:does] updates the @specification and brings @test[:pl], implementation, @stamp[:pl] and @escalation[:pl] into line with it
       [:touches] spec, test, state, escalation, impl
-      [:never-touches] inspection
+      [:never-touches] inspection, docs
       [:complete-when] every handled requirement is stamped or escalated, all tests pass
   [:kind] `fix`
       [:does] corrects an implementation that violates a @requirement
       [:touches] test, impl
-      [:never-touches] spec, inspection, state, escalation
+      [:never-touches] spec, inspection, state, escalation, docs
       [:complete-when] a new or stronger test passes, having failed before
   [:kind] `test`
       [:does] adds, changes or removes @test[:pl]
       [:touches] test
-      [:never-touches] spec, inspection, state, escalation, impl
+      [:never-touches] spec, inspection, state, escalation, impl, docs
       [:complete-when] all tests pass
   [:kind] `refactor`
       [:does] restructures the implementation and its @impl-test[:pl]
       [:touches] impl
-      [:never-touches] spec, test, inspection, state, escalation
+      [:never-touches] spec, test, inspection, state, escalation, docs
       [:complete-when] all tests pass, before and after
-  [:kind] `tool`
-      [:does] changes the project's tooling: build, CI, hooks, editor setup
+  [:kind] `workflow`
+      [:does] changes the workflow, its tooling and its skills: build, CI, hooks, editor setup
       [:touches] no area
-      [:never-touches] spec, test, inspection, state, escalation, impl
+      [:never-touches] spec, test, inspection, state, escalation, impl, docs
       [:complete-when] the tooling works
-  [:kind] `chore`
-      [:does] moves, renames or tidies files
-      [:touches] no area, renames
+  [:kind] `docs`
+      [:does] changes the documentation
+      [:touches] docs
       [:never-touches] spec, test, inspection, state, escalation, impl
-      [:complete-when] nothing in an area changed but names
+      [:complete-when] it has landed
 
 [:req [#kind-declared]]
     Every @change other than one that joins others, as a merge does, MUST declare (@desc-kind) a name that @change-kind lists when the @change is made.
@@ -331,11 +331,11 @@ Changes to `spec` and `inspection` (`spec`, `inspect` and `spec+unfold`) alter t
 [:req [#kind-refactor]]
     A `refactor` @change MUST NOT touch an @area other than `impl`.
 
-[:req [#kind-tool]]
-    A `tool` @change MUST NOT touch any @area.
+[:req [#kind-workflow]]
+    A `workflow` @change MUST NOT touch any @area.
 
-[:req [#kind-chore]]
-    A `chore` @change MUST NOT touch any @area, except to rename a file in one without changing its content.
+[:req [#kind-docs]]
+    A `docs` @change MUST NOT touch an @area other than `docs`, nor any file outside every @area.
 
 [:req [#kind-pass]]
     Every @test MUST pass after an `unfold`, `spec+unfold`, `test` or `refactor` @change.
@@ -437,7 +437,7 @@ An issue in the project's discussion log is optional; it makes an escalation vis
 The `:req` blocks of this document that a tool can check divide into two gates: a change-level gate on each @change (commit hook or pull-request check), so a `spec` or partial `unfold` @change can land without waiting for untouched parts of the workspace to be complete, and a completeness gate on the whole project (for release readiness and tracking on the main branch).
 
 [:req [#check-change]]
-    A change-level check on a @change MUST report every violation of @kind-declared, the @area footprint of its declared @change-kind (@kind-spec, @kind-inspect, @kind-unfold, @kind-spec-unfold, @kind-fix, @kind-test, @kind-refactor, @kind-tool, @kind-chore), @kind-fix-names, a `fix` @change that adds or modifies no file in the `test` @area (@kind-fix-test), and, when the @change is an `unfold`, @esc-transition.
+    A change-level check on a @change MUST report every violation of @kind-declared, the @area footprint of its declared @change-kind (@kind-spec, @kind-inspect, @kind-unfold, @kind-spec-unfold, @kind-fix, @kind-test, @kind-refactor, @kind-workflow, @kind-docs), @kind-fix-names, a `fix` @change that adds or modifies no file in the `test` @area (@kind-fix-test), and, when the @change is an `unfold`, @esc-transition.
 
 [:req [#check-change-spec]]
     When a @change touches the `spec` @area, a change-level check MUST report every violation of @req-id, @req-normative, @rationale-normative, @trace-acyclic, and @trace-satisfy, @trace-refines and @trace-escalates on relations originating in the @specification.

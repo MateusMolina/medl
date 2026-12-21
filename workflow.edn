@@ -1,20 +1,18 @@
 ;; The specification workflow's project config (workflow/workflow.medl).
 ;; Areas: which files each change kind may touch (@workflow/area). Files in no
-;; area — discussions, docs, site, CI, this file — are free in every kind.
+;; area — discussions, site, CI, this file — are free in every kind except docs.
 ;; test/corpus holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
-;; .agents/skills holds the agent skills (symlinked from .claude/skills for Claude Code).
-;; Those that carry out the requirements
-;; constraining agents (/unfold, /fix, /spec) are implementation too; the
-;; helpers no requirement asks for (/triage, /audit, /exhaust) are tooling, in no area,
-;; as tools/ is beside src/. A skill that takes on a requirement moves in here.
+;; .agents/skills holds the agent skills (symlinked from .claude/skills for Claude Code);
+;; all of them are tooling, in no area, as tools/ is beside src/.
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
          :inspection ["test/inspections.medl" "test/inspections/**/*.medl"]
          :state ["test/state/**/*.edn"]
          :escalation ["escalations/*.medl"]
-         :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**" ".agents/skills/unfold/**" ".agents/skills/fix/**" ".agents/skills/spec/**"]}
+         :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**"]
+         :docs ["README.md" "CONTRIBUTING.md" "docs/**"]}
  ;; Implementation tests: for each part of the :impl area, the command that runs
  ;; its own tests, in its own language and framework (nil: none yet). A change
  ;; runs the command of every part it touches; code no conformance case reaches
@@ -22,10 +20,7 @@
  :impl-tests {"src/**"              "bb test && bb test-cljs"
               "test/medl/**"        "bb test && bb test-cljs"
               "tree-sitter-medl/**" "cd tree-sitter-medl && tree-sitter test" ; passes with no corpus yet
-              "editors/**"          nil
-              ".agents/skills/unfold/**" nil
-              ".agents/skills/fix/**"     nil
-              ".agents/skills/spec/**"    nil}
+              "editors/**"          nil}
  ;; the indexer (@workflow/indexer): a command, run from the root through the
  ;; shell, that prints the corpus's tests as medl text
  :indexer "bb corpus-index"

@@ -6,11 +6,11 @@ argument-hint: "[file … | --since <rev>]"
 
 # /audit: what the corpus does not pin down
 
-`bb trace` shows that every requirement has a test that claims to check it (`@workflow/trace-covered`). It does not show that the test would notice if the implementation broke that requirement. The audit measures that: `bb mutate` changes the implementation one small edit at a time and runs the conformance corpus alone, since only the corpus counts towards coverage. A mutant the corpus does not notice is a finding, and every finding ends in one of the workflow's change kinds (`spec/workflow.medl`, Change kinds).
+`bb trace` shows that every requirement has a test that claims to check it (`@workflow/trace-covered`). It does not show that the test would notice if the implementation broke that requirement. The audit measures that: `bb mutate` changes the implementation one small edit at a time and runs the conformance corpus alone, since only the corpus counts towards coverage. A mutant the corpus does not notice is a finding, and every finding ends in one of the workflow's change kinds (`workflow/workflow.medl`, Change kinds).
 
 The audit reads; it never edits, commits or files anything without the person's agreement.
 
-Read before starting: `spec/workflow.medl` (Principles, Traceability, Change kinds, Escalation), `workflow.edn`, and the header of `tools/mutate.clj` for what each outcome means.
+Read before starting: `workflow/workflow.medl` (Principles, Traceability, Change kinds, Escalation), `workflow.edn`, and the header of `tools/mutate.clj` for what each outcome means.
 
 ## Steps
 
