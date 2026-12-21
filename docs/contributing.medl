@@ -1,0 +1,61 @@
+# Contributing
+
+medl is written with specification-driven development: the specification comes first, and the tests and the implementation follow it.
+The specification is written in medl, in `spec/`, so the method is a use of the language too: requirements are blocks, tests point at them, and the checks read the references between them.
+Two building blocks carry every change: a **spec** and an **unfold**.
+
+## Spec
+[#spec]
+
+A spec change alters the contract.
+It adds, rewords, generalizes or removes requirements, together with the conformance tests that show each one, and a person decides it and approves both the text and its tests.
+Before a requirement is added, the change looks for one to remove or generalize instead, and each requirement states the general rule, not the case that motivated it.
+
+A requirement is a `:req` block in `spec/`:
+
+```medl
+[:req [#medn-prose]]
+    In @medn, a `{{…}}` span whose `{{` is an @opening-delimiter MUST read its text in @prose and splice the items it produces into the vector or list it stands in.
+```
+
+A test is a case of the conformance corpus, in `test/corpus/`, that gives an input and the output expected, and names the requirements it satisfies:
+
+```clj
+{:name "symbol" :satisfy [:parser/medn-prose]
+ :input "[:def [#a] [:symbol {{$S$}}]] A"
+ :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
+```
+
+## Unfold
+[#unfold]
+
+An unfold brings the implementation in line with the specification.
+It takes the open requirements, those added or changed since their last unfold, and turns them into tests, implementation and stamps that record what was unfolded; where the specification is silent or contradicts itself, it escalates the question to a person instead of guessing.
+Every requirement already in the specification is agreed, so an unfold needs no approval, only the checks, and independent requirements can unfold in parallel.
+
+## How a change lands
+[#changes]
+
+- A change to `spec/`, to the inspections or to the escalations needs a maintainer's approval.
+- Everything else, corpus, implementation, tooling and documentation, is checked by CI.
+
+```sh
+# the whole suite
+bb test
+# the requirements waiting for an unfold
+bb open
+# the requirements no test covers
+bb trace
+# the checks a pull request must pass
+bb check-change
+```
+
+The rules in full are in @[https://github.com/MateusMolina/medl/blob/main/workflow/workflow.medl]{the workflow}, and the setup in @[https://github.com/MateusMolina/medl/blob/main/CONTRIBUTING.md]{CONTRIBUTING.md}.
+
+## An honest note
+[#note]
+
+I don't know yet how this workflow will work in a public repository: so far I have worked on medl alone, for a few months.
+But I would like to find out, and to find ways to get it right.
+
+If you wish to collaborate on the methodology, write me at @[mailto:contact@mmolina.me]{contact@mmolina.me}.

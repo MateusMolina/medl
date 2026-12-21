@@ -1,0 +1,216 @@
+# medl
+
+[:menu]{@vocabulary{Use cases} @learn{Learn medl} @try{Try it} @parser{Specification} @contributing{Contributing}}
+
+[:tagline]{A specification language for people and agents: write almost like markdown and extend it when you need it.}
+
+[:principle [#block]] Everything is a block
+    A block is a vector: a keyword, its tag, then its children.
+    A string child is text, a block child is a block of its own, and any other value is data for whatever knows the tag.
+    Headings, lists and emphasis are shorthand for blocks you could write by hand, so the two lines below compile to the same block.
+
+    [:snippet]
+        ```medl
+        A token lasts **30 minutes**.
+
+        [:p "A token lasts " [:b "30 minutes"] "."]
+        ```
+
+[:usecase [#vocabulary]] One vocabulary for people and agents
+    Agents drift: one writes _token_, another _session key_, a third invents a term of its own.
+    In medl a concept is defined once, with an id, and every document points at it with `@id`.
+    medl resolves each reference across the whole folder and reports the ones that name nothing, so a drifted term is an error instead of a quiet misunderstanding, and a rename rewrites every use.
+
+    [:snippet [:run :analyze [:show "api.medl"]]]
+        ```medl [:file "glossary.medl"]
+        [:def [#token]] Token
+            A signed value that names a session.
+        ```
+        ```medl [:file "api.medl"]
+        Every request carries a @token.
+        A @session-key expires after 30 minutes.
+        ```
+
+[:usecase [#blocks]] Your own blocks, no plugin
+    A decision record, a requirement, a figure: any block is written as the EDN it is, in the middle of prose, and the parser keeps it as written.
+    Your tags are your schema, and the document is data that any EDN reader can query.
+
+    [:snippet]
+        ```medl
+        [:decision [#db] [:status :accepted] [:date "2026-11-02"]] Store sessions in Postgres
+            [:context] Sessions must survive a deploy.
+            [:option {:rejected "lost on restart"}] Redis without persistence
+        ```
+
+[:usecase [#glue]] Point at a phrase, not just a page
+    Glue a bracket to a phrase to name it, mark it or cite for it, as many brackets as it needs.
+    An agent can flag the one claim it could not verify, and a reviewer can answer exactly that claim, in words of their own.
+
+    [:snippet [:run :analyze]]
+        ```medl [:file "claims.medl"]
+        The cache keeps {every token for one hour}[#cache-ttl][:unverified],
+        as @[https://redis.io/docs]{its docs} say.
+
+        A reviewer answers @cache-ttl{the cache claim}.
+        ```
+
+[:usecase [#components]] Your components, your renderer
+    Name the parts of a page as blocks and let a small program turn them into HTML, slides or tickets.
+    The document is nested vectors, so a renderer is a function over them: short enough for an agent to write and for you to review.
+    This page is written that way; here is the source of the use case above, as the renderer of this site reads it.
+
+    [:snippet]
+        ```medl
+        [:usecase [#blocks]] Your own blocks, no plugin
+            A decision record, a requirement, a figure: any block is written as the EDN it is.
+
+            [:snippet]
+        ```
+
+## Learn medl in a few steps
+[#learn]
+
+[:step [#prose]] Write prose
+    Headings, paragraphs, lists, emphasis, code and math are written as in markdown.
+    These are the only markdown notations medl reads: markdown's single stars, links, tables, quotes and images stay text; a link is written `@[https://…]` (step 2), and a block that has no notation is written as EDN (step 4).
+
+    [:snippet]
+        ```medl
+        # Sessions
+        ## Tokens
+        A token lasts **30 minutes**, _not_ ~~an hour~~.
+
+        - sign it with `HS256`
+        - refresh it at most $n = 3$ times
+
+        *Single stars*, [links](https://x.org) and | tables | stay text.
+        ```
+
+[:step [#refs]] Name a block, point at it
+    `[#id]` names the block it stands in: here the section, on the line below its heading.
+    `@id` points at a block of the same document, `@doc/id` at one of another document of the folder, and `@[https://…]` at a page on the web.
+    `medl analyze` marks what each reference resolves to.
+
+    [:snippet [:run :analyze]]
+        ```medl [:file "sessions.medl"]
+        ## Tokens
+        [#tokens]
+        A token lasts 30 minutes.
+
+        See @tokens, @sessions/tokens or @[https://medl.dev]{the site}.
+        ```
+
+[:step [#folders]] Work across a folder
+    `medl analyze` reads every `.medl` file under a folder, and a reference looks near before far: in its own document first, then in the nearest documents that define it.
+    So `@token` in `api/routes.medl` finds the glossary one folder up, not the session token two folders away, while the session's own `@token` stays in its document.
+    `@glossary/token` names a document, and `@auth.session/token` the folders that lead to it.
+
+    [:snippet [:run :analyze [:show "api/routes.medl"] [:show "auth/session.medl"]]]
+        ```medl [:file "glossary.medl"]
+        [:def [#token]] Token
+            A signed value that names a session.
+        ```
+        ```medl [:file "auth/session.medl"]
+        [:def [#token]] Session token
+            The token of one login, a @glossary/token.
+
+        A session holds one @token.
+        ```
+        ```medl [:file "api/routes.medl"]
+        Every route checks a @token, and a login opens an @auth.session/token.
+        ```
+
+[:step [#own-blocks]] Write your own blocks
+    A line that starts with a block opens it: the text after it is its head, and the lines indented under it are its children.
+    Its tag and its data are yours to choose.
+
+    [:snippet]
+        ```medl
+        [:figure [#login] [:src "login.png"] [:wide]] The login flow
+            [:note] Drawn before the redesign.
+        ```
+
+[:step [#nest]] Nest blocks
+    A section holds what follows its heading, up to the next heading of its level or above.
+    Any other line belongs to the nearest line above it that is indented less, so lists, your own blocks and their children nest by indentation.
+
+    [:snippet]
+        ```medl
+        ## Tokens
+        A token lasts 30 minutes.
+
+        ### Refresh
+        Refresh it before it expires.
+
+        - sign it
+            - with HS256
+        - send it
+
+        [:req [#ttl]] Tokens expire
+            A token MUST expire after 30 minutes.
+            [:rationale] A short life limits a leak.
+        ```
+
+[:step [#attach]] Attach blocks to text
+    A bracket glued to a span of text adds blocks to it, one bracket after another; `{…}` glued to a reference gives it the words that show it; and `{{…}}` writes prose inside a block.
+    A `;;` comment stays in the document, for a backend to show or leave out.
+
+    [:snippet]
+        ```medl
+        Each request carries @tokens{a token}, checked {on every input}[#inputs].
+        It held _here_[:checked "2026-12"][#here].
+
+        [:quote {{Be **brief**.}} [:by "Strunk"]]
+        ;; a comment the document keeps
+        ```
+
+[:step [#run]] Compile it
+    `medl parse doc.medl` prints the EDN of one document, and `medl analyze .` the resolved documents of a folder, with what each reference points at.
+    Or type below: the editor compiles in your browser, with the same parser.
+
+## Try it
+[#try]
+
+[:editor]
+    ```medl
+    # Sessions
+
+    [:def [#token]] Token
+        A signed value that names a session.
+
+    ## Expiry
+    [#expiry]
+    A @token lasts **30 minutes**; see @expiry.
+
+    [:decision [#store] [:status :accepted]] Keep tokens in Postgres
+        [:context] Sessions must survive a deploy.
+    ```
+
+## What you get
+[#tools]
+
+[:tool [#cli]] The `medl` command
+    `medl parse`, `medl analyze`, `medl rename` and `medl remove`: one binary for Linux, macOS and Windows, with nothing else to install.
+
+[:tool [#vscode]] VS Code
+    Highlighting, diagnostics, go to definition, completion, rename and equation previews.
+
+[:tool [#lsp]] A language server
+    `medl lsp` over stdio, for any editor that speaks the Language Server Protocol.
+
+[:tool [#tree-sitter]] A tree-sitter grammar
+    Highlighting for Neovim, Helix and Zed.
+
+[:tool [#clojure]] Clojure and ClojureScript
+    `(medl.parser/parse (slurp "doc.medl"))`: the parser and the analysis are `.cljc`.
+
+[:cta]{@[https://github.com/MateusMolina/medl/releases]{Download a release}}
+
+## The specification
+[#specification]
+
+medl is specified in medl: each document below is a page of this site, rendered from its source.
+
+[:pages]
+
+[:credit]{Created by @[https://mmolina.me]{Mateus Molina}.}

@@ -98,6 +98,10 @@
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/trace-cmd) *command-line-args*)))}
 
+  site
+  {:doc "Render the website (medl.dev) into target/site/ from docs/index.medl and spec/*.medl, through the medl command (MEDL_COMMAND, else bb medl): bb site"
+   :task (do (require 'site) ((resolve 'site/-main)))}
+
   mutate
   {:doc "Mutate the implementation and report what the conformance corpus misses: bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out] [file …]"
    :task (do (require 'mutate)
