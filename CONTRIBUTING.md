@@ -21,15 +21,18 @@ binary; a tag `v*` publishes them as a GitHub Release.
 ## Changes
 
 A change is a pull request. Its commits are drafts: their messages are free, and
-it lands as one squashed commit through the merge queue. What the pull request
-touches decides what it needs:
+it lands as one squashed commit. A maintainer merges every pull request, and what
+it touches decides what that takes:
 
 - `spec/`, `test/inspections.medl`, `escalations/` — the contract, a person's
   verdicts on it, and the questions put to people: a maintainer approves the pull
   request ([`CODEOWNERS`](.github/CODEOWNERS)).
 - everything else — corpus, stamps, implementation, tooling, documentation — is
-  checked by CI, not approved: `bb check-change` on the pull request, and the
-  same checks again on the result of merging it into `main`.
+  checked by CI (`bb check-change` on the pull request), and lands once CI passes
+  and a maintainer has read it.
+
+GitHub enforces only that `main` takes no force-push and cannot be deleted. The
+rest of this page is how the work is done here, not rules a tool imposes.
 
 The usual changes have names, used in titles by convention and checked by
 nothing: a spec change, an unfold (corpus, implementation and stamps brought
