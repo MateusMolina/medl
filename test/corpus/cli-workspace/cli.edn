@@ -110,6 +110,12 @@
   :args ["analyze" "."]
   :files {"a.medl" "[:p [#a] [#b] P]\n[:q [#a] [#b] Q]\n[:r [#c.d]]\n"}
   :expect {:exit 0 :err-some true :err-lines 5}}
+ {:name "analyze-reads-a-query-block-as-any-other" :satisfy [:cli/analyze :cli/analyze-diagnostics]
+  :args ["analyze" "."]
+  :files {"a.medl" "[:query [#q] [:limit 1]]\n"}
+  :expect {:exit 0 :err-empty true
+           :out {"a.medl" {:document [:doc [:path "a.medl"] [:query [:id :q] [:limit 1]]]
+                           :ranges {[] [[0 0] [0 24]], [2] [[0 0] [0 24]], [2 1] [[0 8] [0 12]], [2 2] [[0 13] [0 23]]}}}}}
 
  ;; @cli/rename
  {:name "rename-gives-one-edit-per-id-and-target" :satisfy [:cli/rename]
@@ -148,6 +154,12 @@ See @k.
   :expect {:exit 0
            :out [{:path "lib.medl" :range [[0 7] [0 10]] :text "#zz"}
                  {:path "y.medl" :range [[0 6] [0 9]] :text "@zz"}]}}
+ {:name "rename-orders-paths-by-code-point" :satisfy [:cli/rename]
+  :args ["rename" "." x.medl 0 7 z]
+  :files {"x.medl" "[:def [#a]] A" "｡.medl" "See @a." "😀.medl" "See @a."}
+  :expect {:exit 0 :out [{:path "x.medl" :range [[0 7] [0 9]] :text "#z"}
+                         {:path "｡.medl" :range [[0 4] [0 6]] :text "@z"}
+                         {:path "😀.medl" :range [[0 4] [0 6]] :text "@z"}]}}
 
  ;; @cli/remove, @cli/remove-line
  {:name "remove-a-reference-from-running-text" :satisfy [:cli/remove]
@@ -201,6 +213,10 @@ See @k.
   :expect {:exit-not 0 :out-empty true :err-some true}}
  {:name "analyze-a-missing-folder" :satisfy [:cli/usage]
   :args ["analyze" "nowhere"]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "query-is-no-command" :satisfy [:cli/usage]
+  :args ["query" "." [:query [:select [:tag :req]]]]
+  :files {"a.medl" "[:req [#r]] R\n"}
   :expect {:exit-not 0 :out-empty true :err-some true}}
  {:name "rename-refused" :satisfy [:cli/usage]
   :args ["rename" "." x.medl 0 7 a.b]

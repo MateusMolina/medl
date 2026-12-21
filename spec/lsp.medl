@@ -8,15 +8,14 @@ This document specifies what it answers.
     [:input @analysis/workspace] the documents under the editor's root folder, and its open files
     [:output] its answers and notifications, over the same protocol
     [:behavior]
-        Answers navigation, completion, diagnostics and edits, reading as @parser, @analysis and @query do (@principles).
+        Answers navigation, completion, diagnostics and edits, reading as @parser and @analysis do (@principles).
 
 Requirements follow @workflow.
 
 ## Principles
 [#principles]
 
-- **One reading.** The server reads a document as @parser does, resolves its references as @analysis does and tells a malformed query as @query does, so what an editor shows agrees with what a document compiles to.
-  A failed expectation it leaves to the command line (@cli/analyze-diagnostics): the query block states its rule correctly, and what fails it lies in other blocks, whereas a malformed query or an unresolved reference is an error in the text that writes it.
+- **One reading.** The server reads a document as @parser does and resolves its references as @analysis does, so what an editor shows agrees with what a document compiles to.
 - **The workspace is the unit.** A reference can name a block of any document under the root folder, so every answer is computed over the whole @analysis/workspace, not over the document in view.
 
 ## Concepts
@@ -61,7 +60,7 @@ How a capability is configured beyond being there, such as the characters that t
 [#diagnostics]
 
 [:req [#lsp-diagnostics]]
-    The diagnostics of an @open-document in an @analysis/workspace MUST be exactly one for each @analysis/finding of its document in the @query/queried-workspace of @lsp-workspace, other than an @analysis/report that @query/expectations adds.
+    The diagnostics of an @open-document in an @analysis/workspace MUST be exactly one for each @analysis/finding of its document in the @analysis/resolved-workspace of @lsp-workspace.
 
 [:req [#lsp-diagnostics-alone]]
     The diagnostics of an @open-document in no @analysis/workspace MUST be exactly one for each @analysis/finding of the @block/document @parser compiles from its text.

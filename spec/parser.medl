@@ -414,7 +414,7 @@ snake_case        → [:p "snake_case"]
 *a* and 2*3*4     → [:p "*a* and 2*3*4"]
 ```
 
-A `:span` carries no style of its own: it groups text, for a @glued @bracket or a query to reach.
+A `:span` carries no style of its own: it groups text, for a @glued @bracket or a @block/backend to reach.
 
 [:req [#span-glued]]
     A `{…}` span @glued to a block MUST give, in place of the `[:span …]` of @inline-notations, the items its text produces, read in @prose.

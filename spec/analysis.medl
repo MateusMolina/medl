@@ -57,7 +57,7 @@ In `@doc/fig.c.r` the segments are `@doc/fig`, `c` and `r`, and `c` names what `
     Of a @block/block, each block that a @reference resolves to, the @reference standing among the @block/children of a child of @block/tag `:use` of the @block/block, or among those of a @reference-group among them.
 
 A @block/block may carry several @id[:pl], as aliases: `[:def [:id :token] [:id :tok] …]` is named both by `@token` and by `@tok`.
-A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks; those among the @block/children of its children build relations (@query/relations).
+A @reference may stand anywhere in a @block/block, in a map too, as `@x` does in `[:proof {:for @x}]`, so a block can point at other blocks.
 What a @reference or a @reference-group holds beside its @reference-target[:pl], as the text of `@x{the x}` or the `[:pl]` of `@x[:pl]`, is for a @block/backend that shows the document; a @reference among it resolves as any other.
 
 [:def [#workspace]] Workspace
@@ -71,10 +71,10 @@ What a @reference or a @reference-group holds beside its @reference-target[:pl],
     Of a @block/block `b`: `b` without its first child `[:path …]` when `b` is a @block/document, with every @block/block among its @block/children in normal form, and, when the @block/tag of `b` is neither `:code` nor `:code-block`, with adjacent string @block/children merged, each run of whitespace in each string child collapsed to a single ASCII space, blank string children omitted, leading whitespace trimmed from the first child when it is a string, and trailing whitespace trimmed from the last child when it is a string.
 
 [:def [#report]] Report
-    A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` its severity, `:error` or `:warning`, `k` its kind, a keyword, and `data` the items its kind carries.
+    A child `[:report s k & data]` that analysis adds to a @block/block: `s` its severity, `:error` or `:warning`, `k` its kind, a keyword, and `data` the items its kind carries.
 
 [:def [#finding]] Finding
-    Of a @block/document, each @parser/error block and each @report that @block/lies-in it and in no @query/result.
+    Of a @block/document, each @parser/error block and each @report that @block/lies-in it.
 
 [:def [#id-chain]] Id Chain
     Of a @block/block with an @id, the first @id[:pl] of its @enclosing blocks that have one, outermost first, then its own first @id.
@@ -226,6 +226,6 @@ A @reference-target reads a `.` in a name as a path (@resolve-path) and in a nam
 [:req [#report-order]]
     In the @resolved-workspace, the @report[:pl] that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
-A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), a @reference-target that names one block (@report-ambiguous, @resolve-unresolved), a @query/result (@query/malformed), or an expectation that holds (@query/expect-empty).
+A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), or a @reference-target that names one block (@report-ambiguous, @resolve-unresolved).
 It is a `:warning` when nothing is lacking, but no @reference-target can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-dotted-id, @report-dotted-name): the block is still there for a reader, and a @reference that tries that name names another block or is an `:error` of its own.
 How a @finding is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).

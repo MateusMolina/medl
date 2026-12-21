@@ -1,13 +1,13 @@
 # medl — command line
 
-The `medl` command runs the parser (@parser), analysis (@analysis), queries (@query) and the language server (@lsp/lsp) from a shell, so that a tool written in any language, a renderer, a commit hook or an @editor/editor, reads documents as medl does.
+The `medl` command runs the parser (@parser), analysis (@analysis) and the language server (@lsp/lsp) from a shell, so that a tool written in any language, a renderer, a commit hook or an @editor/editor, reads documents as medl does.
 This document specifies its command lines and what each writes and returns.
 
 [:component [#cli]] Command Line
     [:input] a command line, the files it names, and standard input
     [:output] standard output, standard error and an exit status
     [:behavior]
-        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @query/queried-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl query r q`, the @query/result of one query (@query-run); given `medl rename …` or `medl remove …`, the @edit[:pl] that make that change to the text (@edit-cmd); given `medl lsp`, runs the @lsp/lsp (@lsp-cmd); and a message to standard error for a document that holds an @analysis/finding (@diagnostics, @analyze-diagnostics), `medl query` failing an expectation with its exit status (@query-run). Any other command line is a usage error (@usage).
+        Given `medl parse f`, writes the document the parser (@parser) gives for `f` (@parse); given `medl analyze r`, the documents of the @analysis/resolved-workspace of the folder `r` with the @written-range of each block (@analyze); given `medl rename …` or `medl remove …`, the @edit[:pl] that make that change to the text (@edit-cmd); given `medl lsp`, runs the @lsp/lsp (@lsp-cmd); and a message to standard error for a document that holds an @analysis/finding (@diagnostics, @analyze-diagnostics). Any other command line is a usage error (@usage).
 
 Requirements follow @workflow.
 
@@ -39,18 +39,18 @@ Requirements follow @workflow.
 [#analyze-cmd]
 
 [:req [#analyze]]
-    `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @query/queried-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0.
+    `medl analyze r`, where `r` is a folder that can be read, MUST write to standard output nothing but a map from the path each @block/document of the @analysis/resolved-workspace of `r` carries to a map with exactly the keys `:document`, that @block/document, and `:ranges`, as EDN, and exit with status 0.
 
 [:req [#analyze-ranges]]
-    The `:ranges` of a @block/document that @analyze writes MUST be a map from the @block-path of each of its @block/blocks-of, other than a @query/result and the blocks of one, whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run.
+    The `:ranges` of a @block/document that @analyze writes MUST be a map from the @block-path of each of its @block/blocks-of whose @parser/source-range is a run of characters of the file that the run of no other child of its parent takes in, to the @written-range of that run.
 
 [:req [#analyze-diagnostics]]
-    `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when a @block/document of the @query/queried-workspace of `r` holds an @analysis/finding, and nothing otherwise.
+    `medl analyze r`, where `r` is a folder that can be read, MUST write a message to standard error when a @block/document of the @analysis/resolved-workspace of `r` holds an @analysis/finding, and nothing otherwise.
 
-The `[:path …]` child comes from the @analysis/workspace, the marks and reports from analysis and the @query/result[:pl] from the queries, so no characters write them and they have no range.
+The `[:path …]` child comes from the @analysis/workspace and the marks and reports from analysis, so no characters write them and they have no range.
 Nor has a block whose characters belong to other blocks: the `[:ordered]` of a numbered list, read from the markers of its items, or the `[:lang :math]` of `$x$`, read from the `$`s of its `:code`.
 A block written by a run of its own has one: the `[:pl]` of `@ox[:pl]` the run `[:pl]`, and the `[:id :x]` of `[#x]` the run `[#x]`, its brackets included, while its @analysis/id's is `#x`, the run @rename rewrites.
-The ranges sit beside the document, so `:document` is the @query/queried-workspace's document as it is, and a @block/backend that has no use for ranges reads it as any other.
+The ranges sit beside the document, so `:document` is the @analysis/resolved-workspace's document as it is, and a @block/backend that has no use for ranges reads it as any other.
 
 ```medl
 ;; /a.medl
@@ -58,22 +58,6 @@ The ranges sit beside the document, so `:document` is the @query/queried-workspa
 medl analyze .   → {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:ref :b [:report :error :unresolved]] "."]]
                               :ranges {[] [[0 0] [0 7]], [2] [[0 0] [0 7]], [2 2] [[0 4] [0 6]]}}}
 ```
-
-## Query
-[#query-cmd]
-
-[:req [#query-run]]
-    `medl query r q`, where `r` is a folder that can be read and `q`, written as EDN, a @query/well-formed @query/query-block, MUST write to standard output nothing but the @query/result that `q` would hold as the only child, after its `[:path …]`, of a new @block/document at the root of `r` whose @analysis/document-name no document and no @analysis/id of the @analysis/workspace of `r` has, that document resolved with the @analysis/workspace of `r` and never selected, as EDN, and exit with status 1 when `q` would hold the report of @query/expect-empty and 0 otherwise.
-
-```medl
-;; /a.medl
-;;   [:req [#r]] R
-;;       It …
-medl query . '[:query [:select [:tag :req]]]'                   → [:result [[:ref :r [:resolved "a.medl" :r]]]], status 0
-medl query . '[:query [:select [:tag :req]] [:expect :empty]]'  → the same, status 1
-```
-
-So a shell script, a commit hook or a tool written in any language asks the workspace a question, and an expectation fails a CI step.
 
 ## Edits
 [#edit-cmd]
@@ -138,4 +122,4 @@ An editor's language client may add `--stdio` to the command line it starts a se
 [:req [#usage]]
     Every `medl` command line for which no other requirement of this document says what it writes MUST write a message to standard error and nothing to standard output, and exit with a non-zero status.
 
-So a command line that names no file or folder, a query that is not @query/well-formed, a rename that @lsp/lsp-rename-refuse refuses, and a removal of a key with no range or whose @edit fails the @remove-check each get a message and no output.
+So a command line that names no file or folder, a rename that @lsp/lsp-rename-refuse refuses, and a removal of a key with no range or whose @edit fails the @remove-check each get a message and no output.
