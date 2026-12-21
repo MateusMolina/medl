@@ -57,6 +57,22 @@
       (testing "while git joins b, the same message breaks nothing"
         (is (= 0 (commit-msg "joined b")))))))
 
+(deftest a-spec-change-may-carry-its-tests
+  (let [dir (temp-repo {"workflow.edn" config} ["workflow: base"])]
+    (sh/with-sh-dir dir
+      (io/make-parents (io/file dir "spec/a.medl"))
+      (spit (io/file dir "spec/a.medl") "[:req [#r]]\n    It MUST hold.\n")
+      (io/make-parents (io/file dir "test/golden/r/in.medl"))
+      (spit (io/file dir "test/golden/r/in.medl") "x\n")
+      (sh/sh "git" "add" "-A" "--" ".")
+      (testing "a spec change touches the spec and test areas"
+        (is (= 0 (commit-msg "spec(a): r with its test"))))
+      (io/make-parents (io/file dir "src/a.clj"))
+      (spit (io/file dir "src/a.clj") "(ns a)\n")
+      (sh/sh "git" "add" "-A" "--" ".")
+      (testing "a spec change may not touch the impl area"
+        (is (= 1 (commit-msg "spec(a): r with its code")))))))
+
 (defn- open-edn []
   (let [out (with-out-str (wf/open-cmd "--edn"))]
     (set (map (fn [{:keys [id status]}] [id status]) (read-string out)))))

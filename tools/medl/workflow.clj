@@ -28,7 +28,7 @@
 ;; @workflow/kinds-table — the areas each kind may touch. Files in no area are
 ;; free in every kind except docs.
 (def footprints
-  {"spec"        #{:spec :escalation}
+  {"spec"        #{:spec :test :escalation}
    "inspect"     #{:inspection}
    "unfold"      #{:test :state :escalation :impl}
    "spec+unfold" #{:spec :test :state :escalation :impl}
