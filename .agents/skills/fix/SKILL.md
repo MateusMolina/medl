@@ -23,10 +23,13 @@ Read before starting: `workflow/workflow.medl` (Change kinds), `workflow.edn`, a
 
 4. **Fix the cause,** not the symptom. Prefer the general correction over a special case for the reported input, and remove code the correction makes unnecessary. `bb test` must pass, including every case that passed before, and so must `bb impl-test`, which runs the tests `workflow.edn` declares for every part of the `impl` area you touched (`@workflow/impl-test-run`). When the cause lies in code no conformance case can reach, also add an implementation test there, in that part's own language and framework.
 
-5. **Commit** the case and the fix together, naming the requirement; the hook requires both the reference and a touched conformance case:
+5. **Commit** the case and the fix together, naming the requirement; the hook requires both the reference and a touched conformance case. If the fix changes the digest of or removes an existing test that satisfies a requirement still in `spec/`, the commit description MUST also name that test (its id as `bb corpus-index` prints it), name a requirement `@doc/id` it satisfies, and show the output the test expected and the output the requirement requires for its input (`@workflow/test-change-named`):
 
    ```
    fix(<scope>): <what> @doc/id
+
+   <if an existing test was changed or removed:
+    <test-id> (@doc/id): expected <old>, required <new>>
 
    Fixes #<n>.
    ```

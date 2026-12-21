@@ -14,7 +14,7 @@ Read before starting: `workflow/workflow.medl` (Principles, Traceability, Change
 
 - `git status`: the `spec` and `inspection` areas have no uncommitted changes. An uncommitted spec is not approved: stop and hand it to `/spec`, which commits it once the person approves. Leave other uncommitted files alone, and never stage them.
 - `git config core.hooksPath` is `.githooks`.
-- `bb test` passes. If it does not, the failure is the first item: a `/fix` when a requirement demands what fails, else stop and report it.
+- Every test that satisfies no open requirement passes (`@workflow/kind-pass`). If a test of a closed requirement fails, that failure is the first item: a `/fix` when a requirement demands what fails, else stop and report it. (Tests of open requirements landed by a `spec` commit are expected to fail until step 1 unfolds them.)
 - Note the base: the `--since` argument, or `HEAD`. The mutation rounds compare against it.
 
 ## 1. A round
@@ -28,8 +28,8 @@ Do these in order, each to the end before the next; every step that changes some
    - what you noticed while working: a parser reading that contradicts a requirement, a case that should exist.
 
    Run `/fix` on each, one commit each. One that no requirement clearly decides is not a fix: keep it as a witness for the report (`/fix` step 2).
-3. **Test.** `bb mutate --since <base> --edn <scratch>/mutants.edn` (in the background when it is long). Sort each surviving or unreached mutant as `/audit` step 2 does. Write the cases for every corpus gap where the implementation is right, rerun `bb mutate` on the touched files to confirm the mutants they target are killed, and commit them as one `test` change, with an entry in `tools/equivalent-mutants.edn` for each mutant sorted as equivalent, and without the entries `bb mutate` reports stale. A gap where the implementation is wrong goes back to step 2.
-4. **Refactor.** For an equivalent mutant whose form can be simplified away, such as a flag no caller reads or a `first` of a one-element list, make the simpler form and commit it as a `refactor` (`@workflow/kind-refactor`: the impl area only, every test passing before and after). Code no requirement asks for that changes a result is not a refactor here: removing it is the person's call, so keep it for the report.
+3. **Test.** `bb mutate --since <base> --edn <scratch>/mutants.edn` (in the background when it is long). Sort each surviving or unreached mutant as `/audit` step 2 does. Write the cases for every corpus gap where the implementation is right, rerun `bb mutate` on the touched files to confirm the mutants they target are killed, and commit them as one `test` change, with an entry in `tools/equivalent-mutants.edn` for each mutant sorted as equivalent, and without the entries `bb mutate` reports stale. If a `test` change alters the digest of or removes an existing test rather than only adding new ones, name the test id (as `bb corpus-index` prints it), a requirement `@doc/id` it satisfies, and the expected vs required outputs (`@workflow/test-change-named`). A gap where the implementation is wrong goes back to step 2.
+4. **Refactor.** For an equivalent mutant whose form can be simplified away, such as a flag no caller reads or a `first` of a one-element list, make the simpler form and commit it as a `refactor` (`@workflow/kind-refactor`: the impl area only, every test that satisfies no open requirement passing before and after, `@workflow/kind-pass`, `@workflow/kind-refactor-before`). Code no requirement asks for that changes a result is not a refactor here: removing it is the person's call, so keep it for the report.
 
 After each commit, `bb test` and `bb trace` must pass as they did before it. Then start the next round. Stop when a round makes no commit.
 

@@ -40,7 +40,7 @@ Read before starting: `workflow/workflow.medl` (Principles, Traceability, Change
 
    For a full audit, offer the report as a page the person can share.
 
-5. **Act only on agreement.** Writing the cases (a `test` change when nothing fails, `/fix` when one does), starting `/spec` on a witness, removing code, or recording equivalent mutants are each separate changes; start them only for the findings the person approves. After writing cases, rerun `bb mutate` on the touched files and confirm the mutants they target are killed and no killed mutant survives.
+5. **Act only on agreement.** Writing the cases (a `test` change when nothing fails, `/fix` when one does), starting `/spec` on a witness, removing code, or recording equivalent mutants are each separate changes; start them only for the findings the person approves. If a `test` or `fix` change modifies the digest of or removes an existing test of a remaining requirement, name the test id (as `bb corpus-index` prints it), a requirement `@doc/id` it satisfies, and the expected vs required outputs in the commit message (`@workflow/test-change-named`). After writing cases, rerun `bb mutate` on the touched files and confirm the mutants they target are killed and no killed mutant survives.
 
 ## Do not
 

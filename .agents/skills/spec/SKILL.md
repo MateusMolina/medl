@@ -6,12 +6,12 @@ argument-hint: "<topic | issue number | escalation>"
 
 # /spec: the person decides, you draft and challenge
 
-A `spec` (or `spec+unfold`) change alters the contract, so a person leads and approves it. You help them state it well, and commit it only once they approve it. Who else reviews or merges it is the repository's own governance (its `AGENTS.md`, its branch rules).
+A `spec` (or `spec+unfold`) change alters the contract, so a person leads and approves both the specification text and the conformance tests that show it (`@workflow/uc-contract`). You help them state it well, and commit it only once they approve both. Who else reviews or merges it is the repository's own governance (its `AGENTS.md`, its branch rules).
 
 Read before starting:
 - `workflow/workflow.medl`: the workflow, its principles, concepts and requirements. Follow it.
-- `workflow.edn`: which files are the `spec` area.
-- The specification documents the change touches.
+- `workflow.edn`: which files are the `spec`, `test` and `escalation` areas.
+- The specification documents the change touches, and `test/medl/corpus_test.clj` for the corpus case shapes.
 
 ## Steps
 
@@ -31,18 +31,19 @@ Read before starting:
 
    **State what holds now** (`workflow/workflow.medl`, Writing requirements). A sentence that only makes sense against an earlier version or a rejected alternative ("X is a feature of Y, not a requirement of Z", "no longer", "instead of the old …") is the change's rationale, not the specification's: put it in the body of the commit message you hand over, not in the text.
 
-6. **Draft in the working tree,** in the `spec` and `escalation` areas only: no tests, no inspections, no stamps, no implementation (`@workflow/kind-spec`). A requirement that no conformance case can check is covered by a person's `:inspection` after the unfold; say so to the person.
+6. **Draft in the working tree,** in the `spec`, `test` and `escalation` areas only: no inspections, no stamps, no implementation (`@workflow/kind-spec`). For each requirement the change opens, draft the conformance cases in the `test` area that show it, each with `:satisfy [:doc/id]` (or `satisfy.edn` in a directory case), so the person approves the specification and those tests together (`@workflow/uc-contract`). Tests of open requirements may fail until `/unfold` implements them (`@workflow/kind-pass`). A requirement that no conformance case can check is covered by a person's `:inspection` after the unfold; say so to the person.
 
    **Settle or remove escalations.** When resolving an `:escalation` that has a witness for a requirement that remains in the specification, add a `[:settled "…"]` child stating the settled reading (`@workflow/esc-resolve`); the next `/unfold` turns its witness into a test and removes the file. When dropping the requirement or resolving an escalation with no witness, remove the escalation file. Never touch `test/inspections.medl` — inspections record requirement fingerprints and automatically become stale when edited. Give each requirement a short kebab-case `:id`, grouped by theme like its neighbours. Follow the house style of the file (sentence per line where the file does so).
 
 7. **Check the draft:**
    - `bb medl parse <file>` shows no `:error` node.
    - every reference resolves (the language server's diagnostics, or check each `@id` names a block that carries `#id`).
+   - `bb corpus-index` runs cleanly and lists each drafted test with its `:digest` and `:satisfy` targets (no orphan tests, and every `:satisfy` resolves to a requirement). Tests of open requirements may fail until `/unfold` runs (`@workflow/kind-pass`); tests of untouched requirements should still pass.
    - `bb open` lists exactly the requirements the person meant to open: nothing missing, nothing surprising. A changed block opens every requirement that references it, a definition, another requirement, a table or a document alike; say so when that happens.
 
-8. **Independent review** (`@workflow/spec-review`). Before handing a drafted `spec` or `spec+unfold` change to the person, have an agent that did not draft it review its edits to the `spec` area: a fresh subagent with no inherited conversation context (never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
+8. **Independent review** (`@workflow/spec-review`). Before handing a drafted `spec` or `spec+unfold` change to the person, have an agent that did not draft it review its edits to the `spec` and `test` areas: a fresh subagent with no inherited conversation context (never a fork, which would inherit your reasoning). Give it only what a reviewer needs, and ask for findings, not edits:
 
-   > Review this draft of a medl specification change; do not edit any file. Read `workflow/workflow.medl` (Principles, Writing requirements) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ escalations/`) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, definitions define and requirements require, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), for each `:def` the diff touches that still holds a rule, for any two requirements of the draft that demand different results on one input, and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. For a decision, give its witness: a concrete medl input, and for each option the output, report or edit it gives. Report nothing else.
+   > Review this draft of a medl specification change; do not edit any file. Read `workflow/workflow.medl` (Principles, Writing requirements, Review and tracking) and the Principles section of every document the diff touches, then the diff (`git diff -- spec/ test/corpus/ escalations/` plus any untracked files under those paths) and the text around it. For each place the draft breaks a principle or a writing rule (remove before adding, the abstraction over the use case, reuse concepts, definitions define and requirements require, one testable statement per requirement, RFC 2119 keywords only in requirements, the specification states what holds now), for each `:def` the diff touches that still holds a rule, for any two requirements of the draft that demand different results on one input, and for each requirement no conformance case could check, report: the location, the principle, what is wrong, a proposed fix, and whether the fix is clear or a decision for the person. Also check necessity (`@workflow/spec-review-necessity`: "The review @spec-review asks for MUST report each part of the text of a @requirement `r` that the @change adds or changes without which every @test that satisfies `r` would still follow from the @requirement[:pl] it satisfies.") and sufficiency (`@workflow/spec-review-sufficiency`: "The review @spec-review asks for MUST report each @test the @change adds or changes whose expected output does not follow from the @requirement[:pl] it satisfies."). For a decision, give its witness: a concrete medl input, and for each option the output, report or edit it gives. Report nothing else.
 
    Wait for its report. Apply every clear fix you agree with, and run the checks of step 7 again. Keep each decision, and each finding you disagree with and why, for the hand-over: every finding is either resolved or brought to the person (`@workflow/spec-review-findings`).
 
@@ -51,26 +52,26 @@ Read before starting:
 9. **Hand over.** Summarize what changed and the open list, with what the review found: the fixes applied, and the decisions the person must take, each with its witness input and what each option gives on it (step 8), then show the commit you will make once they approve, with the attribution trailer the repository asks for on agent commits:
 
    ```
-   git add <spec files> <escalation files, if any were settled or removed>
+   git add <spec files> <test files> <escalation files, if any were settled or removed>
    git commit -F - <<'EOF'
    spec(<scope>): <what>
 
    <why it changed: what was dropped or replaced, and why>
 
    Cases:
-   - @doc/id: <input> -> <expected output>
+   - @doc/id: <test id> — <input> -> <expected output>
 
    <attribution trailer>
    EOF
    ```
 
-   The `Cases:` list holds the conformance cases named in step 4 that the person saw: one line each, input and expected output, for every requirement the change opens, and above all for every case whose expected output the person decided. It is a hint for the unfold, not a test.
+   The `Cases:` list points at the drafted corpus cases that the person approves alongside the specification: one line each, naming the test id, input and expected output, for every requirement the change opens, and above all for every case whose expected output the person decided.
 
-   Make the commit when the person approves it, as "approve, commit it", and say that `/unfold` is the next step. When they commit it themselves instead, that commit is the approval.
+   Make the commit when the person approves both spec and tests, as "approve, commit it", and say that `/unfold` is the next step. When they commit it themselves instead, that commit is the approval.
 
 ## Do not
 
-- stage or commit a `spec` change before the person approves it
-- touch tests or implementation to "make the spec work"
+- stage or commit a `spec` change before the person approves both the specification and its tests
+- touch implementation, stamps or inspections to "make the spec work"
 - add requirements or checks that enforce the principles themselves: the principles are rationale
 - leave a requirement that you could not describe a conformance case for without saying so
