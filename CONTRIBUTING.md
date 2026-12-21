@@ -18,6 +18,38 @@ CI runs the suite on every push. The Native workflow builds the command and the
 VS Code extension on each platform and runs the cli and lsp corpus against each
 binary; a tag `v*` publishes them as a GitHub Release.
 
+## Ways in
+
+medl has one maintainer, who reviews every change to the contract and has
+little time for anything else. So there are two ways in: work that a machine
+can check, and work that starts as an issue the maintainer has accepted
+([medl.dev/contributing](https://medl.dev/contributing.html#ways)). Any other
+pull request from outside is closed automatically
+(`.github/workflows/pr-gate.yml`), with a link back here.
+
+- **Find a gap in the specification** (brainpower): an
+  [issue](https://github.com/MateusMolina/medl/issues/new?template=spec-gap.md)
+  with an input on which the specification is silent, or that two readings
+  give two outputs for. An accepted gap gets the label `open for contribution`;
+  then a pull request that links it (`Closes #123`) can follow.
+- **Shape the method** (brainpower): write to contact@mmolina.me, or join
+  #81.
+- **Kill a mutant** (compute): `bb mutate --edn mutants.edn [file …]` reports
+  the mutants no corpus case notices (`:reached`). Add a case to
+  `test/corpus/` that kills one, and name each mutant on a line of its own in
+  the pull request's description:
+  `Mutant: {:file … :fn … :desc … :form … :nth …}`. CI runs
+  `bb check-mutant-case`, which you can run first: the change touches
+  `test/corpus/` only, removes or changes no case, and each mutant survives
+  without it and dies with it. Cases that pass are reviewed in batches.
+- **Audit the corpus** (compute): run `bb trace` and `bb mutate`, or the
+  `/audit` skill, and post what they find as an
+  [issue](https://github.com/MateusMolina/medl/issues/new?template=audit.md).
+- **Unfold**: not accepted from outside yet. An unfold is code, and no check
+  can tell whether code does only what the tests ask, so every unfold would
+  need a full review. Later, unfolds may open to contributors who have built
+  trust through changes a machine can check.
+
 ## Changes
 
 A change is a pull request. Its commits are drafts: their messages are free, and

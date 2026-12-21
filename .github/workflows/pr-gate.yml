@@ -1,0 +1,62 @@
+name: Pull request gate
+
+# The maintainer reads few pull requests, so one from outside stays open only
+# when it comes a way in that CONTRIBUTING.md names:
+#   - it links an open issue labelled "open for contribution", or
+#   - it changes test/corpus/ only and names, on lines of their own, the
+#     mutants its cases kill ("Mutant: {…}"), which mutant-case.yml checks.
+# Any other closes, with a comment that points to the ways in.
+#
+# pull_request_target runs this file as main holds it, with a token that can
+# close pull requests; it reads the pull request through the API only and
+# never checks out or runs its code.
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  pull-requests: write
+  issues: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            if (pr.state !== 'open') return;
+            if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(pr.author_association)) return;
+            const { owner, repo } = context.repo;
+            const body = pr.body || '';
+
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number });
+            const inCorpus = (p) => p.startsWith('test/corpus/');
+            const corpusOnly = files.every((f) => inCorpus(f.filename) && (!f.previous_filename || inCorpus(f.previous_filename)));
+            if (corpusOnly && /^Mutant:\s*\{/m.test(body)) return;
+
+            const label = 'open for contribution';
+            const own = new RegExp(`(?:^|[^\\w/])#(\\d+)\\b|github\\.com/${owner}/${repo}/issues/(\\d+)`, 'g');
+            const numbers = new Set([...body.matchAll(own)].map((m) => Number(m[1] || m[2])));
+            for (const n of numbers) {
+              try {
+                const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: n });
+                if (!issue.pull_request && issue.state === 'open' && issue.labels.some((l) => (l.name || l) === label)) return;
+              } catch (e) {
+                // not an issue of this repository
+              }
+            }
+
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: pr.number,
+              body: [
+                'This pull request was closed automatically. A pull request from outside stays open only if:',
+                '',
+                `- it links an open issue labelled **${label}** (write \`Closes #123\` in its description), or`,
+                '- it only adds corpus cases under `test/corpus/`, and names on lines of their own the surviving mutants they kill (`Mutant: {:file … :fn … :desc … :form … :nth …}`).',
+                '',
+                'See https://medl.dev/contributing.html#ways for the ways in. A change that fits one of them can come back as a new pull request.',
+              ].join('\n'),
+            });
+            await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });

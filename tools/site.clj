@@ -7,7 +7,7 @@
   page per spec/*.medl. Project tooling, not part of
   medl: it reads documents only through the medl command (MEDL_COMMAND, else
   `bb medl`), as any backend would, and gives the landing page's own blocks
-  (:tagline, :principle, :usecase, :snippet, :step, :editor, :tool, :cta,
+  (:tagline, :principle, :usecase, :snippet, :step, :way, :editor, :tool, :cta,
   :pages) their HTML. The live editor is the ClojureScript build of medl's own
   parser and analysis with tools/site/editor.cljs, compiled with the clojure
   command."
@@ -402,6 +402,11 @@
                     [:div.kicker "The principle"]
                     (heading ctx x 2)
                     (render-kids ctx' (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
+        :way     [:section.way {:id (anchor-of ctx x)}
+                  (when-let [by (kid x :by)]
+                    [:div.kicker (str/capitalize (name (second by)))])
+                  (heading ctx x 3)
+                  (render-kids ctx' (remove #(and (block? %) (#{:h :id :by} (tag %))) (kids x)) false)]
         :step    [:section.step {:id (anchor-of ctx x)}
                   (heading ctx x 3)
                   (render-kids ctx' (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
@@ -460,6 +465,7 @@ footer p{margin:0 0 .3rem;color:var(--fg)}
   h2{font-size:1.3rem;margin-top:2.25rem} .principle h2{font-size:1.45rem}
   .tagline{font-size:1.08rem}
   .principle{padding:1rem .9rem;margin-top:1.75rem}
+  .way{padding:.85rem .9rem}
   pre{padding:.65rem .7rem;border-radius:6px}
   code,pre{font-size:12.5px}
   .snippet,.editor{gap:.25rem}
@@ -488,6 +494,9 @@ pre{background:var(--soft);padding:.8rem 1rem;border-radius:8px;overflow-x:auto;
 .principle{margin:2.5rem 0 1rem;padding:1.25rem 1.5rem;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .principle h2{margin:.1rem 0 .5rem;font-size:1.8rem}
 .principle pre{background:var(--bg)}
+.way{margin:1.25rem 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:12px}
+.way h3{margin:.35rem 0 .5rem}
+.way .cta a{margin-top:.25rem}
 .kicker{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
 main{counter-reset:step}
 .step h3::before{counter-increment:step;content:counter(step);display:inline-block;width:1.6rem;height:1.6rem;margin-right:.6rem;border-radius:50%;background:var(--accent);color:var(--bg);font-size:.9rem;line-height:1.6rem;text-align:center;vertical-align:.1em}

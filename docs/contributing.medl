@@ -4,6 +4,48 @@ medl is written with specification-driven development: the specification comes f
 The specification is written in medl, in `spec/`, so the method is a use of the language too: requirements are blocks, tests point at them, and the checks read the references between them.
 Two building blocks carry every change: a **spec** and an **unfold**.
 
+## Ways in
+[#ways]
+
+medl has one maintainer, who reviews every change to the contract and has little time for anything else.
+So there are two ways in: work that a machine can check, and work that starts as an issue the maintainer has accepted.
+Any other pull request from outside is closed automatically, with a link back to this page.
+
+[:way [#gap] [:by :brainpower]] Find a gap in the specification
+    Find an input on which the specification is silent, or that two readings of it give two outputs for, and open an issue with it: the input, the requirements it touches, and what each reading gives.
+    An accepted gap gets the label _open for contribution_; then a pull request that links the issue can follow, with the spec change and its corpus cases.
+
+    [:cta]{@[https://github.com/MateusMolina/medl/issues/new?template=spec-gap.md]{Report a gap}}
+
+[:way [#method] [:by :brainpower]] Shape the method
+    The workflow is an experiment: where it breaks is worth knowing.
+    Write to @[mailto:contact@mmolina.me]{contact@mmolina.me}, or join @[https://github.com/MateusMolina/medl/issues/81]{the open question of adversarial pull requests}.
+
+[:way [#mutant] [:by :compute]] Kill a mutant
+    `bb mutate` changes the implementation one small piece at a time, and reports each change no corpus case notices: a _surviving mutant_.
+    Add a case to `test/corpus/` that notices one, and the pull request checks itself: CI confirms that it only adds cases, that the mutant survives without them, and that they kill it.
+
+    ```sh
+    # the survivors are the :reached entries
+    bb mutate --edn mutants.edn src/medl/parser.cljc
+    # after adding a case and committing it, check it as CI will
+    bb check-mutant-case '{:file "src/medl/parser.cljc" :fn string-end :desc "2 -> 3" :form "(+ j 2)" :nth 0}'
+    ```
+
+    In the pull request's description, name each mutant on a line of its own, as `Mutant: {:file … :fn … :desc … :form … :nth …}`.
+    Cases that pass are reviewed in batches: each is one input and the output it expects.
+
+[:way [#audit] [:by :compute]] Audit the corpus
+    Run `bb trace` and `bb mutate`, or have your agent run the `/audit` skill, and post what they find as an issue: each gap in the corpus, and the requirement it touches.
+    An audit changes nothing, so anyone can run one.
+
+    [:cta]{@[https://github.com/MateusMolina/medl/issues/new?template=audit.md]{Post an audit}}
+
+[:way [#unfold-later] [:by :compute]] Unfold: not yet
+    Unfolds from outside are not accepted yet.
+    An unfold is code, and no check can tell whether code does only what the tests ask, so every unfold would need a full review, at the rate agents can write them.
+    Later, unfolds may open to contributors who have built trust through changes a machine can check.
+
 ## Spec
 [#spec]
 
@@ -32,11 +74,14 @@ A test is a case of the conformance corpus, in `test/corpus/`, that gives an inp
 An unfold brings the implementation in line with the specification.
 It takes the open requirements, those added or changed since their last unfold, and turns them into tests, implementation and stamps that record what was unfolded; where the specification is silent or contradicts itself, it escalates the question to a person instead of guessing.
 Every requirement already in the specification is agreed, so an unfold needs no approval, only the checks, and independent requirements can unfold in parallel.
+For now, only the maintainer runs unfolds (@unfold-later{see why}).
 
 ## How a change lands
 [#changes]
 
-- A change to `spec/`, to the inspections or to the escalations needs a maintainer's approval.
+- The maintainer merges every pull request.
+- A pull request from outside stays open if it links an issue labelled _open for contribution_, or if it only adds corpus cases for the mutants it names; any other is closed automatically.
+- A change to `spec/`, to the inspections or to the escalations needs the maintainer's approval.
 - Everything else, corpus, implementation, tooling and documentation, is checked by CI.
 
 ```sh
@@ -48,6 +93,8 @@ bb open
 bb trace
 # the checks a pull request must pass
 bb check-change
+# the corpus cases a pull request adds for surviving mutants
+bb check-mutant-case
 ```
 
 The rules in full are in @[https://github.com/MateusMolina/medl/blob/main/workflow/workflow.medl]{the workflow}, and the setup in @[https://github.com/MateusMolina/medl/blob/main/CONTRIBUTING.md]{CONTRIBUTING.md}.
