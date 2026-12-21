@@ -9,9 +9,9 @@
                           'medl.parser-test
                           'medl.analyze-test 'medl.lsp-test
                           'medl.query-test
-                          'medl.corpus-test 'medl.parser-gen-test 'medl.workflow-test)
+                          'medl.corpus-test 'medl.parser-gen-test 'medl.workflow-test 'medl.ci-test)
                  (let [nss '[medl.parser-test medl.analyze-test medl.lsp-test
-                             medl.query-test medl.corpus-test medl.parser-gen-test medl.workflow-test]
+                             medl.query-test medl.corpus-test medl.parser-gen-test medl.workflow-test medl.ci-test]
                        r (mapv t/run-tests nss)]
                    (System/exit (min 1 (+ (reduce + (map :fail r)) (reduce + (map :error r))))))")}
   test-cljs
@@ -72,6 +72,11 @@
   {:doc "Check workspace completeness (traceability, lint, state-format, state-complete, esc-no-stamp): bb check-complete [--edn]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/check-complete-cmd) *command-line-args*)))}
+
+  check-merge-result
+  {:doc "Check a merge result (CI's merge queue): fail on completeness violations, other than open work, that the base has not: bb check-merge-result --base <rev>"
+   :task (do (require 'medl.ci)
+             (System/exit (apply (resolve 'medl.ci/check-merge-result-cmd) *command-line-args*)))}
 
   index
   {:doc "Print the relation graph of the specification and the corpus as EDN: bb index"
