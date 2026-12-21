@@ -1,5 +1,7 @@
 # Reproducing the Workflow Scalability Study
 
+> The study measured the workflow as of commit `7447fc2`, before declared kinds were dropped. Run it there: `git worktree add ../medl-study 7447fc2 && cd ../medl-study`.
+
 All simulations build synthetic git repositories under `target/sim/` (gitignored) and run the real workflow checks from `tools/medl/workflow.clj` against them. No files under `spec/`, `test/`, `escalations/`, `src/`, `workflow/`, `workflow.edn`, or `tools/medl/` are modified.
 
 ## 1. Deterministic Fault Scenarios (S1–S17)

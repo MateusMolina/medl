@@ -7,7 +7,7 @@ and the implementation stay in step.
 ## Setup
 
 ```sh
-git config core.hooksPath .githooks     # the hook checks every commit's kind
+git config core.hooksPath .githooks     # optional: checks each commit's content before CI does
 bb test                                 # the whole suite, one test per component
 bb test-cljs                            # the corpus's inputs through the ClojureScript build (clojure CLI, node)
 bb native                               # target/medl, the native command (GraalVM: GRAALVM_HOME or native-image on PATH)
@@ -20,12 +20,23 @@ binary; a tag `v*` publishes them as a GitHub Release.
 
 ## Changes
 
-Every commit declares one kind, which fixes the files it may touch:
+A change is a pull request. Its commits are drafts: their messages are free, and
+it lands as one squashed commit through the merge queue. What the pull request
+touches decides what it needs:
 
-- `spec`, `inspect` — a person writes and commits them; committing is the approval.
-- `unfold` — brings the corpus and the implementation into line with the specification.
-- `fix` — restores a requirement, with a case that failed before.
-- `test`, `refactor`, `workflow`, `docs` — cases only, implementation only, the workflow, tooling and skills, documentation (`README.md`, `CONTRIBUTING.md`, `docs/`).
+- `spec/`, `test/inspections.medl`, `escalations/` — the contract, a person's
+  verdicts on it, and the questions put to people: a maintainer approves the pull
+  request ([`CODEOWNERS`](.github/CODEOWNERS)).
+- everything else — corpus, stamps, implementation, tooling, documentation — is
+  checked by CI, not approved: `bb check-change` on the pull request, and the
+  same checks again on the result of merging it into `main`.
+
+The usual changes have names, used in titles by convention and checked by
+nothing: a spec change, an unfold (corpus, implementation and stamps brought
+into line with the specification), a fix (a requirement restored, with a case
+that failed before), a test change, a refactor, a workflow change, a docs change.
+A pull request that changes or removes a case without touching `spec/` names the
+case, the requirement it satisfies, and the output each gives.
 
 `bb open` lists the requirements waiting for an unfold, `bb trace` those no case
 covers, and `bb mutate` what the corpus misses. Questions and escalations are

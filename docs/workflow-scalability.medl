@@ -2,6 +2,8 @@
 
 A simulation of the workflow in a repository that grows, and what it takes to keep it sound.
 
+Since this study, the workflow has taken up its proposals and dropped declared kinds altogether: what a change touches now decides its checks and its approval. The study measured the workflow as of commit `7447fc2`, and reproduces there.
+
 ## Motivation [#motivation]
 
 medl keeps its specification, its conformance corpus and its implementation in step with a workflow (@workflow) that grew in a repository with one maintainer and agents working mostly one change after another.
