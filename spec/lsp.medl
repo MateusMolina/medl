@@ -109,17 +109,23 @@ What a @analysis/reference holds beside its target, as the text of `@x{the x}` o
 ## Navigation
 [#navigation]
 
+[:def [#pointed-target]] Pointed Target
+    Of an @analysis/reference, at a @position in it: when the @position lies in an @analysis/segment, what that @analysis/segment names; otherwise what the target of the innermost @analysis/reference the @position lies in resolves to (@analysis/resolution).
+
 [:req [#lsp-definition]]
-    Definition at a @analysis/reference MUST give the location of what the @analysis/segment the @position lies in names, or what the target of the innermost @analysis/reference the @position lies in resolves to when it lies in no @analysis/segment (@analysis/resolution): the @parser/source-range of the @analysis/id it is named by or the start of a document, and every candidate of an ambiguous one; at any other @position, none.
+    Definition at a @analysis/reference MUST give the location of its @pointed-target: the @parser/source-range of the @analysis/id it is named by or the start of a document, and every candidate of an ambiguous one; at any other @position, none.
 
 [:req [#lsp-references]]
     References at a @symbol MUST give the @parser/source-range of every @analysis/segment in the @analysis/workspace that names its block, and the @parser/source-range of each of its @analysis/id[:pl] when the editor asks to include the declaration, and no other.
 
 [:req [#lsp-hover]]
-    Hover at a @analysis/reference MUST show the first @parser/head of the block that the @analysis/segment the @position lies in names, or that the target of the innermost @analysis/reference the @position lies in resolves to when it lies in no @analysis/segment, or else its first @analysis/id, or else its @analysis/document-name, with the block's @block/tag.
+    Hover at a @analysis/reference whose @pointed-target is a block `b` MUST show the first @parser/head of `b`, or else its first @analysis/id, or else its @analysis/document-name, with the @block/tag of `b`.
+
+[:req [#lsp-hover-text]]
+    When the @pointed-target of an @analysis/reference is a block `b` that is no @block/document, hover at that @analysis/reference MUST show, after what @lsp-hover shows, the text of the @parser/source-range of each block of @block/tag `:p`, `:list` or `:code-block` among the @block/children of `b`, in order, less the indentation of the body of `b`, as markdown.
 
 [:req [#lsp-hover-none]]
-    Hover MUST show nothing at a @analysis/reference where neither the @analysis/segment nor the target that @lsp-hover reads names a block, and at any other @position that @lsp-hover-block leaves.
+    Hover MUST show nothing at a @analysis/reference whose @pointed-target is no block, and at any other @position that @lsp-hover-block leaves.
 
 [:req [#lsp-hover-block]]
     When the editor starts the server with the initialization option `hoverBlock` set to `true`, hover at a @position at no @analysis/reference that lies in the @parser/source-range of the @block/tag of a @block/block written as a @parser/bracket or read in @parser/medn MUST show the EDN of that block as it stands in the @block/document @parser compiles from the document's text.
