@@ -305,16 +305,16 @@ Changes to `spec` and `inspection` (`spec`, `inspect` and `spec+unfold`) alter t
     Every @change other than one that joins others, as a merge does, MUST declare (@desc-kind) a name that @change-kind lists when the @change is made.
 
 [:req [#kind-spec]]
-    A `spec` @change MUST NOT touch the `test`, `inspection`, `state` or `impl` @area.
+    A `spec` @change MUST NOT touch an @area other than `spec` or `escalation`.
 
 [:req [#kind-inspect]]
     An `inspect` @change MUST NOT touch an @area other than `inspection`.
 
 [:req [#kind-unfold]]
-    An `unfold` @change MUST NOT touch the `spec` or `inspection` @area.
+    An `unfold` @change MUST NOT touch the `spec`, `inspection` or `docs` @area.
 
 [:req [#kind-spec-unfold]]
-    A `spec+unfold` @change MUST NOT touch the `inspection` @area.
+    A `spec+unfold` @change MUST NOT touch the `inspection` or `docs` @area.
 
 [:req [#kind-fix]]
     A `fix` @change MUST NOT touch an @area other than `test` or `impl`.
