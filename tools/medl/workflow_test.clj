@@ -136,7 +136,7 @@
       (let [tf (io/file dir "test/golden/t.edn")]
         (io/make-parents tf)
         (spit tf "{}"))
-      (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:satisfy @a/r2]]\n")
+      (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n")
       (is (= 0 (wf/stamp-cmd "@a/r2")))
       (sh/sh "git" "add" "-A" "--" ".")
       (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: partial")
@@ -144,7 +144,7 @@
         (is (= 0 (binding [*err* (java.io.StringWriter.)]
                    (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message" "spec+unfold(a): add r2")))))
       (testing "adding a new orphan test fails check-change-trace"
-        (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:satisfy @a/r2]]\n[:test [#t-new-orphan]]\n")
+        (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n[:test [#t-new-orphan]]\n")
         (sh/sh "git" "add" "-A" "--" ".")
         (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: orphan")
         (is (= 1 (binding [*err* (java.io.StringWriter.)]
@@ -155,7 +155,7 @@
         dir (temp-repo {"workflow.edn" cfg
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
                         "spec/ext.medl" "[:req [#e1]]\n    It MUST hold externally.\n"
-                        "index.txt" "[:test [#t1] [:satisfy @a/r1]]\n"}
+                        "index.txt" "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
                        ["spec: init"])]
     (sh/with-sh-dir dir
       (is (= 0 (wf/stamp-cmd "--all")))
@@ -264,3 +264,67 @@
       (testing "changing only satisfy.edn does not change the digest"
         (spit (io/file dir "test/corpus/d2/satisfy.edn") "[:a/r1 :a/r2]\n")
         (is (= (m1 :d2) ((by-id) :d2)))))))
+
+(defn- commit-msg-err
+  "Run the commit-msg hook in the current repository on `message`; returns {:exit int :err str}."
+  [message]
+  (let [f  (io/file sh/*sh-dir* ".git" "TEST_MSG")
+        sw (java.io.StringWriter.)]
+    (spit f message)
+    {:exit (binding [*err* sw] (wf/check-commit (.getPath f)))
+     :err  (str sw)}))
+
+(deftest stamps-carry-tests-and-track-test-changes
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+                        "index.txt" "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"}
+                       ["spec(a): initial"])]
+    (sh/with-sh-dir dir
+      (testing "stamp without :tests stays current (backwards compatibility)"
+        (let [sinfo (wf/spec-info {"spec/a.medl" (slurp (io/file dir "spec/a.medl"))})
+              fp    (:fingerprint (get sinfo ["spec/a.medl" :r1]))]
+          (io/make-parents (io/file dir "test/state/a.edn"))
+          (spit (io/file dir "test/state/a.edn")
+                (wf/format-state-map {["spec/a.medl" :r1] {:digest fp}}))
+          (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))
+          (testing "unfold adding a stamp without satisfying tests fails @workflow/unfold-stamp-tests"
+            (sh/sh "git" "add" "-A" "--" ".")
+            (let [{:keys [exit err]} (commit-msg-err "unfold(a): stamp without tests")]
+              (is (= 1 exit))
+              (is (str/includes? err "@workflow/unfold-stamp-tests"))))))
+      (testing "bb stamp writes :tests for every satisfying test and passes check-commit"
+        (is (= 0 (wf/stamp-cmd "@a/r1")))
+        (let [m (read-string (slurp (io/file dir "test/state/a.edn")))]
+          (is (= {["test/index.medl" :t1] "sha256:aaa"}
+                 (get-in m [["spec/a.medl" :r1] :tests]))))
+        (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 0 (commit-msg "unfold(a): stamp with tests")))
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): stamp with tests"))
+      (testing "adding a second test later opens nothing (uc-add-test)"
+        (spit (io/file dir "index.txt")
+              (str "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+        (is (= [] (read-string (with-out-str (wf/open-cmd "--edn"))))))
+      (testing "changing a recorded test's digest opens the requirement via that test"
+        (spit (io/file dir "index.txt")
+              (str "[:test [#t1] [:digest \"sha256:ccc\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+        (let [open (read-string (with-out-str (wf/open-cmd "--edn")))]
+          (is (= 1 (count open)))
+          (is (= :test (:status (first open))))
+          (is (= ["test/index.medl" :t1] (:via-endpoint (first open))))))
+      (testing "removing a recorded test or dropping its :satisfy opens the requirement via that test"
+        (spit (io/file dir "index.txt")
+              "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n")
+        (let [open (read-string (with-out-str (wf/open-cmd "--edn")))]
+          (is (= 1 (count open)))
+          (is (= :test (:status (first open))))
+          (is (= ["test/index.medl" :t1] (:via-endpoint (first open))))))
+      (testing "malformed :tests value reports :changed"
+        (let [sinfo (wf/spec-info {"spec/a.medl" (slurp (io/file dir "spec/a.medl"))})
+              fp    (:fingerprint (get sinfo ["spec/a.medl" :r1]))]
+          (spit (io/file dir "test/state/a.edn")
+                (pr-str {["spec/a.medl" :r1] {:digest fp :tests "not-a-map"}}))
+          (is (= #{[:a/r1 :changed]} (open-edn))))))))
