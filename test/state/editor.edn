@@ -1,7 +1,7 @@
 {["spec/editor.medl" :editor-answers]
  {:digest "sha256:aa798f09efda5ca75e3c7905187f5e032a2346fab80e7d78599a66b7a6598273"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
-         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}
+         ["spec/lsp.medl" :lsp] "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"}}
 
  ["spec/editor.medl" :editor-comment]
  {:digest "sha256:31380706aed685498b435c08debfe1989099c7978394fdce7974aba763b0c864"
@@ -23,7 +23,7 @@
  ["spec/editor.medl" :editor-options]
  {:digest "sha256:1badf67ee9fef5449ff6ba14c7fbbcf3b5226a953a2f4ffedd365420b75e1977"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
-         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}
+         ["spec/lsp.medl" :lsp] "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"}}
 
  ["spec/editor.medl" :editor-preview]
  {:digest "sha256:9ffdf6ff0c8e97804deb5b1483db28d8ffdfc4f50c882e9c4fba62aeedeba9a1"
@@ -33,4 +33,4 @@
  ["spec/editor.medl" :editor-server]
  {:digest "sha256:8e02b5205033af153e5d4b54031bba7c6b61ed8bc39faa6279b71e54ef33a3b6"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
-         ["spec/lsp.medl" :lsp] "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"}}}
+         ["spec/lsp.medl" :lsp] "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"}}}

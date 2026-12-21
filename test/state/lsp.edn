@@ -52,41 +52,74 @@
 
  ["spec/lsp.medl" :lsp-diagnostic-block]
  {:digest "sha256:f784453f77bc9df32993d44dbbdcdfe1f5990bcbb4ef66d7aa0536b4cd3b1abf"
-  :deps {["spec/analysis.medl" :finding] "sha256:156ab1a4e626d21b307bc3aec1f5a9224aa32c1c835ab535dd80a9db191c47cf"
-         ["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
+  :deps {["spec/analysis.medl" :finding] "sha256:d5222127ceb1aec79cf37ade40707d337fa33df6ff6e576c5a842e4457f4fbee"
+         ["spec/analysis.medl" :report] "sha256:27045ca7b9f30e1ca7bfc494d0362ec09fed8b4295c1970d394d5d56f331f2c8"
          ["spec/parser.medl" :error] "sha256:6d752e9a322376c3b97bdc094beb788bf370ae8d8e9923bbed28e8b82119c679"
-         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}}
+         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}
+  :tests {["test/index.medl" :lsp-diagnostics+an-error-block-in-a-map-at-its-start] "sha256:edfd0656889a99e1e8c76059e5a1f1e006d88b1eed7622e9d6f9a73634d74d2e"
+          ["test/index.medl" :lsp-diagnostics+an-error-block-in-running-text-at-its-start] "sha256:4c34a79362e48d398bfef51f403b847c7ccc5f7ca4c1f6b4032d43ccddacce84"
+          ["test/index.medl" :lsp-diagnostics+an-untitled-buffer-has-only-the-errors-of-its-text] "sha256:cc14b7a24413f8e1b5609a73141cbc7991c1a8c37fd8e32b11ffa65ad7881df8"
+          ["test/index.medl" :lsp-diagnostics+parser-error-with-its-severity] "sha256:6b075ebd0532351a7557456bcc86346c49bb146c77efb7d3db607cc05ac446df"
+          ["test/index.medl" :lsp-diagnostics+parser-unreadable-block] "sha256:90dbf0d6f6c58bd0eaa28df4b348cd86beb7691f9e85bf3e7cd5ce66ef18b7ca"}}
 
  ["spec/lsp.medl" :lsp-diagnostic-id]
  {:digest "sha256:fd3a4b837af91e1f41ae348f03199459970f4d95a62f80e1070a040cc4690e7a"
   :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
-         ["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
-         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}}
+         ["spec/analysis.medl" :report] "sha256:27045ca7b9f30e1ca7bfc494d0362ec09fed8b4295c1970d394d5d56f331f2c8"
+         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}
+  :tests {["test/index.medl" :lsp-diagnostics+a-dotted-id-in-a-reference-is-a-warning-at-the-id] "sha256:e9e5ab5e09c0dcdbeeb81d7615bfc8b61a9d09bf5c71b03a9f92312a47142189"
+          ["test/index.medl" :lsp-diagnostics+a-dotted-id-written-twice-is-told-once-at-its-first-writing] "sha256:f53f3055cffda219b397a6da585945e452b9b219e312a2cd52edb88edfbf18b7"
+          ["test/index.medl" :lsp-diagnostics+a-duplicate-diagnostic-for-each-id-a-block-shares] "sha256:27b1d96c45ed67e27ecf5fdbced4661032b48c6702687dfa5ea8192d3caa0a09"
+          ["test/index.medl" :lsp-diagnostics+a-shared-id-written-twice-after-another-id-is-told-at-its-first-writing] "sha256:854e3d40eb6ffb7df7b4f93decd5733d814ebcbd9d75e196582d17b987c5748e"
+          ["test/index.medl" :lsp-diagnostics+a-shared-id-written-twice-is-told-once-at-its-first-writing] "sha256:2eec4149919ab0bff38ca76bc4e35bdc447116de0372b835e28cc2f78f8fc08b"
+          ["test/index.medl" :lsp-diagnostics+duplicate-id-at-each-id] "sha256:17a243a1dc933e075fc4ca23796f45ae1f4d24b89141bc95df6a2b4bb2e66cc2"}}
 
  ["spec/lsp.medl" :lsp-diagnostic-reference]
  {:digest "sha256:62885ec619cda37fb678bff910d2400685acad14691b3a3f82eed2133a0f2c36"
   :deps {["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
-         ["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
-         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}}
+         ["spec/analysis.medl" :report] "sha256:27045ca7b9f30e1ca7bfc494d0362ec09fed8b4295c1970d394d5d56f331f2c8"
+         ["spec/parser.medl" :source-range] "sha256:6ab6ec077f18b7ab69574b0736be727ee0c5b282e7e914032b149ee68dcffd7b"}
+  :tests {["test/index.medl" :lsp-diagnostics+ambiguous] "sha256:fad3acd9d98e3c1ba29a2dbabb0e0ba4923bbc46e937023ece919ab9878b48dc"
+          ["test/index.medl" :lsp-diagnostics+unresolved] "sha256:7d929b2484c7e5a440336d690bfefa3eb7e44c1cc0958abc5c99d7159e59e83a"}}
 
  ["spec/lsp.medl" :lsp-diagnostics]
- {:digest "sha256:3e505042cfaed540aea67358c436a982d0c98c7fc42e810cca327b57ad9ee025"
-  :deps {["spec/analysis.medl" :finding] "sha256:156ab1a4e626d21b307bc3aec1f5a9224aa32c1c835ab535dd80a9db191c47cf"
-         ["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
+ {:digest "sha256:4b7c6612bf42b7def1fcc9681ba35f1e4c9750dbf629cd2392e2aed13fa5c115"
+  :deps {["spec/analysis.medl" :finding] "sha256:d5222127ceb1aec79cf37ade40707d337fa33df6ff6e576c5a842e4457f4fbee"
+         ["spec/analysis.medl" :resolved-workspace] "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"
          ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"
          ["spec/lsp.medl" :lsp-workspace] "sha256:a0b0e2f41ad1907f399dd47d8a601773142a40ffe5113985e87de153fa6f7b4e"
-         ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"
-         ["spec/query.medl" :expectations] "sha256:242da4eafbfdacb86ded62f195a255e02e6885a85fb40834c254b4ee7e8426e3"
-         ["spec/query.medl" :queried-workspace] "sha256:9a9dd5004f7f441a283256a4e2b60f8494b7e12327808b50d31138adea016ec3"}}
+         ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"}
+  :tests {["test/index.medl" :lsp-diagnostics+a-dotted-name-at-the-start-of-the-document's-block] "sha256:37e80bbcf65d1fb23cfd849a078268181a0d9cb9cd05cd806bb7a794925d68d0"
+          ["test/index.medl" :lsp-diagnostics+a-glued-name-is-no-finding] "sha256:e018673e7a8dcd1f16dbafabd6e5f8cb1a9bf4aa7293b01500fe2ee59bc77624"
+          ["test/index.medl" :lsp-diagnostics+a-glued-name-naming-nothing-is-no-finding] "sha256:6633ac690c75db5feb05e062a1343a1f46f40469acd3040f64c719615dd0bef7"
+          ["test/index.medl" :lsp-diagnostics+a-query-block-is-a-block-as-any-other] "sha256:7ea73616df1f0f275f732f66eaf4af4705d6a1971850fe6d7f712e017fdf9439"
+          ["test/index.medl" :lsp-diagnostics+a-ref-with-two-targets-is-no-reference] "sha256:6197638e60db5599a23c932daadb1edb3a49ada650c1fca349f3549d1a15c754"
+          ["test/index.medl" :lsp-diagnostics+a-shared-id-written-twice-is-told-once-at-its-first-writing] "sha256:2eec4149919ab0bff38ca76bc4e35bdc447116de0372b835e28cc2f78f8fc08b"
+          ["test/index.medl" :lsp-diagnostics+all-together] "sha256:5202adda606d5eb2284a7101ab537805a3a10350f7dbf0b462bd16fa56a045c7"
+          ["test/index.medl" :lsp-diagnostics+ambiguous] "sha256:fad3acd9d98e3c1ba29a2dbabb0e0ba4923bbc46e937023ece919ab9878b48dc"
+          ["test/index.medl" :lsp-diagnostics+an-empty-last-segment-after-an-ambiguous-prefix-is-unresolved] "sha256:21d7986d3df6c3a5ad19c5ffca308c5d69b020b97134c02a4e6fdb3c8a24e5ff"
+          ["test/index.medl" :lsp-diagnostics+dotted-id-and-dotted-name] "sha256:0a0f2d2c9a4c781318a7aba483f9755fdcc30431abfbb7779eef044c84d516a5"
+          ["test/index.medl" :lsp-diagnostics+duplicate-id-at-each-id] "sha256:17a243a1dc933e075fc4ca23796f45ae1f4d24b89141bc95df6a2b4bb2e66cc2"
+          ["test/index.medl" :lsp-diagnostics+no-lints-of-its-own] "sha256:10bc4412b1555060a111b3f4f42f192159d24b05aafb762ba06a6a0f0e8aec7e"
+          ["test/index.medl" :lsp-diagnostics+parser-unclosed-code-is-no-diagnostic] "sha256:32832e3299476945d6a9e7953db0b4d53db227de7362a5991db42d0f8789ed55"
+          ["test/index.medl" :lsp-diagnostics+parser-unreadable-block] "sha256:90dbf0d6f6c58bd0eaa28df4b348cd86beb7691f9e85bf3e7cd5ce66ef18b7ca"
+          ["test/index.medl" :lsp-diagnostics+unresolved] "sha256:7d929b2484c7e5a440336d690bfefa3eb7e44c1cc0958abc5c99d7159e59e83a"
+          ["test/index.medl" :lsp-diagnostics+unresolved-document] "sha256:ed24b446428038f970cf784d96e9de435b43cb43d33e29f1b91a1142c8da5f1e"
+          ["test/index.medl" :lsp-diagnostics+unresolved-in-a-group] "sha256:6e59929eaeeb7704a0ddf17bb66e4c3586aeb7a94d936deb1e7a4063a88fce8f"
+          ["test/index.medl" :lsp-diagnostics+unresolved-in-medn] "sha256:7d81b6d297500d3aada0890cfea245bddddf7ffb3a3a374accc73f45c14c7ff6"
+          ["test/index.medl" :lsp-diagnostics+unresolved-with-a-display] "sha256:04bb7e7e3e4dfbb8b7013ec853a3cf1a91b5de8aec9dc5e499064920eed0cd10"}}
 
  ["spec/lsp.medl" :lsp-diagnostics-alone]
  {:digest "sha256:b91a3c1da6e24de22b9868b8bf6f83e1eb8fd9646e75810b5a4a40c5edc86f45"
-  :deps {["spec/analysis.medl" :finding] "sha256:156ab1a4e626d21b307bc3aec1f5a9224aa32c1c835ab535dd80a9db191c47cf"
+  :deps {["spec/analysis.medl" :finding] "sha256:d5222127ceb1aec79cf37ade40707d337fa33df6ff6e576c5a842e4457f4fbee"
          ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
          ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"
-         ["spec/parser.medl" :parser] "sha256:d04737513c91f34879b7e3271f4ebc963092d0cf6f8b203e4a93329660c50b8f"}}
+         ["spec/parser.medl" :parser] "sha256:d04737513c91f34879b7e3271f4ebc963092d0cf6f8b203e4a93329660c50b8f"}
+  :tests {["test/index.medl" :lsp-diagnostics+an-untitled-buffer-has-only-the-errors-of-its-text] "sha256:cc14b7a24413f8e1b5609a73141cbc7991c1a8c37fd8e32b11ffa65ad7881df8"
+          ["test/index.medl" :lsp-diagnostics+an-untitled-buffer-keeps-its-diagnostics-when-a-document-changes] "sha256:857233c25e6485cc193bc362d10d74500f378d28f39a1c1018a0171a0000444e"
+          ["test/index.medl" :lsp-diagnostics+an-untitled-buffer-resolves-nothing] "sha256:b19ad42e03e189ce49ac57aca1be665b498495c45cd832d6ca2875768d09d449"}}
 
  ["spec/lsp.medl" :lsp-fix-ambiguous]
  {:digest "sha256:200728f5d0d7cedd4421e625a52b9afd033a8972425ec4f516c71de72329e136"
@@ -186,9 +219,14 @@
  ["spec/lsp.medl" :lsp-refresh]
  {:digest "sha256:eef3128bf432bfc3dea0d63263cfc9eab39278fe9ac9b8022cb9f881c8cacd96"
   :deps {["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"
-         ["spec/lsp.medl" :lsp-diagnostics] "sha256:3e505042cfaed540aea67358c436a982d0c98c7fc42e810cca327b57ad9ee025"
+         ["spec/lsp.medl" :lsp-diagnostics] "sha256:4b7c6612bf42b7def1fcc9681ba35f1e4c9750dbf629cd2392e2aed13fa5c115"
          ["spec/lsp.medl" :lsp-diagnostics-alone] "sha256:b91a3c1da6e24de22b9868b8bf6f83e1eb8fd9646e75810b5a4a40c5edc86f45"
-         ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"}}
+         ["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"}
+  :tests {["test/index.medl" :lsp-diagnostics+an-untitled-buffer-keeps-its-diagnostics-when-a-document-changes] "sha256:857233c25e6485cc193bc362d10d74500f378d28f39a1c1018a0171a0000444e"
+          ["test/index.medl" :lsp-model+refresh-close-reads-disk] "sha256:ebfc9aff3327a36aca003f74c7204e7224e7ad605fa62218c4353af697ec8fb0"
+          ["test/index.medl" :lsp-model+refresh-disk-created-deleted] "sha256:43e8bdabc64673414090a53f822e9d0f5081af19d182348308f2b97f06c49539"
+          ["test/index.medl" :lsp-model+refresh-editor] "sha256:b33a9f0615ae4dceb0f09018bf059f3e463645daede1478b14e2a328e9b679b4"
+          ["test/index.medl" :lsp-model+workspace-closed-outside] "sha256:e569e7d3fea6f0ec152daff7af3baf8f4feaf5cb8a058f3ce11b43b2f343f7ba"}}
 
  ["spec/lsp.medl" :lsp-rename]
  {:digest "sha256:60e4fb39b600023a30167df2e82b7871a8c22e7315b012308e397e7d56493b29"
@@ -214,8 +252,18 @@
 
  ["spec/lsp.medl" :lsp-severity]
  {:digest "sha256:019597a7ea6512441da2da50f9cfbfdda449949bb3708b5bf416a0b541c8a754"
-  :deps {["spec/analysis.medl" :report] "sha256:2a88a278d8a105c581b6b7c41361f06fe0d915352cbb17ae8b96a4c2a2b7b882"
-         ["spec/parser.medl" :error] "sha256:6d752e9a322376c3b97bdc094beb788bf370ae8d8e9923bbed28e8b82119c679"}}
+  :deps {["spec/analysis.medl" :report] "sha256:27045ca7b9f30e1ca7bfc494d0362ec09fed8b4295c1970d394d5d56f331f2c8"
+         ["spec/parser.medl" :error] "sha256:6d752e9a322376c3b97bdc094beb788bf370ae8d8e9923bbed28e8b82119c679"}
+  :tests {["test/index.medl" :lsp-diagnostics+a-dotted-id-in-a-reference-is-a-warning-at-the-id] "sha256:e9e5ab5e09c0dcdbeeb81d7615bfc8b61a9d09bf5c71b03a9f92312a47142189"
+          ["test/index.medl" :lsp-diagnostics+a-duplicate-diagnostic-for-each-id-a-block-shares] "sha256:27b1d96c45ed67e27ecf5fdbced4661032b48c6702687dfa5ea8192d3caa0a09"
+          ["test/index.medl" :lsp-diagnostics+ambiguous] "sha256:fad3acd9d98e3c1ba29a2dbabb0e0ba4923bbc46e937023ece919ab9878b48dc"
+          ["test/index.medl" :lsp-diagnostics+an-error-block-in-running-text-at-its-start] "sha256:4c34a79362e48d398bfef51f403b847c7ccc5f7ca4c1f6b4032d43ccddacce84"
+          ["test/index.medl" :lsp-diagnostics+dotted-id-and-dotted-name] "sha256:0a0f2d2c9a4c781318a7aba483f9755fdcc30431abfbb7779eef044c84d516a5"
+          ["test/index.medl" :lsp-diagnostics+duplicate-id-at-each-id] "sha256:17a243a1dc933e075fc4ca23796f45ae1f4d24b89141bc95df6a2b4bb2e66cc2"
+          ["test/index.medl" :lsp-diagnostics+parser-error-with-its-severity] "sha256:6b075ebd0532351a7557456bcc86346c49bb146c77efb7d3db607cc05ac446df"
+          ["test/index.medl" :lsp-diagnostics+parser-unreadable-block] "sha256:90dbf0d6f6c58bd0eaa28df4b348cd86beb7691f9e85bf3e7cd5ce66ef18b7ca"
+          ["test/index.medl" :lsp-diagnostics+unresolved] "sha256:7d929b2484c7e5a440336d690bfefa3eb7e44c1cc0958abc5c99d7159e59e83a"
+          ["test/index.medl" :lsp-diagnostics+unresolved-document] "sha256:ed24b446428038f970cf784d96e9de435b43cb43d33e29f1b91a1142c8da5f1e"}}
 
  ["spec/lsp.medl" :lsp-symbols]
  {:digest "sha256:09b2552b383cb061bad5cd950a86c2c50bd1f920b2871f2e7b20b654c1420fae"

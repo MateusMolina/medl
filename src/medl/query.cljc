@@ -2,16 +2,11 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.query
-  "Read-only queries over medl documents (spec: @query).
-
-  The input is the plain-EDN document medl.parser emits: every block is
-  `[tag & children]`, and a reference is already a `[:ref target]` block. So
-  query never re-parses `@`; it only walks the result.
-
-  Two views over a document:
-   - blocks — what exists (@query/queries);
-   - edges  — the relation graph (@query/relations), whose endpoints are where
-              analysis resolved the references (@analysis/resolved-mark)."
+  "Accessors over the plain-EDN medl documents medl.parser emits (spec:
+  @block/block): every block is `[tag & children]`, and a reference is already
+  a `[:ref target]` block, so nothing here re-parses `@`; it only walks the
+  result. Blocks, ids, heads, text, order and the endpoints where analysis
+  resolved the references (@analysis/endpoint)."
   (:require [clojure.string :as str]))
 
 ;; ---------------------------------------------------------------------------
@@ -94,13 +89,12 @@
   (sequence-compare compare (code-points a) (code-points b)))
 
 ;; ---------------------------------------------------------------------------
-;; selection
+;; blocks
 ;; ---------------------------------------------------------------------------
 
 (defn blocks
   "The @block/blocks-of `t`, each before the blocks in its own content,
-  siblings in order (@query/query-blocks). With `k`, a keyword, only those of
-  that tag (@query/query-blocks-tag)."
+  siblings in order. With `k`, a keyword, only those of that tag."
   ([t] (filter block? (tree-seq block? child-blocks t)))
   ([t k] (filter #(= k (tag %)) (blocks t))))
 
@@ -140,13 +134,9 @@
                         (update (dec n) str/trimr))]
           (into [tag] trimmed))))))
 
-(defn refs
-  "Every `[:ref …]` among the blocks of `node`."
-  [node]
-  (blocks node :ref))
 
 ;; ---------------------------------------------------------------------------
-;; the graph (@query/relations)
+;; endpoints (@analysis/endpoint)
 ;; ---------------------------------------------------------------------------
 
 (defn- ends-with? [chain run]
@@ -189,46 +179,3 @@
                                chain)]
                 (into [p] run))))
           chains))))
-
-(defn resolved
-  "The @analysis/endpoint a reference's `[:resolved …]` mark names, or nil."
-  [r]
-  (some #(when (= :resolved (tag %)) (vec (rest %))) (children r)))
-
-(defn linking-refs
-  "The references a child block links through (@query/edge-child): those among
-  its children or among those of a reference group among them, when its
-  children hold no string; nil when they hold a string or no reference. The
-  text a group holds cuts no edge."
-  [c]
-  (let [kids   (children c)
-        groups (filter #(= :refs (tag %)) kids)
-        rs     (filter #(= :ref (tag %)) (concat kids (mapcat children groups)))]
-    (when (and (seq rs) (not-any? string? kids))
-      rs)))
-
-(defn links?
-  "Does the child `c` of a block with an id link (@query/edge-child)? A head
-  and a reference group link nothing themselves."
-  [c]
-  (and (block? c) (not (#{:h :refs} (tag c)))))
-
-(defn edges
-  "The relation graph of `doc`, a document of a resolved workspace
-  (@query/edge), as the set of `{:from e :to e :type kw}`, the endpoints of
-  the blocks each edge links: each block with an id links, for each child
-  block other than a head or a reference group that holds references and no
-  text, to the block each of those references resolves to, typed by the
-  child's tag (@query/edge-child). Nothing else links anything
-  (@query/edge-only). The workflow's tools read the relation graph this way;
-  queries read edges block by block (medl.queries)."
-  [doc]
-  (set
-   (for [[b from] (map vector (blocks doc) (endpoints doc))
-         :when (id b)
-         c (child-blocks b)
-         :when (links? c)
-         r (linking-refs c)
-         :let [to (resolved r)]
-         :when to]
-     {:from from :to to :type (tag c)})))

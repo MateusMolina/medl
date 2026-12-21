@@ -737,7 +737,7 @@
               (spelling (:kw c))))))))
 
 (defn block-spelling
-  "The target of a @query/block-ref of block `n` of `info`, from `place`
+  "The target of a block reference of block `n` of `info`, from `place`
   ({:info :enc}) against `infos` (`indexed`): the first of its
   @analysis/shortest-spelling|pl, by its ids in order and then, for a
   document, its document name; or else its first id, or the document name."
@@ -980,8 +980,7 @@
   "@lsp/lsp-diagnostics, with @lsp/lsp-severity: a diagnostic for each `:error`
   block of the document `idx` and each report of analysis on it, at the
   target (@lsp/lsp-diagnostic-reference) or id (@lsp/lsp-diagnostic-id) it
-  concerns, or at the start of the block that holds it. The reports of queries
-  are medl.queries'."
+  concerns, or at the start of the block that holds it."
   [idx workspace]
   (let [info  (:info idx)
         dups  (duplicates info)]

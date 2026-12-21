@@ -21,7 +21,8 @@
             [clojure.java.shell :as sh]
             [medl.analyze :as a]
             [medl.parser :as p]
-            [medl.query :as q])
+            [medl.query :as q]
+            [medl.relations :as rel])
   (:import [java.security MessageDigest]))
 
 ;; --- areas -----------------------------------------------------------------
@@ -243,8 +244,8 @@
                 :let [tag (q/tag b)
                       rb  (get res-map ep)
                       deps (when (= :req tag)
-                             (set (for [r (q/refs rb)
-                                        :let [to (q/resolved r)]
+                             (set (for [r (rel/refs rb)
+                                        :let [to (rel/resolved r)]
                                         :when (and to (not= to ep))]
                                     to)))]]
             [ep (cond-> {:tag tag :key (endpoint-key ep) :fingerprint (fingerprint b)}
@@ -323,7 +324,7 @@
         dval    (when (= 1 (count digests)) (digest-val (first digests)))]
     (when (and (= 1 (count refs)) dval)
       (let [r (first refs)]
-        {:ref r :target (second r) :resolved (q/resolved r) :digest dval}))))
+        {:ref r :target (second r) :resolved (rel/resolved r) :digest dval}))))
 
 (defn inspection-current-status
   "Check whether a `[:satisfy …]` child `c` of an @workflow/inspection is
@@ -344,7 +345,7 @@
           (not= :req (:tag info))
           has-str
           (not= 1 (count refs))
-          (not= req-ep (q/resolved (first refs)))
+          (not= req-ep (rel/resolved (first refs)))
           (not= (:fingerprint info) dval)
           (some nil? parsed))
       {:ok? false :reason :changed}
@@ -421,7 +422,7 @@
                 (assoc-in acc [to from] (get test-digests from))
                 acc))
             {}
-            (mapcat q/edges g))))
+            (mapcat rel/edges g))))
 
 (defn- display-id
   "The id an endpoint is reported by: a test's own id, as its indexer wrote it,
@@ -470,15 +471,15 @@
                 :when ep
                 :let [tag (q/tag b)
                       deps (when (= :req tag)
-                             (set (for [r (q/refs b)
-                                        :let [to (q/resolved r)]
+                             (set (for [r (rel/refs b)
+                                        :let [to (rel/resolved r)]
                                         :when (and to (not= to ep))]
                                     to)))]]
             [ep (cond-> {:tag tag :key (endpoint-key ep) :fingerprint (fingerprint (strip-analysis b))}
                   (= :req tag) (assoc :deps deps))]))))
 
 (defn- endpoint-checker
-  "A function from an @query/edge of the documents `g` to what its relation
+  "A function from an @workflow/edge of the documents `g` to what its relation
   type asks of its ends and it breaks, {:req :id :message}, or nil
   (@workflow/trace-satisfy, @workflow/trace-refines, @workflow/trace-escalates)."
   [g external-spec]
@@ -519,7 +520,7 @@
          reqs      (eps-of :req)
          ext-req?  #(external-spec? external-spec (first %))
          internal-reqs (set (remove ext-req? reqs))
-         es        (mapcat q/edges g)
+         es        (mapcat rel/edges g)
          sat       (filter #(= :satisfy (:type %)) es)
          refs      (filter #(= :refines (:type %)) es)
          escs      (filter #(= :escalates (:type %)) es)
@@ -533,7 +534,7 @@
                     c (q/child-blocks block)
                     :when (= :satisfy (q/tag c))
                     r (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                    :let [to (q/resolved r)]
+                    :let [to (rel/resolved r)]
                     :when (and to (:ok? (inspection-current-status c to sinfo)))]
                 to))
          satisfied (into (set (for [{:keys [from to]} sat :when (test-eps from)] to))
@@ -577,7 +578,7 @@
                 c (q/child-blocks block)
                 :when (= :satisfy (q/tag c))
                 :let [rs (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                      to (when (= 1 (count rs)) (q/resolved (first rs)))]
+                      to (when (= 1 (count rs)) (rel/resolved (first rs)))]
                 :when (not (and to (:ok? (inspection-current-status c to sinfo))))]
             where))
          v (fn [req id msg] {:req req :id id :message msg})]
@@ -640,7 +641,7 @@
                      :when (and (= :escalation (q/tag b)) (q/id b))]
                  [ep (settled-escalation? b)])
          esc-map (into {} escs)
-         all-edges (mapcat q/edges g)
+         all-edges (mapcat rel/edges g)
          unsettled-reqs (set (for [{:keys [from to type]} all-edges
                                    :when (and (= :escalates type) (reqs to)
                                               (contains? esc-map from) (not (esc-map from)))]
@@ -942,7 +943,7 @@
   (when (seq spec)
     (let [g          (graph spec index-after (or inspections-after {}) (or index-path default-index-path) (or escalations-after {}))
           spec-paths (set (for [[k _] spec] (doc-path "spec" k)))
-          es         (mapcat q/edges g)
+          es         (mapcat rel/edges g)
           parents    (group-by :from (filter #(= :refines (:type %)) es))
           reaches?   (fn reach [from target seen]
                        (some (fn [{:keys [to]}]
@@ -995,7 +996,7 @@
                    [before-counts []]
                    all-blks))
           touched-eps   (set (keep :endpoint touched))
-          es            (mapcat q/edges g)
+          es            (mapcat rel/edges g)
           from-of       (fn [type] (set (for [e es :when (= type (:type e))] (:from e))))
           sat-from      (from-of :satisfy)
           escs-from     (from-of :escalates)
@@ -1008,7 +1009,7 @@
                  c (q/child-blocks block)
                  :when (= :satisfy (q/tag c))
                  :let [rs (filter #(= :ref (q/tag %)) (q/child-blocks c))
-                       to (when (= 1 (count rs)) (q/resolved (first rs)))]
+                       to (when (= 1 (count rs)) (rel/resolved (first rs)))]
                  :when (not (and to (:ok? (inspection-current-status c to sinfo))))]
              where))]
       (vec
@@ -1050,7 +1051,7 @@
                   (update-in acc [from :reqs] conj to)
                   acc))
               base
-              (mapcat q/edges g)))))
+              (mapcat rel/edges g)))))
 
 (defn- names-test?
   "True when `message` names test id string `tid` as a token (not as a

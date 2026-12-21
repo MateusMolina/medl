@@ -11,8 +11,7 @@
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
-            [medl.analyze :as a]
-            [medl.queries :as qs])
+            [medl.analyze :as a])
   (:gen-class))
 
 ;; ---------------------------------------------------------------------------
@@ -66,7 +65,7 @@
             (notify "textDocument/publishDiagnostics"
                     {:uri uri
                      :diagnostics (if (str/starts-with? (str uri) "file:")
-                                    (into (a/diagnostics index ws) (qs/diagnostics index))
+                                    (a/diagnostics index ws)
                                     (a/diagnostics-alone index))}))
           (:docs state))))
 

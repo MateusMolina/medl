@@ -20,15 +20,6 @@
                                 a path to {:marks {target [child …]}, the children
                                 analysis adds to the first reference of each
                                 target; :doc, a pattern for the resolved document}
-    query.edn                   a *query* vector: per case, the workspace of
-                                :files (path → text), resolved
-                                (@analysis/resolved-workspace) and queried
-                                (@query/queried-workspace); :adds, the children
-                                the pass adds to each query block, in the
-                                order of the documents' paths and then of
-                                their blocks, nothing added elsewhere and
-                                nothing else changed; :docs, a pattern for a
-                                queried document by its path
     cli.edn                     a *cli* vector: per case, run `medl` on :args,
                                 each after the first a path in a fresh directory
                                 holding :files; compare :exit/:exit-not, the one
@@ -69,7 +60,6 @@
             [medl.query :as q]
             [medl.analyze :as a]
             [medl.lsp :as lsp]
-            [medl.queries :as qs]
             [medl.cli :as cli]))
 
 (def ^:private root
@@ -144,41 +134,6 @@
         (when contains
           (is (some #(matches? (p/normalize contains) %) (all-blocks tree))
               (str "contains, got " (pr-str tree))))))))
-
-;; --- query case --------------------------------------------------------------
-
-(defn- query-adds
-  "The children `after`, the queried form of the resolved block `before`, adds
-  to each query block in it, in the order its blocks come: [[child …] …]; or
-  ::changed when `after` differs from `before` by more than that."
-  [before after]
-  (let [n (count before)]
-    (if-not (and (vector? after) (<= n (count after)) (= (first before) (first after))
-                 (or (= :query (first before)) (= n (count after))))
-      ::changed
-      (let [inner (for [i (range 1 n)
-                        :let [b (nth before i) a (nth after i)]]
-                    (if (q/block? b) (query-adds b a) (if (= b a) [] ::changed)))]
-        (if (some #{::changed} inner)
-          ::changed
-          (vec (concat (when (= :query (first before)) [(subvec after n)])
-                       (apply concat inner))))))))
-
-(defn- run-query [file]
-  (doseq [{:keys [name files adds docs]} (read-cases file)]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [paths  (sort-by identity q/string-compare (keys files))
-            parsed (mapv #(into [:doc [:path %]] (rest (p/parse (get files %)))) paths)
-            res    (a/resolve-workspace parsed)
-            got    (qs/queried-workspace res)
-            added  (map query-adds res got)]
-        (is (not-any? #{::changed} added) (str "the pass changed more than query blocks: " (pr-str got)))
-        (when adds
-          (is (matches? adds (vec (apply concat (remove #{::changed} added))))
-              (str "adds, got " (pr-str (vec (apply concat (remove #{::changed} added)))))))
-        (doseq [[path pat] docs]
-          (let [d (some #(when (= path (q/path %)) %) got)]
-            (is (matches? pat d) (str path ", got " (pr-str d)))))))))
 
 ;; --- cli case ----------------------------------------------------------------
 
@@ -698,7 +653,6 @@
             dir-case? (fn [] (for-component? (read-edn (io/file dir "satisfy.edn"))))]
         (cond
           (contains? files "cases.edn")     (run-cases (io/file dir "cases.edn"))
-          (contains? files "query.edn")     (run-query (io/file dir "query.edn"))
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))
