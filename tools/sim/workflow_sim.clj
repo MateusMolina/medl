@@ -161,7 +161,11 @@
         err (StringWriter.)
         exit (sh/with-sh-dir (str repo)
                (binding [*out* out *err* err]
-                 (wf/check-commit (.getAbsolutePath msg-file))))
+                 ;; the commit-msg hook of the workflow under study (7447fc2);
+                 ;; it left the tooling in cee9482, so the study reproduces there
+                 (if-let [check-commit (resolve 'medl.workflow/check-commit)]
+                   (check-commit (.getAbsolutePath msg-file))
+                   (throw (ex-info "the local-hook scenarios need the workflow tooling of 7447fc2: git worktree add ../medl-study 7447fc2" {})))))
         elapsed (- (now-ms) t0)
         lines (parse-report-lines (str err))]
     {:exit exit
