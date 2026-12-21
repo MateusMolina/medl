@@ -1,19 +1,47 @@
 # medl
 
-Markdown, with EDN wherever Markdown runs out. A medl document compiles to
-plain EDN: every block can carry an id, every `@id` is checked, and the whole
-document is data you can query.
+A specification language for people and agents: write almost like markdown and
+extend it when you need it.
+
+**Everything is a block.** A block is a vector: a keyword, its tag, then its
+children. Headings, lists and emphasis are shorthand for blocks you could write
+by hand, so these two lines compile to the same block:
 
 ```medl
-## Session tokens [#token-ttl]
+A token lasts **30 minutes**.
 
-A token expires after **30 minutes**; see @token-ttl from anywhere.
+[:p "A token lasts " [:b "30 minutes"] "."]
 ```
 
 ```clojure
-[:doc [:sec [:h "Session tokens"] [:id :token-ttl]
-       [:p "A token expires after " [:b "30 minutes"] "; see " [:ref :token-ttl] " from anywhere."]]]
+[:doc [:p "A token lasts " [:b "30 minutes"] "."] [:p "A token lasts " [:b "30 minutes"] "."]]
 ```
+
+**One vocabulary for people and agents.** Agents drift: one writes _token_,
+another _session key_, a third invents a term of its own. In medl a concept is
+defined once, with an id, and every document points at it with `@id`. medl
+resolves each reference across the whole folder and reports the ones that name
+nothing, so a drifted term is an error instead of a quiet misunderstanding.
+
+```medl
+;; glossary.medl
+[:def [#token]] Token
+    A signed value that names a session.
+
+;; api.medl
+Every request carries a @token.
+A @session-key expires after 30 minutes.
+```
+
+```clojure
+;; medl analyze . — api.medl
+[:doc [:path "api.medl"]
+ [:p "Every request carries a " [:ref :token [:resolved "glossary.medl" :token]]
+     ".\nA " [:ref :session-key [:report :error :unresolved]] " expires after 30 minutes."]]
+```
+
+More use cases, a step-by-step introduction and a live editor are on
+[medl.dev](https://medl.dev).
 
 ## Use it
 
@@ -49,6 +77,7 @@ From a checkout, [babashka](https://babashka.org) runs the same command as
 - `test/` — the conformance corpus (`test/corpus/`) and the implementation's own tests (`test/medl/`)
 - `editors/vscode/` — the editor on VS Code, with its TextMate grammar
 - `tree-sitter-medl/` — the tree-sitter grammar, for Neovim, Helix or Zed
+- `docs/` — the website, [medl.dev](https://medl.dev), written in medl and rendered by `bb site`
 - `tools/` — project tooling
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it.
