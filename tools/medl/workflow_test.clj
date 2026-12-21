@@ -328,3 +328,67 @@
           (spit (io/file dir "test/state/a.edn")
                 (pr-str {["spec/a.medl" :r1] {:digest fp :tests "not-a-map"}}))
           (is (= #{[:a/r1 :changed]} (open-edn))))))))
+
+(deftest test-change-named-enforced-on-non-spec-changes
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"
+                        "test/golden/t.edn" "v1\n"
+                        "index.txt" (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                                         "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n")}
+                       ["spec(a): initial"])]
+    (sh/with-sh-dir dir
+      (testing "adding a test does not trigger test-change-named"
+        (spit (io/file dir "test/golden/t.edn") "v2\n")
+        (spit (io/file dir "index.txt")
+              (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t2] [:digest \"sha256:ccc\"] [:satisfy @a/r2]]\n"))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 0 (commit-msg "test(a): add new case"))))
+      (testing "changing only :satisfy without changing digest does not trigger test-change-named"
+        (spit (io/file dir "index.txt")
+              (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1] [:satisfy @a/r2]]\n"
+                   "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 0 (commit-msg "test(a): add satisfy link"))))
+      (testing "changing a test's digest requires test id and a satisfied @doc/id"
+        (spit (io/file dir "index.txt")
+              (str "[:test [#p+c1] [:digest \"sha256:zzz\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (let [{:keys [exit err]} (commit-msg-err "test(a): tweak case")]
+          (is (= 1 exit))
+          (is (str/includes? err "@workflow/test-change-named")))
+        (is (= 1 (commit-msg "test(a): tweak p+c1")))
+        (is (= 1 (commit-msg "test(a): tweak @a/r1")))
+        (is (= 1 (commit-msg "test(a): tweak p+c10 for @a/r1")))
+        (is (= 1 (commit-msg "test(a): tweak p+c1 for @a/r2")))
+        (is (= 0 (commit-msg "test(a): fix p+c1 for @a/r1")))
+        (testing "spec changes are exempt from test-change-named"
+          (is (= 0 (commit-msg "spec(a): update contract"))))
+        (testing "fix strengthening an existing test must name both test and req"
+          (is (= 1 (commit-msg "fix(a): restore @a/r1")))
+          (is (= 0 (commit-msg "fix(a): restore @a/r1 (p+c1)")))))
+      (testing "removing a test of a remaining requirement requires naming it"
+        (spit (io/file dir "index.txt")
+              "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n")
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 1 (commit-msg "test(a): drop old case")))
+        (is (= 1 (commit-msg "test(a): drop t10 for @a/r1")))
+        (is (= 0 (commit-msg "test(a): drop t1 (@a/r1)")))
+        (is (= 0 (commit-msg "spec+unfold(a): drop case"))))
+      (testing "removing a test whose requirement was already removed from spec does not trigger"
+        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n")
+        (spit (io/file dir "index.txt")
+              (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t-old] [:digest \"sha256:old\"] [:satisfy @a/r2]]\n"))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "spec(a): remove r2")
+        (spit (io/file dir "test/golden/t.edn") "v3\n")
+        (spit (io/file dir "index.txt")
+              (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 0 (commit-msg "unfold(a): remove tests of removed requirement")))))))

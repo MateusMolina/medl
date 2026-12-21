@@ -1081,6 +1081,71 @@
           {:req :trace-inspection-current :where where :severity :error
            :message "this inspection's :satisfy record is not current"}))))))
 
+(defn- indexed-tests
+  "Map of {test-endpoint {:id str :digest str-or-nil :reqs #{req-endpoint …}}}
+  for every `:test` block with an `:id` in `index-src`, resolved against `spec`
+  at `index-path` (keeping only requirements in `spec` not matching `external-spec`)."
+  [spec index-src index-path external-spec]
+  (when (and (seq spec) (some? index-src))
+    (let [g    (graph spec index-src {} (or index-path default-index-path))
+          reqs (set (for [d g, [b ep] (map vector (q/blocks d) (q/endpoints d))
+                          :when (and (= :req (q/tag b)) (q/id b)
+                                     (not (external-spec? external-spec (first ep))))]
+                      ep))
+          base (into {}
+                     (for [d g, [b ep] (map vector (q/blocks d) (q/endpoints d))
+                           :when (and (= :test (q/tag b)) (q/id b))]
+                       [ep {:id (name (q/id b))
+                            :digest (test-digest b)
+                            :reqs #{}}]))]
+      (reduce (fn [acc {:keys [type from to]}]
+                (if (and (= :satisfy type) (contains? acc from) (reqs to))
+                  (update-in acc [from :reqs] conj to)
+                  acc))
+              base
+              (mapcat q/edges g)))))
+
+(defn- names-test?
+  "True when `message` names test id string `tid` as a token (not as a
+  substring of a longer id)."
+  [message tid]
+  (boolean
+   (re-find (re-pattern (str "(?<![A-Za-z0-9_+-])"
+                             (java.util.regex.Pattern/quote tid)
+                             "(?![A-Za-z0-9_+-])"))
+            (str message))))
+
+(defn- test-change-named-violations
+  "Violations of @workflow/test-change-named for a change of kind other than
+  `spec` or `spec+unfold`."
+  [message refs spec index-before index-after index-path external-spec]
+  (when (and (seq spec) (some? index-before) (some? index-after))
+    (let [before  (indexed-tests spec index-before index-path external-spec)
+          after   (indexed-tests spec index-after index-path external-spec)
+          sinfo   (spec-info spec)
+          all-eps (into (set (keys before)) (keys after))]
+      (vec
+       (for [[ep {:keys [id digest reqs]}] (sort-by key compare-endpoints before)
+             :let [a        (get after ep)
+                   removed? (nil? a)
+                   changed? (and a (not= digest (:digest a)))
+                   sat-eps  (if removed? reqs (into reqs (:reqs a)))
+                   sat-ids  (set (keep #(when-let [k (:key (get sinfo %))] (key-str k)) sat-eps))]
+             :when (and (or removed? changed?) (seq sat-ids))
+             :let [has-test? (names-test? message id)
+                   has-req?  (boolean (some #(names-req? sat-ids %) refs))]
+             :when (not (and has-test? has-req?))]
+         (let [verb     (if removed? "removed" "changed")
+               req-list (str/join ", " (sort (map #(str "@" %) sat-ids)))
+               msg      (cond
+                          (and (not has-test?) (not has-req?))
+                          (str verb " test " id " must be named in the message together with a requirement it satisfies (" req-list ")")
+                          (not has-test?)
+                          (str verb " test " id " must be named in the message")
+                          :else
+                          (str verb " test " id " must name a requirement it satisfies (" req-list ")"))]
+           {:req :test-change-named :where (display-id all-eps ep) :severity :error :message msg}))))))
+
 (defn check
   "Violations of the workflow's change-level requirements (@workflow/check-change*)
   by one change (commit or pull request).
@@ -1139,6 +1204,8 @@
                                                  inspections-before inspections-after
                                                  escalations-before escalations-after
                                                  index external-spec)
+            tcn-vs     (when-not (#{"spec" "spec+unfold"} kind)
+                         (test-change-named-violations message refs spec index-before index-after index external-spec))
             kind-req   (keyword (str "kind-" (str/replace kind "+" "-")))]
         (mapv #(merge {:severity :error :where "this change"} %)
               (cond-> []
@@ -1173,7 +1240,10 @@
                 (into no-st-vs)
 
                 (seq trace-vs)
-                (into trace-vs)))))))
+                (into trace-vs)
+
+                (seq tcn-vs)
+                (into tcn-vs)))))))
 
 ;; --- the corpus ------------------------------------------------------------
 
