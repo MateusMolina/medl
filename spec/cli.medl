@@ -94,7 +94,7 @@ Replacing a block is writing new text over its @written-range from @analyze; the
     When @remove-line does not apply and what remains of the last @parser/line that the `:range` of @remove spans, after it, holds nothing but whitespace, the `:range` MUST take in that whitespace and the run of whitespace right before it on its first @parser/line.
 
 [:def [#remove-check]] Removal Check
-    An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out, both normalized as @workflow/fingerprint-normalize says.
+    An @edit of @remove passes when the document of `f` in the @analysis/workspace of `r`, were `f` to hold the text the @edit leaves, would equal that document as it is with the block at `k` taken out, both in @analysis/normal-form.
 
 ```medl
 ;; /a.medl, each line ended by a line break

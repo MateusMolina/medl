@@ -59,12 +59,12 @@
              (apply (resolve 'medl.cli/-main) *command-line-args*))}
 
   check-commit
-  {:doc "Check a commit message against the staged changes (spec/workflow.medl, the commit-msg hook): bb check-commit <msg-file>"
+  {:doc "Check a commit message against the staged changes (workflow/workflow.medl, the commit-msg hook): bb check-commit <msg-file>"
    :task (do (require 'medl.workflow)
              (System/exit ((resolve 'medl.workflow/check-commit) (first *command-line-args*))))}
 
   check-change
-  {:doc "Check a commit or PR change range (spec/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
+  {:doc "Check a commit or PR change range (workflow/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/check-change-cmd) *command-line-args*)))}
 
@@ -89,7 +89,7 @@
              (System/exit (apply (resolve 'medl.workflow/impl-test-cmd) *command-line-args*)))}
 
   trace
-  {:doc "Check every requirement is covered by a test or an inspection (spec/workflow.medl): bb trace [--edn]"
+  {:doc "Check every requirement is covered by a test or an inspection (workflow/workflow.medl): bb trace [--edn]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/trace-cmd) *command-line-args*)))}
 
@@ -100,7 +100,7 @@
              (System/exit (apply (resolve 'mutate/-main) *command-line-args*)))}
 
   open
-  {:doc "List the open requirements from the working tree (spec/workflow.medl): bb open [--edn]"
+  {:doc "List the open requirements from the working tree (workflow/workflow.medl): bb open [--edn]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/open-cmd) *command-line-args*)))}
 

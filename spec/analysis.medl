@@ -67,6 +67,9 @@ What a @reference or a @reference-group holds beside its @reference-target[:pl],
 [:def [#resolved-workspace]] Resolved Workspace
     The @workspace as analysis gives it back.
 
+[:def [#normal-form]] Normal Form
+    Of a @block/block `b`: `b` without its first child `[:path …]` when `b` is a @block/document, with every @block/block among its @block/children in normal form, and, when the @block/tag of `b` is neither `:code` nor `:code-block`, with adjacent string @block/children merged, each run of whitespace in each string child collapsed to a single ASCII space, blank string children omitted, leading whitespace trimmed from the first child when it is a string, and trailing whitespace trimmed from the last child when it is a string.
+
 [:def [#report]] Report
     A child `[:report s k & data]` that analysis or @query adds to a @block/block: `s` its severity, `:error` or `:warning`, `k` its kind, a keyword, and `data` the items its kind carries.
 

@@ -1,4 +1,4 @@
 #!/bin/sh
-# Checks each commit against the specification workflow (spec/workflow.medl).
+# Checks each commit against the specification workflow (workflow/workflow.medl).
 # Enable once per clone:  git config core.hooksPath .githooks
 cd "$(git rev-parse --show-toplevel)" && exec bb check-commit "$1"

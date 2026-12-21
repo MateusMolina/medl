@@ -1,6 +1,6 @@
 # medl
 
-medl is specified in medl. The requirements in `spec/` are the contract; read `spec/workflow.medl` and `workflow.edn` before making changes.
+medl is specified in medl. The requirements in `spec/` are the contract; read `workflow/workflow.medl` and `workflow.edn` before making changes.
 
 ## Layout
 

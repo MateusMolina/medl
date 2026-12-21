@@ -1,7 +1,7 @@
 # Contributing to medl
 
 medl is specified in medl. The requirements in `spec/` are the contract, and
-[`spec/workflow.medl`](spec/workflow.medl) says how they, the conformance corpus
+[`workflow/workflow.medl`](workflow/workflow.medl) says how they, the conformance corpus
 and the implementation stay in step.
 
 ## Setup

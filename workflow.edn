@@ -1,4 +1,4 @@
-;; The specification workflow's project config (spec/workflow.medl).
+;; The specification workflow's project config (workflow/workflow.medl).
 ;; Areas: which files each change kind may touch (@workflow/area). Files in no
 ;; area — discussions, docs, site, CI, this file — are free in every kind.
 ;; test/corpus holds the implementation-independent conformance corpus; the

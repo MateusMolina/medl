@@ -43,7 +43,8 @@ From a checkout, [babashka](https://babashka.org) runs the same command as
 
 ## Layout
 
-- `spec/` — the specification, written in medl: one document per component, and `workflow.medl`
+- `spec/` — the specification, written in medl: one document per component
+- `workflow/` — how the specification, the corpus and the implementation stay in step
 - `src/medl/` — the implementation
 - `test/` — the conformance corpus (`test/corpus/`) and the implementation's own tests (`test/medl/`)
 - `editors/vscode/` — the editor on VS Code, with its TextMate grammar
