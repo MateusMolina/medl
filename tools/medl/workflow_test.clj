@@ -196,3 +196,71 @@
         (spit (io/file dir "bb.edn") "{:tasks {}}\n")
         (sh/sh "git" "add" "bb.edn")
         (is (= 1 (commit-msg "docs: touch bb.edn")))))))
+
+(deftest canonical-edn-covers-control-chars-floats-and-tagged-literals
+  (testing "strings escape control chars below U+0020"
+    (is (= "\"a\\\\b\\\"c\\nd\\re\\tf\\u0000\\u0008\\u001f\""
+           (wf/canonical-edn "a\\b\"c\nd\re\tf\u0000\u0008\u001f"))))
+  (testing "characters print named or \\u00xx for control chars below U+0020"
+    (is (= "\\newline" (wf/canonical-edn \newline)))
+    (is (= "\\return" (wf/canonical-edn \return)))
+    (is (= "\\space" (wf/canonical-edn \space)))
+    (is (= "\\tab" (wf/canonical-edn \tab)))
+    (is (= "\\u0007" (wf/canonical-edn \u0007)))
+    (is (= "\\u0008" (wf/canonical-edn \backspace)))
+    (is (= "\\a" (wf/canonical-edn \a))))
+  (testing "floating-point numbers keep decimal point and lowercase e"
+    (is (= "0.0" (wf/canonical-edn 0.0)))
+    (is (= "1.0" (wf/canonical-edn 1.0)))
+    (is (= "1.0e20" (wf/canonical-edn 1e20)))
+    (is (= "1.0e-5" (wf/canonical-edn 1e-5)))
+    (is (= "0.1" (wf/canonical-edn (float 0.1))))
+    (is (= "1.0e20" (wf/canonical-edn (float 1e20))))
+    (is (= "1.0e+20M" (wf/canonical-edn 1.0E+20M))))
+  (testing "tagged literals print #tag followed by space and canonical value"
+    (is (= "#my/tag {:a 1 :b 2}"
+           (wf/canonical-edn (tagged-literal 'my/tag {:b 2 :a 1})))))
+  (testing "maps and sets sort by string-order of printed form without commas"
+    (is (= "{:a 1 :b 2}" (wf/canonical-edn {:b 2 :a 1})))
+    (is (= "#{1 2}" (wf/canonical-edn #{2 1})))
+    (is (= "(1 2)" (wf/canonical-edn '(1 2))))))
+
+(deftest indexer-emits-test-digests
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/corpus/**\"]}}"
+        dir (temp-repo
+             {"workflow.edn" cfg
+              "test/corpus/d1/input.medl" "hello\n"
+              "test/corpus/d1/sub/extra.medl" "sub\n"
+              "test/corpus/d1/expected.edn" "[:doc \"hello\"]\n"
+              "test/corpus/d1/satisfy.edn" "[:a/r1]\n"
+              "test/corpus/d2/input.medl" "hello\n"
+              "test/corpus/d2/sub/extra.medl" "sub\n"
+              "test/corpus/d2/expected.edn" "[:doc \"hello\"]\n"
+              "test/corpus/d2/satisfy.edn" "[:a/r2]\n"
+              "test/corpus/p/cases.edn"
+              (str "[{:name \"c1\" :satisfy [:a/r1] :input \"x\" :expect [:doc \"x\"]}\n"
+                   " {:name \"c2\" :satisfy [:a/r2] :input \"x\" :expect [:doc \"x\"]}\n"
+                   " {:name \"c3\" :satisfy [:a/r1] :input \"y\" :expect [:doc \"y\"]}]\n")}
+             ["workflow: base"])
+        areas {:test ["test/corpus/**"]}
+        by-id #(into {} (map (juxt :id :digest) (wf/corpus-tests dir areas)))]
+    (let [m1 (by-id)]
+      (testing "every test gets a sha256 digest"
+        (is (every? #(re-matches #"sha256:[0-9a-f]{64}" %) (vals m1))))
+      (testing "directory cases differing only in satisfy.edn share a digest"
+        (is (= (m1 :d1) (m1 :d2))))
+      (testing "inline cases differing only in :satisfy (and :name) share a digest"
+        (is (= (m1 :p/c1) (m1 :p/c2)))
+        (is (not= (m1 :p/c1) (m1 :p/c3))))
+      (testing "index-text prints one [:digest \"sha256:...\"] child per :test block"
+        (let [txt (wf/index-text (wf/corpus-tests dir areas))]
+          (is (str/includes? txt (str "[:test [#d1] [:digest \"" (m1 :d1) "\"] [:satisfy @a/r1]]")))
+          (is (str/includes? txt (str "[:test [#p+c1] [:digest \"" (m1 :p/c1) "\"] [:satisfy @a/r1]]")))))
+      (testing "changing a nested file in a directory case changes its digest"
+        (spit (io/file dir "test/corpus/d1/sub/extra.medl") "changed\n")
+        (let [m2 (by-id)]
+          (is (not= (m1 :d1) (m2 :d1)))
+          (is (= (m1 :d2) (m2 :d2)))))
+      (testing "changing only satisfy.edn does not change the digest"
+        (spit (io/file dir "test/corpus/d2/satisfy.edn") "[:a/r1 :a/r2]\n")
+        (is (= (m1 :d2) ((by-id) :d2)))))))

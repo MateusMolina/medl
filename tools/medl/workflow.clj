@@ -2,7 +2,7 @@
 ;; SPDX-License-Identifier: Apache-2.0
 
 (ns medl.workflow
-  "The specification workflow's checks and working-tree state (spec: @workflow).
+  "The specification workflow's checks and working-tree state (workflow/workflow.medl).
 
   `check`, `complete-check`, `trace`, `open-reqs`, `spec-lint` and `fingerprint`
   are pure over in-memory documents and change data. `check-commit`,
@@ -13,8 +13,7 @@
     {:areas {:spec [\"spec/*.medl\"] :test [\"test/corpus/**\"]
              :inspection [\"test/inspections.medl\"]
              :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"]
-             :impl [\"src/**\"]}
-     :external-spec [\"spec/workflow.medl\"]
+             :impl [\"src/**\"] :docs [\"README.md\" \"docs/**\"]}
      :indexer \"bb corpus-index\"}"
   (:require [clojure.string :as str]
             [clojure.edn :as edn]
@@ -71,15 +70,15 @@
 
 (defn external-spec?
   "True when `path` matches any @workflow/path-pattern in `external-patterns`
-  (@workflow/external-spec)."
+  (optional project `:external-spec` patterns)."
   [external-patterns path]
   (boolean (some #(re-find (glob->regex %) path) external-patterns)))
 
-;; --- fingerprints (@workflow/fingerprint-normalize, @workflow/fingerprint-digest)
+;; --- fingerprints (@analysis/normal-form, @workflow/fingerprint-digest, @workflow/canonical-edn)
 
 (defn normalize-block
-  "Normalize a compiled @block/block before digesting
-  (@workflow/fingerprint-normalize), as `medl.query/normalized` does."
+  "Normalize a compiled @block/block before digesting (@analysis/normal-form),
+  as `medl.query/normalized` does."
   [b]
   (q/normalized b))
 
@@ -110,7 +109,7 @@
       :else           (str "\\" ch))))
 
 (defn canonical-edn
-  "Canonical EDN string of an @block/edn-value (@workflow/fingerprint-digest)."
+  "Canonical EDN string of an @block/edn-value (@workflow/canonical-edn)."
   [x]
   (cond
     (nil? x)            "nil"
@@ -119,8 +118,9 @@
     (char? x)           (format-edn-char x)
     (keyword? x)        (str x)
     (symbol? x)         (str x)
-    (or (float? x) (double? x))
-    (str/replace (Double/toString (double x)) "E" "e")
+    (instance? Float x) (str/replace (Float/toString ^Float x) "E" "e")
+    (double? x)         (str/replace (Double/toString ^Double x) "E" "e")
+    (decimal? x)        (str/replace (pr-str x) "E" "e")
     (number? x)         (pr-str x)
     (vector? x)         (str "[" (str/join " " (map canonical-edn x)) "]")
     (map? x)            (let [pairs (sort-by first q/string-compare
@@ -387,11 +387,13 @@
 
 (defn index-text
   "What medl's own @workflow/indexer prints for `tests` ([{:id kw :satisfy
-  [doc/id …]} …]): medl text with one `:test` block per test and its
+  [doc/id …] :digest str?} …]): medl text with one `:test` block per test, its
+  `[:digest d]` child (@workflow/indexer-digest) when present, and its
   @workflow/satisfy relations, each target document-qualified."
   [tests]
-  (apply str (for [{:keys [id satisfy]} tests]
+  (apply str (for [{:keys [id digest satisfy]} tests]
                (str "[:test [#" (local-id id) "]"
+                    (when digest (str " [:digest " (escape-edn-string digest) "]"))
                     (apply str (for [r satisfy] (str " [:satisfy @" (namespace r) "/" (name r) "]")))
                     "]\n"))))
 
@@ -1094,30 +1096,48 @@
 
 (def ^:private per-case-files #{"cases.edn" "query.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "fingerprint.edn" "lint.edn" "indexer.edn" "report.edn"})
 
+(defn- data-digest [x]
+  (str "sha256:" (sha256-hex (canonical-edn x))))
+
 (defn corpus-tests
   "medl's own corpus, as its @workflow/indexer reads it (`index-text` prints
   it): every test of the conformance corpus under `root`'s `:test` area, as
-  [{:id kw :satisfy [doc/id …]} …]."
+  [{:id kw :satisfy [doc/id …] :digest str} …]."
   [root areas]
   (let [rootp (.toPath (io/file root))
         rel   #(str/replace (str (.relativize rootp (.toPath %))) "\\" "/")
-        dirs  (->> (file-seq (io/file root))
-                   (filter #(and (.isFile %) (= :test (area-of areas (rel %)))))
-                   (group-by #(.getParentFile %)))
-        dirs  (into {} (remove (fn [[d _]] (some dirs (take-while some? (iterate #(.getParentFile %) (.getParentFile d)))))) dirs)]
+        all-files (->> (file-seq (io/file root))
+                       (filter #(and (.isFile %) (= :test (area-of areas (rel %))))))
+        dirs  (group-by #(.getParentFile %) all-files)
+        top-dirs (into {} (remove (fn [[d _]] (some dirs (take-while some? (iterate #(.getParentFile %) (.getParentFile d))))) dirs))]
     (vec
-     (for [[dir files] (sort-by (comp str key) dirs)
+     (for [[dir files] (sort-by (comp str key) top-dirs)
            :let [names (set (map #(.getName %) files))
                  dname (.getName dir)
                  case-file (first (filter per-case-files names))]
            t (if case-file
-               (let [data  (edn/read-string {:default tagged-literal} (slurp (io/file dir case-file)))
-                     cases (if (map? data) (:cases data) data)]
-                 (for [c cases] {:id (keyword dname (str (:name c))) :satisfy (vec (:satisfy c))}))
-               [{:id (keyword dname)
-                 :satisfy (if (names "satisfy.edn")
-                            (vec (edn/read-string (slurp (io/file dir "satisfy.edn"))))
-                            [])}])]
+               (let [data   (edn/read-string {:default tagged-literal} (slurp (io/file dir case-file)))
+                     cases  (if (map? data) (:cases data) data)
+                     shared (when (map? data) (dissoc data :cases))]
+                 (for [c cases
+                       :let [stripped (dissoc c :satisfy :name)
+                             payload  (if (seq shared) [shared stripped] stripped)]]
+                   {:id (keyword dname (str (:name c)))
+                    :satisfy (vec (:satisfy c))
+                    :digest (data-digest payload)}))
+               (let [dirp (.toPath dir)
+                     rel-in-dir #(str/replace (str (.relativize dirp (.toPath %))) "\\" "/")
+                     dir-files (->> (file-seq dir)
+                                    (filter #(and (.isFile %) (= :test (area-of areas (rel %))))))
+                     payload (into {} (for [f dir-files
+                                            :let [p (rel-in-dir f)]
+                                            :when (not= "satisfy.edn" p)]
+                                        [p (slurp f)]))]
+                 [{:id (keyword dname)
+                   :satisfy (if (names "satisfy.edn")
+                              (vec (edn/read-string (slurp (io/file dir "satisfy.edn"))))
+                              [])
+                   :digest (data-digest payload)}]))]
        t))))
 
 ;; --- git and config --------------------------------------------------------
