@@ -6,7 +6,7 @@ What a person checked that no test can (@workflow/inspection).
   [:satisfy @editor/editor-answers
     [:digest "sha256:aa798f09efda5ca75e3c7905187f5e032a2346fab80e7d78599a66b7a6598273"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
-    [:dep @lsp/lsp [:digest "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"]]]
+    [:dep @lsp/lsp [:digest "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"]]]
   [:satisfy @editor/editor-comment
     [:digest "sha256:31380706aed685498b435c08debfe1989099c7978394fdce7974aba763b0c864"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
@@ -19,7 +19,7 @@ What a person checked that no test can (@workflow/inspection).
   [:satisfy @editor/editor-options
     [:digest "sha256:1badf67ee9fef5449ff6ba14c7fbbcf3b5226a953a2f4ffedd365420b75e1977"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
-    [:dep @lsp/lsp [:digest "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"]]]
+    [:dep @lsp/lsp [:digest "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"]]]
   [:satisfy @editor/editor-preview
     [:digest "sha256:9ffdf6ff0c8e97804deb5b1483db28d8ffdfc4f50c882e9c4fba62aeedeba9a1"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
@@ -27,7 +27,7 @@ What a person checked that no test can (@workflow/inspection).
   [:satisfy @editor/editor-server
     [:digest "sha256:8e02b5205033af153e5d4b54031bba7c6b61ed8bc39faa6279b71e54ef33a3b6"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
-    [:dep @lsp/lsp [:digest "sha256:c87ac4807690dc1a56b81f9b2236498bc9947ce38ecde1f28fefc5c3278bace5"]]]
+    [:dep @lsp/lsp [:digest "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"]]]
   "Checked in editors/vscode: package.json makes every .medl file medl and lets its user set both initialization options the server reads (refStyle, hoverBlock); extension.js starts medl lsp over stdio for the medl files of the workspace folder, takes every answer from it, and adds only the math hover preview, at a math span where the server's hover is empty; language-configuration.json comments out a line with ;; and a space at its indentation (VS Code cannot leave out the lines of a fence)."]
 
 [:inspection [#insp-editor-vscode-highlight]
