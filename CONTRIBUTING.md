@@ -25,7 +25,7 @@ Every commit declares one kind, which fixes the files it may touch:
 - `spec`, `inspect` — a person writes and commits them; committing is the approval.
 - `unfold` — brings the corpus and the implementation into line with the specification.
 - `fix` — restores a requirement, with a case that failed before.
-- `test`, `refactor`, `tool`, `chore` — cases only, implementation only, tooling, renames.
+- `test`, `refactor`, `workflow`, `docs` — cases only, implementation only, the workflow, tooling and skills, documentation (`README.md`, `CONTRIBUTING.md`, `docs/`).
 
 `bb open` lists the requirements waiting for an unfold, `bb trace` those no case
 covers, and `bb mutate` what the corpus misses. Questions and escalations are
