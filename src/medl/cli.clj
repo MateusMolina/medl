@@ -19,7 +19,7 @@
 
   The specification workflow's tools (@workflow) are not part of it: they are
   bb tasks (`bb check-commit`, `bb open`, `bb trace`, `bb index`,
-  `bb impl-test`) over medl.workflow.
+  `bb impl-test`), project tooling in tools/medl/workflow.clj.
 
   Under babashka this is `bb medl <subcommand> …`."
   (:require [clojure.edn :as edn]

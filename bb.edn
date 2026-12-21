@@ -1,4 +1,4 @@
-{:paths ["src" "test"]
+{:paths ["src" "test" "tools"]
  :tasks
  {test
   {:doc "Run the medl test suite"
@@ -95,7 +95,6 @@
 
   mutate
   {:doc "Mutate the implementation and report what the conformance corpus misses: bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out] [file …]"
-   :extra-paths ["tools"]
    :task (do (require 'mutate)
              (System/exit (apply (resolve 'mutate/-main) *command-line-args*)))}
 

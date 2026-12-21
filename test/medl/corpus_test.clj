@@ -50,24 +50,6 @@
                                 satisfies @highlight/highlight-class; compare :spans, the
                                 runs of one class (see `spans`), the characters
                                 of :ignore left out
-    commits.edn, trace.edn,     the workflow's vectors (@workflow): commit checks
-    open.edn, withdraw.edn,     (a case's :config merged over the file's; :merge
-                                true when the change joins others, as a merge does),
-    lint.edn, indexer.edn       traceability (over the medl text an indexer
-                                prints, :index), open requirements (with the
-                                message of the last unfold, :last-unfold, and
-                                the project's :former-names), stale inspections,
-                                a requirement's text, and the document medl's
-                                indexer prints for :files written to a fresh
-                                directory
-    report.edn                  a workflow *tool* run in a fresh git repository
-                                holding :files, after the :commits ({:message
-                                :files}) made in order: `trace`, `impl-test`,
-                                `check-complete`, `check-change`, or
-                                `check-commit` on :message with every file
-                                staged; compare :exit,
-                                and for each needle vector of :lines, some line
-                                it prints holds them all
 
   With the environment variable MEDL_COMMAND set (`target/medl`, the native
   command `bb native` builds, or `bb medl`), the cli and lsp cases run that
@@ -88,7 +70,6 @@
             [medl.analyze :as a]
             [medl.lsp :as lsp]
             [medl.queries :as qs]
-            [medl.workflow :as wf]
             [medl.cli :as cli]))
 
 (def ^:private root
@@ -580,163 +561,6 @@
               (check-result step (seen (send! {:id (swap! ids inc) :method request :params ps}) rel text-of)))))
         ((:stop server))))))
 
-;; --- workflow cases --------------------------------------------------------
-
-(defn- expand-fps
-  "Replace `{{fp:key}}` (against `spec`) and `{{fp-before:key}}` (against
-  `spec-before`) placeholders in `docs` ({doc source}) with the fingerprint of
-  that block."
-  ([spec docs] (expand-fps spec nil docs))
-  ([spec spec-before docs]
-   (if (empty? docs)
-     {}
-     (let [mk-map (fn [s]
-                    (when (seq s)
-                      (let [info (wf/spec-info s)]
-                        (into {} (concat
-                                  (for [[_ {:keys [key fingerprint]}] info]
-                                    [(if (namespace key) (str (namespace key) "/" (name key)) (name key)) fingerprint])
-                                  (for [[ep {:keys [fingerprint]}] info]
-                                    [(pr-str ep) fingerprint]))))))
-           by-k   (mk-map spec)
-           by-b   (mk-map (or spec-before spec))]
-       (into {} (for [[d src] docs]
-                  [d (-> src
-                         (str/replace #"\{\{fp:([^}]+)\}\}"
-                                      (fn [[_ k]] (or (get by-k k)
-                                                      (throw (ex-info (str "unknown fingerprint placeholder: " k) {:known (keys by-k)})))))
-                         (str/replace #"\{\{fp-before:([^}]+)\}\}"
-                                      (fn [[_ k]] (or (get by-b k)
-                                                      (throw (ex-info (str "unknown before fingerprint placeholder: " k) {:known (keys by-b)}))))))]))))))
-
-(defn- run-fingerprint [file]
-  (doseq [{:keys [name a b block same canonical sha256-format]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [pick (fn [src]
-                   (let [t (into [:doc [:path "spec/a.medl"]] (rest (p/parse src)))]
-                     (if block
-                       (first (filter #(= block (q/id %)) (q/blocks t)))
-                       t)))
-            ba (pick a)
-            fa (wf/fingerprint ba)]
-        (when sha256-format
-          (is (re-matches #"^sha256:[0-9a-f]{64}$" fa) (str "sha256 format, got " fa)))
-        (when canonical
-          (is (= canonical (wf/canonical-edn (wf/normalize-block ba)))
-              (str "canonical EDN for " name)))
-        (when (some? b)
-          (let [fb (wf/fingerprint (pick b))]
-            (if same
-              (is (= fa fb) (str "expected equal fingerprints for " name))
-              (is (not= fa fb) (str "expected different fingerprints for " name)))))))))
-
-(defn- run-commits [file]
-  (let [{:keys [config reqs cases]} (read-cases file)]
-    (doseq [{:keys [name message files spec spec-before
-                    index-before index-after
-                    inspections-before inspections-after
-                    state-before state-after
-                    escalations-before escalations-after expect] :as c} cases]
-      (testing (str (.. file getParentFile getName) "/" name)
-        (let [sb  (when state-before (expand-fps (or spec-before spec) spec-before state-before))
-              sa  (when state-after (expand-fps spec spec-before state-after))
-              ib  (when inspections-before (expand-fps (or spec-before spec) spec-before inspections-before))
-              ia  (when inspections-after (expand-fps spec spec-before inspections-after))
-              got (set (map :req (wf/check {:message message
-                                            :files files
-                                            :reqs reqs
-                                            :spec spec
-                                            :index-before index-before
-                                            :index-after index-after
-                                            :inspections-before ib
-                                            :inspections-after ia
-                                            :state-before sb
-                                            :state-after sa
-                                            :escalations-before escalations-before
-                                            :escalations-after escalations-after
-                                            :merge? (boolean (:merge c))}
-                                           (merge config (:config c)))))]
-          (is (= expect got) (str "commit case " name ", got " (pr-str got))))))))
-
-(defn- run-trace [file]
-  (doseq [{:keys [name spec index inspections state escalations external-spec complete expect holds]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [insps (expand-fps spec (or inspections {}))
-            st    (expand-fps spec (or state {}))
-            escs  (or escalations {})
-            g     (wf/graph spec index insps wf/default-index-path escs)
-            vs    (if complete
-                    (wf/complete-check {:spec spec :index index :inspections insps
-                                        :state st :escalations escs :external-spec external-spec})
-                    (wf/trace g (wf/spec-info spec) st external-spec))
-            got   (set (map (juxt :req #(or (:id %) (:where %))) vs))]
-        (is (= expect got) (str "trace case " name ", got " (pr-str got)))
-        (when holds
-          (is (matches? holds (vec g)) (str "graph documents, got " (pr-str g))))))))
-
-(defn- run-open [file]
-  (doseq [{:keys [name stamp-from spec state escalations external-spec expect]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [st  (if stamp-from
-                  (wf/stamp-docs stamp-from external-spec)
-                  (expand-fps spec (or state {})))
-            got (set (map (fn [{:keys [endpoint status via-endpoint]}]
-                            (if via-endpoint [endpoint status via-endpoint] [endpoint status]))
-                          (wf/open-reqs spec st (or escalations {}) external-spec)))]
-        (is (= expect got) (str "open case " name ", got " (pr-str got)))))))
-
-(defn- run-lint [file]
-  (doseq [{:keys [name spec expect]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [got (set (map (juxt :req :where :severity) (wf/spec-lint spec)))]
-        (is (= expect got) (str "lint case " name))))))
-
-(defn- run-indexer [file]
-  (doseq [{:keys [name areas files expect]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-index" (make-array java.nio.file.attribute.FileAttribute 0)))]
-        (doseq [[path text] files]
-          (let [f (io/file dir path)] (io/make-parents f) (spit f text)))
-        (let [doc (p/parse (wf/index-text (wf/corpus-tests (.getPath dir) areas)))
-              got (set (for [t (q/blocks doc :test)]
-                         [(q/id t) (vec (for [s (q/child-blocks t) :when (= :satisfy (q/tag s))
-                                              r (q/child-blocks s) :when (= :ref (q/tag r))]
-                                          (second r)))]))]
-          (is (= expect got) (str "indexer case " name)))))))
-
-(defn- run-report [file]
-  (doseq [{:keys [name tool commits files message expect]} (:cases (read-cases file))]
-    (testing (str (.. file getParentFile getName) "/" name)
-      (let [dir (.toFile (java.nio.file.Files/createTempDirectory "medl-report" (make-array java.nio.file.attribute.FileAttribute 0)))
-            msg (io/file (io/file dir ".git") "medl-msg")
-            put (fn [fs] (doseq [[path text] fs]
-                           (let [f (io/file dir path)] (io/make-parents f) (spit f text))))]
-        (sh/with-sh-dir (.getPath dir)
-          (sh/sh "git" "init" "-q")
-          (sh/sh "git" "config" "user.email" "t@example.org")
-          (sh/sh "git" "config" "user.name" "t")
-          (doseq [c commits]
-            (put (:files c))
-            (sh/sh "git" "add" "-A" "--" ".")
-            (sh/sh "git" "commit" "-q" "--no-verify" "-m" (:message c)))
-          (put files)
-          (sh/sh "git" "add" "--" ".")
-          (spit msg (str message))
-          (let [out  (java.io.StringWriter.)
-                code (binding [*out* out *err* out]
-                       (case tool
-                         "trace"          (wf/trace-cmd)
-                         "impl-test"      (wf/impl-test-cmd)
-                         "check-complete" (wf/check-complete-cmd)
-                         "check-commit"   (wf/check-commit (.getPath msg))
-                         "check-change"   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message-file" (.getPath msg))))
-                lines (str/split-lines (str out))]
-            (when (contains? expect :exit)
-              (is (= (:exit expect) code) (str "exit code; printed " out)))
-            (doseq [needles (:lines expect)]
-              (is (some (fn [l] (every? #(str/includes? l %) needles)) lines)
-                  (str "a line holds " needles ", printed " out)))))))))
-
 ;; --- highlighting (@highlight) ----------------------------------------------
 ;;
 ;; Every grammar the project ships for an editor is a @highlight/highlighter,
@@ -878,13 +702,6 @@
           (contains? files "lsp.edn")       (run-lsp (io/file dir "lsp.edn"))
           (contains? files "cli.edn")       (run-cli (io/file dir "cli.edn"))
           (contains? files "highlight.edn") (run-highlight (io/file dir "highlight.edn"))
-          (contains? files "commits.edn")     (run-commits (io/file dir "commits.edn"))
-          (contains? files "trace.edn")       (run-trace (io/file dir "trace.edn"))
-          (contains? files "open.edn")        (run-open (io/file dir "open.edn"))
-          (contains? files "fingerprint.edn") (run-fingerprint (io/file dir "fingerprint.edn"))
-          (contains? files "lint.edn")        (run-lint (io/file dir "lint.edn"))
-          (contains? files "indexer.edn")   (run-indexer (io/file dir "indexer.edn"))
-          (contains? files "report.edn")    (run-report (io/file dir "report.edn"))
           (and (contains? files "input.medl")
                (contains? files "expected.edn")) (when (dir-case?) (run-document dir))
           (contains? files "expected.edn")  (when (dir-case?) (run-workspace dir))

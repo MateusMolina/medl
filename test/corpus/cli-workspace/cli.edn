@@ -242,6 +242,10 @@ See @k.
   :args ["remove" "." a.medl [2 2]]
   :files {"a.medl" "See @token\n"}
   :expect {:exit 0 :out [{:path "a.medl" :range [[0 3] [0 10]] :text ""}]}}
+ {:name "remove-a-block-whose-removal-leaves-both-documents-in-normal-form" :satisfy [:cli/remove]
+  :args ["remove" "." a.medl [3 1]]
+  :files {"a.medl" "a\n\n[:p [#x] y]\n"}
+  :expect {:exit 0 :err-empty true :out [{:path "a.medl" :range [[2 4] [2 8]] :text ""}]}}
  {:name "remove-failing-the-check-when-the-text-left-reads-otherwise" :satisfy [:cli/usage :cli/remove]
   :args ["remove" "." a.medl [2 2 2]]
   :files {"a.medl" "x **a [:k]** y\n"}

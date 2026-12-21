@@ -53,7 +53,7 @@
   :deps {["spec/cli.medl" :analyze] "sha256:2147524175beb638e76c92562ab5b46479f5dba0c587e6a93f114de4241c9d0f"
          ["spec/cli.medl" :edit] "sha256:c86af3226c3e5adb9838ffaf469b3bb0e5afdb7a45072a32fa73823053c15f49"
          ["spec/cli.medl" :edit-list] "sha256:f76f6d34a07936547b08d69daba3ba42d5371f874fa1b41a1dacaf9d66ad8ee8"
-         ["spec/cli.medl" :remove-check] "sha256:795afdbfea530f3151a3018f0f23df6a343f8b8996299aab13087844eca5b129"
+         ["spec/cli.medl" :remove-check] "sha256:85bd07448791c04372c15db3225f1fa68dc1350d833c66059d3496f96429e0e6"
          ["spec/cli.medl" :remove-line] "sha256:b1769964c9fe3ea334d91e76625ee194f2567594e2931222ceaf58e374cc85e8"
          ["spec/cli.medl" :remove-line-end] "sha256:686a5f45ce3d69e056a387b7c623a563dfa9ab7f7f2a8097694f49641ffea372"
          ["spec/cli.medl" :written-range] "sha256:f95cc6d98851048b28b9feb0fd9073ef41249c494b8bb5b7f2c0e3e549e2f9c4"}}
