@@ -149,7 +149,10 @@
                        {:n n :tag (first b) :ids is :first (first is) :anc anc
                         :scope (or (last (filter #(seq (nth ids %)) anc)) 0)
                         :id-ranges (id-ranges b) :range (::p/range (meta b))
-                        :head (q/head-text b) :endpoint e})
+                        :head (q/head-text b) :endpoint e
+                        :text-ranges (vec (keep #(when (and (block? %) (#{:p :list :code-block} (first %)))
+                                                   (::p/range (meta %)))
+                                                (q/children b)))})
                      blocks ids eps)]
     {:path path :segs segs :base (last segs) :folder (vec (butlast segs))
      :blocks recs
@@ -841,6 +844,36 @@
       (str "**" (or (:head r) (some-> (:first r) name)) "** `" (:tag r) "`")
       (str "**" (or (:doc-title index) (some-> (:first r) name) (:basename index)) "** `:doc`"))))
 
+;; @lsp/lsp-hover-text
+(defn- range-text
+  "The text of parser range `[[l1 c1] [l2 c2]]` of `lines`, lines joined by \n."
+  [lines [[l1 c1] [l2 c2]]]
+  (let [at (fn [l] (nth lines l ""))]
+    (if (= l1 l2)
+      (subs (at l1) (min c1 (count (at l1))) (min c2 (count (at l1))))
+      (str/join "\n" (concat [(subs (at l1) (min c1 (count (at l1))))]
+                             (map at (range (inc l1) l2))
+                             [(subs (at l2) 0 (min c2 (count (at l2))))])))))
+
+(defn- indentation [line] (- (count line) (count (str/triml line))))
+
+(defn- body-text
+  "The text of the :p, :list and :code-block children of block `n` of `index`,
+  in order, less the indentation of the body of the block: the least
+  indentation of its non-blank lines after the first. Nil when it has none."
+  [index n]
+  (let [r     (rec (:info index) n)
+        lines (:lines index)
+        rgs   (:text-ranges r)]
+    (when (and (pos? n) (seq rgs))
+      (let [[[l1] [l2]] (:range r)
+            rest-lines  (remove str/blank? (map #(nth lines % "") (range (inc l1) (inc l2))))
+            ind         (if (seq rest-lines) (apply min (map indentation rest-lines)) 0)
+            strip       (fn [line] (subs line (min ind (indentation line))))
+            dedent      (fn [t] (let [[f & more] (str/split t #"\n" -1)]
+                                 (str/join "\n" (cons f (map strip more)))))]
+        (str/join "\n\n" (map #(dedent (range-text lines %)) rgs))))))
+
 (defn hover
   "@lsp/lsp-hover: for what the segment at `pos` names, or the target of the
   innermost reference there, when it resolves, the first head of its block,
@@ -852,7 +885,10 @@
    (if-let [[t place] (at-reference idx pos)]
      (let [res (resolve-target idx workspace t place)]
        (when (= :ok (:status res))
-         {:contents {:kind "markdown" :value (describe workspace (:block res))}}))
+         (let [{:keys [uri n] :as blk} (:block res)
+               body (body-text (index-of workspace uri) n)]
+           {:contents {:kind "markdown"
+                       :value (str (describe workspace blk) (when body (str "\n\n" body)))}})))
      (when hover-block
        (when-let [{:keys [edn]} (some #(when (in-range? (:range %) pos) %) (:tag-ranges idx))]
          {:contents {:kind "markdown" :value (str "```edn\n" edn "\n```")}})))))

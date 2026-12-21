@@ -91,6 +91,54 @@
           {:request "textDocument/hover" :doc "x.medl" :at ["@[a" 2] :includes ["Alpha"]}
           {:request "textDocument/hover" :doc "x.medl" :at ["@[a b" 4] :includes ["Beta"]}]}
 
+ ;; @lsp/lsp-hover-text
+ {:name "hover-text-of-the-children-of-the-block" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n    Body.\n    - a\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r" :includes ["Title" "req" "Body." "- a"]}]}
+ {:name "hover-text-of-a-single-paragraph" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n    Body.\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`\n\nBody."}}}]}
+ {:name "hover-text-of-a-block-without-such-children" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`"}}}]}
+ {:name "hover-text-of-a-document-is-none" :satisfy [:lsp/lsp-hover-text]
+  :files {"d.medl" "# Title D\n\nSome text.\n\n- item\n" "y.medl" "See @d.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@d"
+           :expect {:contents {:kind "markdown" :value "**Title D** `:doc`"}}}]}
+ {:name "hover-text-skips-children-of-other-tags" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n    [:note] Aside\n    Body.\n    [:req [#inner]] Inner\n        Deep.\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`\n\nBody."}}}]}
+ {:name "hover-text-of-only-other-tags" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n    [:req [#inner]] Inner\n        Deep.\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`"}}}]}
+ {:name "hover-text-removes-the-indentation-of-the-body" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n        First line\n        second line\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`\n\nFirst line\nsecond line"}}}]}
+ {:name "hover-text-of-a-code-block" :satisfy [:lsp/lsp-hover-text]
+  :files {"x.medl" "[:req [#r]] Title\n    ```clj\n    (f x)\n    ```\n\nSee @r.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at "@r"
+           :expect {:contents {:kind "markdown" :value "**Title** `:req`\n\n```clj\n(f x)\n```"}}}]}
+ {:name "hover-text-at-a-segment-shows-the-block-the-segment-names" :satisfy [:lsp/lsp-hover-text :lsp/lsp-hover]
+  :files {"x.medl" "[:def [#a]] Alpha\n    Inner.\n    [:def [#b]] Beta\n        Deeper.\n\nSee @a.b.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/hover" :doc "x.medl" :at ["@a.b" 3]
+           :expect {:contents {:kind "markdown" :value "**Beta** `:def`\n\nDeeper."}}}
+          {:request "textDocument/hover" :doc "x.medl" :at ["@a.b" 1]
+           :expect {:contents {:kind "markdown" :value "**Alpha** `:def`\n\nInner."}}}]}
+
  {:name "hover-in-the-text-glued-to-a-reference" :satisfy [:lsp/lsp-hover :lsp/lsp-definition]
   :files {"x.medl" "[:def [#a]] Alpha\n\nSee @a{the _first_ one}.\n"}
   :steps [{:open "x.medl"}
