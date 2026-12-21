@@ -579,7 +579,7 @@ An issue in the project's discussion log is optional; it makes an escalation vis
 The `:req` blocks of this document that a tool can check divide into two gates: a change-level gate on each @change (commit hook or pull-request check), so a `spec` or partial `unfold` @change can land without waiting for untouched parts of the workspace to be complete, and a completeness gate on the whole project (for release readiness and tracking on the main branch).
 
 [:req [#check-change] [:serves @uc-gate]]
-    A change-level check on a @change MUST report every violation of @kind-declared, the @area footprint of its declared @change-kind (@kind-spec, @kind-inspect, @kind-unfold, @kind-spec-unfold, @kind-fix, @kind-test, @kind-refactor, @kind-workflow, @kind-docs), @kind-fix-names, a `fix` @change that adds or modifies no file in the `test` @area (@kind-fix-test), and, when the @change is an `unfold`, @esc-transition.
+    A change-level check on a @change MUST report every violation of @kind-declared, the @area footprint of its declared @change-kind (@kind-spec, @kind-inspect, @kind-unfold, @kind-spec-unfold, @kind-fix, @kind-test, @kind-refactor, @kind-workflow, @kind-docs), @kind-fix-names, a `fix` @change that adds or modifies no file in the `test` @area (@kind-fix-test), @test-change-named, when the @change is an `unfold` or `spec+unfold`, @unfold-stamp-tests, and, when the @change is an `unfold`, @esc-transition.
 
 [:req [#check-change-spec] [:serves @uc-gate]]
     When a @change touches the `spec` @area, a change-level check MUST report every violation of @req-id, @req-normative, @rationale-normative, @trace-acyclic, and @trace-satisfy, @trace-refines and @trace-escalates on relations originating in the @specification.
