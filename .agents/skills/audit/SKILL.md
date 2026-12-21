@@ -6,11 +6,11 @@ argument-hint: "[file … | --since <rev>]"
 
 # /audit: what the corpus does not pin down
 
-`bb trace` shows that every requirement has a test that claims to check it (`@workflow/trace-covered`). It does not show that the test would notice if the implementation broke that requirement. The audit measures that: `bb mutate` changes the implementation one small edit at a time and runs the conformance corpus alone, since only the corpus counts towards coverage. A mutant the corpus does not notice is a finding, and every finding ends in one of the workflow's change kinds (`workflow/workflow.medl`, Change kinds).
+`bb trace` shows that every requirement has a test that claims to check it (`@workflow/trace-covered`). It does not show that the test would notice if the implementation broke that requirement. The audit measures that: `bb mutate` changes the implementation one small edit at a time and runs the conformance corpus alone, since only the corpus counts towards coverage. A mutant the corpus does not notice is a finding, and every finding ends in one of the workflow's change shapes (`workflow/workflow.medl`, What a change touches).
 
 The audit reads; it never edits, commits or files anything without the person's agreement.
 
-Read before starting: `workflow/workflow.medl` (Principles, Traceability, Change kinds, Escalation), `workflow.edn`, and the header of `tools/mutate.clj` for what each outcome means.
+Read before starting: `workflow/workflow.medl` (Principles, Traceability, What a change touches, Escalation), `workflow.edn`, and the header of `tools/mutate.clj` for what each outcome means.
 
 ## Steps
 
@@ -21,7 +21,7 @@ Read before starting: `workflow/workflow.medl` (Principles, Traceability, Change
 
 2. **Sort each surviving mutant.** Read the mutated form in the source, and the requirements the report lists for the cases that reach it. For an `:unreached` mutant, find the requirements of the code's callers (`bb index`, grep `[:req` in the `spec` area). Then decide, in this order:
    - **equivalent:** the mutant computes the same result as the original on every input the code can receive, such as `<` against `<=` on a bound no index reaches, or `str/trim` against `str/triml` on text that never has trailing space. Say briefly why it is equivalent; it is a candidate for `tools/equivalent-mutants.edn` (its key from the EDN, `:file :fn :desc :form :nth`, and a `:why`), which later runs skip. A mutant that only an error's message tells apart from the original ("error either way") is equivalent.
-   - **corpus gap:** a requirement demands a result the mutant changes. Write the smallest input on which the two differ, the requirement, and the output it demands. When the original is right this is a case for a `test` change (`@workflow/kind-test`); when the original is wrong too, it is a `/fix`.
+   - **corpus gap:** a requirement demands a result the mutant changes. Write the smallest input on which the two differ, the requirement, and the output it demands. When the original is right this is a case for a test change (touching only `test`); when the original is wrong too, it is a `/fix`.
    - **witness:** the mutant changes a result people would care about, and no requirement decides between the two results. The input is a witness of an underspecified requirement (`@workflow/esc-underspecified`), or of a missing one; it goes to `/spec`. A mutant that survives in code a rule held only in a `:def` asks for is a witness of a missing requirement too: the rule is covered only through the requirements that reference the definition, so name the definition and propose the requirement it should become.
    - **unrequired code:** the mutant changes a result no requirement and no person cares about, such as diagnostic severity the specification never mentions. Removing the code, or simplifying it, is a `refactor` (Principles: remove before adding). Propose it; do not do it.
 

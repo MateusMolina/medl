@@ -6,9 +6,9 @@ argument-hint: "<issue number | description of the wrong behaviour>"
 
 # /fix: red first, against a requirement
 
-A fix corrects an implementation that violates a requirement (`@workflow/kind-fix`). A defect that no requirement covers is not a fix: it is a missing requirement, and belongs to `/spec`.
+A fix corrects an implementation that violates a requirement (`@workflow/fix-names`, `@workflow/fix-test`). A defect that no requirement covers is not a fix: it is a missing requirement, and belongs to `/spec`.
 
-Read before starting: `workflow/workflow.medl` (Change kinds), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes.
+Read before starting: `workflow/workflow.medl` (What a change touches), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes.
 
 ## Steps
 
@@ -23,7 +23,7 @@ Read before starting: `workflow/workflow.medl` (Change kinds), `workflow.edn`, a
 
 4. **Fix the cause,** not the symptom. Prefer the general correction over a special case for the reported input, and remove code the correction makes unnecessary. `bb test` must pass, including every case that passed before, and so must `bb impl-test`, which runs the tests `workflow.edn` declares for every part of the `impl` area you touched (`@workflow/impl-test-run`). When the cause lies in code no conformance case can reach, also add an implementation test there, in that part's own language and framework.
 
-5. **Commit** the case and the fix together, naming the requirement; the hook requires both the reference and a touched conformance case. If the fix changes the digest of or removes an existing test that satisfies a requirement still in `spec/`, the commit description MUST also name that test (its id as `bb corpus-index` prints it), name a requirement `@doc/id` it satisfies, and show the output the test expected and the output the requirement requires for its input (`@workflow/test-change-named`):
+5. **Commit** the case and the fix together, naming the requirement (`@workflow/fix-names`). Messages are free (use `fix(<scope>): <what> @doc/id` as a convention; no check enforces the prefix). If the fix changes the digest of or removes an existing test that satisfies a requirement still in `spec/`, the change description (pull request title/body or commit message) MUST also name that test (its id as `bb corpus-index` prints it), name a requirement `@doc/id` it satisfies, and show the output the test expected and the output the requirement requires for its input (`@workflow/test-change-named`, checked by `bb check-change`):
 
    ```
    fix(<scope>): <what> @doc/id

@@ -8,13 +8,13 @@ argument-hint: "[@doc/id ...]"
 
 Every requirement already in the specification is part of the agreed contract. Your job is to bring the conformance corpus, the implementation, and the working-tree EDN stamps (`test/state/**/*.edn`) into line with it, and to hand back, as `:escalation` blocks with evidence, what the specification does not settle. Independent subsets of open requirements can be unfolded in parallel without touching each other's stamps.
 
-Read before starting: `workflow/workflow.medl` (sections Traceability, Change kinds, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
+Read before starting: `workflow/workflow.medl` (sections Traceability, What a change touches, Unfold, Escalation), `workflow.edn`, and the corpus runner (`test/medl/corpus_test.clj`) for the case shapes the corpus supports.
 
 ## 0. Preconditions
 
-- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and hand it to `/spec`, which commits it once the person approves.
-- `git config core.hooksPath` is `.githooks`, so the commit will be checked.
-- Every test that satisfies no open requirement passes before you start (`@workflow/kind-pass`). Tests landed by a `spec` commit for open requirements may fail until this unfold implements them; if a test of a closed requirement fails, report it and do not fold unrelated repairs into the unfold.
+- `git status`: the `spec` area has no uncommitted changes. An uncommitted spec is not approved: stop and hand it to `/spec`.
+- `git config core.hooksPath` is `.githooks`, so the `pre-commit` hook (`bb check-staged`) runs content checks on each draft commit.
+- Every test that satisfies no open requirement passes before you start (`@workflow/tests-pass`). Tests landed by a spec change for open requirements may fail until this unfold implements them; if a test of a closed requirement fails, report it and do not fold unrelated repairs into the unfold.
 
 ## 1. The work list
 
@@ -41,10 +41,10 @@ Handle `:removed` first, so you work in a smaller codebase.
 
      An edge case whose expected output the text does not settle is a witness, not a guess: escalate it (`@workflow/esc-underspecified`).
   4. Write the cases, each with `:satisfy [:doc/id]` (or a `satisfy.edn` in a directory case). Run them and confirm they fail for the reason the requirement gives.
-  5. Implement until every test that satisfies no remaining open requirement passes (`@workflow/kind-pass`; `bb test` runs all tests and must pass once every open requirement is unfolded). Prefer the general rule over a special case, and delete code that the change makes unnecessary.
+  5. Implement until every test that satisfies no remaining open requirement passes (`@workflow/tests-pass`; `bb test` runs all tests and must pass once every open requirement is unfolded). Prefer the general rule over a special case, and delete code that the change makes unnecessary.
      Run the implementation tests of every part of the `impl` area you touched: `bb impl-test` runs the commands `:impl-tests` in `workflow.edn` declares for the files you changed (`@workflow/impl-test-run`). Code that no conformance case can reach (protocol plumbing, file and git I/O, an invariant over every input) gets an implementation test there (`@workflow/impl-test-reach`), in that part's own language and framework, in the same unfold. A part with no test command (`nil`; `bb impl-test` names it) gets a line in the commit body saying what went untested. Implementation tests never count towards coverage; they guard what the corpus cannot.
-  6. For a changed requirement, check every case that already satisfies it (`bb corpus-index` / `bb index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/unfold-test-wrong`). Whenever this unfold changes the digest of or removes any test that satisfies a requirement remaining in `spec/`, the commit description MUST name the test (its id as `bb corpus-index` prints it), name a requirement `@doc/id` it satisfies, and show the output the test expected and the output the requirement requires for the test's input (`@workflow/test-change-named`).
-  7. For a settled `:escalation` with a witness (or an unsettled `:escalation` resolved directly in a `spec+unfold` change), leave a conformance test built on that witness expecting the settled/resolved result (`@workflow/esc-witness-test`), then delete the `:escalation` file (`@workflow/esc-remove`).
+  6. For a changed requirement, check every case that already satisfies it (`bb corpus-index` / `bb index` shows the `:satisfy` relations) against the new text, and update or delete what no longer matches (`@workflow/unfold-test-wrong`). Whenever this unfold changes the digest of or removes any test that satisfies a requirement remaining in `spec/`, the change description (pull request title/body or commit message) MUST name the test (its id as `bb corpus-index` prints it), name a requirement `@doc/id` it satisfies, and show the output the test expected and the output the requirement requires for the test's input (`@workflow/test-change-named`).
+  7. For a settled `:escalation` with a witness (or an unsettled `:escalation` resolved directly alongside a spec edit), leave a conformance test built on that witness expecting the settled/resolved result (`@workflow/esc-witness-test`), then delete the `:escalation` file (`@workflow/esc-remove`). Note that removing or adding a file in `escalations/` touches the `escalation` area and requires an owner's approval to land (`@workflow/approval`).
   8. Stamp each requirement you unfolded with `bb stamp @doc/id ...` (or endpoint vectors `'["spec/path.medl" :id]'`; use `bb stamp --all` only when unfolding every open requirement). `bb stamp` records `:tests {<test endpoint> <test digest> …}` for every test that satisfies the requirement (`@workflow/unfold-stamp-tests`); run it after all test edits for that requirement are in place. Every added or updated stamp MUST be `@current` (`@workflow/unfold-stamp`), pair every satisfying test under `:tests` (`@workflow/unfold-stamp-tests`), and every file in the `state` area MUST read as a single top-level EDN map keyed by endpoint vectors (`@workflow/state-format`).
 
 A case that contradicts the text of a requirement it satisfies is wrong, whichever requirement is open: correct or delete it (`@workflow/unfold-test-wrong`), and in the commit description name the test id (as `bb corpus-index` prints it), a requirement `@doc/id` it satisfies, the output it expected and the output the requirement requires (`@workflow/test-change-named`). Never keep a case to defend a reading its requirement does not state.
@@ -66,19 +66,19 @@ Record each escalation as a new unsettled `:escalation` file in the `escalation`
   "Witness: <input>. Reading 1 (followed): <result>. Reading 2: <result>."]
 ```
 
-Never leave an escalated requirement with a `@current` stamp (`@workflow/esc-no-stamp`): do not stamp it, and remove any existing current stamp for it. Never modify any existing `:escalation`, add a settled `:escalation`, or remove an unsettled `:escalation` (`@workflow/esc-transition`).
+Never leave an escalated requirement with a `@current` stamp (`@workflow/esc-no-stamp`): do not stamp it, and remove any existing current stamp for it. Only add new unsettled `:escalation` files or remove settled ones you handled; never modify an existing `:escalation` or remove an unsettled one (settling or dropping an unsettled escalation is the owner's call). Because adding or removing a file in `escalations/` touches the `escalation` area, the change needs an `@workflow/owner`'s approval (`.github/CODEOWNERS`, `@workflow/approval`) to land — always say so in your report when you escalate.
 
 An issue is optional. When the session ends with escalations the person has not settled, offer to draft them as issues (title `escalation: @doc/id <one line>`, the same body); file them with `gh issue create` once they agree.
 
 ## 4. Finish
 
-- Every test that satisfies no remaining open requirement passes (`@workflow/kind-pass`; `bb test` runs all tests), and `bb impl-test` passes for every part of `impl` you touched.
+- Every test that satisfies no remaining open requirement passes (`@workflow/tests-pass`; `bb test` runs all tests), and `bb impl-test` passes for every part of `impl` you touched.
 - `bb trace`: no violation for the requirements you unfolded (no malformed `state` files under `@workflow/state-format`, no orphan escalations, no `@esc-no-stamp` violations). Report any remaining violations (uncovered inspection-only requirements, other open work) without fixing unrelated ones in this unfold.
 - `bb open`: none of the requirements you unfolded remain open (only escalated requirements and any out-of-scope subset remain).
 
 ## 5. Commit
 
-Commit tests, implementation, `state` stamps, `escalation` changes and free files (runner, tooling) together; never files in the `spec` or `inspection` area (`@workflow/kind-unfold`). Include a `Co-Authored-By:` trailer for attribution on agent commits.
+Commit tests, implementation, `state` stamps, `escalation` changes and free files (runner, tooling) together; never files in the `spec` or `inspection` area. Messages are free (use `unfold(<scope>): <what>` as a convention; no check reads the prefix, though `bb check-change` checks `@workflow/test-change-named` on the PR/change description). Include a `Co-Authored-By:` trailer for attribution on agent commits.
 
 ```
 unfold(<scope>): <what>
@@ -93,8 +93,8 @@ to inspect: @doc/e (check that …)
 escalated: escalations/esc-c.medl (@doc/c)
 ```
 
-Never bypass the hook with `--no-verify`. If the hook rejects the commit, fix the cause.
+Never bypass the hook with `--no-verify`. If `pre-commit` (`bb check-staged`) or `bb check-change` rejects the change, fix the cause.
 
 ## Report to the person
 
-What was unfolded, what awaits the person's inspection and what to check, what was escalated and where (with witnesses and provisional readings), what `bb open` and `bb trace` still report, and any code you removed.
+What was unfolded, what awaits the person's inspection and what to check, what was escalated and where (with witnesses, provisional readings, and noting that touching `escalations/` requires an owner's approval to land under `@workflow/approval`), what `bb open` and `bb trace` still report, and any code you removed.

@@ -1,6 +1,7 @@
 ;; The specification workflow's project config (workflow/workflow.medl).
-;; Areas: which files each change kind may touch (@workflow/area). Files in no
-;; area — discussions, site, CI, this file — are free in every kind except docs.
+;; Areas: the areas a change touches decide which checks run and whose approval
+;; it needs (@workflow/area, @workflow/approval). Files in no area — discussions,
+;; site, CI, this file — need neither.
 ;; test/corpus holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.

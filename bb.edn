@@ -58,13 +58,13 @@
    :task (do (require 'medl.cli)
              (apply (resolve 'medl.cli/-main) *command-line-args*))}
 
-  check-commit
-  {:doc "Check a commit message against the staged changes (workflow/workflow.medl, the commit-msg hook): bb check-commit <msg-file>"
+  check-staged
+  {:doc "Run the change-level content checks on staged drafts (workflow/workflow.medl, the pre-commit hook): bb check-staged"
    :task (do (require 'medl.workflow)
-             (System/exit ((resolve 'medl.workflow/check-commit) (first *command-line-args*))))}
+             (System/exit ((resolve 'medl.workflow/check-staged))))}
 
   check-change
-  {:doc "Check a commit or PR change range (workflow/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
+  {:doc "Check a pull request or commit change range (workflow/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
    :task (do (require 'medl.workflow)
              (System/exit (apply (resolve 'medl.workflow/check-change-cmd) *command-line-args*)))}
 

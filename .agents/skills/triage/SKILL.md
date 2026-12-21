@@ -6,9 +6,9 @@ argument-hint: "[issue numbers or a label to narrow the scan]"
 
 # /triage: from the backlog to the next session's goal
 
-The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's change kinds (`workflow/workflow.medl`, Change kinds): a `fix` an agent can make alone, a `spec` (or `spec+unfold`) change a person leads, or an `unfold` of what is already in `spec/`. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
+The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's usual change shapes (`workflow/workflow.medl`, What a change touches): a fix an agent can make alone, a spec change a person (owner) leads and approves (`@workflow/approval`), or an unfold of what is already in `spec/`. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
 
-Read before starting: `workflow/workflow.medl` (Principles, Change kinds, Escalation) and `workflow.edn`.
+Read before starting: `workflow/workflow.medl` (Principles, What a change touches, Escalation) and `workflow.edn`.
 
 ## Steps
 
@@ -19,7 +19,7 @@ Read before starting: `workflow/workflow.medl` (Principles, Change kinds, Escala
    - `git log --oneline` since each issue was opened, for commits that name it (`#<n>`) or the requirements it concerns.
 
 2. **Sort each item** by the change it needs. Find the requirements it concerns first (`bb index`, grep `[:req` and `[:def` in the `spec` area): the sorting rests on what the specification says, not on the issue's title or label.
-   - **fix:** a requirement clearly demands the expected behaviour and the implementation does not deliver it (`@workflow/kind-fix`). Note the requirement and the smallest input that shows the bug; reproduce it when that is cheap. An agent can take these with `/fix`, without the person.
+   - **fix:** a requirement clearly demands the expected behaviour and the implementation does not deliver it (`@workflow/fix-names`, `@workflow/fix-test`). Note the requirement and the smallest input that shows the bug; reproduce it when that is cheap. An agent can take these with `/fix`, without the person.
    - **unfold:** the specification already settles it and only the tests and implementation lag: a requirement left open, or an escalation that a later spec change resolved (`@workflow/esc-resolve`). `/unfold` takes these.
    - **spec:** no requirement covers the behaviour, a requirement allows two readings (an underspecified one, with a witness), two requirements contradict each other, a feature or a rewrite of the specification, a requirement no test can check, or a rule that only a `:def` states (definitions define, requirements require: `workflow/workflow.medl`, Principles), which has to become a requirement before a fix can name it. These need the person, in a `/spec` session.
    - **done:** a later commit resolved it, or it duplicates another item. Propose closing it, naming the commit or the duplicate.

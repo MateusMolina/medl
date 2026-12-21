@@ -11,7 +11,7 @@ on:
 
 jobs:
   # on Windows too: a path, a shell or an encoding can differ there, and the
-  # commit-msg hook runs this code on every contributor's machine
+  # pre-commit hook runs this code on every contributor's machine
   test:
     strategy:
       fail-fast: false
@@ -96,7 +96,7 @@ jobs:
         with:
           bb: latest
       # the queue's branch is gh-readonly-queue/main/pr-<n>-<sha>; the pull
-      # request's title and body declare its kind
+      # request's title and body are its description (@workflow/description)
       - name: Check the change on top of what is ahead of it in the queue
         env:
           GH_TOKEN: ${{ github.token }}

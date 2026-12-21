@@ -34,44 +34,65 @@
         (is (some? e) "trace throws instead of reading no tests")
         (is (re-find #"exited with 3: broken" (ex-message e)))))))
 
-(defn- commit-msg
-  "Run the commit-msg hook in the current repository on `message`; the exit code."
+(defn- check-change-err
+  "Run `check-change` against the staged changes with `message`; returns {:exit int :err str}."
   [message]
-  (let [f (io/file sh/*sh-dir* ".git" "TEST_MSG")]
-    (spit f message)
-    (binding [*err* (java.io.StringWriter.)] (wf/check-commit (.getPath f)))))
+  (let [sw (java.io.StringWriter.)]
+    {:exit (binding [*err* sw] (wf/check-change-cmd "--message" message))
+     :err  (str sw)}))
+
+(defn- check-change
+  "Run `check-change` against the staged changes with `message`; the exit code."
+  [message]
+  (:exit (check-change-err message)))
+
+(defn- check-staged-err
+  "Run the pre-commit hook (`check-staged`) on the staged changes; returns {:exit int :err str}."
+  []
+  (let [sw (java.io.StringWriter.)]
+    {:exit (binding [*err* sw] (wf/check-staged))
+     :err  (str sw)}))
+
+(defn- check-staged
+  "Run the pre-commit hook (`check-staged`) on the staged changes; the exit code."
+  []
+  (:exit (check-staged-err)))
 
 (def ^:private config
   "{:areas {:spec [\"spec/**/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"] :impl [\"src/**\"]}}")
 
-(deftest a-merge-declares-no-kind
-  (let [dir (temp-repo {"workflow.edn" config} ["workflow: base"])]
+(deftest area-driven-checks-independent-of-message
+  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
+        dir (temp-repo {"workflow.edn" cfg
+                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
+                        "index.txt" "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
+                       ["initial"])]
     (sh/with-sh-dir dir
-      (testing "a message that declares no kind, on a change that joins none"
-        (is (= 1 (commit-msg "joined b"))))
-      (sh/sh "git" "checkout" "-q" "-b" "b")
-      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "workflow: on b")
-      (sh/sh "git" "checkout" "-q" "-")
-      (sh/sh "git" "commit" "-q" "--allow-empty" "--no-verify" "-m" "workflow: on main")
-      (sh/sh "git" "merge" "-q" "--no-ff" "--no-commit" "b")
-      (testing "while git joins b, the same message breaks nothing"
-        (is (= 0 (commit-msg "joined b")))))))
-
-(deftest a-spec-change-may-carry-its-tests
-  (let [dir (temp-repo {"workflow.edn" config} ["workflow: base"])]
-    (sh/with-sh-dir dir
-      (io/make-parents (io/file dir "spec/a.medl"))
-      (spit (io/file dir "spec/a.medl") "[:req [#r]]\n    It MUST hold.\n")
-      (io/make-parents (io/file dir "test/golden/r/in.medl"))
-      (spit (io/file dir "test/golden/r/in.medl") "x\n")
-      (sh/sh "git" "add" "-A" "--" ".")
-      (testing "a spec change touches the spec and test areas"
-        (is (= 0 (commit-msg "spec(a): r with its test"))))
-      (io/make-parents (io/file dir "src/a.clj"))
-      (spit (io/file dir "src/a.clj") "(ns a)\n")
-      (sh/sh "git" "add" "-A" "--" ".")
-      (testing "a spec change may not touch the impl area"
-        (is (= 1 (commit-msg "spec(a): r with its code")))))))
+      (testing "a change touching spec, test, state and src passes whatever its message says"
+        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+        (io/make-parents (io/file dir "test/golden/t2.edn"))
+        (spit (io/file dir "test/golden/t2.edn") "{}\n")
+        (spit (io/file dir "index.txt")
+              (str "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"
+                   "[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n"))
+        (io/make-parents (io/file dir "src/a.clj"))
+        (spit (io/file dir "src/a.clj") "(ns a)\n")
+        (is (= 0 (wf/stamp-cmd "@a/r2")))
+        (sh/sh "git" "add" "-A" "--" ".")
+        (is (= 0 (check-change "add r2 with test, stamp and impl")))
+        (is (= 0 (check-change "x")))
+        (is (= 0 (check-staged))))
+      (testing "a non-current stamp added by any change fails @workflow/unfold-stamp"
+        (spit (io/file dir "test/state/a.edn")
+              (pr-str {["spec/a.medl" :r2] {:digest "sha256:wrong"
+                                            :tests {["test/index.medl" :t2] "sha256:t2"}}}))
+        (sh/sh "git" "add" "test/state/a.edn")
+        (let [{:keys [exit err]} (check-change-err "whatever message")]
+          (is (= 1 exit))
+          (is (str/includes? err "@workflow/unfold-stamp")))
+        (let [{:keys [exit err]} (check-staged-err)]
+          (is (= 1 exit))
+          (is (str/includes? err "@workflow/unfold-stamp")))))))
 
 (defn- open-edn []
   (let [out (with-out-str (wf/open-cmd "--edn"))]
@@ -80,7 +101,7 @@
 (deftest stamp-and-open-work-purely-from-working-tree
   (let [dir (temp-repo {"workflow.edn" config
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"}
-                       ["spec(a): initial"])]
+                       ["initial"])]
     (sh/with-sh-dir dir
       (is (= #{[:a/r1 :added] [:a/r2 :added]} (open-edn)))
       (testing "scoped stamp stamps only the chosen requirement as EDN"
@@ -88,8 +109,9 @@
         (is (.exists (io/file dir "test/state/a.edn")))
         (is (= #{[:a/r2 :added]} (open-edn)))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "unfold(a): r1")))
-        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): r1"))
+        (is (= 0 (check-change "unfold r1")))
+        (is (= 0 (check-staged)))
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold r1"))
       (testing "stamp --all skips requirements with an unsettled escalation"
         (let [ef (io/file dir "escalations/esc-r2.medl")]
           (io/make-parents ef)
@@ -97,12 +119,9 @@
         (is (= 0 (wf/stamp-cmd "--all")))
         (is (= #{[:a/r2 :escalated]} (open-edn)))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "unfold(a): escalate r2")))
-        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): escalate r2"))
-      (testing "hook rejects unfold removing an unsettled escalation"
-        (io/delete-file (io/file dir "escalations/esc-r2.medl"))
-        (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 1 (commit-msg "unfold(a): drop unsettled"))))
+        (is (= 0 (check-change "escalate r2")))
+        (is (= 0 (check-staged)))
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "escalate r2"))
       (testing "scoped stamp removes a removed requirement and deletes empty state file"
         (spit (io/file dir "spec/a.medl") "Nothing left.\n")
         (is (= 0 (wf/stamp-cmd "@a/r1")))
@@ -140,15 +159,15 @@
       (is (= 0 (wf/stamp-cmd "@a/r2")))
       (sh/sh "git" "add" "-A" "--" ".")
       (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: partial")
-      (testing "valid spec+unfold PR range ignores untouched orphan test"
+      (testing "valid PR range ignores untouched orphan test"
         (is (= 0 (binding [*err* (java.io.StringWriter.)]
-                   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message" "spec+unfold(a): add r2")))))
+                   (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD" "--message" "add r2")))))
       (testing "adding a new orphan test fails check-change-trace"
         (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n[:test [#t-new-orphan]]\n")
         (sh/sh "git" "add" "-A" "--" ".")
         (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: orphan")
         (is (= 1 (binding [*err* (java.io.StringWriter.)]
-                   (wf/check-change-cmd "--base" "HEAD~2" "--head" "HEAD" "--message" "spec+unfold(a): add r2"))))))))
+                   (wf/check-change-cmd "--base" "HEAD~2" "--head" "HEAD" "--message" "add r2"))))))))
 
 (deftest external-spec-excluded-from-stamp-and-complete-check
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"]} :external-spec [\"spec/ext.medl\"] :indexer \"cat index.txt\"}"
@@ -178,24 +197,6 @@
   (testing "files outside the impl area run nothing"
     (is (= {:run [] :untested []}
            (wf/impl-test-plan ["workflow/workflow.medl" "test/corpus/a/cases.edn" "README.md"] parts)))))
-
-(deftest docs-and-workflow-footprints
-  (let [cfg "{:areas {:spec [\"spec/*.medl\"] :docs [\"README.md\" \"CONTRIBUTING.md\" \"docs/**\"]}}"
-        dir (temp-repo {"workflow.edn" cfg
-                        "README.md" "hello\n"
-                        "bb.edn" "{}\n"}
-                       ["workflow: base"])]
-    (sh/with-sh-dir dir
-      (testing "docs change touching only README.md passes"
-        (spit (io/file dir "README.md") "hello world\n")
-        (sh/sh "git" "add" "README.md")
-        (is (= 0 (commit-msg "docs: update readme"))))
-      (testing "workflow change touching README.md is refused"
-        (is (= 1 (commit-msg "workflow: touch readme"))))
-      (testing "docs change touching a file outside every area is refused"
-        (spit (io/file dir "bb.edn") "{:tasks {}}\n")
-        (sh/sh "git" "add" "bb.edn")
-        (is (= 1 (commit-msg "docs: touch bb.edn")))))))
 
 (deftest canonical-edn-covers-control-chars-floats-and-tagged-literals
   (testing "strings escape control chars below U+0020"
@@ -265,21 +266,12 @@
         (spit (io/file dir "test/corpus/d2/satisfy.edn") "[:a/r1 :a/r2]\n")
         (is (= (m1 :d2) ((by-id) :d2)))))))
 
-(defn- commit-msg-err
-  "Run the commit-msg hook in the current repository on `message`; returns {:exit int :err str}."
-  [message]
-  (let [f  (io/file sh/*sh-dir* ".git" "TEST_MSG")
-        sw (java.io.StringWriter.)]
-    (spit f message)
-    {:exit (binding [*err* sw] (wf/check-commit (.getPath f)))
-     :err  (str sw)}))
-
 (deftest stamps-carry-tests-and-track-test-changes
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
                         "index.txt" "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"}
-                       ["spec(a): initial"])]
+                       ["initial"])]
     (sh/with-sh-dir dir
       (testing "stamp without :tests stays current (backwards compatibility)"
         (let [sinfo (wf/spec-info {"spec/a.medl" (slurp (io/file dir "spec/a.medl"))})
@@ -288,20 +280,24 @@
           (spit (io/file dir "test/state/a.edn")
                 (wf/format-state-map {["spec/a.medl" :r1] {:digest fp}}))
           (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))
-          (testing "unfold adding a stamp without satisfying tests fails @workflow/unfold-stamp-tests"
+          (testing "any change adding a stamp without satisfying tests fails @workflow/unfold-stamp-tests"
             (sh/sh "git" "add" "-A" "--" ".")
-            (let [{:keys [exit err]} (commit-msg-err "unfold(a): stamp without tests")]
+            (let [{:keys [exit err]} (check-change-err "stamp without tests")]
+              (is (= 1 exit))
+              (is (str/includes? err "@workflow/unfold-stamp-tests")))
+            (let [{:keys [exit err]} (check-staged-err)]
               (is (= 1 exit))
               (is (str/includes? err "@workflow/unfold-stamp-tests"))))))
-      (testing "bb stamp writes :tests for every satisfying test and passes check-commit"
+      (testing "bb stamp writes :tests for every satisfying test and passes check-change and check-staged"
         (is (= 0 (wf/stamp-cmd "@a/r1")))
         (let [m (read-string (slurp (io/file dir "test/state/a.edn")))]
           (is (= {["test/index.medl" :t1] "sha256:aaa"}
                  (get-in m [["spec/a.medl" :r1] :tests]))))
         (is (= [] (read-string (with-out-str (wf/open-cmd "--edn")))))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "unfold(a): stamp with tests")))
-        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "unfold(a): stamp with tests"))
+        (is (= 0 (check-change "stamp with tests")))
+        (is (= 0 (check-staged)))
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "stamp with tests"))
       (testing "adding a second test later opens nothing (uc-add-test)"
         (spit (io/file dir "index.txt")
               (str "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
@@ -329,14 +325,14 @@
                 (pr-str {["spec/a.medl" :r1] {:digest fp :tests "not-a-map"}}))
           (is (= #{[:a/r1 :changed]} (open-edn))))))))
 
-(deftest test-change-named-enforced-on-non-spec-changes
+(deftest test-change-named-enforced-unless-spec-touched
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
                         "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"
                         "test/golden/t.edn" "v1\n"
                         "index.txt" (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
                                          "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n")}
-                       ["spec(a): initial"])]
+                       ["initial"])]
     (sh/with-sh-dir dir
       (testing "adding a test does not trigger test-change-named"
         (spit (io/file dir "test/golden/t.edn") "v2\n")
@@ -345,39 +341,44 @@
                    "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"
                    "[:test [#t2] [:digest \"sha256:ccc\"] [:satisfy @a/r2]]\n"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "test(a): add new case"))))
+        (is (= 0 (check-change "add new case"))))
       (testing "changing only :satisfy without changing digest does not trigger test-change-named"
         (spit (io/file dir "index.txt")
               (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1] [:satisfy @a/r2]]\n"
                    "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "test(a): add satisfy link"))))
-      (testing "changing a test's digest requires test id and a satisfied @doc/id"
+        (is (= 0 (check-change "add satisfy link"))))
+      (testing "changing a test's digest without touching spec requires test id and a satisfied @doc/id"
         (spit (io/file dir "index.txt")
               (str "[:test [#p+c1] [:digest \"sha256:zzz\"] [:satisfy @a/r1]]\n"
                    "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (let [{:keys [exit err]} (commit-msg-err "test(a): tweak case")]
+        (let [{:keys [exit err]} (check-change-err "tweak case")]
           (is (= 1 exit))
           (is (str/includes? err "@workflow/test-change-named")))
-        (is (= 1 (commit-msg "test(a): tweak p+c1")))
-        (is (= 1 (commit-msg "test(a): tweak @a/r1")))
-        (is (= 1 (commit-msg "test(a): tweak p+c10 for @a/r1")))
-        (is (= 1 (commit-msg "test(a): tweak p+c1 for @a/r2")))
-        (is (= 0 (commit-msg "test(a): fix p+c1 for @a/r1")))
-        (testing "spec changes are exempt from test-change-named"
-          (is (= 0 (commit-msg "spec(a): update contract"))))
-        (testing "fix strengthening an existing test must name both test and req"
-          (is (= 1 (commit-msg "fix(a): restore @a/r1")))
-          (is (= 0 (commit-msg "fix(a): restore @a/r1 (p+c1)")))))
-      (testing "removing a test of a remaining requirement requires naming it"
+        (is (= 1 (check-change "tweak p+c1")))
+        (is (= 1 (check-change "tweak @a/r1")))
+        (is (= 1 (check-change "tweak p+c10 for @a/r1")))
+        (is (= 1 (check-change "tweak p+c1 for @a/r2")))
+        (is (= 0 (check-change "fix p+c1 for @a/r1")))
+        (testing "pre-commit (check-staged) skips test-change-named on drafts"
+          (is (= 0 (check-staged))))
+        (testing "touching spec exempts the change from test-change-named"
+          (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST still hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+          (sh/sh "git" "add" "spec/a.medl")
+          (is (= 0 (check-change "update contract")))
+          (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+          (sh/sh "git" "add" "spec/a.medl")))
+      (testing "removing a test of a remaining requirement requires naming it unless spec is touched"
         (spit (io/file dir "index.txt")
               "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n")
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 1 (commit-msg "test(a): drop old case")))
-        (is (= 1 (commit-msg "test(a): drop t10 for @a/r1")))
-        (is (= 0 (commit-msg "test(a): drop t1 (@a/r1)")))
-        (is (= 0 (commit-msg "spec+unfold(a): drop case"))))
+        (is (= 1 (check-change "drop old case")))
+        (is (= 1 (check-change "drop t10 for @a/r1")))
+        (is (= 0 (check-change "drop t1 (@a/r1)")))
+        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST still hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+        (sh/sh "git" "add" "spec/a.medl")
+        (is (= 0 (check-change "update contract and drop case"))))
       (testing "removing a test whose requirement was already removed from spec does not trigger"
         (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n")
         (spit (io/file dir "index.txt")
@@ -385,10 +386,10 @@
                    "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"
                    "[:test [#t-old] [:digest \"sha256:old\"] [:satisfy @a/r2]]\n"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "spec(a): remove r2")
+        (sh/sh "git" "commit" "-q" "--no-verify" "-m" "remove r2")
         (spit (io/file dir "test/golden/t.edn") "v3\n")
         (spit (io/file dir "index.txt")
               (str "[:test [#p+c1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
                    "[:test [#t1] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
         (sh/sh "git" "add" "-A" "--" ".")
-        (is (= 0 (commit-msg "unfold(a): remove tests of removed requirement")))))))
+        (is (= 0 (check-change "remove tests of removed requirement")))))))
