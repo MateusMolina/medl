@@ -4,6 +4,7 @@
 (ns mutate
   "Mutation testing of the implementation against the conformance corpus:
   bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out.edn] [file …]
+  bb mutate --mutant '{:file … :fn … :desc … :form … :nth …}' [--timeout ms]
 
   Files default to every `src/**.clj` and `src/**.cljc`. With `--since`, only the top-level forms
   that `git diff <rev>` touches (the working tree included, line endings
@@ -52,7 +53,14 @@
   around it, whitespace collapsed, cut at 100 characters) and `:nth` (which of the mutants with those four it is, in
   the order of the file): a key that line numbers do not move.
 
-  A report, not a check: it exits 0 unless a file's unmutated run fails."
+  A report, not a check: it exits 0 unless a file's unmutated run fails.
+
+  With `--mutant`, the one mutant that key names (as `--edn` writes it) runs
+  against the whole corpus, as a check: it prints the outcome and exits 0 when
+  the corpus kills the mutant, 1 when the mutant survives, and 2 when no
+  mutant has that key, the corpus fails without it, or the mutated file does
+  not load. CI runs it on a pull
+  request that adds corpus cases for a surviving mutant."
   (:require [rewrite-clj.zip :as z]
             [rewrite-clj.node :as n]
             [babashka.process :as proc]
@@ -601,11 +609,34 @@
                                    (str ": " (str/join " " (map #(str "@" (namespace %) "/" (name %)) (take 4 reqs)))
                                         (when (> (count reqs) 4) " …")))))))))))))
 
+(defn- check-mutant
+  "Run the mutant `k` names against the whole corpus: 0 killed, 1 survived, 2
+  no such mutant, a corpus that fails unmutated, or invalid."
+  [k timeout-ms]
+  (let [file (str/replace (str (:file k)) "\\" "/")
+        m (when (fs/regular-file? file)
+            (some #(when (= (key-of (assoc % :file file)) (key-of k)) %) (enumerate (slurp file) nil)))]
+    (cond
+      (not m)
+      (do (log "no mutant has the key" (pr-str k)) 2)
+
+      (not= 0 (:exit (run-src (slurp file) (* 2 timeout-ms))))
+      (do (log "the corpus does not pass with" file "unmutated, so it cannot judge a mutant") 2)
+
+      :else
+      (let [run #(run-src @(:src m) (* % timeout-ms) :fail-fast true)
+            r (let [r (run 1)] (if (= :retry (outcome r)) (run 2) r))
+            o (case (outcome r) :retry (if (= :timeout (:exit r)) :timeout :killed) (outcome r))]
+        (prn (cond-> {:outcome o} (:failed r) (assoc :killed-by (:failed r))))
+        (case o (:killed :timeout) 0 :reached 1 2)))))
+
 (defn -main [& args]
   (let [opts (loop [[a b & more :as as] args, o {:files []}]
                (cond (empty? as) o
-                     (#{"--since" "--jobs" "--timeout" "--edn"} a) (recur more (assoc o (keyword (subs a 2)) b))
+                     (#{"--since" "--jobs" "--timeout" "--edn" "--mutant"} a) (recur more (assoc o (keyword (subs a 2)) b))
                      :else (recur (rest as) (update o :files conj a))))
+        _ (when-let [k (:mutant opts)]
+            (System/exit (check-mutant (edn/read-string k) (or (some-> (:timeout opts) parse-long) 600000))))
         files (if (seq (:files opts))
                 (:files opts)
                 (sort (map str (fs/glob "src" "**.{clj,cljc}"))))

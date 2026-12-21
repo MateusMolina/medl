@@ -63,6 +63,11 @@
    :task (do (require 'medl.workflow)
              (System/exit ((resolve 'medl.workflow/check-staged))))}
 
+  check-mutant-case
+  {:doc "Check a pull request that adds corpus cases to kill surviving mutants: bb check-mutant-case [--base <rev>] '<mutant key>' …"
+   :task (do (require 'mutant-case)
+             (System/exit (apply (resolve 'mutant-case/-main) *command-line-args*)))}
+
   check-change
   {:doc "Check a pull request or commit change range (workflow/workflow.medl): bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]"
    :task (do (require 'medl.workflow)
@@ -103,7 +108,7 @@
    :task (do (require 'site) ((resolve 'site/-main)))}
 
   mutate
-  {:doc "Mutate the implementation and report what the conformance corpus misses: bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out] [file …]"
+  {:doc "Mutate the implementation and report what the conformance corpus misses: bb mutate [--since <rev>] [--jobs N] [--timeout ms] [--edn out] [file …]; one mutant, as a check: bb mutate --mutant '{:file … :fn … :desc … :form … :nth …}'"
    :task (do (require 'mutate)
              (System/exit (apply (resolve 'mutate/-main) *command-line-args*)))}
 

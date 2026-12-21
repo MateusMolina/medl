@@ -273,3 +273,4 @@
  {:file "src/medl/lsp.clj", :fn read-message, :desc "pos? -> zero?", :form "(pos? r)", :nth 0, :why "framing the corpus runner cannot vary, as it frames every message itself: medl.lsp-test/framing checks line feeds alone, partial reads and the end of input"}
  {:file "src/medl/lsp.clj", :fn read-message, :desc "2 -> 3", :form "(str/split line #\":\\s*\" 2)", :nth 0, :why "framing the corpus runner cannot vary, as it frames every message itself: medl.lsp-test/framing checks line feeds alone, partial reads and the end of input"}
  {:file "src/medl/query.cljc", :fn path, :desc "and -> or", :form "(and (block? c) (= :path (first c)))", :nth 0, :why "a document's [:path] is its first child, so the first block child is it"}
+]
