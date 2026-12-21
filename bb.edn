@@ -106,4 +106,9 @@
   stamp
   {:doc "Write or update EDN stamps in the state area (or print an inspection :satisfy): bb stamp --all | @doc/id ... | --inspection @doc/id ..."
    :task (do (require 'medl.workflow)
-             (System/exit (apply (resolve 'medl.workflow/stamp-cmd) *command-line-args*)))}}}
+             (System/exit (apply (resolve 'medl.workflow/stamp-cmd) *command-line-args*)))}
+
+  sim-workflow
+  {:doc "Inject workflow fault modes and run concurrent-PR scalability sims (target/sim/): bb sim-workflow [--scenarios | --plan | --run | --sweep] ..."
+   :task (do (require 'sim.workflow-sim)
+             (System/exit (apply (resolve 'sim.workflow-sim/-main) *command-line-args*)))}}}
