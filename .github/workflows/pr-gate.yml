@@ -2,9 +2,12 @@ name: Pull request gate
 
 # The maintainer reads few pull requests, so one from outside stays open only
 # when it comes a way in that CONTRIBUTING.md names:
-#   - it links an open issue labelled "open for contribution", or
+#   - it links an open issue labelled "open for contribution";
 #   - it changes test/corpus/ only and names, on lines of their own, the
-#     mutants its cases kill ("Mutant: {…}"), which mutant-case.yml checks.
+#     mutants its cases kill ("Mutant: {…}"), which contribution.yml checks; or
+#   - it is a small fix: it changes src/, at most 40 lines of it, and adds
+#     corpus cases, and nothing else; contribution.yml checks that the cases
+#     fail without it and pass with it.
 # Any other closes, with a comment that points to the ways in.
 #
 # pull_request_target runs this file as main holds it, with a token that can
@@ -36,6 +39,12 @@ jobs:
             const corpusOnly = files.every((f) => inCorpus(f.filename) && (!f.previous_filename || inCorpus(f.previous_filename)));
             if (corpusOnly && /^Mutant:\s*\{/m.test(body)) return;
 
+            const inSrc = (p) => p.startsWith('src/');
+            const fixOnly = files.every((f) => (inSrc(f.filename) || inCorpus(f.filename)) &&
+                                              (!f.previous_filename || inSrc(f.previous_filename) || inCorpus(f.previous_filename)));
+            const srcLines = files.filter((f) => inSrc(f.filename)).reduce((n, f) => n + f.additions + f.deletions, 0);
+            if (fixOnly && files.some((f) => inSrc(f.filename)) && files.some((f) => inCorpus(f.filename)) && srcLines <= 40) return;
+
             const label = 'open for contribution';
             const own = new RegExp(`(?:^|[^\\w/])#(\\d+)\\b|github\\.com/${owner}/${repo}/issues/(\\d+)`, 'g');
             const numbers = new Set([...body.matchAll(own)].map((m) => Number(m[1] || m[2])));
@@ -53,8 +62,9 @@ jobs:
               body: [
                 'This pull request was closed automatically. A pull request from outside stays open only if:',
                 '',
-                `- it links an open issue labelled **${label}** (write \`Closes #123\` in its description), or`,
-                '- it only adds corpus cases under `test/corpus/`, and names on lines of their own the surviving mutants they kill (`Mutant: {:file … :fn … :desc … :form … :nth …}`).',
+                `- it links an open issue labelled **${label}** (write \`Closes #123\` in its description);`,
+                '- it only adds corpus cases under `test/corpus/`, and names on lines of their own the surviving mutants they kill (`Mutant: {:file … :fn … :desc … :form … :nth …}`); or',
+                '- it is a small fix: at most 40 changed lines of `src/`, with corpus cases under `test/corpus/` that fail without it, and no other files.',
                 '',
                 'See https://medl.dev/contributing.html#ways for the ways in. A change that fits one of them can come back as a new pull request.',
               ].join('\n'),

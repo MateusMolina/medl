@@ -42,6 +42,11 @@ pull request from outside is closed automatically
   `bb check-mutant-case`, which you can run first: the change touches
   `test/corpus/` only, removes or changes no case, and each mutant survives
   without it and dies with it. Cases that pass are reviewed in batches.
+- **Fix a bug** (compute): add a corpus case that fails on `main` and names
+  the requirement it shows broken, then change `src/` until it passes: at most
+  40 changed lines, and no other files. CI runs `bb check-fix`, which you can
+  run first: the new cases fail without the fix and pass with it, and no
+  existing case changes. A larger fix, or one to `tools/`, starts as an issue.
 - **Audit the corpus** (compute): run `bb trace` and `bb mutate`, or the
   `/audit` skill, and post what they find as an
   [issue](https://github.com/MateusMolina/medl/issues/new?template=audit.md).

@@ -1,0 +1,58 @@
+name: Contribution
+
+# Checks the pull requests from outside that a machine can judge
+# (CONTRIBUTING.md, "Ways in"; tools/contribution.clj):
+#   - a change to src/ from outside is a small fix: bb check-fix checks that it
+#     touches src/ and test/corpus/ only, changes at most 40 lines of src/,
+#     and adds cases that fail without it and pass with it;
+#   - a pull request that names surviving mutants ("Mutant: {…}" lines in its
+#     description) adds corpus cases that kill them: bb check-mutant-case.
+# The maintainer's own pull requests are checked only when they name mutants.
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+jobs:
+  check:
+    if: >-
+      contains(github.event.pull_request.body, 'Mutant:') ||
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      # the corpus holds highlighting cases, which run both editor grammars:
+      # without them the corpus fails before any change is judged
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the highlighters' tools
+        run: |
+          npm ci --prefix test/medl/highlight
+          npm install -g tree-sitter-cli@0.27.0
+      - name: Check the change
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        run: |
+          mapfile -t keys < <(printf '%s\n' "$BODY" | tr -d '\r' | sed -n 's/^Mutant:[[:space:]]*//p')
+          touches_src=$(git diff --name-only "$(git merge-base "$BASE" HEAD)" HEAD -- src | head -1)
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) outside= ;; *) outside=1 ;; esac
+          if [ -n "$outside" ] && [ -n "$touches_src" ]; then
+            bb check-fix --base "$BASE"
+          elif [ ${#keys[@]} -gt 0 ]; then
+            bb check-mutant-case --base "$BASE" "${keys[@]}"
+          else
+            # the template mentions Mutant: indented, which names no mutant
+            echo "nothing to check: no change to src/ from outside, and no line starts with Mutant:"
+          fi

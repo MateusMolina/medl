@@ -35,6 +35,18 @@ Any other pull request from outside is closed automatically, with a link back to
     In the pull request's description, name each mutant on a line of its own, as `Mutant: {:file … :fn … :desc … :form … :nth …}`.
     Cases that pass are reviewed in batches: each is one input and the output it expects.
 
+[:way [#fix] [:by :compute]] Fix a bug
+    A fix restores a requirement that the implementation breaks.
+    Add a corpus case that fails on `main` and names that requirement, then change `src/` until it passes: at most 40 changed lines, and no other files.
+    CI confirms that the new cases fail without the fix and pass with it, and that no existing case changes; a diff this small is then quick to review.
+
+    ```sh
+    # after committing the case and the fix, check them as CI will
+    bb check-fix
+    ```
+
+    A larger fix, or one to the tooling in `tools/`, starts as an issue.
+
 [:way [#audit] [:by :compute]] Audit the corpus
     Run `bb trace` and `bb mutate`, or have your agent run the `/audit` skill, and post what they find as an issue: each gap in the corpus, and the requirement it touches.
     An audit changes nothing, so anyone can run one.
@@ -80,7 +92,7 @@ For now, only the maintainer runs unfolds (@unfold-later{see why}).
 [#changes]
 
 - The maintainer merges every pull request.
-- A pull request from outside stays open if it links an issue labelled _open for contribution_, or if it only adds corpus cases for the mutants it names; any other is closed automatically.
+- A pull request from outside stays open if it links an issue labelled _open for contribution_, if it only adds corpus cases for the mutants it names, or if it is a small fix with the cases it makes pass; any other is closed automatically.
 - A change to `spec/`, to the inspections or to the escalations needs the maintainer's approval.
 - Everything else, corpus, implementation, tooling and documentation, is checked by CI.
 
@@ -95,6 +107,8 @@ bb trace
 bb check-change
 # the corpus cases a pull request adds for surviving mutants
 bb check-mutant-case
+# a small fix and the cases that show it
+bb check-fix
 ```
 
 The rules in full are in @[https://github.com/MateusMolina/medl/blob/main/workflow/workflow.medl]{the workflow}, and the setup in @[https://github.com/MateusMolina/medl/blob/main/CONTRIBUTING.md]{CONTRIBUTING.md}.
