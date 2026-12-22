@@ -218,9 +218,14 @@ See @k.
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
            :expect #{["x.medl" "[:def [#b_]] A\n\nSee @[b_] and [:ref :b_].\n"]}}]}
- {:name "refuse-a-name-a-bare-target-cannot-write" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
-  ;; escalations/esc-rename-target-form.medl
-  :files {"x.medl" "[:def [#a]] A\n\nSee @a.\n"}
+ {:name "rename-to-a-name-a-bare-target-cannot-write" :satisfy [:lsp/lsp-rename :lsp/lsp-written-target]
+  :files {"x.medl" "[:def [#a]] A\n\nSee @a, @a{the a} and @x/a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
+           :expect #{["x.medl" "[:def [#b_]] A\n\nSee @[b_], @[b_]{the a} and @[x/b_].\n"]}}]}
+ {:name "refuse-a-name-a-bracket-cannot-write" :satisfy [:lsp/lsp-rename-refuse]
+  ;; `@[mailto:me]` is a link
+  :files {"x.medl" "[:def [#a]] A\n\nSee @[a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "mailto:me"} :expect none}]}
 ]

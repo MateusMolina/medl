@@ -61,6 +61,16 @@ How a capability is configured beyond being there, such as the characters that t
 
 So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `[#1st]`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
 
+[:req [#lsp-written-target]]
+    A @analysis/reference-target `t` that the server puts after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce `[:ref :t]`.
+
+A bare `@x_` is `@x` before the text `_` (@parser/ref-punctuation), so the @analysis/id `:x_` is offered after an `@` as `[x_]`, which makes it `@[x_]`.
+
+[:def [#offered-spelling]] Offered Spelling
+    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, is read as that @analysis/reference-target or the part of one it replaces.
+
+Inside `@[…]`, `mailto:me` is read as a URL (@parser/ref-url), so it is no @offered-spelling there, while it is one after a bare `@`.
+
 ## Diagnostics
 [#diagnostics]
 
@@ -86,7 +96,7 @@ So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as th
 [#code-actions]
 
 [:req [#lsp-fix-ambiguous]]
-    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @analysis/shortest-spelling of each candidate, from where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
+    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @offered-spelling of each candidate, where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
 
 ## Rename
 [#rename]
@@ -157,8 +167,8 @@ _x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
 A list and its first item start on one line, as a section and its heading do; an editor may fold any one of the ranges that start on a line.
 
 [:req [#lsp-completion]]
-    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace that has an @analysis/shortest-spelling of its block from where the target stands, once for each such spelling, inserted as @lsp-written-name writes it.
+    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace whose block has an @offered-spelling by it where the target stands, once for each, inserted as it is put there.
 
 [:req [#lsp-completion-qualified]]
-    When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @analysis/shortest-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or as its @analysis/shortest-spelling[:pl] when none has one.
+    When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @offered-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or of all of them when none has one.
 

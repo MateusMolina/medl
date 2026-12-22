@@ -122,6 +122,16 @@
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
            :expect-some [{:insertText "2-b/3c"}] :expect-none [{:insertText "_2-b/_3c"} {:insertText "3c"}]}]}
+ {:name "a-name-a-bare-at-cannot-write" :satisfy [:lsp/lsp-completion :lsp/lsp-written-target]
+  :files {"x.medl" "[:def [#x_]] X\n\n[:def [#mailto:me]] M\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "[x_]"} {:insertText "mailto:me"}] :expect-none [{:insertText "x_"}]}]}
+ {:name "a-name-a-bracket-cannot-write" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def [#x_]] X\n\n[:def [#mailto:me]] M\n" "y.medl" "See @[\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @[" 6]
+           :expect-some [{:insertText "x_"}] :expect-none [{:insertText "mailto:me"} {:insertText "x/mailto:me"} {:insertText "[x_]"}]}]}
  {:name "no-spelling-through-a-folder-no-at-writes" :satisfy [:lsp/lsp-completion]
   :files {"p (1)/d.medl" "[:def [#k]] P\n" "q/d.medl" "[:def [#k]] Q\n" "y.medl" "See @\n"}
   :steps [{:open "y.medl"}

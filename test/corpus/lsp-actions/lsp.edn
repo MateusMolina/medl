@@ -27,6 +27,11 @@
   :steps [{:open "notes.medl"}
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@x"
            :expect #{{:edit #{["notes.medl" "See @ab/x.\n"]}} {:edit #{["notes.medl" "See @cd/x.\n"]}}}}]}
+ {:name "ambiguous-a-spelling-a-bracket-reads-as-a-url" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"x.medl" "[:fig [#mailto:f] [:comp [#c]]]\n\n[:fig [#g] [:comp [#c]]]\n\nSee @[c].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/codeAction" :doc "x.medl" :at ["@[c" 2]
+           :expect #{{:edit #{["x.medl" "[:fig [#mailto:f] [:comp [#c]]]\n\n[:fig [#g] [:comp [#c]]]\n\nSee @[g.c].\n"]}}}}]}
  {:name "ambiguous-no-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
   ;; a document name holding a `.` has no spelling (@analysis/report-unreferable-name)
   :files {"a.b.medl" "[:def [#block]] X\n" "c.d.medl" "[:def [#block]] Y\n"
