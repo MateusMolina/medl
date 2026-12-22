@@ -13,19 +13,17 @@ Found a gap, or want to help? Here is what is open to contributions, and how a c
 
 An arrow runs from a component to one that builds on it, labelled with what it hands over.
 
-```mermaid
-flowchart LR
-  text("medl text") --> parser["Parser"]
-  parser -->|document| analysis["Analysis"]
-  parser -->|document| cli["Command line"]
-  parser -->|reading| highlighter["Highlighter"]
-  analysis -->|resolved workspace| cli
-  analysis -->|resolution and reports| lsp["Language server"]
-  parser -->|document| lsp
-  lsp -->|medl lsp| cli
-  lsp -->|answers| editor["Editor"]
-  highlighter -->|classes| editor
-```
+[:components]
+    [:flow "medl text" @parser/parser]
+    [:flow @parser/parser @analysis/analysis] document
+    [:flow @parser/parser @cli/cli] document
+    [:flow @parser/parser @highlight/highlighter] reading
+    [:flow @analysis/analysis @cli/cli] resolved workspace
+    [:flow @analysis/analysis @lsp/lsp] resolution and reports
+    [:flow @parser/parser @lsp/lsp] document
+    [:flow @lsp/lsp @cli/cli] medl lsp
+    [:flow @lsp/lsp @editor/editor] answers
+    [:flow @highlight/highlighter @editor/editor] classes
 
 - The @parser/parser{parser} compiles one medl text to a @block/document. It knows nothing of other files.
 - @analysis/analysis{Analysis} reads the documents of a folder together, its @analysis/workspace, and marks what each reference resolves to or why it does not. It reads documents, never medl text.
