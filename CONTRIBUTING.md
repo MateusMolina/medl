@@ -14,7 +14,7 @@ bb native                               # target/medl, the native command (Graal
 MEDL_COMMAND=target/medl bb test-command  # the cli and lsp corpus against that command
 ```
 
-CI runs the suite on every push. The Native workflow builds the command and the
+CI runs the suite on every pull request. The Native workflow builds the command and the
 VS Code extension on each platform and runs the cli and lsp corpus against each
 binary; a tag `v*` publishes them as a GitHub Release.
 

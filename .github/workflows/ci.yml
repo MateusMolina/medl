@@ -1,7 +1,10 @@
 name: CI
 
+# A push runs this on main only: on a branch with a pull request it would run
+# everything twice, under the names of the checks main requires.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -54,7 +57,6 @@ jobs:
   # On a pull request the checkout is its merge into main, so HEAD^1 is main's
   # tip and the checks judge what would land, not what the branch started from.
   workflow:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
