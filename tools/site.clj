@@ -3,8 +3,9 @@
 
 (ns site
   "Renders the website, medl.dev, into target/site/: the landing page from
-  docs/index.medl, the contributing page from docs/contributing.medl, and one
-  page per spec/*.medl. Project tooling, not part of
+  docs/index.medl, the contributing page from docs/contributing.medl, the
+  specification's overview from docs/architecture.medl, and one page per
+  spec/*.medl. Project tooling, not part of
   medl: it reads documents only through the medl command (MEDL_COMMAND, else
   `bb medl`), as any backend would, and gives the landing page's own blocks
   (:tagline, :principle, :usecase, :snippet, :step, :way, :editor, :tool, :cta,
@@ -375,11 +376,13 @@
                    [:code (last x)])
         :code-block (let [lang (second (kid x :lang))
                           text (first (filter string? (kids x)))]
-                      [:pre {:id (anchor-of ctx x) :class (some-> lang name)}
-                       [:code (case lang
-                                :medl (code-lines (hl/medl text))
-                                (:clj :clojure :edn) (code-lines (hl/edn text))
-                                (code-lines [[nil text]]))]])
+                      (if (= :mermaid lang)
+                        [:figure.diagram {:id (anchor-of ctx x)} [:pre.mermaid text]]
+                        [:pre {:id (anchor-of ctx x) :class (some-> lang name)}
+                         [:code (case lang
+                                  :medl (code-lines (hl/medl text))
+                                  (:clj :clojure :edn) (code-lines (hl/edn text))
+                                  (code-lines [[nil text]]))]]))
         :ref     (let [href  (ref-href ctx x)
                        words (remove #(and (block? %) (#{:pl :resolved :report} (tag %))) (drop 2 x))]
                    [:a {:class (if href "ref" "ref unresolved") :href href
@@ -615,6 +618,7 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
 (def ^:private doc-pages
   "The pages rendered from docs/, besides the spec's: source to page."
   {"docs/index.medl"        "index.html"
+   "docs/architecture.medl" "architecture.html"
    "docs/contributing.medl" "contributing.html"})
 
 (defn -main [& _]
@@ -643,12 +647,15 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
                       doc  (get-in docs [s :document])
                       ctx  {:pages pages :spec-pages spec-pages :rel (rel-fn page)
                             :editor? (str/includes? (pr-str doc) "[:editor")
-                            :diagrams? (boolean (find-block doc :component))
+                            :diagrams? (boolean (or (find-block doc :component)
+                                                   (some #(= [:lang :mermaid] %)
+                                                         (tree-seq coll? seq doc))))
                             :menu    (find-block landing :menu)
                             :credit  (find-block landing :credit)
                             :anchors (anchors doc) :chain [] :depth 1 :source s}
-                      nav  (when (str/starts-with? s "spec/")
-                             (for [{:keys [path title]} spec-pages]
+                      nav  (when (or (= s "docs/architecture.medl") (str/starts-with? s "spec/"))
+                             (for [{:keys [path title]} (cons {:path "docs/architecture.medl" :title "overview"}
+                                                              spec-pages)]
                                {:href ((:rel ctx) (pages path)) :label title
                                 :current? (= path s)}))]
                   [page (page-html ctx (if (= s "docs/index.medl") "medl" (title-of doc))

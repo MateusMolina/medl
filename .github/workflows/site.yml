@@ -1,8 +1,8 @@
 name: Site
 
-# Renders medl.dev (docs/index.medl, docs/contributing.medl and spec/*.medl,
-# through bb site) and deploys it to GitHub Pages. The custom domain is set in
-# the repository's Pages settings; Pages serves a private repository only on a
+# Renders medl.dev (docs/index.medl, docs/architecture.medl,
+# docs/contributing.medl and spec/*.medl, through bb site) and deploys it to
+# GitHub Pages. The custom domain is set in the repository's Pages settings; Pages serves a private repository only on a
 # paid plan, so the deploy waits until the repository is public.
 on:
   push:
