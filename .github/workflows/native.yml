@@ -53,6 +53,16 @@ jobs:
         uses: DeLaGuardo/setup-clojure@13.0
         with:
           bb: latest
+      # a dependency host that limits requests then fails no build; both macOS
+      # builds share one cache, as the jars are the same
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: native-deps-${{ runner.os }}-${{ hashFiles('deps.edn') }}
+          restore-keys: native-deps-${{ runner.os }}-
       - name: Build the native command
         run: bb native
       - name: Run the cli and lsp corpus against it
