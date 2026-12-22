@@ -2590,7 +2590,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         ')', 107,
         '*', 96,
         ',', 122,
-        '-', 121,
+        '-', 120,
         ':', 131,
         ';', 183,
         '@', 115,
@@ -2605,8 +2605,8 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         '\t', 87,
         ' ', 87,
       );
-      if (('0' <= lookahead && lookahead <= '9')) ADVANCE(123);
-      if (('A' <= lookahead && lookahead <= 'Z') ||
+      if (('0' <= lookahead && lookahead <= '9') ||
+          ('A' <= lookahead && lookahead <= 'Z') ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(180);
       if (set_contains(sym__display_us_character_set_1, 771, lookahead)) ADVANCE(124);
       if (lookahead != 0 &&
@@ -2989,6 +2989,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         '\t', 87,
         ' ', 87,
       );
+      if (('0' <= lookahead && lookahead <= '9')) ADVANCE(181);
       if (('A' <= lookahead && lookahead <= 'Z') ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(176);
       END_STATE();
@@ -3194,7 +3195,8 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       if (lookahead == ']') ADVANCE(101);
       if (lookahead == '\t' ||
           lookahead == ' ') ADVANCE(87);
-      if (('A' <= lookahead && lookahead <= 'Z') ||
+      if (('0' <= lookahead && lookahead <= '9') ||
+          ('A' <= lookahead && lookahead <= 'Z') ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(181);
       END_STATE();
     case 44:
@@ -3254,6 +3256,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
     case 53:
       if (lookahead == '[') ADVANCE(133);
       if (lookahead == 'm') ADVANCE(142);
+      if (('0' <= lookahead && lookahead <= '9')) ADVANCE(150);
       if (('A' <= lookahead && lookahead <= 'Z') ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(147);
       END_STATE();
@@ -3796,6 +3799,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       ACCEPT_TOKEN(anon_sym_AT);
       if (lookahead == '[') ADVANCE(133);
       if (lookahead == 'm') ADVANCE(142);
+      if (('0' <= lookahead && lookahead <= '9')) ADVANCE(150);
       if (('A' <= lookahead && lookahead <= 'Z') ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(147);
       END_STATE();
@@ -5968,7 +5972,6 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym__nl] = ACTIONS(1),
     [sym__ws] = ACTIONS(1),
     [sym_heading_marker] = ACTIONS(1),
-    [sym_list_marker] = ACTIONS(1),
     [anon_sym_STAR] = ACTIONS(1),
     [anon_sym_STAR_STAR] = ACTIONS(1),
     [anon_sym__] = ACTIONS(1),

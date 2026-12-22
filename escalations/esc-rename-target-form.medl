@@ -1,0 +1,3 @@
+[:escalation [#esc-rename-target-form]
+  [:escalates @lsp/lsp-rename @lsp/lsp-rename-refuse]
+  "Witness: `[:def [#a]] A` and `See @a.`, renaming `a` to `b_`, a referable name that only `@[…]` writes, as a bare `@b_` is `b` and then the text `_`. Reading 1 (followed): no edit, as a target keeps the form it is written in, `@`, `@[…]` or a keyword. Reading 2: `[#b_]` and `See @[b_].`, the target rewritten in another form. The same holds for renaming the `a` of `@[a]` to `mailto:me`, which `@[…]` reads as a URL and a bare `@` does not."]

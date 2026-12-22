@@ -1,0 +1,17 @@
+;; @analysis/referable — a name that only `@[…]` writes (`x_`) or only a bare `@`
+;; writes (`mailto:me`) is referable; folders whose path names are one stay two
+;; folders; a folder keeps the whole of its basename, dots too.
+{"main.medl"
+ {:doc [:doc [:path "main.medl"]
+        [:fig [:id :x_] [:h "A"]]
+        [:fig [:id :mailto:me] [:h "B"]]
+        [:fig [:id :mailto:x_] [:h "C"] [:report :warning :unreferable-id :mailto:x_]]
+        [:fig [:id :_1._2] [:h "D"] [:report :warning :unreferable-id :_1._2]]
+        [:p "See " [:ref :_1 [:resolved "1.medl"]] " and " [:ref :v1._2.z/k [:report :error :unresolved]] "."]]}
+ "1.medl" {:doc [:doc [:path "1.medl"] [:p "one"]]}
+ " lead.medl" {:doc [:doc [:path " lead.medl"] [:p "text"] [:report :warning :unreferable-name]]}
+ "trail .medl" {:doc [:doc [:path "trail .medl"] [:p "text"]]}
+ "a b/k.medl" {:doc [:doc [:path "a b/k.medl"] [:fig [:id :k] [:h "K"]]]}
+ "a b/n.medl" {:doc [:doc [:path "a b/n.medl"] [:p "See " [:ref :k [:resolved "a b/k.medl" :k]] "."]]}
+ "a-b/k.medl" {:doc [:doc [:path "a-b/k.medl"] [:fig [:id :k] [:h "K"]]]}
+ "v1.2/z.medl" {:doc [:doc [:path "v1.2/z.medl"] [:fig [:id :k2] [:h "K"]]]}}

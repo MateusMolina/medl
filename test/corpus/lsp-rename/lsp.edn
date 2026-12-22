@@ -201,4 +201,26 @@ See @k.
   :files {"a.medl" "[:def [#k]] A\n" "n.medl" "See @[a.k.].\n"}
   :steps [{:open "a.medl"}
           {:request "textDocument/rename" :doc "a.medl" :at "#k" :params {:newName "zz"}
-           :expect #{["a.medl" "[:def [#zz]] A\n"] ["n.medl" "See @[a.zz.].\n"]}}]}]
+           :expect #{["a.medl" "[:def [#zz]] A\n"] ["n.medl" "See @[a.zz.].\n"]}}]}
+ {:name "rename-to-a-digit-a-target-that-takes-a-longer-spelling" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"1 x.medl" "[:def [#a]] A\n" "y.medl" "[:def [#2z]] B\n\nSee @a, @[a] and [:ref :a].\n"}
+  :steps [{:open "1 x.medl"}
+          {:request "textDocument/rename" :doc "1 x.medl" :at "#a" :params {:newName "2z"}
+           :expect #{["1 x.medl" "[:def [#2z]] A\n"]
+                     ["y.medl" "[:def [#2z]] B\n\nSee @1-x/2z, @[1-x/2z] and [:ref :_1-x/_2z].\n"]}}]}
+ {:name "rename-an-id-to-the-edn-name-of-the-name-given" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "@a" :params {:newName "_1st"}
+           :expect #{["x.medl" "[:def [:id :_1st]] A\n\nSee @1st.\n"]}}]}
+ {:name "rename-to-a-name-only-a-bracket-writes" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def [#a]] A\n\nSee @[a] and [:ref :a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
+           :expect #{["x.medl" "[:def [#b_]] A\n\nSee @[b_] and [:ref :b_].\n"]}}]}
+ {:name "refuse-a-name-a-bare-target-cannot-write" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
+  ;; escalations/esc-rename-target-form.medl
+  :files {"x.medl" "[:def [#a]] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"} :expect none}]}
+]

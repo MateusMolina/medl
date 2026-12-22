@@ -127,4 +127,9 @@
   :steps [{:open "a.medl"}
           {:open-untitled "u1" :text "see @a/b/c.\n"}
           {:change "a.medl" :text "[:def [#a]] A\n"}
-          {:diagnostics "untitled:u1" :expect #{{:range [0 4 _ _] :severity 1}}}]}]
+          {:diagnostics "untitled:u1" :expect #{{:range [0 4 _ _] :severity 1}}}]}
+ {:name "a-name-no-at-writes" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-id :lsp/lsp-diagnostic-block]
+  :files {"a (1).medl" "[:def [:id :1st]] A\n\n[:def [#1st]] B\n"}
+  :steps [{:open "a (1).medl"}
+          {:diagnostics "a (1).medl" :expect #{{:range [0 11 0 15] :severity 2} {:range [0 0 0 0] :severity 2}}}]}
+]

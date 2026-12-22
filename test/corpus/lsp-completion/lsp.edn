@@ -115,4 +115,16 @@
   :files {"x.medl" "[:p [#a1] [:q [#a2] [:q [#a3] [:q [#a4] [:q [#a5] [:q [#a6] [:q [#a7] [:k [#x]]]]]]]]]\n[:p [#b1] [:q [#a2] [:q [#a3] [:q [#a4] [:q [#a5] [:q [#a6] [:q [#a7] [:k [#x]]]]]]]]]\n\nSee @\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/completion" :doc "x.medl" :at ["See @" 5]
-           :expect-some [{:insertText "a1.x"} {:insertText "b1.x"}]}]}]
+           :expect-some [{:insertText "a1.x"} {:insertText "b1.x"}]}]}
+ {:name "qualified-by-names-with-a-digit-and-a-space" :satisfy [:lsp/lsp-completion-qualified :lsp/lsp-written-name]
+  :init {:refStyle "qualified"}
+  :files {"1 a/2 b.medl" "[:def [#3c]] C\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "2-b/3c"}] :expect-none [{:insertText "_2-b/_3c"} {:insertText "3c"}]}]}
+ {:name "no-spelling-through-a-folder-no-at-writes" :satisfy [:lsp/lsp-completion]
+  :files {"p (1)/d.medl" "[:def [#k]] P\n" "q/d.medl" "[:def [#k]] Q\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "q.d/k"}] :expect-none [{:insertText "p-(1).d/k"} {:insertText "k"}]}]}
+]

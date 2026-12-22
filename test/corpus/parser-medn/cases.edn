@@ -175,4 +175,7 @@
  {:name "a-semicolon-in-a-url-is-no-comment" :satisfy [:parser/partner-escaped :parser/partner-refs]
   :input "see [:x @[https://x.org/a;b]]" :expect [:p "see " [:x [:link [:href "https://x.org/a;b"]]]]}
  {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
-  :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}]
+  :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}
+ {:name "an-id-with-a-digit-after-a-dot" :satisfy [:parser/medn-id]
+  :input "[:x [#1.2] [#a.3] [#-4] [#_5]]" :expect [:x [:id :_1._2] [:id :a._3] [:id :-4] [:id :_5]]}
+]

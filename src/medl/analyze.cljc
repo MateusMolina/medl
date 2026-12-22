@@ -26,18 +26,52 @@
 ;; documents
 ;; ---------------------------------------------------------------------------
 
-(defn basename [uri]
-  (-> (str uri) (str/replace #"\\" "/") (str/split #"/") last (str/replace #"\.[^.]*$" "")))
+(defn- percent-decode [s]
+  (try #?(:clj (java.net.URLDecoder/decode (str/replace s "+" "%2B") "UTF-8")
+          :cljs (js/decodeURIComponent s))
+       (catch #?(:clj Exception :cljs :default) _ s)))
+
+(defn file-segs
+  "The folders and file name of a document's path or `file:` uri, as the file
+  system names them: scheme and drive stripped."
+  [uri]
+  (let [s (str uri)
+        s (if (str/starts-with? s "file:") (percent-decode s) s)]
+    (->> (str/split (str/replace s #"\\" "/") #"/")
+         (remove #{""})
+         (remove #(re-matches #"[A-Za-z][A-Za-z0-9+.-]*:" %))   ; file:
+         (remove #(re-matches #"[A-Za-z]:" %))                   ; drive C:
+         vec)))
+
+(defn- path-name
+  "The @analysis/path-name of a folder or, without its extension, of a file
+  named `nm`: its @parser/edn-name, each run of whitespace written `-`."
+  [nm]
+  (->> (partition-by p/whitespace? (p/edn-name nm))
+       (map #(if (p/whitespace? (first %)) "-" (apply str %)))
+       (apply str)))
 
 (defn path-segs
-  "Path segments of a document's path or uri — scheme and drive stripped,
-  extension dropped: its folders, then its @analysis/document-name."
+  "The @analysis/path-name|pl of a document's folders, then its
+  @analysis/document-name, from its path or uri."
   [uri]
-  (->> (-> (str uri) (str/replace #"\\" "/") (str/split #"/"))
-       (remove str/blank?)
-       (remove #(re-matches #"[A-Za-z][A-Za-z0-9+.-]*:" %))   ; file:
-       (remove #(re-matches #"[A-Za-z]:" %))                   ; drive C:
-       (mapv #(str/replace % #"\.[^.]*$" ""))))
+  (let [segs (file-segs uri)]
+    (when (seq segs)
+      (mapv path-name (conj (pop segs) (str/replace (peek segs) #"\.[^.]*$" ""))))))
+
+(defn document-name
+  "The @analysis/document-name of the document at path or uri `uri`."
+  [uri]
+  (last (path-segs uri)))
+
+(defn- referable?
+  "Is the name `n` @analysis/referable?"
+  [n]
+  (let [w (p/written-name n)
+        t (keyword n)]
+    (and (not (str/includes? n "."))
+         (not (str/includes? n "/"))
+         (or (p/reads-ref? (str "@" w) t) (p/reads-ref? (str "@[" w "]") t)))))
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
@@ -137,7 +171,8 @@
             {} blocks)))
 
 (defn doc-info
-  "What resolution needs of one document: its path, folders and name, and each
+  "What resolution needs of one document: its path, its folders as the file
+  system names them and by their @analysis/path-name|pl, its name, and each
   of its blocks with its ids, the blocks enclosing it, its @analysis/scope,
   where each id was written, its range and its @analysis/endpoint."
   [path doc]
@@ -154,7 +189,8 @@
                                                    (::p/range (meta %)))
                                                 (q/children b)))})
                      blocks ids eps)]
-    {:path path :segs segs :base (last segs) :folder (vec (butlast segs))
+    {:path path :segs segs :base (last segs)
+     :folder (vec (butlast (file-segs path))) :folder-names (vec (butlast segs))
      :blocks recs
      :uses (use-refs blocks)
      :by-id (reduce (fn [m {:keys [n ids]}] (reduce #(update %1 %2 (fnil conj []) n) m (distinct ids))) {} recs)}))
@@ -257,12 +293,13 @@
 
 (defn- named-docs
   "The documents a namespace names: `doc` by its name, `d1.d2.doc` only those
-  whose folder is named `d2` in a folder named `d1` (@analysis/resolve-namespace-folder)."
+  whose folder has the path name `d2` in a folder with `d1`
+  (@analysis/resolve-namespace-folder)."
   [infos ns*]
   (let [parts (str/split ns* #"\." -1)
         dirs  (vec (butlast parts))]
-    (filter #(and (<= (count dirs) (count (:folder %)))
-                  (= dirs (subvec (:folder %) (- (count (:folder %)) (count dirs)))))
+    (filter #(and (<= (count dirs) (count (:folder-names %)))
+                  (= dirs (subvec (:folder-names %) (- (count (:folder-names %)) (count dirs)))))
             (docs-named infos (last parts)))))
 
 (defn- nearest
@@ -364,17 +401,15 @@
               (if (< 1 (count xs)) (reduce #(update %1 (nth %2 2) (fnil conj []) k) m xs) m))
             {} groups)))
 
-(defn- dotted? [k] (str/includes? (name k) "."))
-
 (defn- reports
   "The reports analysis adds to block `n` of `info` after any mark: duplicate,
-  dotted id, dotted document name (@analysis/reporting)."
+  unreferable id, unreferable document name (@analysis/reporting)."
   [info dups n]
   (concat
    (let [shared (set (get dups n))]
      (for [k (distinct (:ids (rec info n))) :when (shared k)] [:report :warning :duplicate k]))
-   (for [k (distinct (:ids (rec info n))) :when (dotted? k)] [:report :warning :dotted-id k])
-   (when (and (zero? n) (str/includes? (str (:base info)) ".")) [[:report :warning :dotted-name]])))
+   (for [k (distinct (:ids (rec info n))) :when (not (referable? (name k)))] [:report :warning :unreferable-id k])
+   (when (and (zero? n) (not (referable? (str (:base info))))) [[:report :warning :unreferable-name]])))
 
 (defn- ref-mark
   "A reference's mark or its report (@analysis/resolved-mark,
@@ -500,7 +535,7 @@
               sel   (or (some-> (meta head) ::p/range lsp-range)
                         (first-id-range b)
                         rng)
-              sym   {:name (or (q/head-text b) (some-> id name) (name tag))
+              sym   {:name (or (q/head-text b) (some-> id name p/written-name) (name tag))
                      :kind (get symbol-kind tag 13)
                      :detail (str (name tag) (when id (str " :" (name id))))
                      :range rng :selectionRange sel}]
@@ -517,25 +552,34 @@
 
 (defn- segments
   "The @analysis/segment|pl of target `t` written over `tr`: {:prefix target
-  :name s :range r}, the first with the `@` or `:` and the namespace."
+  :name s :written text :range r}, the first range with the `@` or `:` and the
+  namespace. `:name` is the name in EDN, `:written` the characters that write
+  it: they differ where an `@` writes a name that starts with a digit."
   [lines t tr]
-  (let [nm    (name t)
-        parts (str/split nm #"\." -1)
-        text  (text-at lines tr)
-        one?  (= (:line (:start tr)) (:line (:end tr)))
-        lead  (- (count text) (count nm))]
-    (if (or (not one?) (neg? lead) (not (str/ends-with? text nm)))
-      [{:prefix t :name nm :range tr}]
+  (let [nm      (name t)
+        ns*     (namespace t)
+        parts   (str/split nm #"\." -1)
+        text    (text-at lines tr)
+        sigil   (if (or (str/starts-with? text "@") (str/starts-with? text ":")) 1 0)
+        slash   (when ns* (str/index-of text "/"))
+        lead    (if slash (inc slash) sigil)
+        written (subs text (min lead (count text)))
+        wparts  (str/split written #"\." -1)]
+    (if (or (not= (:line (:start tr)) (:line (:end tr)))
+            (and ns* (not slash))
+            (not= nm (if (str/starts-with? text ":") written (p/edn-name written))))
+      [{:prefix t :name nm :written nm :range tr}]
       (let [l (:line (:start tr)) c0 (:character (:start tr))]
         (loop [i 0, at (+ c0 lead), out []]
           (if (= i (count parts))
             out
-            (let [part  (nth parts i)
+            (let [w     (nth wparts i)
                   start (if (zero? i) c0 at)
-                  end   (+ at (count part))]
+                  end   (+ at (count w))]
               (recur (inc i) (inc end)
-                     (conj out {:prefix (keyword (namespace t) (str/join "." (take (inc i) parts)))
-                                :name part
+                     (conj out {:prefix (keyword ns* (str/join "." (take (inc i) parts)))
+                                :name (nth parts i)
+                                :written w
                                 :range {:start {:line l :character start} :end {:line l :character end}}})))))))))
 
 ;; --- the index -----------------------------------------------------------------
@@ -585,7 +629,7 @@
                              [id rs] id-ranges
                              r rs]
                          {:id id :n n :tag tag :head head :range (if r (lsp-range r) doc-top)})))]
-    {:uri uri :basename (basename uri) :segs (path-segs uri)
+    {:uri uri :document-name (document-name uri) :segs (path-segs uri) :file (file-segs uri)
      :lines lines :refs refs :defs defs :info info
      :tree tree
      :tag-ranges (tag-ranges lines tree)
@@ -603,7 +647,7 @@
 ;; resolution for the language server
 ;; ---------------------------------------------------------------------------
 
-;; The workspace is `basename -> [{:uri :index} ...]`; a basename may hold more
+;; The workspace is `document-name -> [{:uri :index} ...]`; a name may hold more
 ;; than one document (same-named files in different folders).
 
 (defn- all-docs [workspace] (mapcat val workspace))
@@ -673,11 +717,16 @@
   (let [r      (rec info n)
         path   (if (pos? n) (filterv #(seq (:ids (rec info %))) (:anc r)) [])
         items  (vec (sort-by :cost (for [[j m] (map-indexed vector path)
-                                         i (distinct (:ids (rec info m)))]
+                                         i (distinct (:ids (rec info m)))
+                                         :when (referable? (name i))]
                                      {:j j :id i :depth (count (:anc (rec info m))) :cost (inc (count (name i)))})))
-        nss    (vec (concat [nil (:base info)]
-                            (for [j (range 1 (inc (count (:folder info))))]
-                              (str (str/join "." (take-last j (:folder info))) "." (:base info)))))
+        ;; each part of a namespace is referable (@analysis/spelling): a folder
+        ;; that is not ends how far up the folders one can name
+        folders (reverse (take-while referable? (reverse (:folder-names info))))
+        nss    (vec (cons nil (when (referable? (str (:base info)))
+                                (cons (:base info)
+                                      (for [j (range 1 (inc (count folders)))]
+                                        (str (str/join "." (take-last j folders)) "." (:base info)))))))
         length (fn [ns* chosen] (+ (count (name k)) (if ns* (inc (count ns*)) 0)
                                    (reduce + 0 (map #(:cost (items %)) chosen))))
         cand   (fn [ns* chosen]
@@ -695,7 +744,8 @@
         entry  (fn [c ns* chosen] [(length ns* chosen) c ns* chosen])
         queue0 (into (sorted-set-by #(compare (subvec %1 0 2) (subvec %2 0 2)))
                      (map-indexed (fn [c ns*] (entry c ns* [])) nss))]
-    ((fn step [queue c]
+    (when (referable? (name k))
+     ((fn step [queue c]
        (lazy-seq
         (when-let [[len] (first queue)]
           ;; all of one length, those its candidates add included, then in order
@@ -706,7 +756,7 @@
                                     [(disj q e) c] (kids chosen))]
                   (recur q c (if-let [x (cand ns* chosen)] (conj batch x) batch)))
                 (concat (sort compare-keys batch) (step q c))))))))
-     queue0 (count nss))))
+     queue0 (count nss)))))
 
 (defn- spellings-by
   "`spellings-of` the block `blk` ({:uri :n}) of the language server's workspace."
@@ -764,7 +814,7 @@
 (defn- name-of
   "The name `blk` ({:uri :n :id}) is spelled by: its id, or its document name."
   [workspace {:keys [uri id]}]
-  (or id (keyword (:basename (index-of workspace uri)))))
+  (or id (keyword (:document-name (index-of workspace uri)))))
 
 ;; ---------------------------------------------------------------------------
 ;; positions (@lsp/lsp-reading)
@@ -841,8 +891,10 @@
   (let [index (index-of workspace uri)
         r     (rec (:info index) n)]
     (if (pos? n)
-      (str "**" (or (:head r) (some-> (:first r) name)) "** `" (:tag r) "`")
-      (str "**" (or (:doc-title index) (some-> (:first r) name) (:basename index)) "** `:doc`"))))
+      (str "**" (or (:head r) (some-> (:first r) name p/written-name)) "** `" (:tag r) "`")
+      (str "**" (or (:doc-title index) (some-> (:first r) name p/written-name)
+                    (p/written-name (:document-name index)))
+           "** `:doc`"))))
 
 ;; @lsp/lsp-hover-text
 (defn- range-text
@@ -944,7 +996,7 @@
                    :let [blk {:uri uri :n n :id id}
                          ss  (or (when qual (shortest-spellings idx workspace blk id enc #(some? (namespace %))))
                                  (shortest-spellings idx workspace blk id enc))]
-                   text ss]
+                   text (map p/written-target ss)]
                {:label text :kind 18 :detail (str (name tag) (when head (str " " head)))
                 :textEdit {:range rng :newText text}})))))))
 
@@ -953,10 +1005,21 @@
 (defn- write-target
   "The text that writes a target spelled `s` where the target at `r` of `idx`
   is written: `@s`, the keyword `:s` in medn, or `s` alone in `@[…]`
-  (@parser/source-range)."
+  (@parser/source-range), its names, other than in a keyword, as
+  @lsp/lsp-written-name writes them."
   [idx r s]
   (let [t (text-at (:lines idx) r)]
-    (str (cond (str/starts-with? t ":") ":" (str/starts-with? t "@") "@" :else "") s)))
+    (cond (str/starts-with? t ":") (str ":" s)
+          (str/starts-with? t "@") (str "@" (p/written-target s))
+          :else (p/written-target s))))
+
+(defn- writes?
+  "Does `text`, written for a target in any of the forms of `write-target`,
+  give the target `kw`? A bare `@name` leaves trailing punctuation as text, and
+  `@[…]` reads `mailto:` as a URL."
+  [text kw]
+  (or (str/starts-with? text ":")
+      (p/reads-ref? (if (str/starts-with? text "@") text (str "@[" text "]")) kw)))
 
 (defn- target-problems
   "Every target of `idx` that does not resolve: [target range resolution ref]."
@@ -990,24 +1053,24 @@
             {:range tr :source "medl"
              :severity (lsp-severity :error)
              :message (if (= :ambiguous (:status res))
-                        (str "ambiguous reference @" (spelling t) ": "
+                        (str "ambiguous reference @" (p/written-target (spelling t)) ": "
                              (str/join ", " (for [blk (:blocks res)]
                                               (if-let [ss (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))]
-                                                (str/join " or " (map #(str "@" %) ss))
-                                                (str (str/join "/" (take-last 3 (:segs (index-of workspace (:uri blk)))))
-                                                     (when (:id blk) (str "#" (name (:id blk)))))))))
-                        (str "unresolved reference @" (spelling t)))})
+                                                (str/join " or " (map #(str "@" (p/written-target %)) ss))
+                                                (str (str/join "/" (map p/written-name (take-last 3 (:segs (index-of workspace (:uri blk))))))
+                                                     (when (:id blk) (str "#" (p/written-name (name (:id blk))))))))))
+                        (str "unresolved reference @" (p/written-target (spelling t))))})
           (for [[n ks] dups, k (distinct ks)
                 :let [rg (first (get (:id-ranges (rec info n)) k))]]
             {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
              :message (str "another block in the same scope carries the id :" (name k))})
-          (for [{:keys [ids id-ranges]} (:blocks info), k (distinct ids) :when (dotted? k)
+          (for [{:keys [ids id-ranges]} (:blocks info), k (distinct ids) :when (not (referable? (name k)))
                 :let [rg (first (get id-ranges k))]]
             {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
-             :message (str "no reference can name the id :" (name k) ": a `.` in a reference is a path")})
-          (when (str/includes? (str (:base info)) ".")
+             :message (str "no `@` can name the id :" (name k))})
+          (when-not (referable? (str (:base info)))
             [{:range (start-of (:range (rec info 0))) :source "medl" :severity (lsp-severity :warning)
-              :message (str "no reference can name the document " (:base info) ": a `.` in a reference is a path")}])))))
+              :message (str "no `@` can name the document " (p/written-name (str (:base info))))}])))))
 
 (defn- same-range? [a b] (= (select-keys a [:start :end]) (select-keys b [:start :end])))
 
@@ -1035,7 +1098,7 @@
                                rng (if pre (prefix-range r pre) tr)]
                          blk (:blocks res)
                          s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))]
-                     (fix d (str "Write @" s) rng (write-target idx tr s))))]
+                     (fix d (str "Write @" (p/written-target s)) rng (write-target idx tr s))))]
        action))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------
@@ -1067,24 +1130,42 @@
                              e))
                          es)))))
 
+(defn- renamed
+  "The text of the target over `tr` of `idx`, the written name of each of its
+  `segments` numbered in `idxs` replaced by `new-name`, the new name in EDN,
+  the rest as its author wrote it."
+  [idx tr segments idxs new-name]
+  (let [text (text-at (:lines idx) tr)
+        c0   (:character (:start tr))
+        w    (if (str/starts-with? text ":") new-name (p/written-name new-name))]
+    (reduce (fn [s i]
+              (let [{:keys [written range]} (nth segments i)
+                    e (- (:character (:end range)) c0)]
+                (str (subs s 0 (- e (count written))) w (subs s e))))
+            text
+            (sort > idxs))))
+
 (defn rename
   "@lsp/lsp-rename: the changes {uri [edit …]} that rename the symbol at `pos`
-  to `new-name`, so that, in the workspace the rename leaves, every target
+  to the @parser/edn-name of `new-name`, so that, in the workspace the rename leaves, every target
   resolves as it did and no segment names the renamed block by the old name;
   nil when @lsp/lsp-rename-refuse applies, or when no spelling keeps a target's
   resolution."
   [idx workspace pos new-name]
   (let [blk    (symbol-at idx workspace pos)
+        new-name (p/edn-name (str new-name))
         new-id (keyword new-name)
         home   (some->> (:uri blk) (index-of workspace))
         info   (:info home)
         brec   (some->> (:n blk) (rec info))]
-    (when (and blk (:id blk) (seq new-name) (not (str/includes? new-name "."))
+    (when (and blk (:id blk) (referable? new-name)
                (not-any? #(and (not= (:n blk) %) (= (:scope brec) (:scope (rec info %))))
                          (get (:by-id info) new-id)))
       (let [decl   (for [rg (get (:id-ranges brec) (:id blk)) :when rg
-                         :let [lr (lsp-range rg)]]
-                     [(:uri blk) {:range lr :newText (str (first (text-at (:lines home) lr)) new-name)}])
+                         :let [lr (lsp-range rg)
+                               sigil (first (text-at (:lines home) lr))]]
+                     [(:uri blk) {:range lr
+                                  :newText (str sigil (if (= \: sigil) new-name (p/written-name new-name)))}])
             ;; the edits of the targets for which `use?` holds, each judged in
             ;; `ws'`, the workspace as `done` leaves it
             judge  (fn [done use?]
@@ -1105,16 +1186,21 @@
                                    keep   (if (seq idxs)
                                             (keyword (namespace t) (str/join "." (map-indexed #(if (idxs %1) new-name %2) parts)))
                                             t)
-                                   after  (resolve-target index' ws' keep (:place r'))]]
+                                   after  (resolve-target index' ws' keep (:place r'))
+                               ;; no edit where the text cannot write the target
+                               edit   (fn [text kw]
+                                        (if (writes? text kw)
+                                          [(:uri index) {:range tr :newText text}]
+                                          ::refuse))]]
                          (cond
                            (= (outcome before) (outcome after))
-                           (when (seq idxs) [(:uri index) {:range tr :newText (write-target index tr (spelling keep))}])
+                           (when (seq idxs) (edit (renamed index tr (:segments r) idxs new-name) keep))
                            (= :ok (:status before))
                            (let [want  (:block before)
                                  last* (if (idxs (dec (count parts))) new-id (keyword (last parts)))
                                  ss    (shortest-spellings index' ws' want last* (:place r'))]
                              (if (= 1 (count ss))
-                               [(:uri index) {:range tr :newText (write-target index tr (first ss))}]
+                               (edit (write-target index tr (first ss)) (keyword (first ss)))
                                ::refuse))
                            :else ::refuse))))
             ;; a `:use` target resolves as though no block used another, and

@@ -79,7 +79,7 @@
   [c]
   #?(:clj (int c) :cljs (.charCodeAt c 0)))
 
-(defn- whitespace?
+(defn whitespace?
   "Is character `c` whitespace as Java's Character/isWhitespace says?"
   [c]
   #?(:clj (Character/isWhitespace (char c))
@@ -94,6 +94,42 @@
   [c]
   #?(:clj (Character/isLetterOrDigit (char c))
      :cljs (.test letter-or-digit-re c)))
+
+;; ---------------------------------------------------------------------------
+;; names (@parser/edn-name)
+;; ---------------------------------------------------------------------------
+
+#?(:cljs (def ^:private digit-re (js/RegExp. "^\\p{Nd}$" "u")))
+
+(defn- digit?
+  "Is character `c` a digit as Java's Character/isDigit says?"
+  [c]
+  #?(:clj (Character/isDigit (char c))
+     :cljs (.test digit-re c)))
+
+(defn edn-name
+  "The @parser/edn-name of `nm`, a name an author writes: a `_` before each
+  digit that starts it or follows a `.` or a `/` in it."
+  [^String nm]
+  (apply str (map-indexed (fn [i c]
+                            (if (and (digit? c) (or (zero? i) (#{\. \/} (nth nm (dec i)))))
+                              (str "_" c)
+                              c))
+                          nm)))
+
+(defn written-name
+  "The name `n` as an author writes it: without the `_` that starts it when a
+  digit follows that `_` (@lsp/lsp-written-name)."
+  [^String n]
+  (if (and (str/starts-with? n "_") (< 1 (count n)) (digit? (nth n 1)))
+    (subs n 1)
+    n))
+
+(defn written-target
+  "The spelling `t` of a target, `ns/a.b`, with each of its names written as
+  `written-name` writes it."
+  [t]
+  (apply str (map written-name (re-seq #"[^./]+|[./]" t))))
 
 ;; Character/isWhitespace and String interop are slow under babashka's
 ;; interpreter, and these run for every character: ASCII is looked up.
@@ -195,14 +231,6 @@
 
 (defn- slashes? [^String s] (when-let [k (str/index-of s "/")] (str/index-of s "/" (inc k))))
 
-#?(:cljs (def ^:private letter-re (js/RegExp. "^\\p{L}$" "u")))
-
-(defn- letter?
-  "Is character `c` a letter as Java's Character/isLetter says?"
-  [c]
-  #?(:clj (Character/isLetter (char c))
-     :cljs (.test letter-re c)))
-
 (def ^:private name-punct
   "The characters, besides letters and digits, a reference's name takes
   (@parser/ref-at)."
@@ -231,12 +259,12 @@
 (defn- bare-name
   "The name of a bare `@name` at `i`: the characters a name takes, without a
   trailing run of @parser/ref-punctuation; nil when it does not start with a
-  letter (@parser/ref-at)."
+  letter or a digit (@parser/ref-at)."
   [^String s i]
   (let [n (count s)
         e (loop [j (inc i)] (if (and (< j n) (name-char? (nth s j))) (recur (inc j)) j))
         e (loop [e e] (if (and (> e (inc i)) (contains? trailing-punct (nth s (dec e)))) (recur (dec e)) e))]
-    (when (and (> e (inc i)) (letter? (nth s (inc i))))
+    (when (and (> e (inc i)) (letter-or-digit? (nth s (inc i))))
       (subs s (inc i) e))))
 
 (defn- read-bare-ref
@@ -246,7 +274,7 @@
   [^String s i pos]
   (when-let [nm (bare-name s i)]
     (let [e (+ i 1 (count nm))
-          t (keyword nm)]
+          t (keyword (edn-name nm))]
       (cond
         (slashes? nm)
         [(error-block (pos i) two-slashes (subs s i e)) e]
@@ -312,10 +340,10 @@
               _    (when (empty? item) (throw (ex-info (str "unexpected " (nth s j) " in @[…]") {})))
               node (cond
                      (re-find scheme-re item) (link-block item [(pos j) (pos te)])
-                     (and (letter? (nth item 0)) (every? name-char? item) (slashes? item))
+                     (and (letter-or-digit? (nth item 0)) (every? name-char? item) (slashes? item))
                      (throw (ex-info two-slashes {}))
-                     (and (letter? (nth item 0)) (every? name-char? item))
-                     (let [t (keyword item)]
+                     (and (letter-or-digit? (nth item 0)) (every? name-char? item))
+                     (let [t (keyword (edn-name item))]
                        (when-not (edn-value? t) (throw (ex-info "the target does not read back as EDN" {})))
                        (ref-block t [(pos j) (pos te)] [(pos j) (pos te)]))
                      :else (throw (ex-info (str "@[…] holds " item ", neither a name nor a URL") {})))]
@@ -329,6 +357,19 @@
     (try (read-ref-bracket s i pos)
          (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) ex
            [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
+
+(defn reads-ref?
+  "Does `text`, `@name` of @parser/ref-at or `@[name]` of @parser/ref-bracket,
+  produce `[:ref target]` and nothing else?"
+  [^String text target]
+  (let [bracket? (str/starts-with? text "@[")
+        nm       (subs text (if bracket? 2 1) (- (count text) (if bracket? 1 0)))
+        pos      (constantly [0 0])]
+    (and (every? name-char? nm)
+         (let [[node e] (if bracket?
+                          (read-ref-bracket-or-error text 0 pos)
+                          (read-bare-ref text 0 pos))]
+           (and (= e (count text)) (= [:ref target] node))))))
 
 ;; ---------------------------------------------------------------------------
 ;; balanced spans and brackets (@parser/delimiters)
@@ -443,17 +484,20 @@
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
 
-(defn- id-name?
-  "Is `nm` a keyword name with no `/` that is not `_` and does not start with
-  `#` (@parser/medn-id)?"
+(defn- id-name
+  "The name of the id `[#nm]` writes, the @parser/edn-name of `nm`, when `nm`
+  holds no `/`, is not `_`, does not start with `#` and that name reads in EDN
+  as a keyword (@parser/medn-id); else nil."
   [^String nm]
-  (and (seq nm)
-       (not= nm "_")
-       (not (str/starts-with? nm "#"))
-       (not (str/includes? nm "/"))
-       (boolean (try (let [k (read-edn (str ":" nm))]
-                       (and (keyword? k) (nil? (namespace k)) (= nm (name k))))
-                     (catch #?(:clj Exception :cljs :default) _ false)))))
+  (when (and (seq nm)
+             (not= nm "_")
+             (not (str/starts-with? nm "#"))
+             (not (str/includes? nm "/")))
+    (let [n (edn-name nm)]
+      (when (try (let [k (read-edn (str ":" n))]
+                   (and (keyword? k) (nil? (namespace k)) (= n (name k))))
+                 (catch #?(:clj Exception :cljs :default) _ false))
+        n))))
 
 (defn- slashed-name?
   "Is the token `t` a keyword or a symbol that holds more than one `/`
@@ -525,7 +569,8 @@
 
 (defn- read-medn-id
   "If the bracket `[…]` at `i` is `[#name]` (@parser/medn-id), return
-  `[[:id :name] end]` with `::range` on `#name` and `::block-range` on `[…]`;
+  `[[:id :n] end]`, `n` the @parser/edn-name of `name`, with `::range` on
+  `#name` and `::block-range` on `[…]`;
   else nil."
   [^String s i pos]
   (let [n (count s)
@@ -533,9 +578,9 @@
         h (skip-sp (inc i))]
     (when (and (< h n) (= \# (nth s h)))
       (let [te (token-end s (inc h))
-            nm (subs s (inc h) te)
+            nm (id-name (subs s (inc h) te))
             c  (skip-sp te)]
-        (when (and (< c n) (= \] (nth s c)) (id-name? nm))
+        (when (and nm (< c n) (= \] (nth s c)))
           [(with-meta [:id (keyword nm)]
              {::range [(pos h) (pos te)]
               ::block-range [(pos i) (pos (inc c))]})

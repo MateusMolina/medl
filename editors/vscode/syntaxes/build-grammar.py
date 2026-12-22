@@ -17,7 +17,7 @@ BRACKET_BODY = r'(?:[^\[\]"\n]|' + STR + r'|\[' + _IN1 + r'\])*'
 # zero or more brackets glued to an inline block or closing fence (@parser/bracket-glued)
 GLUED = r'((?:\[' + BRACKET_BODY + r'\])*)'
 # a bare reference's name: it ends in no @parser/ref-punctuation (@parser/ref-at)
-REF = r'@[A-Za-z](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?'
+REF = r'@[A-Za-z0-9](?:[A-Za-z0-9/_.:*-]*[A-Za-z0-9/-])?'
 # a URL after an `@`: to whitespace, `|` or `[`, ending in no
 # @parser/ref-punctuation but a `)` that closes a `(` in it (@parser/ref-url)
 SCHEME = r'(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)'

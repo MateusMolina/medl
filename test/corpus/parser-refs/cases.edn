@@ -198,4 +198,20 @@
  {:name "name-with-two-slashes-in-medn" :satisfy [:parser/ref-error :parser/medn-content]
   :input "[:x @a/b/c]" :expect [:x [:error [:message _] "@a/b/c"]]}
  {:name "glued-name-with-two-slashes-is-text-not-an-error" :satisfy [:parser/ref-glued :parser/ref-error]
-  :input "per-@a/b/c." :doc [:doc [:p "per-@a/b/c."]]}]
+  :input "per-@a/b/c." :doc [:doc [:p "per-@a/b/c."]]}
+ ;; @parser/edn-name
+ {:name "a-bracket-of-names-that-start-with-a-digit" :satisfy [:parser/ref-bracket]
+  :input "@[1st 2nd]" :expect [:p [:refs [:ref :_1st] [:ref :_2nd]]]}
+ {:name "punctuation-after-a-name-of-digits-is-text" :satisfy [:parser/ref-at :parser/ref-punctuation]
+  :input "@1. or @10: here" :expect [:p [:ref :_1] ". or " [:ref :_10] ": here"]}
+ {:name "a-digit-outside-ascii-is-a-digit" :satisfy [:parser/ref-at]
+  :input "@١a" :expect [:p [:ref :_١a]]}
+ {:name "a-digit-after-another-character-takes-no-underscore" :satisfy [:parser/ref-at]
+  :input "@a-1, @a/_1 and @a:2" :expect [:p [:ref :a-1] ", " [:ref :a/_1] " and " [:ref :a:2]]}
+ {:name "a-glued-digit-and-a-digit-in-code-stay-text" :satisfy [:parser/ref-glued]
+  :input "v@1 `@1st`" :expect [:p "v@1 " [:code "@1st"]]}
+ {:name "a-digit-starts-a-name-in-medn" :satisfy [:parser/ref-at :parser/medn-content]
+  :input "[:cite @1st \"@2\" :3rd]" :expect [:cite [:ref :_1st] "@2" :3rd]}
+ {:name "a-name-of-digits-with-no-edn-name-is-an-error" :satisfy [:parser/ref-error]
+  :input "@1/" :expect [:error [:message _] "@1/"]}
+]

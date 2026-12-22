@@ -19,7 +19,7 @@
  */
 
 // a bare reference's name, ending in no @parser/ref-punctuation (@parser/ref-at)
-const NAME = /[A-Za-z]([A-Za-z0-9\/_.:*-]*[A-Za-z0-9\/-])?/;
+const NAME = /[A-Za-z0-9]([A-Za-z0-9\/_.:*-]*[A-Za-z0-9\/-])?/;
 // a URL after an `@`: to whitespace, `|` or `[`, ending in no
 // @parser/ref-punctuation but a `)` that closes a `(` in it (@parser/ref-url)
 const SCHEME = '([A-Za-z][A-Za-z0-9+.-]*://|mailto:)';
@@ -237,7 +237,7 @@ module.exports = grammar({
     _group_star: $ => group($, $._display_star),
     _group_tilde: $ => group($, $._display_tilde),
     _bracket_ref: $ => seq(alias($.bracket_name, $.ref_name), optional($.display)),
-    bracket_name: () => token(prec(2, /[A-Za-z][A-Za-z0-9\/_.:*-]*/)),
+    bracket_name: () => token(prec(2, /[A-Za-z0-9][A-Za-z0-9\/_.:*-]*/)),
 
     _bracket: $ => choice($.id_bracket, $.block, $.data_vector),
     _glued_chain: $ => choice(

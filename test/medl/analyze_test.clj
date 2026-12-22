@@ -47,3 +47,7 @@
                    #(a/completion idx ws pos) #(a/rename idx ws pos "z") #(a/folding-ranges idx)
                    #(a/document-symbols idx) #(a/code-actions idx ws (a/diagnostics idx ws))]]
           (is (any? (f)) src))))))
+
+(deftest path-names-of-what-no-corpus-file-can-be-named
+  (testing "a tab or a line break in a name, which not every file system allows (@analysis/path-name)"
+    (is (= ["a-b" "c-d"] (a/path-segs "a\t b/c\r\nd.medl")))))

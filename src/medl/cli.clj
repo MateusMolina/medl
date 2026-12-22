@@ -176,7 +176,7 @@
     (if-not (and dir l c (contains? src f))
       (fail usage)
       (let [entries (for [{:keys [path src]} ws] {:uri path :index (a/index path src)})
-            lsp-ws  (group-by (comp :basename :index) entries)
+            lsp-ws  (group-by (comp :document-name :index) entries)
             idx     (:index (first (filter #(= f (:uri %)) entries)))
             changes (a/rename idx lsp-ws {:line l :character c} n)]
         (if-not changes

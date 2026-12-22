@@ -136,7 +136,7 @@
   "The keyword naming an endpoint `[path & ks]`: `:doc/k`, `:doc/a.k` for a
   longer endpoint, or bare `:doc` for a document."
   [[p & ks]]
-  (let [doc (a/basename p)]
+  (let [doc (a/document-name p)]
     (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
 
 (defn endpoint-vector?
@@ -362,7 +362,7 @@
 
 (defn- local-id
   "A corpus test's id as an @analysis/id: `dir/name` becomes `dir+name`, as an
-  id holds no `.` (@analysis/report-dotted-id)."
+  no `@` names an id that holds a `/` (@analysis/report-unreferable-id)."
   [k]
   (if (namespace k) (str (namespace k) "+" (name k)) (name k)))
 
@@ -415,14 +415,14 @@
   [test? [p & ks :as e]]
   (if (and (test? e) (= 1 (count ks)))
     (first ks)
-    (let [doc (a/basename p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
+    (let [doc (a/document-name p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
 
 (defn- blocks-with-where
   "For every block of `doc` matching one of `tags` (including id-less blocks),
   returns `{:block b :endpoint ep-or-nil :where kw}` where `:where` is its own
   endpoint display-id, else nearest enclosing block's id, else the document name."
   [doc test? tags]
-  (let [dname (a/basename (q/path doc))
+  (let [dname (a/document-name (q/path doc))
         eps   (zipmap (q/blocks doc) (q/endpoints doc))]
     (letfn [(walk [owner b]
               (let [ep    (get eps b)
@@ -675,7 +675,7 @@
 (defn- spell-endpoint
   "Unambiguous medl reference spelling for a spec endpoint `[path & ks]`."
   [[p & ks]]
-  (let [doc (a/basename p)]
+  (let [doc (a/document-name p)]
     (if (seq ks)
       (str "@" doc "/" (str/join "." (map name ks)))
       (str "@" doc "/" doc))))
@@ -794,7 +794,7 @@
   [docs]
   (vec
    (for [[k src] (sort-by key docs)
-         :let [doc  (a/basename k)
+         :let [doc  (a/document-name k)
                tree (p/parse src)]
          v (concat
             (for [b (q/blocks tree :req)

@@ -73,4 +73,14 @@
  {:name "no-fix-for-an-unresolved-target-beside-an-ambiguous-one" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "a.medl" "See @g and @nope.\n"}
   :steps [{:open "a.medl"}
-          {:request "textDocument/codeAction" :doc "a.medl" :at "@nope" :expect none}]}]
+          {:request "textDocument/codeAction" :doc "a.medl" :at "@nope" :expect none}]}
+ {:name "ambiguous-names-that-start-with-a-digit" :satisfy [:lsp/lsp-fix-ambiguous :lsp/lsp-written-name]
+  :files {"1.medl" "[:def [#3]] X\n" "2 b.medl" "[:def [#3]] Y\n" "notes.medl" "See @3 and [:ref :_3].\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@3"
+           :expect #{{:edit #{["notes.medl" "See @1/3 and [:ref :_3].\n"]}}
+                     {:edit #{["notes.medl" "See @2-b/3 and [:ref :_3].\n"]}}}}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at ":_3"
+           :expect #{{:edit #{["notes.medl" "See @3 and [:ref :_1/_3].\n"]}}
+                     {:edit #{["notes.medl" "See @3 and [:ref :_2-b/_3].\n"]}}}}]}
+]
