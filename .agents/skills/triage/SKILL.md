@@ -6,9 +6,9 @@ argument-hint: "[issue numbers or a label to narrow the scan]"
 
 # /triage: from the backlog to the next session's goal
 
-The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends in one of the workflow's usual change shapes (`workflow/workflow.medl`, What a change touches): a fix an agent can make alone, a spec change a person (owner) leads and approves (`@workflow/approval`), or an unfold of what is already in `spec/`. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
+The backlog is the open issues plus the requirements still open since their last unfolds. Each item ends as a fix an agent can make alone, a spec change a person leads, or an unfold of what is already in `spec/`. Triage sorts the backlog that way and helps the person choose one goal for their next `/spec` session. It reads; it never edits, commits, comments on, labels or closes anything without the person's agreement.
 
-Read before starting: `workflow/workflow.medl` (Principles, What a change touches, Escalation) and `workflow.edn`.
+Read before starting: `workflow/workflow.medl` (Principles, Changes, Escalation) and `workflow.edn`.
 
 ## Steps
 
@@ -16,10 +16,10 @@ Read before starting: `workflow/workflow.medl` (Principles, What a change touche
    - `gh issue list --state open --limit 200 --json number,title,labels,updatedAt`, narrowed to the issues or label given as argument. Then `gh issue view <n> --comments` for each, to read the report and what was said since.
    - `bb open --edn`: the open requirements from the working tree. An `:escalated` one may have no issue; its witness lives in its `:escalation` block in the `escalation` area (`escalations/*.medl`). Any other open requirement (including `:settled`) means work waits for an unfold.
    - `bb trace`: requirements no test or inspection covers.
-   - `git log --oneline` since each issue was opened, for commits that name it (`#<n>`) or the requirements it concerns.
+   - `git log --oneline` since each issue was opened, for changes that may have resolved it.
 
 2. **Sort each item** by the change it needs. Find the requirements it concerns first (`bb index`, grep `[:req` and `[:def` in the `spec` area): the sorting rests on what the specification says, not on the issue's title or label.
-   - **fix:** a requirement clearly demands the expected behaviour and the implementation does not deliver it (`@workflow/fix-names`, `@workflow/fix-test`). Note the requirement and the smallest input that shows the bug; reproduce it when that is cheap. An agent can take these with `/fix`, without the person.
+   - **fix:** a requirement clearly demands the expected behaviour and the implementation does not deliver it (`@workflow/fix-test`). Note the requirement and the smallest input that shows the bug; reproduce it when that is cheap. An agent can take these with `/fix`, without the person.
    - **unfold:** the specification already settles it and only the tests and implementation lag: a requirement left open, or an escalation that a later spec change resolved (`@workflow/esc-resolve`). `/unfold` takes these.
    - **spec:** no requirement covers the behaviour, a requirement allows two readings (an underspecified one, with a witness), two requirements contradict each other, a feature or a rewrite of the specification, a requirement no test can check, or a rule that only a `:def` states (definitions define, requirements require: `workflow/workflow.medl`, Principles), which has to become a requirement before a fix can name it. These need the person, in a `/spec` session.
    - **done:** a later commit resolved it, or it duplicates another item. Propose closing it, naming the commit or the duplicate.
@@ -27,7 +27,7 @@ Read before starting: `workflow/workflow.medl` (Principles, What a change touche
 
    When an item could be read as a fix or as a spec change, it is a spec change: a fix needs a requirement that clearly demands the expected output.
 
-3. **Group the spec work into sessions.** One session is one `spec` commit, and it should keep the specification one consistent abstraction (Principles). Put items together when:
+3. **Group the spec work into sessions.** One session is one spec change, and it should keep the specification one consistent abstraction (Principles). Put items together when:
    - one general rule would settle them all: the abstraction over the use case. This is the strongest reason, and the session's goal is that rule.
    - they touch the same requirements or definitions, or the same document, so that splitting them would open the same requirements twice;
    - one only makes sense after the other: then it is one session, or two in order, and say which.
@@ -36,7 +36,7 @@ Read before starting: `workflow/workflow.medl` (Principles, What a change touche
 
 4. **Write a goal for each session:** the rule it decides, as one sentence a person can say yes or no to, not a list of tickets. With it:
    - the issues and escalated requirements it settles (`#n`, `@doc/id`) and their witnesses;
-   - the requirements and definitions it will likely touch, and what it could remove or generalize instead of adding (via negativa);
+   - the requirements and definitions it will likely touch, and what it could remove or generalize instead of adding;
    - the questions the person will have to decide, such as the two readings of an underspecified requirement;
    - the fixes it unblocks, and the fix items whose code it would change (fix those after the session, not before).
 

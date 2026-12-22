@@ -1,4 +1,0 @@
-# Areas whose changes require an owner's approval before landing (@workflow/approval).
-/spec/ @MateusMolina
-/test/inspections.medl @MateusMolina
-/escalations/ @MateusMolina

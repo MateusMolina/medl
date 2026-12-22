@@ -1,6 +1,6 @@
 (ns medl.ci
-  "CI helpers for running the workflow's gates on GitHub
-  (docs/workflow-scalability.medl, proposals p-merge-base and p-queue)."
+  "The merge-result gate CI runs beside `bb check-change`, so that two changes
+  that are each sound cannot make an unsound main line (@workflow/check-merge-result)."
   (:require [babashka.process :as p]
             [clojure.edn :as edn]
             [clojure.string :as str]))

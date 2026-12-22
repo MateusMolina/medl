@@ -17,7 +17,7 @@
   character. A refused rename or removal is a usage error (@cli/usage).
 
   The specification workflow's tools (@workflow) are not part of it: they are
-  bb tasks (`bb check-commit`, `bb open`, `bb trace`, `bb index`,
+  bb tasks (`bb check-change`, `bb open`, `bb trace`, `bb index`,
   `bb impl-test`), project tooling in tools/medl/workflow.clj.
 
   Under babashka this is `bb medl <subcommand> …`."

@@ -99,7 +99,7 @@
   ([t k] (filter #(= k (tag %)) (blocks t))))
 
 (defn normalized
-  "Normalize a compiled @block/block before digesting (@workflow/fingerprint-normalize):
+  "Normalize a compiled @block/block before digesting (@analysis/normal-form):
   drops a document's leading `[:path …]`, recursively normalizes child blocks,
   and in blocks other than `:code` and `:code-block` merges adjacent strings,
   collapses whitespace runs to a single ASCII space, omits blank string

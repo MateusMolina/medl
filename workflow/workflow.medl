@@ -1,573 +1,284 @@
 # medl — workflow
 
-This document says how medl's @specification, its @test[:pl] and its implementation stay in step in this repository.
-It is not part of the @specification: its `:req` blocks are rules that the repository's checks and its agents follow, and no @test or @inspection checks them.
-The @specification is a set of @requirement[:pl].
-@test[:pl] and @inspection[:pl] point at the @requirement[:pl] they check, @stamp[:pl] and @escalation[:pl] record what has been unfolded or escalated right in the workspace, and the @area[:pl] a @change touches decide which checks it must pass and whose approval it needs.
-The checks read the @relation-graph, so the workflow adds no privileged block to the language (@block/block): `:req`, `:test`, `:inspection`, `:escalation`, `:satisfy`, `:refines` and `:escalates` are ordinary blocks and relations (@relations).
+How medl's @specification, its @test[:pl] and its implementation stay in step.
+The @specification is the contract; everything else is checked against it.
+This document is not part of the @specification: its `:req` blocks are rules for the people, the agents and the checks of this repository.
 
-The keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT` and `MAY` are used as in RFC 2119.
-In this document, only the `:req` blocks are normative.
+- Everything lands as a pull request that a maintainer merges (@approval), and the @area[:pl] it touches decide what checks it (@checks).
+- A **spec change** alters the contract, together with the @test[:pl] that show it.
+- An **unfold** turns the @requirement[:pl] it opened into code, @test[:pl] and @stamp[:pl], and hands back what the text does not settle as an @escalation.
+- A **fix** makes the code meet a @requirement it breaks.
+- `bb open` lists the @requirement[:pl] waiting for an unfold, `bb trace` those nothing checks.
+
+`MUST`, `MUST NOT` and `SHOULD` are used as in RFC 2119, and only the `:req` blocks are normative.
 
 ## Principles
 [#principles]
 
-Four principles steer every @change.
 They guide judgement; no tool checks them.
 
-- **Remove before adding** (via negativa). Before adding a @requirement, a @test or a line of implementation, look for one that can be removed or generalized instead. A @change that removes as much as it adds is a good change.
-- **The abstraction over the use case.** A @requirement states the general rule that covers a use case, not the use case itself, so that the @specification stays one consistent abstraction and does not grow into a list of special cases. Each of its @test[:pl] shows one of its use cases on one input: the rule to state is the weakest one that all of them follow from, so that a part of its text that no @test needs stands for a use case that no @test shows yet, or for none.
-- **Reuse concepts.** A word that names a concept defined anywhere in the @specification is written as a reference to its definition (@analysis/reference), not restated or paraphrased. A new `:def` is added only when no existing one fits, and in the document where the concept belongs.
-- **Definitions define, requirements require.** A `:def` says what a term means; each rule about what an implementation does with it is a @requirement of its own that references it (@analysis/reference), so that each rule is @covered by @test[:pl] of its own and is @open only when it, what it references, or a @test recorded for it changes.
-
-## Use cases
-[#use-cases]
-
-Each @use-case names something a person or an agent does with the workflow.
-Use cases are @rationale: they bind nothing, and a @requirement that is there for one says so with a `[:serves …]` child (@serves), so that a change to the use case opens it again (@current).
-
-[:usecase [#uc-contract]] Change the contract
-    A person decides a change to the @specification together with the @test[:pl] that show it, lands it once they approve both, and notices any later @change that alters what they approved.
-
-[:usecase [#uc-contribute]] Propose a contract change
-    A contributor proposes a change to the @specification, its @test[:pl] and their implementation as one pull request, and a maintainer approves the @specification and the @test[:pl] in it.
-
-[:usecase [#uc-unfold]] Unfold without a person
-    An agent turns @open @requirement[:pl] into implementation, @test[:pl] and @stamp[:pl], and hands back to people only what the @specification does not decide.
-
-[:usecase [#uc-fix]] Fix a defect
-    An agent corrects an implementation that breaks a @requirement, or a @test that contradicts one, and shows which @requirement it restores.
-
-[:usecase [#uc-add-test]] Add a test
-    A person or an agent adds a @test, such as one that closes a gap that mutation testing found, without a person's approval and without opening anything.
-
-[:usecase [#uc-refactor-open]] Refactor while requirements are open
-    An agent restructures the implementation and lands it while some @requirement[:pl] wait for their @unfold.
-
-[:usecase [#uc-review]] Review a change
-    A reviewer of a @change sees which @requirement[:pl] it opens, which @test[:pl] it changes, and why.
-
-[:usecase [#uc-parallel]] Work in parallel
-    People and agents change or unfold different documents of the @specification on separate branches, and merge them without conflicts.
-
-[:usecase [#uc-same-requirement]] Unfold the same requirement on two branches
-    Two branches unfold the same @requirement or add @test[:pl] for it, and merging them leaves a state the checks can read.
-
-[:usecase [#uc-reflow]] Reflow the text
-    A person rewraps or reindents the text of the @specification without opening any @requirement.
-
-[:usecase [#uc-interop]] Read state written by another tool
-    A second implementation of the workflow, in another language, reads the @stamp[:pl] and @inspection[:pl] the first one wrote and finds the same ones @current.
-
-[:usecase [#uc-history]] Rewrite history
-    Rebasing, squashing, reverting or cloning shallowly leaves every check reading the same state.
-
-[:usecase [#uc-follow-main]] Follow the main line
-    A long-lived branch that merges the main line sees what the @change[:pl] there opened.
-
-[:usecase [#uc-escalate]] Hand back a problem
-    An agent that finds the @specification silent or contradictory records a @witness, and a person settles it.
-
-[:usecase [#uc-inspect]] Check what no test can
-    A person checks a @requirement that no @test can check and records it, so that a later edit to that @requirement is noticed.
-
-[:usecase [#uc-gate]] Guard the main line
-    Continuous integration refuses a @change that leaves the workspace inconsistent once merged, or that lands without the approval its @area[:pl] need, and reports the @requirement[:pl] still @open or checked by nothing.
-
-## Relations
-[#relations]
-
-[:def [#edge]] Edge
-    A directed link from one @block/block to another, and its type, a keyword.
-
-No block is reserved for an @edge, and any @block/tag can type one: the @relation-graph holds the @edge[:pl] the documents state.
-In these examples, written in `a.medl` where every target but `nowhere` resolves, `:i to :r1` stands for an @edge from the block `i` to the block `r1`.
-
-```medl
-[:inspection [#i] [:satisfy @r1 @r2]]        → :i to :r1 and :i to :r2, typed :satisfy
-[:inspection [#i] [:satisfy @[r1 r2]]]       → the same, through the @analysis/reference-group (@parser/ref-bracket)
-[:test [#t] [:satisfy @r [:author "m"]]]     → :t to :r: a block beside the reference is no text
-[:p [#x] "see " @a]                          → none: a reference that is a child of the block itself links nothing
-[:x [#a] [:p "see " @b]]                     → none: the reference is running text
-[:def [#x]] @y                               → none: a @parser/head links nothing
-[:satisfy @r]                                → none: no @analysis/id to link from
-[:x [#a] [:rel @nowhere]]                    → none: the reference resolves to nothing
-```
-
-A child that holds text beside its @analysis/reference[:pl], as running text does, links nothing, while a paragraph that is a reference alone links as any other child does.
-Resolution names a block by any of its @analysis/id[:pl] (@analysis/resolution).
-A relation is stated inside the block it links from, so `[:satisfy @a @b]` inside `[:test [#t] …]` links `t` to `a` and to `b`, never `a` to `b`.
-An @edge links the blocks analysis resolves its references to (@analysis/resolution): in `a.medl`, `[:x [#a] [:rel @doc/b]]` links the block `a` to the block `b` of `doc.medl`; a reference that does not resolve, as an ambiguous one, links nothing.
+- **Remove before adding.** Before adding a @requirement, a @test or a line of implementation, look for one to remove or generalize instead.
+- **The abstraction over the use case.** A @requirement states the general rule, not the case that motivated it: the weakest rule that all of its @test[:pl] follow from. A part of its text that no @test needs stands for a case that no @test shows yet, or for none.
+- **Reuse concepts.** A word that names a concept defined in the @specification is a reference to its definition. Add a `:def` only when none fits, in the document where the concept belongs.
+- **Definitions define, requirements require.** A `:def` says what a term means; each rule about what an implementation does with it is a @requirement of its own.
 
 ## Concepts
 [#concepts]
 
+[:def [#area]] Area
+    One of seven sets of files, declared in `workflow.edn` as @path-pattern[:pl]: `spec` (the contract), `test` (the conformance corpus), `inspection`, `state` (the @stamp[:pl]), `escalation`, `impl` (the implementation and its own tests) and `docs`.
+    A file in none of them, such as this one, a skill or a tool, belongs to the workflow itself.
+
+[:def [#path-pattern]] Path Pattern
+    A pattern over a file's path from the root: `*` matches within one segment, `?` one character, `**/` any number of whole segments, and a final `/**` everything below.
+
+[:def [#change]] Change
+    A pull request, as it lands on `main`.
+    Its commits are drafts, and no rule reads its title, its description or its commit messages.
+
 [:def [#specification]] Specification
-    The medl documents in a project's `spec` @area.
+    The medl documents in the `spec` @area.
 
 [:def [#requirement]] Requirement
-    A block of @block/tag `:req` in the @specification whose @block/children state one testable property.
-    Each of its @analysis/id[:pl] lets a @analysis/reference name it.
+    A `:req` block of the @specification, stating one testable property.
 
 [:def [#rationale]] Rationale
-    Any content of a @specification that is not a @requirement.
-    It explains and motivates; it binds nothing and needs no @test.
-
-[:def [#use-case]] Use Case
-    A @block/block of @block/tag `:usecase` that says what a person or an agent does with what the @specification describes.
-
-[:def [#serves]] Serves
-    An @edge of the @relation-graph of type `:serves` from a @requirement to a @use-case it is there for.
+    Everything else in the @specification. It explains, and binds nothing.
 
 [:def [#test]] Test
-    A case in a project's conformance corpus: data that gives an input to a public interface and the output expected, independent of any implementation.
-    It enters the @relation-graph as a block of @block/tag `:test` emitted by an @indexer.
-
-[:def [#impl-test]] Implementation Test
-    A test written in an implementation's own language and framework, against that implementation.
-    It belongs to the `impl` @area with the code it tests, and does not enter the @relation-graph.
+    A case of the conformance corpus: an input and the output expected, as data that any implementation can run.
+    A test in an implementation's own language is an implementation test: it belongs to the `impl` @area and covers no @requirement.
 
 [:def [#inspection]] Inspection
-    A @block/block of @block/tag `:inspection` in the `inspection` @area, recording that a person checked @requirement[:pl] that no @test can check.
-    Its `[:satisfy …]` children reference those @requirement[:pl] (@relation-graph) and record their @fingerprint[:pl] (@current); its other content says what was checked.
+    An `:inspection` block recording that a person checked @requirement[:pl] that no @test can check, with their @fingerprint[:pl].
 
 [:def [#indexer]] Indexer
-    A command the project declares that reads its conformance corpus and prints medl text whose @block/document holds one `:test` block per @test with that test's @satisfy relations.
+    The command `workflow.edn` declares that prints the corpus as medl text: one `:test` block per @test, with its @satisfy relations and its @test-digest.
 
 [:def [#test-digest]] Test Digest
     The string `d` of the `[:digest d]` child of a @test's block in the @indexer's document.
 
+[:def [#edge]] Edge
+    A directed link from one @block/block to another, typed by a keyword.
+
 [:def [#relation-graph]] Relation Graph
-    The set of the @edge[:pl] that the documents of the @analysis/resolved-workspace of the project's root folder state, the @indexer's document among them at the path the project declares for it: one for each block `b` among their @block/blocks-of that has an @analysis/id, each child `c` of `b` that is a @block/block other than a @parser/head or an @analysis/reference-group, holds no string among its @block/children and holds at least one @analysis/reference among them or among those of an @analysis/reference-group among them, and each such @analysis/reference that resolves, from `b` to the block it resolves to (@analysis/resolved-mark), typed by the @block/tag of `c`.
+    The @edge[:pl] that the documents of the repository and the @indexer's document state.
+    A child block that holds references and no text of its own links the block with an @analysis/id it stands in to each block the references resolve to, typed by the child's tag: in `[:test [#t] [:satisfy @r1 @r2]]`, `t` links to `r1` and to `r2`.
+    A head, running text and a reference that does not resolve link nothing.
 
 [:def [#satisfy]] Satisfy
-    An @edge of the @relation-graph of type `:satisfy` from a @test or an @inspection to a @requirement it checks.
+    An @edge of type `:satisfy` from a @test or an @inspection to a @requirement it checks.
 
 [:def [#refines]] Refines
-    An @edge of the @relation-graph of type `:refines` from a @requirement to a more general @requirement it makes precise.
+    An @edge of type `:refines` from a @requirement to a more general one it makes precise.
 
 [:def [#escalates]] Escalates
-    An @edge of the @relation-graph of type `:escalates` from an @escalation to a @requirement it escalates.
-
-[:def [#fingerprint]] Fingerprint
-    A content digest string identifying the @analysis/normal-form of a @block/block (@fingerprint-digest).
-
-[:def [#stamp]] Stamp
-    An entry `k v` of a top-level EDN map in a file of the `state` @area, recording an unfolded @requirement under key `k` and its @fingerprint[:pl] in `v` (@current).
-
-[:def [#escalation]] Escalation
-    A @block/block of @block/tag `:escalation` in the `escalation` @area, whose `[:escalates …]` children reference the @requirement[:pl] involved (@relation-graph) and whose other content holds its @witness, if any, and any provisional reading.
-    An @escalation with a `[:settled …]` child among its @block/children is settled; one without is unsettled.
-
-[:def [#current]] Current
-    A @stamp `k v` is current for a @requirement `r` of the @specification when:
-    - `k` is the @analysis/endpoint of `r`;
-    - `v` is a map whose `:digest` is the @fingerprint of `r`;
-    - the `:deps` of `v`, absent or an empty map when `r` has no @referenced-block, is a map that pairs each @referenced-block of `r`, by its @analysis/endpoint, with its @fingerprint, and holds no other key;
-    - the `:tests` of `v`, if any, is a map that pairs only @analysis/endpoint[:pl] of @test[:pl] that satisfy `r` (@satisfy), each with its @test-digest.
-
-    A `[:satisfy …]` child `c` of an @inspection is current for a @requirement `r` of the @specification when:
-    - the @block/children of `c` hold no string;
-    - the sole @analysis/reference among the @block/children of `c` resolves to `r`;
-    - the sole `[:digest d]` child among the @block/children of `c` holds the @fingerprint of `r`;
-    - the `[:dep …]` children among the @block/children of `c` each hold a sole @analysis/reference and a sole `[:digest h]` among their @block/children, and pair one-to-one each @referenced-block of `r` with its @fingerprint.
-
-[:def [#referenced-block]] Referenced Block
-    Of a @requirement, a @block/block of the @specification other than the @requirement itself that an @analysis/reference among its @block/blocks-of resolves to in the @specification's @analysis/resolved-workspace.
+    An @edge of type `:escalates` from an @escalation to a @requirement it questions.
 
 [:def [#covered]] Covered
-    A @requirement is covered when a @satisfy relation from a @test, or from an @inspection through a @current `[:satisfy …]` child, links to it, or when at least one @refines relation links to it and every @requirement refining it is covered.
+    Of a @requirement: a @test satisfies it, or an @inspection that is @current does, or @requirement[:pl] refine it and each of them is covered.
+
+[:def [#fingerprint]] Fingerprint
+    `"sha256:"` and the digest of a block's @analysis/normal-form, so that rewrapping its text changes nothing.
+
+[:def [#stamp]] Stamp
+    An entry of a file of the `state` @area, written by `bb stamp`: a @requirement's endpoint, and the @fingerprint[:pl] of the @requirement (`:digest`) and of the blocks it references (`:deps`), and the digests of its @test[:pl] (`:tests`), as its last unfold left them.
+
+[:def [#current]] Current
+    A @stamp is current when every digest it records is still the one of what it names, and `:deps` names each block the @requirement references and no other.
+    The `[:satisfy …]` child of an @inspection is current under the same condition on the @fingerprint[:pl] it records.
 
 [:def [#open]] Open
-    A @requirement of the @specification is open when no @stamp in the `state` @area has its @analysis/endpoint as key, when any @stamp with its @analysis/endpoint as key is not @current for it, or when an @escalation links to it through @escalates.
-    A key `k` of a @stamp in the `state` @area that is the @analysis/endpoint of no @requirement of the @specification is open as removed.
+    A @requirement is open when it has no @current @stamp or an @escalation links to it.
+    A @stamp whose @requirement is gone is open as removed.
 
-[:def [#area]] Area
-    One of seven named sets of a project's files, `spec`, `test`, `inspection`, `state`, `escalation`, `impl` and `docs`, each declared by the project as a set of @path-pattern[:pl].
-    The `test` area holds the @test[:pl], the `inspection` area the @inspection[:pl], the `state` area the @stamp[:pl], the `escalation` area the @escalation[:pl], the `impl` area the implementation and its @impl-test[:pl], and the `docs` area the project's documentation.
-
-[:def [#state-key]] State Key
-    A vector of a string followed by zero or more keywords without a namespace.
-
-[:def [#path-pattern]] Path Pattern
-    A pattern that matches a file's path from the project's root: `*` matches zero or more characters within one segment, `?` one character within one segment, `**/` zero or more whole segments with the `/` after each, a final `/**` every path below, and every other character itself.
-
-[:def [#change]] Change
-    One unit of integration into a project's main line: a pull request as it lands, or a commit pushed to the main line by itself.
-    The commits of a pull request are drafts of the @change, not @change[:pl] of their own.
-
-[:def [#description]] Description
-    The text a @change carries about itself as it lands, such as a pull request's title and body or a commit's message.
-
-[:def [#owner]] Owner
-    A person the project declares responsible for an @area, such as in a `CODEOWNERS` file.
-
-[:def [#unfold]] Unfold
-    The work of a @change that turns @open @requirement[:pl], all of them or any chosen subset, into @test[:pl], implementation and @current @stamp[:pl], or escalates them.
+[:def [#escalation]] Escalation
+    An `:escalation` block in a file of its own in `escalations/`, holding a question the @specification does not answer.
+    It is settled once it holds a `[:settled …]` child with a person's answer.
 
 [:def [#witness]] Witness
-    A concrete input that demonstrates a problem in the @specification.
-    For an underspecified @requirement, an input on which two implementations that both satisfy it give different results.
-    For an inconsistency, an input on which two @requirement[:pl] demand different results.
+    A concrete input that shows a problem of the @specification: one on which two implementations that both satisfy a @requirement differ, or on which two @requirement[:pl] demand different results.
+
+## Changes
+[#touching]
+
+[:req [#approval]]
+    A maintainer, never an agent, MUST decide to merge a @change.
+
+Merging is the approval, and it matters most in the `spec`, `inspection` and `escalation` @area[:pl]: the contract, people's verdicts on it, and the questions put to people with their answers.
+Everything else must agree with the contract, and the checks say whether it does.
+
+[:req [#tests-pass]]
+    After every @change, every @test that satisfies no @open @requirement MUST pass.
+
+[:req [#fix-test]]
+    A @change that corrects an implementation violating a @requirement MUST add or strengthen a @test that satisfies that @requirement, fails without the correction and passes with it.
+
+A defect that no @requirement covers is a missing @requirement: it starts as a spec change.
+
+Adding a @test opens nothing.
+Changing or removing one opens the @requirement[:pl] it satisfies, and the checks list it for the reviewer (@check-tests): it is right only when the @test contradicted its @requirement, or the @requirement changes with it.
+
+[:req [#impl-test-run]]
+    The implementation tests that `workflow.edn` declares for each part of the `impl` @area a @change touches MUST pass after it.
+
+[:req [#impl-test-reach]]
+    A @change that adds implementation no @test can reach SHOULD add an implementation test for it.
 
 ## Writing requirements
 [#writing]
 
-A @requirement that cannot be written as one testable statement is either @rationale or several @requirement[:pl].
-That judgement is the author's; the @requirement[:pl] below are the parts a tool can check.
+A @requirement that cannot be written as one testable statement is @rationale, or several @requirement[:pl].
+The @specification states what holds now: why it changed, and what it no longer says, belong to the pull request.
 
-The @specification states what holds now.
-Why it changed, and what it no longer says, belong to the @change that changed it, so no text in it is written against a version a reader may never have seen.
+Write to be read:
+- a condition with more than two parts is a list;
+- the subject is named once, as a variable such as `r`;
+- a condition comes before what it conditions;
+- a clause that two blocks need is a definition of its own.
 
-People read a @requirement or a definition before any tool does, so each is written to be read:
-- a condition with more than two parts is a list, one part per item;
-- the subject is named once, as a variable such as `r`, not repeated as "that @requirement";
-- a condition comes before what it conditions, as in `When a change touches the state area, a check MUST …` (@check-change-state);
-- a clause that two blocks need is a definition of its own;
-- the shape of a text may be given by a grammar in a code block, in ABNF (RFC 5234).
-
-[:req [#req-id] [:serves @uc-gate]]
+[:req [#req-id]]
     Every @requirement MUST carry a @analysis/id that no other @block/block of its document carries.
 
-[:req [#req-normative] [:serves @uc-contract]]
-    The strings among the @block/children of the @block/blocks-of every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code and comments (@parser/inline-notations).
+[:req [#req-normative]]
+    Every @requirement MUST contain at least one RFC 2119 keyword in capitals outside inline code and comments.
 
-[:req [#rationale-normative] [:serves @uc-contract]]
-    @rationale SHOULD NOT contain an RFC 2119 keyword in capitals outside inline code and comments (@parser/inline-notations).
+[:req [#rationale-normative]]
+    @rationale SHOULD NOT contain an RFC 2119 keyword in capitals outside inline code and comments.
+
+[:req [#spec-review]]
+    Before an agent hands a drafted spec change to a person, an agent that did not draft it MUST review it against the @principles and those of every document it touches, and report:
+    - each part of a @requirement that no @test needs;
+    - each @test whose expected output does not follow from its @requirement.
+
+[:req [#spec-review-findings]]
+    The agent that drafted the change MUST resolve each finding of that review, or bring it to the person.
 
 ## Traceability
 [#traceability]
 
-[:req [#trace-covered] [:serves @uc-gate]]
+[:req [#trace-covered]]
     Every @requirement MUST be @covered.
 
-[:req [#trace-acyclic] [:serves @uc-gate]]
-    @refines relations MUST NOT form a cycle.
+Prefer a @test: an @inspection is for what no @test can check, such as what an editor shows.
 
-[:req [#trace-satisfy] [:serves @uc-gate]]
+[:req [#trace-satisfy]]
     Every @satisfy relation MUST link from a @test or an @inspection to a @requirement.
 
-[:req [#trace-refines] [:serves @uc-gate]]
+[:req [#trace-refines]]
     Every @refines relation MUST link from a @requirement to a @requirement.
 
-[:req [#trace-escalates] [:serves @uc-escalate]]
+[:req [#trace-acyclic]]
+    @refines relations MUST NOT form a cycle.
+
+[:req [#trace-escalates]]
     Every @escalates relation MUST link from an @escalation to a @requirement.
 
-[:req [#trace-orphan] [:serves @uc-gate]]
-    Every @test and every @inspection MUST be linked from by at least one @satisfy relation.
+[:req [#trace-orphan]]
+    Every @test and every @inspection MUST satisfy at least one @requirement.
 
-[:req [#trace-orphan-escalation] [:serves @uc-escalate]]
-    Every @escalation MUST be linked from by at least one @escalates relation.
+[:req [#trace-orphan-escalation]]
+    Every @escalation MUST escalate at least one @requirement.
 
-[:req [#trace-inspection-current] [:serves @uc-inspect]]
+[:req [#trace-inspection-current]]
     Every `[:satisfy …]` child of an @inspection MUST be @current.
 
-[:req [#trace-indexer] [:serves @uc-add-test]]
-    The @indexer MUST take each @test's @satisfy relations from the test's own data, so that adding, changing or removing a @test never requires editing the @specification.
-
-[:req [#indexer-qualified] [:serves @uc-gate]]
-    Every @analysis/reference-target in the @indexer's document MUST be namespaced (@analysis/resolve-qualified).
-
-[:req [#indexer-digest] [:serves @uc-contract]]
-    The @indexer MUST give the block of every @test one `[:digest d]` child, `d` a string that two @test[:pl] share exactly when their data other than their @satisfy relations is the same.
-
-A @test that satisfies no @requirement checks either a @requirement nobody has written or something the @specification does not ask for.
-@trace-orphan makes that visible, and the resolution is a spec change or the test's removal.
-
-Only @test[:pl] and @inspection[:pl] with @current `[:satisfy …]` children count towards @covered.
-A @test is preferred wherever one can check the @requirement: it is data that any implementation can run, so the @specification and its corpus outlive the implementation of the day.
-An @inspection is for what no @test can check, such as what an editor does with a language server's answers.
-Because an @inspection records the @fingerprint[:pl] of each @requirement it checks and of the blocks that @requirement references (@current), any edit to them makes the @inspection stale automatically without touching the `inspection` @area in a spec change.
-A @stamp records the @test[:pl] of its @requirement the same way (@current), so a @test that is changed or removed opens that @requirement again, while a @test that is added opens nothing and is recorded at the next @unfold of its @requirement (@unfold-stamp-tests).
-@impl-test[:pl] are the implementation's own business: they need no @requirement, and a @change that may touch the `impl` @area may add, change or remove them.
-They guard what no @test can reach, such as protocol plumbing, file access, or a property over every input.
-
-[:req [#impl-test-run] [:serves @uc-unfold @uc-fix @uc-refactor-open]]
-    Every @impl-test of each part of the `impl` @area that a @change touches MUST pass after the @change.
-
-[:req [#impl-test-reach] [:serves @uc-unfold @uc-fix @uc-refactor-open]]
-    A @change that adds implementation no @test can reach SHOULD add an @impl-test for it.
-
-What these rules cannot know about a project, the project declares where the rules name it, such as its @area[:pl], its @indexer and the command that runs each part's @impl-test[:pl], so the rules hold whatever language each part is written in.
-A part with no @impl-test[:pl] yet declares none, and a @change that touches it says what went untested.
-
-## Review and tracking
-[#tracking]
-
-[:req [#spec-review] [:serves @uc-contract]]
-    Before an agent hands a drafted @change that touches the `spec` @area to a person, an agent that did not draft it MUST review its edits to the `spec` and `test` @area[:pl] against the @principles and the principles of every document of the @specification it touches.
-
-[:req [#spec-review-necessity] [:serves @uc-contract]]
-    The review @spec-review asks for MUST report each part of the text of a @requirement `r` that the @change adds or changes without which every @test that satisfies `r` would still follow from the @requirement[:pl] it satisfies.
-
-[:req [#spec-review-sufficiency] [:serves @uc-contract]]
-    The review @spec-review asks for MUST report each @test the @change adds or changes whose expected output does not follow from the @requirement[:pl] it satisfies.
-
-[:req [#spec-review-findings] [:serves @uc-contract]]
-    The agent that drafted a @change that touches the `spec` @area MUST resolve each finding of the review @spec-review asks for, or bring it to the person.
-
-[:req [#fingerprint-digest] [:serves @uc-interop]]
-    The @fingerprint of a @block/block MUST be `"sha256:"` followed by the 64 lowercase hexadecimal digits of the SHA-256 digest of the UTF-8 bytes of the @canonical-edn of its @analysis/normal-form.
-
-[:def [#canonical-edn]] Canonical EDN
-    The printed form of an @block/edn-value in which:
-    - vector and list items are separated by one ASCII space;
-    - map entries are ordered by the @analysis/string-order of their printed keys and set items by the @analysis/string-order of their printed items;
-    - map keys, values and set items are separated by one ASCII space with no commas;
-    - strings escape `\`, `"`, newline, carriage return and tab as `\\`, `\"`, `\n`, `\r` and `\t` and every other control character below `U+0020` as `\u` and four lowercase hexadecimal digits;
-    - characters print as `\newline`, `\return`, `\space`, `\tab`, `\u` and four lowercase hexadecimal digits for other control characters below `U+0020`, or `\` and the character itself;
-    - floating-point numbers keep a decimal point with at least one fractional digit and lowercase `e` when exponential;
-    - tagged literals print `#tag ` followed by one ASCII space and their canonical value;
-    - every other @block/edn-value prints in standard EDN.
-
-[:req [#state-format] [:serves @uc-history @uc-parallel @uc-interop]]
-    Every file in the `state` @area MUST read as a single top-level EDN map whose keys are @state-key[:pl].
-
-[:req [#state-complete] [:serves @uc-gate]]
-    A @requirement MUST NOT be @open.
-
-[:req [#state-complete-removed] [:serves @uc-gate]]
-    A key of a @stamp in the `state` @area MUST NOT be @open as removed.
-
-[:req [#open-report] [:serves @uc-review @uc-unfold @uc-follow-main]]
-    A tool MUST list each @open @requirement `r` once, `e` its @analysis/endpoint, and each key `k` @open as removed, marked with the first of these that applies:
-    - removed, for `k`;
-    - escalated, when an unsettled @escalation links to `r` through @escalates;
-    - changed, when a @stamp `e v` in the `state` @area has a `v` that:
-      - is not a map;
-      - does not hold the @fingerprint of `r` under `:digest`; or
-      - holds a `:deps` or a `:tests` key whose value is not a map from @state-key[:pl] to strings;
-    - opened by a referenced block, when every @stamp `e v` passes the checks of changed and at least one fails @current on `:deps`, naming the first key, among those under `:deps` and the @analysis/endpoint[:pl] of the @referenced-block[:pl] of `r`, whose pairing fails @current, ordered by @analysis/sequence-order of its items compared by @analysis/string-order (keywords without their `:`);
-    - opened by a test, when every @stamp `e v` passes the checks of changed and is @current on `:deps`, and at least one fails @current on `:tests`, naming the first key under `:tests` whose pairing fails @current, in the same order;
-    - added, when no @stamp in the `state` @area has `e` as key;
-    - settled, when a settled @escalation links to `r` through @escalates.
-
-Separating the `spec` and `inspection` @area[:pl] from `test`, `state` and `impl` lets each project apply whatever governance it chooses — maintainer review, code-ownership rules, or a human-only commit policy — to @change[:pl] that alter the @specification or record an @inspection, without encoding repository policy into the workflow itself.
-A spec change may carry @test[:pl], so the examples a person approves with a @requirement are its @test[:pl], not a copy of them.
-Nothing about approval or unfolding is stored in the @specification, so nothing in it can go stale.
-An @inspection's recorded @fingerprint[:pl] keep its verdict tied to the exact text its inspector read.
-
-Workflow state lives in the working tree as EDN @stamp[:pl] and medl @escalation[:pl], never in commit history, so branches, merges, rebases, squash merges, reverts and shallow clones all read the same state.
-Sharding @stamp[:pl] by @specification document and keeping one file per @escalation lets independent unfolds and escalations land in parallel without conflict.
-
-A changed block opens only the @requirement[:pl] that reference it directly, not the @requirement[:pl] that reference those.
-A block is referenced as a whole, so a change anywhere in a section, a table or a document opens every @requirement that references it.
-Deeper effects are left to the @test[:pl]: every @unfold runs the whole suite (@tests-pass), and a failure outside the @requirement[:pl] it handles is handled by @esc-inconsistent and @esc-defect.
-
-A @stamp, an @inspection and an @escalation look like this, their digests cut short:
-
-```clojure
-;; test/state/parser.edn
-{["spec/parser.medl" :medn-prose]
- {:digest "sha256:9f2a…"
-  :deps {["spec/parser.medl" :medn] "sha256:3c11…"
-         ["spec/parser.medl" :opening-delimiter] "sha256:7d02…"
-         ["spec/parser.medl" :prose] "sha256:a4e9…"}
-  :tests {["test/index.medl" :parser-medn+prose] "sha256:0b5e…"}}}
-```
-
-```medl
-[:inspection [#insp-editor-vscode]
-  [:satisfy @editor/editor-answers
-    [:digest "sha256:aa79…"]
-    [:dep @editor/editor [:digest "sha256:ebe1…"]]
-    [:dep @lsp/lsp [:digest "sha256:c87a…"]]]
-  "Checked that the VS Code extension takes every answer from the language server."]
-
-[:escalation [#esc-round-half]
-  [:escalates @billing/round]
-  "Witness: 2.5 — reading 1 (followed): 3; reading 2: 2."]
-```
-
-## Describing a change
-[#describing]
-
-The workflow reads one thing from a @change's @description: the @requirement[:pl] and @test[:pl] it names.
-The rest of the @description is free, for the people and agents who read it.
-
-[:def [#desc-names]] Naming
-    A @change names a @requirement of the @specification the @change leaves when an @analysis/reference that @parser produces from its @description names it: a namespaced @analysis/reference-target `:doc/id` the @requirement of @analysis/id `id` in the document named `doc` (@analysis/document-name), and a simple one `:id` every @requirement of @analysis/id `id`.
-
-## What a change touches
-[#touching]
-
-No @change declares what it is.
-The @area[:pl] it touches decide whose approval it needs (@approval) and which checks it must pass (@checks); the files it touches in no @area need neither.
-
-[:req [#approval] [:serves @uc-contract @uc-inspect @uc-escalate]]
-    A @change that touches the `spec`, `inspection` or `escalation` @area MUST be approved by an @owner of each of those @area[:pl] it touches before it lands.
-
-The `spec` @area holds the contract, the `inspection` @area a person's verdicts on it, and the `escalation` @area the questions put to people and their answers, so a person approves every @change to them.
-The other @area[:pl] are checked by tools, not approved: what lands in `test`, `state` and `impl` must agree with the contract, and the checks say whether it does.
-A project's host enforces @approval, as GitHub does with a `CODEOWNERS` file and a branch rule requiring its owners' review; the checks of this document cannot see an approval.
-
-People and agents still name the usual shapes of a @change, to say what they are doing; no check reads these names:
-
-[:vocabulary [#change-names]]
-  [:name] spec change
-      [:does] adds, rewrites or removes @requirement[:pl] or @rationale, with the @test[:pl] that show them, and settles or removes @escalation[:pl]
-  [:name] unfold
-      [:does] brings @test[:pl], implementation, @stamp[:pl] and @escalation[:pl] into line with the @specification (@unfold)
-  [:name] fix
-      [:does] corrects an implementation that violates a @requirement
-  [:name] test change
-      [:does] adds, changes or removes @test[:pl]
-  [:name] refactor
-      [:does] restructures the implementation and its @impl-test[:pl]
-  [:name] inspection
-      [:does] adds, rewrites or removes @inspection[:pl]
-  [:name] workflow change
-      [:does] changes the workflow, its tooling and its skills: build, CI, hooks, editor setup
-  [:name] docs change
-      [:does] changes the documentation
-
-A spec change and the unfold that follows it may land as one @change or as two.
-
-[:req [#fix-names] [:serves @uc-fix]]
-    A @change that corrects an implementation violating a @requirement MUST name (@desc-names) at least one @requirement it restores.
-
-[:req [#fix-test] [:serves @uc-fix]]
-    A @change that corrects an implementation violating a @requirement MUST add or strengthen at least one @test that satisfies a @requirement it names, fails against the implementation before the @change and passes after it.
-
-A fix names a @requirement because a defect that no @requirement covers is not a defect of the implementation: it is a missing @requirement, added by a @change to the `spec` @area and the @unfold that follows it.
-
-[:req [#test-change-named] [:serves @uc-fix @uc-review @uc-contract]]
-    When a @change `c` that touches no file of the `spec` @area does one of these to a @test `t` that satisfies a @requirement that `c` leaves in the @specification:
-    - changes the @test-digest of `t`;
-    - removes `t`;
-
-    the @description of `c` MUST:
-    - name `t`;
-    - name (@desc-names) a @requirement `r` that `t` satisfies;
-    - show the output `t` expected and the output `r` requires for the input of `t`.
-
-Adding a @test needs no person: it opens nothing, and an @unfold corrects one that contradicts its @requirement (@unfold-test-wrong) and escalates one that its @requirement leaves undecided (@esc-underspecified).
-Changing or removing one opens the @requirement[:pl] it satisfies (@current) and shows why (@test-change-named): a @test that contradicts its @requirement may be corrected by any @change, while a @test that agrees with it has no such output to show, so changing it changes the contract, together with that @requirement in a @change to the `spec` @area that an @owner approves.
-
-[:req [#tests-pass] [:serves @uc-refactor-open @uc-unfold @uc-add-test]]
-    After every @change, every @test that satisfies no @open @requirement MUST pass.
-
-Because @impl-test[:pl] belong to the `impl` @area, a refactor may rewrite them along with the code; only the @test[:pl] must hold still.
+[:req [#indexer-digest]]
+    The @indexer MUST give two @test[:pl] the same @test-digest exactly when their data other than their @satisfy relations is the same.
 
 ## Unfold
 [#unfolding]
 
-Every @requirement already in the @specification is part of the agreed contract, so an @unfold can run without altering the `spec` @area, and so without an @owner, and independent subsets can unfold in parallel without touching each other's @stamp[:pl].
+Every @requirement in the @specification is agreed, so an unfold needs no further decision, and independent ones can run in parallel.
 
-[:req [#unfold-stamp] [:serves @uc-unfold]]
-    Every @stamp that a @change adds or updates in the `state` @area MUST be @current for a @requirement of the @specification.
+[:req [#open-report]]
+    `bb open` MUST list each @open @requirement once, marked with the first of these that applies:
+    - removed: only its @stamp is left;
+    - escalated: an unsettled @escalation links to it;
+    - changed: its own text changed, or its @stamp is malformed;
+    - ref: a block it references changed, was added or was removed;
+    - test: a recorded @test changed or was removed;
+    - added: it has no @stamp;
+    - settled: a settled @escalation links to it.
 
-[:req [#unfold-stamp-tests] [:serves @uc-contract]]
-    Every @stamp that a @change adds or updates in the `state` @area MUST pair under `:tests` every @test that satisfies its @requirement.
+[:req [#unfold-stamp]]
+    Every @stamp a @change adds or updates MUST be @current.
 
-[:req [#unfold-complete] [:serves @uc-unfold]]
-    Every @requirement of the @specification whose @stamp a @change adds or updates MUST be @covered unless no @test can check it.
+[:req [#unfold-stamp-tests]]
+    Every @stamp a @change adds or updates MUST record every @test that satisfies its @requirement.
 
-[:req [#unfold-remove] [:serves @uc-unfold]]
-    For every removed @requirement that an @unfold handles, it MUST remove every @stamp whose key was that @requirement's @analysis/endpoint.
+[:req [#unfold-remove]]
+    An unfold that handles a removed @requirement MUST remove its @stamp, and point each @test that satisfied it at the @requirement[:pl] that now ask what the @test checks, or drop the relation when none does.
 
-[:req [#unfold-repoint] [:serves @uc-unfold]]
-    For every removed @requirement that an @unfold handles, it MUST point each @satisfy relation from a @test to that @requirement, in the test's own data, at the @requirement[:pl] of the @specification the @change leaves that ask what its @test checks, or drop it when none does.
+[:req [#unfold-test-wrong]]
+    An unfold that finds a @test contradicting a @requirement it satisfies MUST correct or remove that @test.
 
-[:req [#unfold-remove-code] [:serves @uc-unfold]]
-    An @unfold SHOULD remove implementation that only the @test[:pl] it removes needed.
+[:req [#state-format]]
+    Every file in the `state` @area MUST read as one EDN map from endpoints, such as `["spec/parser.medl" :prose]`, to @stamp[:pl].
 
-[:req [#unfold-test-wrong] [:serves @uc-unfold]]
-    An @unfold that finds a @test contradicting the content of a @requirement it satisfies MUST correct or remove that @test.
+[:req [#state-complete]]
+    A @requirement MUST NOT be @open.
 
+[:req [#state-complete-removed]]
+    A @stamp MUST NOT be @open as removed.
 
-A @test left with no @satisfy relation is removed, as @trace-orphan asks.
-A @requirement that is renamed, merged or split keeps its @test[:pl] this way, and a @test is never kept to defend a reading its @requirement does not state.
-A @requirement that no @test can check still gets its @stamp so it leaves the unfold queue while remaining uncovered (@trace-covered) until a person adds an @inspection for it.
-An @inspection referencing a removed @requirement is left to a @change to the `inspection` @area, where @trace-inspection-current and @trace-orphan report it.
+A @change may leave @requirement[:pl] @open: these last two describe finished work, and only `bb check-complete` reports them.
 
 ## Escalation
 [#escalating]
 
-An @unfold hands the problem back to people when the @specification, not the implementation, is at fault.
-It must show that this is the case: a @witness keeps escalations rare and concrete, and becomes the @test of whatever resolves them.
+[:req [#esc-underspecified]]
+    An unfold that finds a @requirement underspecified MUST escalate it with a @witness.
 
-[:req [#esc-underspecified] [:serves @uc-escalate]]
-    When an @unfold finds a @requirement underspecified, it MUST escalate with a @witness.
+It may carry on under one of the readings; the @requirement stays @open until a person answers.
 
-An underspecified @requirement need not stop the @unfold: it may carry on under one of the readings the @witness separates, named in its @escalation (@esc-record-reading), and leaves the choice to people, who settle it in a @change an @owner approves (@approval).
-Its @escalation stays unsettled meanwhile, so its @test[:pl] are a proposal, not an approval.
-A conflict between @requirement[:pl] and an exhausted budget still stop the @unfold, since no reading satisfies both @requirement[:pl] and no further round is allowed.
+[:req [#esc-inconsistent]]
+    An unfold that finds two @requirement[:pl] in conflict, shown by a @witness, MUST stop work on both and escalate them.
 
-[:req [#esc-inconsistent] [:serves @uc-escalate]]
-    When a @test that satisfies a @requirement outside the @unfold, and no @open @requirement the @unfold does not handle, fails and the @unfold can produce a @witness that this @requirement and one it handles conflict, the @unfold MUST stop and escalate.
+Without a @witness, a failing @test is a defect of the implementation.
 
-[:req [#esc-defect] [:serves @uc-unfold]]
-    When a @test that satisfies a @requirement outside the @unfold, and no @open @requirement the @unfold does not handle, fails, does not contradict that @requirement (@unfold-test-wrong), and the @unfold can produce no @witness of a conflict (@esc-inconsistent), the @unfold MUST treat the failure as an implementation defect.
+[:req [#esc-budget]]
+    An unfold MUST stop and escalate a @requirement that five rounds of implementing and testing did not settle, saying what it tried and which @test[:pl] still fail.
 
-[:req [#esc-budget] [:serves @uc-escalate]]
-    An @unfold MUST stop and escalate when a project-declared iteration budget runs out.
+[:req [#esc-record]]
+    An escalation MUST be recorded as an @escalation that holds its @witness, if any, and the reading followed, if work went on.
 
-[:req [#esc-budget-report] [:serves @uc-escalate]]
-    The @escalation of an exhausted budget (@esc-budget) MUST say what the @unfold tried and which @test[:pl] still fail.
+```medl
+[:escalation [#esc-round-half]
+  [:escalates @billing/round]
+  "Witness: 2.5. Reading 1 (followed): 3. Reading 2: 2."]
+```
 
-[:req [#esc-no-stamp] [:serves @uc-escalate]]
-    The `state` @area MUST NOT hold a @current @stamp for a @requirement that an unsettled @escalation links to through @escalates.
+[:req [#esc-no-stamp]]
+    A @requirement with an unsettled @escalation MUST NOT have a @current @stamp.
 
-[:req [#esc-record] [:serves @uc-escalate]]
-    An escalation MUST be recorded as an unsettled @escalation linking through @escalates to the @requirement[:pl] involved.
+[:req [#esc-resolve]]
+    A spec change that answers an @escalation with a @witness, for a @requirement that remains, MUST add its answer as a `[:settled …]` child, or leave a @test built on the @witness and remove the @escalation.
 
-[:req [#esc-record-witness] [:serves @uc-escalate]]
-    The @escalation that records an escalation with a @witness MUST hold that @witness.
-
-[:req [#esc-record-reading] [:serves @uc-escalate]]
-    The @escalation that records an escalation under which the @unfold carried on MUST name the reading it followed.
-
-[:req [#esc-resolve] [:serves @uc-escalate]]
-    When a @change resolves an @escalation that has a @witness for a @requirement that remains in the @specification, it MUST mark that @escalation settled with a `[:settled …]` child.
-
-[:req [#esc-witness-test] [:serves @uc-escalate]]
-    An @unfold that handles a settled @escalation, or a @change that resolves an @escalation, whose @witness is for a @requirement that remains in the @specification, MUST leave a @test built on that @witness expecting the settled or resolved result.
-
-[:req [#esc-remove] [:serves @uc-escalate]]
-    An @unfold that handles an @escalation under @esc-witness-test MUST remove that @escalation.
-
-The workspace is the record: an unsettled @escalation keeps its @requirement[:pl] @open as escalated until a person settles or removes it (@approval), and a settled @escalation keeps them @open until an @unfold turns its @witness into a @test and removes it.
-An issue in the project's discussion log is optional; it makes an escalation visible to people outside the repository.
+[:req [#esc-witness-test]]
+    An unfold that handles a settled @escalation MUST leave a @test built on its @witness that expects the settled result, and remove the @escalation.
 
 ## Checks
 [#checks]
 
-The `:req` blocks of this document that a tool can check divide into two gates: a change-level gate on each @change (pull-request check, and optionally a local hook on its drafts), so a @change to the `spec` @area or a partial @unfold can land without waiting for untouched parts of the workspace to be complete, and a completeness gate on the whole project (for release readiness and tracking on the main branch).
+CI runs both checks on a pull request, on the result of merging it, so two sound changes cannot make an unsound `main` together.
+The pre-commit hook runs the first one on the staged files.
 
-[:req [#check-change] [:serves @uc-gate]]
-    A change-level check on a @change MUST report every violation of @test-change-named.
+[:req [#check-change]]
+    `bb check-change` MUST report each violation the @change is responsible for:
+    - when it touches the `spec` @area, of @req-id, @req-normative, @rationale-normative, @trace-acyclic, and of @trace-satisfy, @trace-refines and @trace-escalates on relations from the @specification;
+    - when it touches the `state` @area, of @state-format, @unfold-stamp and @unfold-stamp-tests;
+    - when it touches the `state` or `escalation` @area, of @esc-no-stamp;
+    - on each @test, @inspection and @escalation it adds or changes, of the rules of @traceability on that block.
 
-[:req [#check-change-spec] [:serves @uc-gate]]
-    When a @change touches the `spec` @area, a change-level check MUST report every violation of @req-id, @req-normative, @rationale-normative, @trace-acyclic, and @trace-satisfy, @trace-refines and @trace-escalates on relations originating in the @specification.
+[:req [#check-tests]]
+    `bb check-change` MUST list each @test of a remaining @requirement that the @change changes or removes, without failing for it.
 
-[:req [#check-change-state] [:serves @uc-gate]]
-    When a @change touches the `state` @area, a change-level check MUST report every violation of @state-format, @unfold-stamp and @unfold-stamp-tests.
+[:req [#check-merge-result]]
+    `bb check-merge-result` MUST fail on each violation `bb check-complete` finds that `main` does not already have, other than work a @change may leave for a later one: @state-complete, @state-complete-removed, @trace-covered and @trace-inspection-current.
 
-[:req [#check-change-escalation] [:serves @uc-gate]]
-    When a @change touches the `state` or `escalation` @area, a change-level check MUST report every violation of @esc-no-stamp.
+[:req [#check-complete]]
+    `bb check-complete` MUST report every violation, in the whole repository, of the rules of @traceability and of @req-id, @req-normative, @rationale-normative, @state-format, @state-complete, @state-complete-removed and @esc-no-stamp.
 
-[:req [#check-change-trace] [:serves @uc-gate]]
-    On every @test, @inspection or @escalation block in the @analysis/resolved-workspace (the @indexer's document among them) whose compiled form before @analysis is added or differs from before the @change, a change-level check MUST report every violation of @trace-satisfy, @trace-refines, @trace-escalates, @trace-orphan, @trace-orphan-escalation and, for an @inspection, @trace-inspection-current.
-
-[:req [#check-change-scope] [:serves @uc-gate]]
-    A change-level check MUST report only the violations required by @check-change, @check-change-spec, @check-change-state, @check-change-escalation and @check-change-trace.
-
-So a change-level check reports neither @trace-covered nor @state-complete nor @state-complete-removed, which wait for the completeness gate.
-
-[:req [#check-merge-result] [:serves @uc-gate @uc-parallel]]
-    Before a @change lands, the change-level check MUST run from the main line to the result of merging the @change into it, and the completeness check MUST run on that result and fail on each violation that the main line does not already have, other than of @state-complete, @state-complete-removed, @trace-covered and @trace-inspection-current.
-
-Each @change is checked against what it will land on, not what it branched from, so two @change[:pl] that are each sound cannot make an unsound main line together; the violations left out are work that a @change may leave open for a later one.
-
-[:req [#check-complete] [:serves @uc-gate]]
-    A completeness check on a project's workspace MUST report every violation of @req-id, @req-normative, @rationale-normative, @trace-covered, @trace-acyclic, @trace-satisfy, @trace-refines, @trace-escalates, @trace-orphan, @trace-orphan-escalation, @trace-inspection-current, @state-format, @state-complete, @state-complete-removed and @esc-no-stamp.
-
-[:req [#check-report] [:serves @uc-gate]]
-    A tool that checks the `:req` blocks of this document MUST report each violation naming the `:req` block violated and the offending block or @change.
-
-[:req [#check-severity] [:serves @uc-gate]]
-    A tool that checks the `:req` blocks of this document MUST report the violation of a `MUST` as an error and that of a `SHOULD` as a warning.
-
-[:req [#check-exit] [:serves @uc-gate]]
-    A tool that checks the `:req` blocks of this document MUST exit with a non-zero status when it reports an error.
+[:req [#check-report]]
+    A check MUST name the rule violated and the offending block, report a `MUST` as an error and a `SHOULD` as a warning, and exit with a non-zero status exactly when it reports an error.

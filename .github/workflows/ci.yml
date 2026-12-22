@@ -2,12 +2,7 @@ name: CI
 
 on:
   push:
-    # the merge queue's temporary branches are checked by merge_group below
-    branches-ignore: ['gh-readonly-queue/**']
   pull_request:
-  # GitHub's merge queue: the result of merging a pull request into main,
-  # checked before it lands (docs/workflow-scalability.medl, p-queue)
-  merge_group:
 
 jobs:
   # on Windows too: a path, a shell or an encoding can differ there, and the
@@ -56,9 +51,13 @@ jobs:
         if: runner.os == 'Linux'
         run: bb test-cljs
 
-  workflow-change:
-    if: github.event_name == 'pull_request'
+  # On a pull request the checkout is its merge into main, so HEAD^1 is main's
+  # tip and the checks judge what would land, not what the branch started from.
+  workflow:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,62 +66,10 @@ jobs:
         uses: DeLaGuardo/setup-clojure@13.0
         with:
           bb: latest
-      - name: Check PR against workflow change gate
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > /tmp/pr-message.txt
-          # base.sha is main's tip at this event, not where the pull request
-          # branched: diffing from it would count main's newer changes,
-          # reversed, as the pull request's own (docs/workflow-scalability.medl, p-merge-base)
-          BASE=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-          bb check-change --base "$BASE" --head "$HEAD_SHA" --message-file /tmp/pr-message.txt
-
-  workflow-merge-result:
-    if: github.event_name == 'merge_group'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Install babashka
-        uses: DeLaGuardo/setup-clojure@13.0
-        with:
-          bb: latest
-      # the queue's branch is gh-readonly-queue/main/pr-<n>-<sha>; the pull
-      # request's title and body are its description (@workflow/description)
-      - name: Check the change on top of what is ahead of it in the queue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.event.merge_group.head_ref }}
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-        run: |
-          PR=$(printf '%s' "$HEAD_REF" | sed -E 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#')
-          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body --jq '.title + "\n\n" + .body' > /tmp/pr-message.txt
-          bb check-change --base "$BASE_SHA" --head "$HEAD_SHA" --message-file /tmp/pr-message.txt
-      - name: Check the merge result adds no violation
-        env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: bb check-merge-result --base "$BASE_SHA"
-
-  workflow-completeness:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install babashka
-        uses: DeLaGuardo/setup-clojure@13.0
-        with:
-          bb: latest
-      - name: Report open requirements
-        run: bb open
-      - name: Report workspace completeness (advisory until inspections are recorded)
-        continue-on-error: true
-        run: bb check-complete
+      # the summary shows a reviewer which tests the change alters
+      - name: Check the change
+        shell: bash
+        run: bb check-change --base "$BASE" --head HEAD 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check that it leaves main sound
+        shell: bash
+        run: bb check-merge-result --base "$BASE" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
