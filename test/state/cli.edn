@@ -126,6 +126,7 @@
           ["test/index.medl" :cli-workspace+rename-keeps-a-target-lent-through-a-renamed-use] "sha256:6f3b75ecb8e55a25c3aacd3b609ad08932e8c7bb0ed815ed8e187bada11e1a51"
           ["test/index.medl" :cli-workspace+rename-keeps-a-target-resolving] "sha256:eae2dfd6e8ec53dbd71f4c7b14d7b78dfbdfc86be5b12d576a4ee5ccdf939a2b"
           ["test/index.medl" :cli-workspace+rename-orders-paths-by-code-point] "sha256:28c6e5c0c8014517941fe7489748f46019f74a128b23f956e632386430802b4e"
+          ["test/index.medl" :cli-workspace+rename-puts-a-target-a-bare-at-cannot-write-in-brackets] "sha256:57dcb6657bfe6e02e7b3daa678de2c4935c6d8021542d79d0255c42a58ce6a26"
           ["test/index.medl" :cli-workspace+rename-to-the-same-name-rewrites-nothing] "sha256:8ebe85ac485c7b398cb786d0a1d380c1a2f7744a0dd91b83da332853473110cd"}}
 
  ["spec/cli.medl" :usage]

@@ -5,11 +5,46 @@
  {:digest "sha256:aa7bee3931c8786a1b4f22e51037fa04a565320a5e5091e441c21c90018d1a9f"
   :deps {["spec/lsp.medl" :open-document] "sha256:55c44647c0858bd4238f5914496c3f29992ca6b0e8b47c9e802cc2ebfccbae5f"}}
 
+ ["spec/lsp.medl" :lsp-completion]
+ {:digest "sha256:78d750f43701815f5f2969db9efba094e56884d3d5a1d494be08bc2476e659a3"
+  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+         ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"
+         ["spec/lsp.medl" :offered-spelling] "sha256:0bf5867d2cf3d2e9905b33832181534436c35eeeecab6da8d0f1f8e75c582393"
+         ["spec/parser.medl" :ref-at] "sha256:c83c174b501fa677d2223f804103c9909af2069a66ffb5403f277b69e506c8c9"
+         ["spec/parser.medl" :ref-bracket] "sha256:5d9c5f18df032677de5aca5bf45e2d61dbc8381e5df1c895fd6adfd5c05bf144"}
+  :tests {["test/index.medl" :lsp-completion+a-half-typed-name-completed-in-brackets-is-filtered-by-the-name] "sha256:afb036bb2a1c45c7bfcfad81f8de0703b33bffe53b5859e13c55f1843e0d8ed0"
+          ["test/index.medl" :lsp-completion+a-name-a-bare-at-cannot-write] "sha256:86d77f8298e4a2ba6a2d55d6dfb6d953756b399fe03f110691305c7d98a62ee7"
+          ["test/index.medl" :lsp-completion+a-name-a-bracket-cannot-write] "sha256:b3a6b618f7e5bc2fbc6bd78f25b96feecfa4ac457f9f25fa0a3a059140814d65"
+          ["test/index.medl" :lsp-completion+a-name-that-starts-with-a-digit] "sha256:cb63dbef120b3c6f4369fee147ede07b454e74db461c9a76fcf5937dcfb20e94"
+          ["test/index.medl" :lsp-completion+a-name-typed] "sha256:dadb2336bcf6e175d006af9633de24bbd543689489f0b8a38811cec8bed1ddd5"
+          ["test/index.medl" :lsp-completion+a-nearer-one-elsewhere] "sha256:d5bc1fd25783267b41e05c0a6bcb04774d14c891d7c0dd126a4d7e88c347d404"
+          ["test/index.medl" :lsp-completion+a-path-that-skips-an-enclosing-block] "sha256:6e9da249aec6683c6c3f9f7a09a0f0b1456d510a73397f760ca373092cb299c7"
+          ["test/index.medl" :lsp-completion+a-spelling-through-an-outer-block-of-a-deep-one] "sha256:f961e87f9e15cda7c3d4bbaf35c04f6c9cb42b10e64321b3aeb5374ef37edbc1"
+          ["test/index.medl" :lsp-completion+aliases-that-tie-each-offered] "sha256:3b3a1ca3d6401ee3f3a522dc0d910249bcc16eff80648f7deee957202a3a9770"
+          ["test/index.medl" :lsp-completion+another-document] "sha256:cb5152026cd5e3484ac0f0d61ff7b45046cbd548de9e222d2dcde069fc27d338"
+          ["test/index.medl" :lsp-completion+asked-inside-a-reference-group] "sha256:9c8f3b0e26b38c55a1bca86aad7c3a508abc7d75a8c0d98a488b28fb9dc7439a"
+          ["test/index.medl" :lsp-completion+first-item-of-a-bracket-unclosed] "sha256:657300ebe4c1de9979e2a14f5597564ffedd9eaeb64fb3b82f91c701081c6f08"
+          ["test/index.medl" :lsp-completion+first-item-of-an-empty-bracket] "sha256:723d719aa6c74f41a07f9cbe44bbcd106e5c7af9878c5b9aa789e327b2b93632"
+          ["test/index.medl" :lsp-completion+from-where-the-at-stands] "sha256:4178a042ac0b04c76aa8ba3c230c2c947239d3e58a324e11fd8e31505c72857e"
+          ["test/index.medl" :lsp-completion+in-medn-before-the-rest-of-the-target] "sha256:58b33248788bb5dc1e6a73632780f16cda418911f33df42f265f9150ba294b93"
+          ["test/index.medl" :lsp-completion+later-item-of-a-closed-bracket] "sha256:1362024e8644688524140c402c2c8973d1436e6d66c0fb0780f6298ac86a8a05"
+          ["test/index.medl" :lsp-completion+no-name-that-no-reference-writes] "sha256:a46565cd146dd754ec43cae443a553b0484f85322e4b468943e1c586e058becc"
+          ["test/index.medl" :lsp-completion+no-spelling-no-offer] "sha256:7d711a6a46a7bce5ff920ec67112e505f2063caf25fe556c9976d3217dc967e9"
+          ["test/index.medl" :lsp-completion+no-spelling-through-a-folder-no-at-writes] "sha256:c37489a1c3269aa9878e7b89d4d7c808b514dbabc4b1c202595c6aa17c769e95"
+          ["test/index.medl" :lsp-completion+none-in-inline-code-beside-a-reference] "sha256:b2bbee4545a40649044ab14474fd85c319c784157a94339983faa25734c2fa56"
+          ["test/index.medl" :lsp-completion+not-a-reference] "sha256:a6876a605af1f3076d80a0c101067ee3b073170d785cbb78a9e2087954bc82a9"
+          ["test/index.medl" :lsp-completion+not-in-a-plain-bracket] "sha256:9114a5c027acabb72a9ef3dfec470397dd797f3820473d1e893b36cffe305a77"
+          ["test/index.medl" :lsp-completion+own-document] "sha256:fb170edafcc97c23f15d2436f6c22299e99a11ab853269a83c4fafb263c5a835"
+          ["test/index.medl" :lsp-completion+paths-from-the-outer-block-first] "sha256:39f1792f8ad256ab8459a4d142b222e523380f41b89cc1d106477d2218ea4db0"
+          ["test/index.medl" :lsp-completion+through-a-use-from-the-nearest-block-out] "sha256:ca78df37b394f91dda184fba01f8435fc5778971970cdd9ac581617c49f23aac"
+          ["test/index.medl" :lsp-completion+what-is-put-is-judged-without-the-text-after-it] "sha256:9032aa73a492c03d16b25c046087d137fd20edf063e20cfd92c3feef77e76bc6"}}
+
  ["spec/lsp.medl" :lsp-completion-qualified]
  {:digest "sha256:8c4392abbcc7667e32cfe3a6485d2cad43a2aa41a24fbb6af025371606507009"
   :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
          ["spec/analysis.medl" :spelling] "sha256:2fe0aa54153768ce72d9ad6f2d9d2e2a934b7c44ec4826080f39ff9d430cccf5"
-         ["spec/lsp.medl" :offered-spelling] "sha256:96c90a56dcec7d781f12cb2f623521a47c501d13c8da7b6660ac38833856e350"}
+         ["spec/lsp.medl" :offered-spelling] "sha256:0bf5867d2cf3d2e9905b33832181534436c35eeeecab6da8d0f1f8e75c582393"}
   :tests {["test/index.medl" :lsp-completion+qualified] "sha256:baa02402e620bce7290be90d0cdab2d4d1e28a2ecea87b44c16e616417d187bd"
           ["test/index.medl" :lsp-completion+qualified-by-names-with-a-digit-and-a-space] "sha256:344eb43c544ac5fb506089f056441cde9377f163f5574e7c436a674ecdd17479"
           ["test/index.medl" :lsp-completion+qualified-names-a-bare-at-and-a-bracket-write-differently] "sha256:a58e7763c1d3a095e64e278906dd9cec36b105fc6fc545ae762a6253782893ae"
@@ -123,7 +158,7 @@
          ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
          ["spec/analysis.medl" :resolve-path-prefix] "sha256:236a8c25eb8db598d21dcc1c09c486da3544d43284fdd4a1c0d7c71251eb2042"
-         ["spec/lsp.medl" :offered-spelling] "sha256:96c90a56dcec7d781f12cb2f623521a47c501d13c8da7b6660ac38833856e350"}
+         ["spec/lsp.medl" :offered-spelling] "sha256:0bf5867d2cf3d2e9905b33832181534436c35eeeecab6da8d0f1f8e75c582393"}
   :tests {["test/index.medl" :lsp-actions+ambiguous-a-folder-apart] "sha256:c1cef49dace877326c936ac129cb5c7edf4595bbe8d06f52af79f1ba0044c660"
           ["test/index.medl" :lsp-actions+ambiguous-a-name-that-ends-in-punctuation-in-a-bracket] "sha256:a97eda1f231cdfec06266a7091b34bfb1c0f3fcaf4d8a13651c17e39c85156f7"
           ["test/index.medl" :lsp-actions+ambiguous-a-prefix-that-ends-in-punctuation-stays-bare] "sha256:02d2d34085c9c4dc192e77286a443970fb6d45901b5ef3847722271cca08b12a"
