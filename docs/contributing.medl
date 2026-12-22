@@ -19,7 +19,7 @@ Any other pull request from outside is closed automatically, with a link back to
 
 [:way [#method] [:by :brainpower]] Shape the method
     The workflow is an experiment: where it breaks is worth knowing.
-    Write to @[mailto:contact@mmolina.me]{contact@mmolina.me}.
+    To work on it with us, see @note{the honest note}.
 
 [:way [#mutant] [:by :compute]] Kill a mutant
     `bb mutate` changes the implementation one small piece at a time, and reports each change no corpus case notices: a _surviving mutant_.
