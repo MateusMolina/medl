@@ -1236,21 +1236,22 @@
       (nil? rev) ""
       (= rev ":") (run-indexer proj)
       :else
-      (let [tmp (.toFile (java.nio.file.Files/createTempDirectory "medl-rev" (make-array java.nio.file.attribute.FileAttribute 0)))
-            env (dissoc (into {} (System/getenv)) "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")]
+      (let [tmp   (.toFile (java.nio.file.Files/createTempDirectory "medl-rev" (make-array java.nio.file.attribute.FileAttribute 0)))
+            tree  (io/file tmp "tree")
+            env   (into {} (System/getenv))
+            ;; git writes the files itself, from an index of its own: Windows'
+            ;; tar garbles a file name that is not ASCII
+            git!  (fn [& args]
+                    (let [{:keys [exit err]} (apply sh/sh "git" (concat args [:dir root :env (assoc env "GIT_INDEX_FILE" (.getPath (io/file tmp "index")))]))]
+                      (when-not (zero? exit)
+                        (throw (ex-info (str "git " (str/join " " args) ": " err) {})))))]
         (try
-          ;; the archive goes to tar as bytes, not through a shell, and tar
-          ;; extracts where it runs: a path in a command line breaks on
-          ;; Windows, where the shell eats its backslashes and tar reads its
-          ;; drive as a remote host
-          (let [{:keys [exit out err]} (sh/sh "git" "archive" rev :dir root :out-enc :bytes)
-                _ (when-not (zero? exit)
-                    (throw (ex-info (str "git archive " rev ": " err) {})))
-                {:keys [exit err]} (sh/sh "tar" "-xf" "-" :in out :dir (.getPath tmp))]
-            (when-not (zero? exit)
-              (throw (ex-info (str "tar of git archive " rev ": " err) {})))
-            (sh/sh "git" "init" "-q" :dir (.getPath tmp) :env env)
-            (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir (.getPath tmp) :env env)]
+          (.mkdir tree)
+          (git! "read-tree" rev)
+          (git! "checkout-index" "--all" (str "--prefix=" (str/replace (.getPath tree) "\\" "/") "/"))
+          (let [env (dissoc env "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")]
+            (sh/sh "git" "init" "-q" :dir (.getPath tree) :env env)
+            (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir (.getPath tree) :env env)]
               (when-not (zero? exit)
                 (throw (ex-info (str "the indexer `" indexer "` exited with " exit ": " (str/trim err)) {})))
               out))
