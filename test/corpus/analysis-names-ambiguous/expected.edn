@@ -1,0 +1,4 @@
+;; @analysis/document-name — two documents whose names differ only in a space and a `-` share one name.
+{"my notes.medl" {:doc [:doc [:path "my notes.medl"] [:p "A"]]}
+ "my-notes.medl" {:doc [:doc [:path "my-notes.medl"] [:p "B"]]}
+ "n.medl" {:doc [:doc [:path "n.medl"] [:p "See " [:ref :my-notes [:report :error :ambiguous ["my notes.medl"] ["my-notes.medl"]]] "."]]}}

@@ -281,4 +281,12 @@ See @k.
  {:name "remove-a-key-that-is-no-path" :satisfy [:cli/usage]
   :args ["remove" "." a.medl x]
   :files {"a.medl" "x\n"}
-  :expect {:exit-not 0 :out-empty true :err-some true}}]
+  :expect {:exit-not 0 :out-empty true :err-some true}}
+ {:name "rename-puts-a-target-a-bare-at-cannot-write-in-brackets" :satisfy [:cli/rename :lsp/lsp-written-target]
+  :args ["rename" "." x.medl 0 7 b_]
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @a and @[a].\n"}
+  :expect {:exit 0
+           :out [{:path "x.medl" :range [[0 7] [0 9]] :text "#b_"}
+                 {:path "y.medl" :range [[0 4] [0 6]] :text "@[b_]"}
+                 {:path "y.medl" :range [[0 13] [0 14]] :text "b_"}]}}
+]

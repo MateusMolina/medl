@@ -10,6 +10,8 @@
   :input "## Methods **now**" :spans [[:marker "##"] [:heading "Methods"] [:strong "**now**"]]}
  {:name "heading-holding-an-id-bracket" :satisfy [:highlight/highlight-class]
   :input "## Methods [#methods]" :spans [[:marker "##"] [:heading "Methods ["] [:id "#methods"] [:heading "]"]]}
+ {:name "a-reference-and-an-id-that-start-with-a-digit" :satisfy [:highlight/highlight-class]
+  :input "see @1st, @a/2 and @[3 b]\n\n[:fig [#4th]] F" :spans [[:reference "@1st"] [:reference "@a/2"] [:reference "@[3 b]"] [:tag ":fig"] [:id "#4th"] [:heading "F"]]}
  {:name "heading-then-section-id-below" :satisfy [:highlight/highlight-class]
   :input "## Methods\n[#methods]" :spans [[:marker "##"] [:heading "Methods"] [:id "#methods"]]}
  {:name "escape-in-a-heading" :satisfy [:highlight/highlight-class]

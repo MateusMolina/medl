@@ -19,21 +19,21 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- workspace
-  "Build `basename -> [{:uri :index} ...]` from open buffers (`:docs`) and the
+  "Build `document-name -> [{:uri :index} ...]` from open buffers (`:docs`) and the
   files scanned at `initialize` (`:scanned`). An open buffer overrides a scanned
   file with the same path; same-named files in different directories coexist in
-  one basename bucket. An open buffer with no file is in no workspace
+  one bucket. An open buffer with no file is in no workspace
   (@lsp/lsp-workspace)."
   [{:keys [docs scanned]}]
   (let [entry  (fn [open?] (fn [[uri {:keys [index]}]] (cond-> {:uri uri :index index} open? (assoc :open true))))
         docs    (filter (fn [[uri]] (str/starts-with? (str uri) "file:")) docs)
         deduped (->> (concat (map (entry false) scanned) (map (entry true) docs))
                      (reduce (fn [m e]
-                               (let [k (:segs (:index e))]
+                               (let [k (:file (:index e))]
                                  (if (and (contains? m k) (not (:open e))) m (assoc m k e))))
                              {})
                      vals)]
-    (reduce (fn [m e] (update m (:basename (:index e)) (fnil conj []) e)) {} deduped)))
+    (reduce (fn [m e] (update m (:document-name (:index e)) (fnil conj []) e)) {} deduped)))
 
 (defn- file-uri [^java.io.File f] (str (.toUri (.toPath (.getAbsoluteFile f)))))
 

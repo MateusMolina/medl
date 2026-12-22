@@ -81,6 +81,11 @@
   :files {"x.medl" "# Title Ex\n\ntext\n" "y.medl" "See @x.\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/hover" :doc "y.medl" :at "@x" :includes ["Title Ex" "doc"]}]}
+ {:name "hover-a-document-whose-name-starts-with-a-digit" :satisfy [:lsp/lsp-hover :lsp/lsp-written-name]
+  :files {"2024 plan.medl" "text\n" "y.medl" "See @2024-plan.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@2024-plan"
+           :expect {:contents {:kind "markdown" :value "**2024-plan** `:doc`"}}}]}
  {:name "hover-ambiguous" :satisfy [:lsp/lsp-hover]
   :files {"a.medl" "[:def [#block]] A\n" "b.medl" "[:def [#block]] B\n" "y.medl" "See @block.\n"}
   :steps [{:open "y.medl"}
@@ -357,4 +362,18 @@
  {:name "definition-of-a-documents-id" :satisfy [:lsp/lsp-definition]
   :files {"x.medl" "[:title \"T\"]\n\n# T\n[#t]\n\n[:def [#a]] A\n\nSee @a and @t.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/definition" :doc "x.medl" :at "@t" :expect [{:uri "x.medl" :range [3 1 3 3]}]}]}]
+          {:request "textDocument/definition" :doc "x.medl" :at "@t" :expect [{:uri "x.medl" :range [3 1 3 3]}]}]}
+ {:name "definition-of-a-segment-that-starts-with-a-digit" :satisfy [:lsp/lsp-definition]
+  :files {"x.medl" "[:fig [#1] [:def [#2]]]\n\nSee @1.2.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at ["2." 0]
+           :expect [{:uri "x.medl" :range [0 18 0 20]}]}]}
+
+ {:name "a-headless-block-shown-by-an-id-that-starts-with-a-digit" :satisfy [:lsp/lsp-hover :lsp/lsp-symbols :lsp/lsp-written-name]
+  :files {"x.medl" "[:fig [#1st]]\n" "y.medl" "See @1st.\n"}
+  :steps [{:open "x.medl"}
+          {:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@1st"
+           :expect {:contents {:kind "markdown" :value "**1st** `:fig`"}}}
+          {:request "textDocument/documentSymbol" :doc "x.medl" :expect [{:name "1st" :children []}]}]}
+]

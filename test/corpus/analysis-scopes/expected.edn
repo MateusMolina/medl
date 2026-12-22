@@ -51,9 +51,9 @@
     [:fig [:id :f1] [:comp [:id :x]]]
     [:fig [:id :f2] [:comp [:id :x]]]
     [:def
-     [:id :v1.2]
+     [:id :v1._2]
      [:h "Version"]
-     [:report :warning :dotted-id :v1.2]]]]},
+     [:report :warning :unreferable-id :v1._2]]]]},
  "ev.medl"
  {:doc
   [:doc
@@ -81,7 +81,7 @@
    [:path "notes.v2.medl"]
    [:def [:id :k] [:h "K"]]
    [:id :t]
-   [:report :warning :dotted-name]]},
+   [:report :warning :unreferable-name]]},
  "w.medl"
  {:doc
   [:doc

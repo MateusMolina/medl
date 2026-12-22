@@ -61,6 +61,10 @@
 (def ^:private config
   "{:areas {:spec [\"spec/**/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :escalation [\"escalations/*.medl\"] :impl [\"src/**\"]}}")
 
+(deftest a-revision-keeps-its-file-names-for-the-indexer
+  (let [dir (temp-repo {"names/😀.txt" "x"} ["first"])]
+    (is (= "😀.txt\n" (#'wf/indexer-at {:root (str dir) :indexer "ls names"} "HEAD")))))
+
 (deftest area-driven-checks
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg

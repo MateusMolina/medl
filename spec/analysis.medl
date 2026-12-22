@@ -7,7 +7,7 @@ This document specifies how a @reference-target resolves, and what analysis repo
     [:input @workspace] its documents
     [:output @resolved-workspace] the @workspace, each @reference marked with what it resolves to (@resolution) and each fault with a @report (@reporting)
     [:behavior]
-        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id[:pl] that blocks of one @scope share, and the @id[:pl] and @document-name[:pl] that hold a `.`.
+        Resolves every @reference-target of the @workspace near before far, marks what each resolves to, and reports those that are ambiguous or unresolved, the @id[:pl] that blocks of one @scope share, and the @id[:pl] and @document-name[:pl] that are not @referable.
 
 Requirements follow @workflow.
 
@@ -18,7 +18,10 @@ Requirements follow @workflow.
     The keyword without a namespace that a @block/block's child `[:id k]` holds: a name by which a @reference-target names the @block/block.
 
 [:def [#document-name]] Document Name
-    The basename, without its extension, of the path `p` in the first child `[:path p]` of a @block/document of the @workspace: `"spec/block.medl"` is the document `block`.
+    The @path-name of the path `p` in the first child `[:path p]` of a @block/document of the @workspace: `"spec/block.medl"` is the document `block`, and `"my notes.medl"` the document `my-notes`.
+
+[:def [#path-name]] Path Name
+    Of the path of a file or a folder, the @parser/edn-name of its basename, a file's without its extension, with each run of whitespace written `-`.
 
 [:def [#reference]] Reference
     A @block/block of @block/tag `:ref`, holding exactly one keyword child, its @reference-target, that @block/lies-in a @block/document.
@@ -29,6 +32,9 @@ Requirements follow @workflow.
 [:def [#reference-target]] Reference Target
     What a @reference points at: a keyword.
     It is simple when it has no namespace and its name holds no `.`, and namespaced as `:doc/id`, `doc` naming documents; a name that holds a `.` is a path `p.id`, split at its last `.` (@resolution).
+
+[:def [#referable]] Referable
+    Of a name `n`: some `@name` of @parser/ref-at or `@[i]` of @parser/ref-bracket produces `[:ref :n]`, and `:n` is a simple @reference-target.
 
 [:def [#segment]] Segment
     Each part of a @reference-target's name between its `.`s, the `@` or `:` written right before the name, if any, and the namespace written with the first: a segment names what the target that ends with it, in the same namespace, resolves to; its @parser/source-range is the characters that write it.
@@ -86,7 +92,7 @@ A block whose first @id no other block of its document has is `[p k]`; in a docu
 
 [:def [#spelling]] Spelling
     A @reference-target that resolves to a given block alone from a given place in a document, as a @reference standing there would, and whose @last-name is a given @id of that block, or its @document-name when the block is a document (@resolution).
-    It is that name, bare or, for a block, after a path of an @id of each of some of the block's @enclosing blocks, outermost first; with no namespace, or after a namespace naming the block's document by its @document-name, before which stand the names of none, one or more of the folders that hold it, the innermost last.
+    It is that name, bare or, for a block, after a path of an @id of each of some of the block's @enclosing blocks, outermost first; with no namespace, or after a namespace naming the block's document by its @document-name, before which stand the @path-name[:pl] of none, one or more of the folders that hold it, the innermost last; each @id in it, and each part of its namespace, is @referable.
     Spellings are ordered by their number of @segment[:pl], then by the number of parts of their namespace, fewer first, then item by item by the blocks their paths name, a block before those that lie in it.
 
 [:def [#shortest-spelling]] Shortest Spelling
@@ -125,7 +131,7 @@ A simple @reference-target looks near before far: among the blocks @in-scope of 
     Otherwise, when no document named `doc` has a block of that @id and `id` is `doc`'s @document-name, it MUST resolve to each document named `doc` at the smallest @folder-distance from its own.
 
 [:req [#resolve-namespace-folder]]
-    A namespace `d1.d2.….doc` MUST name only the documents `doc` whose folder is named by its last part before `doc`, that folder's parent by the part before it, and so on up to `d1`.
+    A namespace `d1.d2.….doc` MUST name only the documents `doc` whose folder has its last part before `doc` as @path-name, that folder's parent the part before it, and so on up to `d1`.
 
 [:req [#resolve-path]]
     A @reference-target whose name is a path `p.id` MUST resolve to the @lookup of `id` in the block that the target `p`, in the same namespace, resolves to, and to nothing when that target has no candidate.
@@ -215,17 +221,18 @@ A @used block lends what its @own-lookup finds: `[:use @glossary]` lends every t
 [:req [#report-duplicate]]
     Each of two or more of the @block/blocks-of one @block/document that share an @id `k` and have the same @scope MUST hold, for each such `k`, one `[:report :warning :duplicate k]`, in the order in which each `k` first stands among its @id[:pl].
 
-[:req [#report-dotted-id]]
-    Each of the @block/blocks-of a @block/document MUST hold, for each `k` among its @id[:pl] that holds a `.`, one `[:report :warning :dotted-id k]`, in the order in which each `k` first stands among its @id[:pl].
+[:req [#report-unreferable-id]]
+    Each of the @block/blocks-of a @block/document MUST hold, for each `k` among its @id[:pl] whose name is not @referable, one `[:report :warning :unreferable-id k]`, in the order in which each `k` first stands among its @id[:pl].
 
-[:req [#report-dotted-name]]
-    Each @block/document whose @document-name holds a `.` MUST hold `[:report :warning :dotted-name]`.
+[:req [#report-unreferable-name]]
+    Each @block/document whose @document-name is not @referable MUST hold `[:report :warning :unreferable-name]`.
 
-A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names such a block or document by that name.
+A @reference-target reads a `.` in a name as a path (@resolve-path) and in a namespace as a folder (@resolve-namespace-folder), so no target names a block or document by a name that holds one.
+An @id written in EDN can hold a name no `@` writes, as `[:id :-x]` does: only a @reference written in EDN too, `[:ref :-x]`, names it.
 
 [:req [#report-order]]
     In the @resolved-workspace, the @report[:pl] that the requirements of @reporting add to a @block/block MUST follow its other children and its mark of @resolved-mark, in the order of those requirements.
 
 A @finding is an `:error` when the document lacks something its text writes: a part the parser could read (@parser/error), or a @reference-target that names one block (@report-ambiguous, @resolve-unresolved).
-It is a `:warning` when nothing is lacking, but no @reference-target can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-dotted-id, @report-dotted-name): the block is still there for a reader, and a @reference that tries that name names another block or is an `:error` of its own.
+It is a `:warning` when nothing is lacking, but no `@` can name a block or document by an @id or @document-name its text gives it (@report-duplicate, @report-unreferable-id, @report-unreferable-name): the block is still there for a reader, and an `@` that tries that name names another block, is an `:error` of its own or stays text.
 How a @finding is shown, as a diagnostic with its fixes, is up to the component that shows it (@lsp/diagnostics, @lsp/code-actions).

@@ -1,1 +1,1 @@
-[:analysis/report-order :analysis/report-duplicate :analysis/report-dotted-id]
+[:analysis/report-order :analysis/report-duplicate :analysis/report-unreferable-id]

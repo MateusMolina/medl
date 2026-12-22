@@ -56,6 +56,21 @@ A change in one document can resolve or break a reference in another, so every @
 An editor offers only what the server advertises: a capability left out hides a request the server answers, and one too many sends requests nothing answers.
 How a capability is configured beyond being there, such as the characters that trigger completion, is the server's choice, as are the kinds it gives symbols and completion items.
 
+[:req [#lsp-written-name]]
+    An @analysis/id, a @analysis/document-name or a @analysis/path-name that the server shows, or puts in a document other than in a keyword, MUST be written without the `_` that starts it when a digit follows that `_`.
+
+So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `[#1st]`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
+
+[:req [#lsp-written-target]]
+    A @analysis/reference-target `t` that the server puts after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce `[:ref :t]`.
+
+A bare `@x_` is `@x` before the text `_` (@parser/ref-punctuation), so the @analysis/id `:x_` is offered after an `@` as `[x_]`, which makes it `@[x_]`.
+
+[:def [#offered-spelling]] Offered Spelling
+    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, with no text right after the reference, is read as that @analysis/reference-target or the part of one it replaces.
+
+Inside `@[…]`, `mailto:me` is read as a URL (@parser/ref-url), so it is no @offered-spelling there, while it is one after a bare `@`.
+
 ## Diagnostics
 [#diagnostics]
 
@@ -69,7 +84,7 @@ How a capability is configured beyond being there, such as the characters that t
     The diagnostic of an `:ambiguous` or `:unresolved` @analysis/report MUST lie at the @parser/source-range of the @analysis/reference-target of the @analysis/reference that holds it.
 
 [:req [#lsp-diagnostic-id]]
-    The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :dotted-id k]` MUST lie at the @parser/source-range of the first of the @analysis/id[:pl] of the block that holds it that is `k`.
+    The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :unreferable-id k]` MUST lie at the @parser/source-range of the first of the @analysis/id[:pl] of the block that holds it that is `k`.
 
 [:req [#lsp-diagnostic-block]]
     The diagnostic of any other @analysis/finding MUST lie at the start of the @parser/source-range of the @parser/error block it is, or of the block that holds the @analysis/report it is.
@@ -81,16 +96,21 @@ How a capability is configured beyond being there, such as the characters that t
 [#code-actions]
 
 [:req [#lsp-fix-ambiguous]]
-    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @analysis/shortest-spelling of each candidate, from where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
+    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @offered-spelling of each candidate, where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
 
 ## Rename
 [#rename]
 
 [:req [#lsp-rename]]
-    Renaming a @symbol MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target[:pl] of the @analysis/workspace so that, in the @analysis/workspace the rename leaves, every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that spelling resolves there as the target did, and takes the @analysis/shortest-spelling there of the block it resolved to, from where it stands and by its @analysis/last-name after the rename, where it does not.
+    Renaming a @symbol to a new name, the @parser/edn-name of the name the editor gives, MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target[:pl] of the @analysis/workspace so that, in the @analysis/workspace the rename leaves, every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that spelling resolves there as the target did, and takes the @analysis/shortest-spelling there of the block it resolved to, from where it stands and by its @analysis/last-name after the rename, where it does not.
 
 [:req [#lsp-rename-refuse]]
-    Renaming MUST give no edit when the @position is on no @symbol or on a @analysis/segment that names a document, when the new name holds a `.` (@analysis/report-dotted-id), when the new name is an @analysis/id of another block with the same @analysis/scope (@analysis/report-duplicate), when a target would take the @analysis/shortest-spelling of a block that has several, or when no rewrite meets @lsp-rename.
+    Renaming MUST give no edit when one of these holds:
+    - the @position is on no @symbol or on a @analysis/segment that names a document;
+    - the new name of @lsp-rename is not @analysis/referable;
+    - the new name is an @analysis/id of another block with the same @analysis/scope (@analysis/report-duplicate);
+    - a target would take the @analysis/shortest-spelling of a block that has several;
+    - no rewrite meets @lsp-rename.
 
 The @analysis/workspace the rename leaves holds every rewrite the rename makes, so a target that a renamed block lends through a `[:use …]` keeps its spelling when it resolves as before through the rewritten `[:use …]`.
 That @analysis/workspace does not depend on the order in which targets are judged: a target in a `[:use …]` resolves as though no block used another (@analysis/resolve-use), and every other target depends on the targets of `[:use …]` children only through the blocks they resolve to, which the rename keeps.
@@ -147,8 +167,8 @@ _x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
 A list and its first item start on one line, as a section and its heading do; an editor may fold any one of the ranges that start on a line.
 
 [:req [#lsp-completion]]
-    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace that has an @analysis/shortest-spelling of its block from where the target stands, once for each such spelling, inserted as it.
+    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace whose block has an @offered-spelling by it where the target stands, once for each, inserted as it is put there.
 
 [:req [#lsp-completion-qualified]]
-    When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @analysis/shortest-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or as its @analysis/shortest-spelling[:pl] when none has one.
+    When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @offered-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or of all of them when none has one.
 

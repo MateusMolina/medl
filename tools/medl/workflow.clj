@@ -136,7 +136,7 @@
   "The keyword naming an endpoint `[path & ks]`: `:doc/k`, `:doc/a.k` for a
   longer endpoint, or bare `:doc` for a document."
   [[p & ks]]
-  (let [doc (a/basename p)]
+  (let [doc (a/document-name p)]
     (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
 
 (defn endpoint-vector?
@@ -362,7 +362,7 @@
 
 (defn- local-id
   "A corpus test's id as an @analysis/id: `dir/name` becomes `dir+name`, as an
-  id holds no `.` (@analysis/report-dotted-id)."
+  no `@` names an id that holds a `/` (@analysis/report-unreferable-id)."
   [k]
   (if (namespace k) (str (namespace k) "+" (name k)) (name k)))
 
@@ -415,14 +415,14 @@
   [test? [p & ks :as e]]
   (if (and (test? e) (= 1 (count ks)))
     (first ks)
-    (let [doc (a/basename p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
+    (let [doc (a/document-name p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
 
 (defn- blocks-with-where
   "For every block of `doc` matching one of `tags` (including id-less blocks),
   returns `{:block b :endpoint ep-or-nil :where kw}` where `:where` is its own
   endpoint display-id, else nearest enclosing block's id, else the document name."
   [doc test? tags]
-  (let [dname (a/basename (q/path doc))
+  (let [dname (a/document-name (q/path doc))
         eps   (zipmap (q/blocks doc) (q/endpoints doc))]
     (letfn [(walk [owner b]
               (let [ep    (get eps b)
@@ -675,7 +675,7 @@
 (defn- spell-endpoint
   "Unambiguous medl reference spelling for a spec endpoint `[path & ks]`."
   [[p & ks]]
-  (let [doc (a/basename p)]
+  (let [doc (a/document-name p)]
     (if (seq ks)
       (str "@" doc "/" (str/join "." (map name ks)))
       (str "@" doc "/" doc))))
@@ -794,7 +794,7 @@
   [docs]
   (vec
    (for [[k src] (sort-by key docs)
-         :let [doc  (a/basename k)
+         :let [doc  (a/document-name k)
                tree (p/parse src)]
          v (concat
             (for [b (q/blocks tree :req)
@@ -1236,21 +1236,22 @@
       (nil? rev) ""
       (= rev ":") (run-indexer proj)
       :else
-      (let [tmp (.toFile (java.nio.file.Files/createTempDirectory "medl-rev" (make-array java.nio.file.attribute.FileAttribute 0)))
-            env (dissoc (into {} (System/getenv)) "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")]
+      (let [tmp   (.toFile (java.nio.file.Files/createTempDirectory "medl-rev" (make-array java.nio.file.attribute.FileAttribute 0)))
+            tree  (io/file tmp "tree")
+            env   (into {} (System/getenv))
+            ;; git writes the files itself, from an index of its own: Windows'
+            ;; tar garbles a file name that is not ASCII
+            git!  (fn [& args]
+                    (let [{:keys [exit err]} (apply sh/sh "git" (concat args [:dir root :env (assoc env "GIT_INDEX_FILE" (.getPath (io/file tmp "index")))]))]
+                      (when-not (zero? exit)
+                        (throw (ex-info (str "git " (str/join " " args) ": " err) {})))))]
         (try
-          ;; the archive goes to tar as bytes, not through a shell, and tar
-          ;; extracts where it runs: a path in a command line breaks on
-          ;; Windows, where the shell eats its backslashes and tar reads its
-          ;; drive as a remote host
-          (let [{:keys [exit out err]} (sh/sh "git" "archive" rev :dir root :out-enc :bytes)
-                _ (when-not (zero? exit)
-                    (throw (ex-info (str "git archive " rev ": " err) {})))
-                {:keys [exit err]} (sh/sh "tar" "-xf" "-" :in out :dir (.getPath tmp))]
-            (when-not (zero? exit)
-              (throw (ex-info (str "tar of git archive " rev ": " err) {})))
-            (sh/sh "git" "init" "-q" :dir (.getPath tmp) :env env)
-            (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir (.getPath tmp) :env env)]
+          (.mkdir tree)
+          (git! "read-tree" rev)
+          (git! "checkout-index" "--all" (str "--prefix=" (str/replace (.getPath tree) "\\" "/") "/"))
+          (let [env (dissoc env "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")]
+            (sh/sh "git" "init" "-q" :dir (.getPath tree) :env env)
+            (let [{:keys [exit out err]} (sh/sh "sh" "-c" indexer :dir (.getPath tree) :env env)]
               (when-not (zero? exit)
                 (throw (ex-info (str "the indexer `" indexer "` exited with " exit ": " (str/trim err)) {})))
               out))

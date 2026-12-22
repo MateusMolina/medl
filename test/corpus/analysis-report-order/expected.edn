@@ -1,8 +1,8 @@
 ;; @analysis/report-order — a block that two requirements of @analysis/reporting
 ;; report holds both reports, in the order of those requirements: a duplicate
-;; (@analysis/report-duplicate) before a dotted id (@analysis/report-dotted-id).
+;; (@analysis/report-duplicate) before a dotted id (@analysis/report-unreferable-id).
 {"a.medl"
  {:doc [:doc
         [:path "a.medl"]
-        [:x [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :dotted-id :a.b]]
-        [:y [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :dotted-id :a.b]]]}}
+        [:x [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :unreferable-id :a.b]]
+        [:y [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :unreferable-id :a.b]]]}}

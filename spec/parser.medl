@@ -63,6 +63,11 @@ A @head is a child like any other, so a block's name, caption or term is text li
 [:def [#medn]] Medn
     The @environment inside a @bracket: plain EDN plus the shorthands of @medn-rules, and no other markdown.
 
+[:def [#edn-name]] EDN Name
+    Of a name an author writes, the name medl gives it in EDN: that name with a `_` before each digit that starts it or follows a `.` or a `/` in it, as `_1st` of `1st`.
+
+EDN reads no digit right after a `/`, and an @analysis/id has one name wherever a @analysis/reference-target holds it: alone, after a `.` or after a `/`.
+
 [:def [#inline-block]] Inline Block
     A block read from @prose: a block of @inline-notations, a @bracket that is a @block/block, or what an `@` of @refs gives.
 
@@ -586,7 +591,7 @@ A keyword is data: `[:x :p "v"]` holds a keyword and a string.
 A map is data too.
 
 [:req [#medn-id]]
-    A `[#name]`, where `name` is a keyword name with no `/` that is not `_` and does not start with `#`, and nothing but whitespace stands between `[` and `#name` or between `#name` and `]`, MUST read in @medn as `[:id :name]`.
+    A `[#name]`, where `name` holds no `/`, is not `_`, does not start with `#` and has an @edn-name `n` such that `:n` reads in EDN as a keyword, and nothing but whitespace stands between `[` and `#name` or between `#name` and `]`, MUST read in @medn as `[:id :n]`.
 
 [:req [#medn-prose]]
     In @medn, a `{{…}}` span whose `{{` is an @opening-delimiter MUST read its text in @prose and splice the items it produces into the vector or list it stands in.
@@ -601,7 +606,7 @@ A map is data too.
     An `@` of @refs MUST read in @medn as it does in @prose, where it starts a token; inside a string or a comment it stays text.
 
 [:req [#medn-edn]]
-    EDN that an EDN reader accepts, and that holds no `{{…}}` of @medn-prose and no keyword or symbol of @medn-unreadable, MUST be read in @medn as that EDN.
+    EDN that an EDN reader accepts, and that holds no `[#name]` of @medn-id, no `{{…}}` of @medn-prose and no keyword or symbol of @medn-unreadable, MUST be read in @medn as that EDN.
 
 ```medl
 [:figure [#f] [:wide] [:h "Cap"] [:src "x.png"]]
@@ -634,16 +639,20 @@ A map whose first key is a map, written where a `{{` is an @opening-delimiter, a
 An `@` points at something: a block, by a @analysis/reference-target (@analysis/resolution), or a page outside the workspace, by a URL.
 
 [:req [#ref-at]]
-    `@name`, where the characters after the `@` start no `[`, `name` the run of letters, digits and the characters `.` `*` `+` `!` `-` `_` `?` `$` `%` `&` `=` `<` `>` `:` `#` `/` right after it, less the trailing run that @ref-punctuation keeps as text, when that starts with a letter, MUST produce `[:ref :name]` when `name` holds at most one `/` and `:name` reads in EDN as a keyword, so that `@doc/id` produces `[:ref :doc/id]`.
+    `@name`, where the characters after the `@` start no `[`, `name` the run of letters, digits and the characters `.` `*` `+` `!` `-` `_` `?` `$` `%` `&` `=` `<` `>` `:` `#` `/` right after it, less the trailing run that @ref-punctuation keeps as text, when that starts with a letter or a digit, MUST produce `[:ref :n]`, `n` the @edn-name of `name`, when `name` holds at most one `/` and `:n` reads in EDN as a keyword, so that `@doc/id` produces `[:ref :doc/id]`.
 
 [:req [#ref-url]]
     An item of @ref-bracket that starts with a URI scheme, a letter then letters, digits, `+`, `-` or `.`, and `://`, or with `mailto:`, MUST produce `[:link [:href u]]`, `u` that item.
 
 [:req [#ref-bracket]]
-    `@[i …]`, in @prose as in @medn, its items separated by whitespace, with or without whitespace after the `@[` and before the `]`, each the characters up to whitespace or the `]` that closes it, and each a @analysis/reference-target written without its `@` or a URL of @ref-url, MUST produce `[:ref :i]` or the `:link` of @ref-url for its item when it holds one, and `[:refs r …]` of the @analysis/reference[:pl] its items give when it holds more.
+    `@[i …]`, in @prose as in @medn, its items separated by whitespace, with or without whitespace after the `@[` and before the `]`, each the characters up to whitespace or the `]` that closes it, and each a @analysis/reference-target written without its `@` or a URL of @ref-url, MUST produce `[:ref :n]`, `n` the @edn-name of `i`, or the `:link` of @ref-url for its item when it holds one, and `[:refs r …]` of the @analysis/reference[:pl] its items give when it holds more.
 
 [:req [#ref-error]]
-    An `@name` of @ref-at whose `name` holds more than one `/` or whose `:name` does not read in EDN as a keyword, an `@[…]` that holds no item, or one that holds an item that is neither a URL of @ref-url nor a `name` of @ref-at that @ref-at reads as `[:ref :name]`, or a URL beside another item, MUST produce an @error block.
+    Each of these MUST produce an @error block:
+    - an `@name` of @ref-at whose `name` holds more than one `/`, or has an @edn-name `n` such that `:n` does not read in EDN as a keyword;
+    - an `@[…]` that holds no item;
+    - an `@[…]` that holds an item that is neither a URL of @ref-url nor a `name` that @ref-at reads as a @analysis/reference;
+    - an `@[…]` that holds a URL beside another item.
 
 A @analysis/reference, a @analysis/reference-group or a `:link` takes what it holds beside its target as any block does: text from a glued `{…}` (@span-glued), as `@r{the paper}` gives it, and blocks from a glued @bracket (@bracket-glued), as `@r[:pl]` does; a `:link` holds its URL in its `:href`, and the text it holds is the text that shows it.
 A URL is written in `@[…]` (@ref-url), so what follows a bare `@` is always a name: `@https://medl.dev` holds more than one `/` and is an @error block (@ref-error), and `@mailto:me@x.org` is `[:ref :mailto:me]` before the text `@x.org`, which analysis reports unresolved (@analysis/resolve-unresolved).
@@ -675,9 +684,10 @@ see @https://medl.dev.           → [:p "see " [:error [:message m] "@https://m
 @[https://x.org][#site]          → [:p [:link [:href "https://x.org"] [:id :site]]]
 see @[ a ]                       → [:p "see " [:ref :a]]
 see @a/b/c.                      → [:p "see " [:error [:message m] "@a/b/c"] "."]
-meet @ noon, call @1             → [:p "meet @ noon, call @1"]
+meet @ noon, not \@10am          → [:p "meet @ noon, not @10am"]
+see @1st and @doc/2.             → [:p "see " [:ref :_1st] " and " [:ref :doc/_2] "."]
 x @a::b y                        → [:p "x " [:error [:message m] "@a::b"] " y"]
-see @[1 b]                       → [:p "see " [:error [:message m] "@[1 b]"]]
+see @[-1 b]                      → [:p "see " [:error [:message m] "@[-1 b]"]]
 @[a ;; b]                        → [:p [:error [:message m] "@[a ;; b]"]]
 [:x @[a ;; b]]                   → [:x [:error [:message m] "@[a ;; b]"]]
 ```

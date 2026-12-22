@@ -21,8 +21,19 @@
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
            :expect #{{:edit #{["notes.medl" "See @p.doc/block.\n"]}}
                      {:edit #{["notes.medl" "See @q.doc/block.\n"]}}}}]}
+ {:name "ambiguous-an-underscore-counts-in-a-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+  ;; `_1.x` and `ab/x` are as long, and `ab/x` has fewer segments
+  :files {"ab.medl" "[:fig [#1] [:def [#x]]]\n" "cd.medl" "[:def [#x]] Y\n" "notes.medl" "See @x.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@x"
+           :expect #{{:edit #{["notes.medl" "See @ab/x.\n"]}} {:edit #{["notes.medl" "See @cd/x.\n"]}}}}]}
+ {:name "ambiguous-a-spelling-a-bracket-reads-as-a-url" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"x.medl" "[:fig [#mailto:f] [:comp [#c]]]\n\n[:fig [#g] [:comp [#c]]]\n\nSee @[c].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/codeAction" :doc "x.medl" :at ["@[c" 2]
+           :expect #{{:edit #{["x.medl" "[:fig [#mailto:f] [:comp [#c]]]\n\n[:fig [#g] [:comp [#c]]]\n\nSee @[g.c].\n"]}}}}]}
  {:name "ambiguous-no-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
-  ;; a document name holding a `.` has no spelling (@analysis/report-dotted-name)
+  ;; a document name holding a `.` has no spelling (@analysis/report-unreferable-name)
   :files {"a.b.medl" "[:def [#block]] X\n" "c.d.medl" "[:def [#block]] Y\n"
           "notes.medl" "See @block.\n"}
   :steps [{:open "notes.medl"}
@@ -67,4 +78,28 @@
  {:name "no-fix-for-an-unresolved-target-beside-an-ambiguous-one" :satisfy [:lsp/lsp-fix-ambiguous]
   :files {"p/g.medl" "one\n" "q/g.medl" "two\n" "a.medl" "See @g and @nope.\n"}
   :steps [{:open "a.medl"}
-          {:request "textDocument/codeAction" :doc "a.medl" :at "@nope" :expect none}]}]
+          {:request "textDocument/codeAction" :doc "a.medl" :at "@nope" :expect none}]}
+ {:name "ambiguous-names-that-start-with-a-digit" :satisfy [:lsp/lsp-fix-ambiguous :lsp/lsp-written-name]
+  :files {"1.medl" "[:def [#3]] X\n" "2 b.medl" "[:def [#3]] Y\n" "notes.medl" "See @3 and [:ref :_3].\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@3"
+           :expect #{{:edit #{["notes.medl" "See @1/3 and [:ref :_3].\n"]}}
+                     {:edit #{["notes.medl" "See @2-b/3 and [:ref :_3].\n"]}}}}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at ":_3"
+           :expect #{{:edit #{["notes.medl" "See @3 and [:ref :_1/_3].\n"]}}
+                     {:edit #{["notes.medl" "See @3 and [:ref :_2-b/_3].\n"]}}}}]}
+
+ {:name "ambiguous-a-name-that-ends-in-punctuation-in-a-bracket" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"a.medl" "[:def [#x_]] A\n" "b.medl" "[:def [#x_]] B\n" "y.medl" "See @[x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "x_"
+           :expect #{{:edit #{["y.medl" "See @[a/x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"]}}
+                     {:edit #{["y.medl" "See @[b/x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"]}}}}]}
+
+ {:name "ambiguous-a-prefix-that-ends-in-punctuation-stays-bare" :satisfy [:lsp/lsp-fix-ambiguous :lsp/lsp-written-target]
+  ;; `@a/x_.y` reads as a whole, though `@a/x_` alone would not
+  :files {"a.medl" "[:fig [#x_] [:comp [#y]]]\n" "b.medl" "[:fig [#x_] [:comp [#y]]]\n" "n.medl" "See @x_.y.\n"}
+  :steps [{:open "n.medl"}
+          {:request "textDocument/codeAction" :doc "n.medl" :at "x_"
+           :expect #{{:edit #{["n.medl" "See @a/x_.y.\n"]}} {:edit #{["n.medl" "See @b/x_.y.\n"]}}}}]}
+]
