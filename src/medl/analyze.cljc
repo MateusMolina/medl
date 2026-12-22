@@ -954,10 +954,41 @@
              :when (> (:line end) (:line start))]
          {:startLine (:line start) :endLine (:line end) :kind "region"})))
 
+(defn- form-of
+  "How the target whose text is `text` is written: `@` before it, the keyword
+  `:` of medn, or \"\" for an item of `@[…]` (@parser/source-range)."
+  [text]
+  (cond (str/starts-with? text ":") ":" (str/starts-with? text "@") "@" :else ""))
+
+(defn- write-target
+  "The text that writes a target spelled `s` in the form `form`, its names,
+  other than in a keyword, as @lsp/lsp-written-name writes them."
+  [form s]
+  (str form (if (= ":" form) s (p/written-target s))))
+
+(defn- writes?
+  "Does `text`, written for a target in any of the forms of `write-target`,
+  give the target `kw`? A bare `@name` leaves trailing punctuation as text, and
+  `@[…]` reads `mailto:` as a URL."
+  [text kw]
+  (or (str/starts-with? text ":")
+      (p/reads-ref? (if (str/starts-with? text "@") text (str "@[" text "]")) kw)))
+
+(defn- put
+  "`text`, which writes a target or the part of one before `rest`, as the server
+  puts it there: itself, or with its name in `[…]` where a bare `@name` does not
+  give the target (@lsp/lsp-written-target); nil when neither is read as `kw`
+  (@lsp/offered-spelling)."
+  ([text kw] (put text kw ""))
+  ([text kw rest]
+   (some #(when (writes? (str % rest) kw) %)
+         (cons text (when (= "@" (form-of text)) [(str "@[" (subs text 1) "]")])))))
+
 (defn- ref-context
-  "The column where the target typed before `pos` starts, when @parser would
-  read it as a reference: after an `@`, or where an item of `@[…]` starts, its
-  `]` written or not (@lsp/lsp-completion); nil otherwise."
+  "The column where the target typed before `pos` starts and its form
+  (`form-of`), when @parser would read it as a reference: after an `@`, or where
+  an item of `@[…]` starts, its `]` written or not (@lsp/lsp-completion); nil
+  otherwise."
   [idx pos]
   (let [lines  (:lines idx)
         line   (nth lines (:line pos) "")
@@ -973,20 +1004,20 @@
     (or (when-let [typed (second (re-find #"(?<!\[)@([A-Za-z0-9/_.:*-]*)$" before))]
           (let [from (- ch (count typed))]
             ;; a bare target's range starts at its `@` (@parser/source-range)
-            (when (reads? (str before "x" after) (dec from)) from)))
+            (when (reads? (str before "x" after) (dec from)) [from "@"])))
         (when-let [typed (second (re-find #"@\[(?:[^\[\]]*\s)?([A-Za-z0-9/_.:*-]*)$" before))]
           (let [from   (- ch (count typed))
                 closed (if (re-find #"^[^\[\]]*\]" after) after (str "]" after))]
-            (when (reads? (str before "x" closed) from) from))))))
+            (when (reads? (str before "x" closed) from) [from ""]))))))
 
 (defn completion
   "@lsp/lsp-completion: after an `@` read as a reference, every id of the
-  workspace with a shortest spelling from where the `@` stands, once for each,
-  or its shortest spellings with a namespace when `{:ref-style \"qualified\"}`
-  (@lsp/lsp-completion-qualified)."
+  workspace with an @lsp/offered-spelling where the target stands, once for
+  each, or those of its spellings with a namespace when `{:ref-style
+  \"qualified\"}` (@lsp/lsp-completion-qualified)."
   ([idx workspace pos] (completion idx workspace pos {}))
   ([idx workspace pos opts]
-   (when-let [from (ref-context idx pos)]
+   (when-let [[from form] (ref-context idx pos)]
      (let [rng  {:start {:line (:line pos) :character from} :end pos}
            enc  (enclosing-at (:info idx) pos)
            qual (= "qualified" (:ref-style opts))]
@@ -996,30 +1027,19 @@
                    :let [blk {:uri uri :n n :id id}
                          ss  (or (when qual (shortest-spellings idx workspace blk id enc #(some? (namespace %))))
                                  (shortest-spellings idx workspace blk id enc))]
-                   text (map p/written-target ss)]
-               {:label text :kind 18 :detail (str (name tag) (when head (str " " head)))
-                :textEdit {:range rng :newText text}})))))))
+                   s ss
+                   :let [written (write-target form s)
+                         text    (put written (keyword s))]
+                   :when text
+                   ;; the range starts after the `@`, which stays
+                   :let [text (subs text (count form))
+                         typed (subs written (count form))]]
+               (cond-> {:label text :kind 18 :detail (str (name tag) (when head (str " " head)))
+                        :textEdit {:range rng :newText text}}
+                 ;; an editor filters by what stands in the range, the name typed
+                 (not= text typed) (assoc :filterText typed)))))))))
 
 ;; --- diagnostics and fixes (@lsp/diagnostics, @lsp/code-actions) ---------------
-
-(defn- write-target
-  "The text that writes a target spelled `s` where the target at `r` of `idx`
-  is written: `@s`, the keyword `:s` in medn, or `s` alone in `@[…]`
-  (@parser/source-range), its names, other than in a keyword, as
-  @lsp/lsp-written-name writes them."
-  [idx r s]
-  (let [t (text-at (:lines idx) r)]
-    (cond (str/starts-with? t ":") (str ":" s)
-          (str/starts-with? t "@") (str "@" (p/written-target s))
-          :else (p/written-target s))))
-
-(defn- writes?
-  "Does `text`, written for a target in any of the forms of `write-target`,
-  give the target `kw`? A bare `@name` leaves trailing punctuation as text, and
-  `@[…]` reads `mailto:` as a URL."
-  [text kw]
-  (or (str/starts-with? text ":")
-      (p/reads-ref? (if (str/starts-with? text "@") text (str "@[" text "]")) kw)))
 
 (defn- target-problems
   "Every target of `idx` that does not resolve: [target range resolution ref]."
@@ -1091,15 +1111,19 @@
                :edit {:changes {uri [{:range rng :newText text}]}}})]
     (vec
      (for [d diags
-           action (concat
-                   (for [[t tr res r] (target-problems idx workspace)
-                         :when (and (= :ambiguous (:status res)) (same-range? tr (:range d)))
-                         :let [pre (:prefix res)
-                               rng (if pre (prefix-range r pre) tr)]
-                         blk (:blocks res)
-                         s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))]
-                     (fix d (str "Write @" (p/written-target s)) rng (write-target idx tr s))))]
-       action))))
+           [t tr res r] (target-problems idx workspace)
+           :when (and (= :ambiguous (:status res)) (same-range? tr (:range d)))
+           :let [pre  (:prefix res)
+                 rng  (if pre (prefix-range r pre) tr)
+                 text (text-at (:lines idx) tr)
+                 ;; what follows the part the fix replaces
+                 rest (subs text (- (:character (:end rng)) (:character (:start tr))))
+                 more (if pre (subs (name t) (count (name pre))) "")]
+           blk (:blocks res)
+           s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))
+           :let [new (put (write-target (form-of text) s) (keyword (str s more)) rest)]
+           :when new]
+       (fix d (str "Write @" (p/written-target s)) rng new)))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------
 
@@ -1187,9 +1211,9 @@
                                             (keyword (namespace t) (str/join "." (map-indexed #(if (idxs %1) new-name %2) parts)))
                                             t)
                                    after  (resolve-target index' ws' keep (:place r'))
-                               ;; no edit where the text cannot write the target
+                               ;; no edit where the form there cannot write the target
                                edit   (fn [text kw]
-                                        (if (writes? text kw)
+                                        (if-let [text (put text kw)]
                                           [(:uri index) {:range tr :newText text}]
                                           ::refuse))]]
                          (cond
@@ -1200,7 +1224,8 @@
                                  last* (if (idxs (dec (count parts))) new-id (keyword (last parts)))
                                  ss    (shortest-spellings index' ws' want last* (:place r'))]
                              (if (= 1 (count ss))
-                               (edit (write-target index tr (first ss)) (keyword (first ss)))
+                               (edit (write-target (form-of (text-at (:lines index) tr)) (first ss))
+                                     (keyword (first ss)))
                                ::refuse))
                            :else ::refuse))))
             ;; a `:use` target resolves as though no block used another, and

@@ -88,4 +88,18 @@
           {:request "textDocument/codeAction" :doc "notes.medl" :at ":_3"
            :expect #{{:edit #{["notes.medl" "See @3 and [:ref :_1/_3].\n"]}}
                      {:edit #{["notes.medl" "See @3 and [:ref :_2-b/_3].\n"]}}}}]}
+
+ {:name "ambiguous-a-name-that-ends-in-punctuation-in-a-bracket" :satisfy [:lsp/lsp-fix-ambiguous]
+  :files {"a.medl" "[:def [#x_]] A\n" "b.medl" "[:def [#x_]] B\n" "y.medl" "See @[x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/codeAction" :doc "y.medl" :at "x_"
+           :expect #{{:edit #{["y.medl" "See @[a/x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"]}}
+                     {:edit #{["y.medl" "See @[b/x_] and [:ref :x_].\n\n[:fig [#f] [:comp [#c_]]]\n\n[:fig [#f] [:comp [#c_]]]\n\nSee @[f.c_].\n"]}}}}]}
+
+ {:name "ambiguous-a-prefix-that-ends-in-punctuation-stays-bare" :satisfy [:lsp/lsp-fix-ambiguous :lsp/lsp-written-target]
+  ;; `@a/x_.y` reads as a whole, though `@a/x_` alone would not
+  :files {"a.medl" "[:fig [#x_] [:comp [#y]]]\n" "b.medl" "[:fig [#x_] [:comp [#y]]]\n" "n.medl" "See @x_.y.\n"}
+  :steps [{:open "n.medl"}
+          {:request "textDocument/codeAction" :doc "n.medl" :at "x_"
+           :expect #{{:edit #{["n.medl" "See @a/x_.y.\n"]}} {:edit #{["n.medl" "See @b/x_.y.\n"]}}}}]}
 ]

@@ -137,4 +137,24 @@
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
            :expect-some [{:insertText "q.d/k"}] :expect-none [{:insertText "p-(1).d/k"} {:insertText "k"}]}]}
+
+ {:name "a-half-typed-name-completed-in-brackets-is-filtered-by-the-name" :satisfy [:lsp/lsp-completion :lsp/lsp-written-target]
+  :files {"x.medl" "[:def [#x_]] X\n" "y.medl" "See @x here\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @x" 6]
+           :expect-some [{:insertText "[x_]" :filterText "x_"}]}]}
+ {:name "qualified-names-a-bare-at-and-a-bracket-write-differently" :satisfy [:lsp/lsp-completion-qualified :lsp/lsp-written-target]
+  :init {:refStyle "qualified"}
+  :files {"x.medl" "[:def [#x_]] X\n\n[:def [#mailto:me]] M\n" "y.medl" "See @ and @[a \n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "[x/x_]"} {:insertText "x/mailto:me"}] :expect-none [{:insertText "x/x_"}]}
+          {:request "textDocument/completion" :doc "y.medl" :at ["@[a " 4]
+           :expect-some [{:insertText "x/x_"} {:insertText "x/mailto:me"}] :expect-none [{:insertText "[x/x_]"}]}]}
+
+ {:name "what-is-put-is-judged-without-the-text-after-it" :satisfy [:lsp/lsp-completion]
+  ;; escalations/esc-completion-before-text.medl
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @y.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
 ]

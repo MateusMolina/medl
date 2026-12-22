@@ -228,4 +228,10 @@ See @k.
   :files {"x.medl" "[:def [#a]] A\n\nSee @[a].\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "mailto:me"} :expect none}]}
+
+ {:name "rename-to-a-name-a-bare-target-cannot-write-wherever-it-stands" :satisfy [:lsp/lsp-rename :lsp/lsp-written-target]
+  :files {"x.medl" "[:fig [#f] [:def [#a]]]\n\n_see @f.a_, [:cite @f.a] and @f.a[:pl].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
+           :expect #{["x.medl" "[:fig [#f] [:def [#b_]]]\n\n_see @[f.b_]_, [:cite @[f.b_]] and @[f.b_][:pl].\n"]}}]}
 ]
