@@ -28,9 +28,9 @@
   :input "```clj [#a 1x]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[#a 1x]"] "x"]]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/parse-error]
-  ;; found by the generative parser test: `:a/0` does not read back as EDN
-  :input "@a/0"
-  :doc [:doc [:p [:error [:message _] "@a/0"]]]}
+  ;; `:a::b` does not read back as EDN
+  :input "@a::b"
+  :doc [:doc [:p [:error [:message _] "@a::b"]]]}
  {:name "unreadable-tokens" :satisfy [:parser/parse-total :parser/parse-error]
   ;; found by the generative parser test: `.f:`, `:k::` and `.a/` are no EDN; `.ok` is a symbol
   :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"

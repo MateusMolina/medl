@@ -1,2 +1,2 @@
-;; @analysis/report-dotted-id — a block with an id that holds a `.` holds a :warning report naming it.
-{"a.medl" {:doc [:doc [:path "a.medl"] [:x [:id :a.b] [:report :warning :dotted-id :a.b]]]}}
+;; @analysis/report-unreferable-id — a block with an id that holds a `.` holds a :warning report naming it.
+{"a.medl" {:doc [:doc [:path "a.medl"] [:x [:id :a.b] [:report :warning :unreferable-id :a.b]]]}}

@@ -81,6 +81,11 @@
   :files {"x.medl" "# Title Ex\n\ntext\n" "y.medl" "See @x.\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/hover" :doc "y.medl" :at "@x" :includes ["Title Ex" "doc"]}]}
+ {:name "hover-a-document-whose-name-starts-with-a-digit" :satisfy [:lsp/lsp-hover :lsp/lsp-written-name]
+  :files {"2024 plan.medl" "text\n" "y.medl" "See @2024-plan.\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/hover" :doc "y.medl" :at "@2024-plan"
+           :expect {:contents {:kind "markdown" :value "**2024-plan** `:doc`"}}}]}
  {:name "hover-ambiguous" :satisfy [:lsp/lsp-hover]
   :files {"a.medl" "[:def [#block]] A\n" "b.medl" "[:def [#block]] B\n" "y.medl" "See @block.\n"}
   :steps [{:open "y.medl"}

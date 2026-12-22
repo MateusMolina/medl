@@ -1,0 +1,23 @@
+;; @analysis/document-name — a document and a folder are named with `-` for each run of
+;; whitespace and `_` before a digit that starts the name, as a reference to them reads; an
+;; id or a document name that no `@` writes holds a :warning report.
+{"2024 my  notes/my notes.medl"
+ {:doc [:doc [:path "2024 my  notes/my notes.medl"] [:h "Notes"] [:fig [:id :x] [:h "X"]]]}
+ "2024-plan.medl"
+ {:doc [:doc [:path "2024-plan.medl"] [:fig [:id :_1st] [:h "First"]]]}
+ "plan (1).medl"
+ {:doc [:doc [:path "plan (1).medl"] [:p "text"] [:report :warning :unreferable-name]]}
+ "a/raw.medl"
+ {:doc [:doc [:path "a/raw.medl"]
+        [:fig [:id :-x] [:h "A"] [:report :warning :unreferable-id :-x]]
+        [:fig [:id :1st] [:h "B"] [:report :warning :unreferable-id :1st]]]}
+ "main.medl"
+ {:doc [:doc [:path "main.medl"]
+        [:p "See "
+         [:ref :my-notes [:resolved "2024 my  notes/my notes.medl"]] ", "
+         [:ref :my-notes/x [:resolved "2024 my  notes/my notes.medl" :x]] " and "
+         [:ref :_2024-my-notes.my-notes/x [:resolved "2024 my  notes/my notes.medl" :x]] "."]
+        [:p "See "
+         [:ref :_2024-plan [:resolved "2024-plan.medl"]] ", "
+         [:ref :_2024-plan/_1st [:resolved "2024-plan.medl" :_1st]] " and "
+         [:ref :_2024-plan._1st [:resolved "2024-plan.medl" :_1st]] "."]]}}

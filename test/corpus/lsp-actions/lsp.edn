@@ -21,8 +21,14 @@
           {:request "textDocument/codeAction" :doc "notes.medl" :at "@block"
            :expect #{{:edit #{["notes.medl" "See @p.doc/block.\n"]}}
                      {:edit #{["notes.medl" "See @q.doc/block.\n"]}}}}]}
+ {:name "ambiguous-an-underscore-counts-in-a-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
+  ;; `_1.x` and `ab/x` are as long, and `ab/x` has fewer segments
+  :files {"ab.medl" "[:fig [#1] [:def [#x]]]\n" "cd.medl" "[:def [#x]] Y\n" "notes.medl" "See @x.\n"}
+  :steps [{:open "notes.medl"}
+          {:request "textDocument/codeAction" :doc "notes.medl" :at "@x"
+           :expect #{{:edit #{["notes.medl" "See @ab/x.\n"]}} {:edit #{["notes.medl" "See @cd/x.\n"]}}}}]}
  {:name "ambiguous-no-spelling" :satisfy [:lsp/lsp-fix-ambiguous]
-  ;; a document name holding a `.` has no spelling (@analysis/report-dotted-name)
+  ;; a document name holding a `.` has no spelling (@analysis/report-unreferable-name)
   :files {"a.b.medl" "[:def [#block]] X\n" "c.d.medl" "[:def [#block]] Y\n"
           "notes.medl" "See @block.\n"}
   :steps [{:open "notes.medl"}

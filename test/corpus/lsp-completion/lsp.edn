@@ -8,6 +8,17 @@
   :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
+ {:name "a-name-that-starts-with-a-digit" :satisfy [:lsp/lsp-completion :lsp/lsp-written-name]
+  :files {"x.medl" "[:def [#1st]] A\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "1st"}] :expect-none [{:insertText "_1st"}]}]}
+ {:name "no-name-that-no-reference-writes" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:def [:id :1st]] A\n\n[:def [:id :-x] [:out [#r]]] B\n" "z.medl" "[:def [#r]] R\n" "y.medl" "See @\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5]
+           :expect-some [{:insertText "x/r"}]
+           :expect-none [{:insertText "1st"} {:insertText "-x"} {:insertText "-x.r"}]}]}
  {:name "a-nearer-one-elsewhere" :satisfy [:lsp/lsp-completion]
   :files {"x.medl" "[:def [#a]] A\n" "sub/y.medl" "See @\n" "sub/n.medl" "[:def [#a]] Near\n"}
   :steps [{:open "sub/y.medl"}

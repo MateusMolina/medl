@@ -83,9 +83,9 @@
  {:name "bracket-empty" :satisfy [:parser/ref-error]
   :input "@[]" :expect [:error [:message "@[…] holds no item"] "@[]"]}
  {:name "bracket-not-a-name" :satisfy [:parser/ref-error]
-  :input "a @[1 b] c" :expect [:p "a " [:error [:message "@[…] holds 1, neither a name nor a URL"] "@[1 b]"] " c"]}
- {:name "a-digit-starts-no-name-in-a-bracket" :satisfy [:parser/ref-error]
-  :input "see @[1 b]" :expect [:p "see " [:error [:message _] "@[1 b]"]]}
+  :input "a @[-1 b] c" :expect [:p "a " [:error [:message "@[…] holds -1, neither a name nor a URL"] "@[-1 b]"] " c"]}
+ {:name "a-digit-starts-a-name-in-a-bracket" :satisfy [:parser/ref-bracket]
+  :input "see @[1st] and @[1 b]" :expect [:p "see " [:ref :_1st] " and " [:refs [:ref :_1] [:ref :b]]]}
  {:name "bracket-url-beside-another-item" :satisfy [:parser/ref-error]
   :input "@[https://a b]" :expect [:error [:message "a URL stands beside another item in @[…]"] "@[https://a b]"]}
  {:name "bracket-two-urls" :satisfy [:parser/ref-error]
@@ -120,8 +120,12 @@
   :input "@a._:" :expect [:p [:ref :a] "._:"]}
  {:name "a-comma-or-parenthesis-is-no-part-of-the-name" :satisfy [:parser/ref-at]
   :input "(see @ox), then" :expect [:p "(see " [:ref :ox] "), then"]}
- {:name "an-at-after-a-space-and-no-letter-is-text" :satisfy [:parser/ref-at]
-  :input "meet @ noon, call @1" :expect [:p "meet @ noon, call @1"]}
+ {:name "an-at-before-a-space-is-text" :satisfy [:parser/ref-at]
+  :input "meet @ noon" :expect [:p "meet @ noon"]}
+ {:name "a-digit-starts-a-name" :satisfy [:parser/ref-at]
+  :input "@1st, @2024-plan and @a1" :expect [:p [:ref :_1st] ", " [:ref :_2024-plan] " and " [:ref :a1]]}
+ {:name "a-digit-after-a-slash-or-a-dot-starts-a-part" :satisfy [:parser/ref-at]
+  :input "@a/1st, @a.1st and @1.b2/3" :expect [:p [:ref :a/_1st] ", " [:ref :a._1st] " and " [:ref :_1.b2/_3]]}
  {:name "a-colon-then-a-space-is-punctuation" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "Note @a: here" :expect [:p "Note " [:ref :a] ": here"]}
  {:name "a-name-an-edn-keyword-cannot-be-is-an-error" :satisfy [:parser/ref-at :parser/ref-error]

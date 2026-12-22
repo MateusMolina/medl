@@ -1,2 +1,2 @@
-;; @analysis/report-dotted-id — a block that writes a dotted id twice holds one report for it.
-{"a.medl" {:doc [:doc [:path "a.medl"] [:r [:id :b.c] [:id :b.c] R [:report :warning :dotted-id :b.c]]]}}
+;; @analysis/report-unreferable-id — a block that writes a dotted id twice holds one report for it.
+{"a.medl" {:doc [:doc [:path "a.medl"] [:r [:id :b.c] [:id :b.c] R [:report :warning :unreferable-id :b.c]]]}}

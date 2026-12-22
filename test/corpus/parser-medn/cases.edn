@@ -2,6 +2,8 @@
 [;; @parser/medn-id — [#name] reads as [:id :name]
  {:name "id" :satisfy [:parser/medn-id]
   :input "[:figure [#f]]" :doc [:doc [:figure [:id :f]]]}
+ {:name "an-id-that-starts-with-a-digit" :satisfy [:parser/medn-id]
+  :input "[:x [#1st] [#_2] [:id :3]]" :expect [:x [:id :_1st] [:id :_2] [:id :3]]}
  {:name "id-with-whitespace" :satisfy [:parser/medn-id]
   :input "[:figure [ #f ]]" :doc [:doc [:figure [:id :f]]]}
  {:name "id-inst" :satisfy [:parser/medn-id]

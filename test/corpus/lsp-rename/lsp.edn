@@ -134,6 +134,30 @@ See @k.
            :expect #{["d.medl" "[:fig [#f1]\n    [:comp [#src] [:out [#r]]]\n    [:conn @src.r]]\n"]}}
           {:request "textDocument/rename" :doc "d.medl" :at ["@c.r" 1] :params {:newName "src"}
            :expect #{["d.medl" "[:fig [#f1]\n    [:comp [#src] [:out [#r]]]\n    [:conn @src.r]]\n"]}}]}
+ {:name "rename-to-a-name-that-starts-with-a-digit" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @a, @[x/a] and [:ref :a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "1st"}
+           :expect #{["x.medl" "[:def [#1st]] A\n"] ["y.medl" "See @1st, @[x/1st] and [:ref :_1st].\n"]}}]}
+ {:name "rename-to-a-digit-after-a-dot" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"x.medl" "[:fig [#f] [:def [#a]]]\n\nSee @f.a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "1st"}
+           :expect #{["x.medl" "[:fig [#f] [:def [#1st]]]\n\nSee @f.1st.\n"]}}]}
+ {:name "rename-keeps-an-underscore-it-does-not-write" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[:fig [#f] [:def [#1st]]]\n\nSee @f._1st.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#f" :params {:newName "g"}
+           :expect #{["x.medl" "[:fig [#g] [:def [#1st]]]\n\nSee @g._1st.\n"]}}]}
+ {:name "rename-to-a-name-a-bracket-reads-as-a-url" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def [#a]] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "mailto:me"}
+           :expect #{["x.medl" "[:def [#mailto:me]] A\n\nSee @mailto:me.\n"]}}]}
+ {:name "refuse-a-name-no-reference-writes" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def [#a]] A\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "-x"} :expect none}]}
  {:name "refuse-a-dotted-name" :satisfy [:lsp/lsp-rename-refuse]
   :files {"x.medl" "[:def [#a]] A\n\nsee @a\n"}
   :steps [{:open "x.medl"}
