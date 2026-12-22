@@ -1,3 +1,0 @@
-[:escalation [#esc-completion-before-text]
-  [:escalates @lsp/lsp-completion]
-  "Witness: `[:def [#a]] A` and completion right after the `@` of `See @y.`, with text glued after the cursor. Reading 1 (followed): `a` is offered, as what is put is judged alone, the way @lsp/lsp-written-target judges `@n`. Reading 2: nothing is offered for `a`, as put there it reads as `ay`, neither the target meant nor a part it replaces (@lsp/offered-spelling)."]

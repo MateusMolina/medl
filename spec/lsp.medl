@@ -67,7 +67,7 @@ So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as th
 A bare `@x_` is `@x` before the text `_` (@parser/ref-punctuation), so the @analysis/id `:x_` is offered after an `@` as `[x_]`, which makes it `@[x_]`.
 
 [:def [#offered-spelling]] Offered Spelling
-    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, is read as that @analysis/reference-target or the part of one it replaces.
+    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, with no text right after the reference, is read as that @analysis/reference-target or the part of one it replaces.
 
 Inside `@[…]`, `mailto:me` is read as a URL (@parser/ref-url), so it is no @offered-spelling there, while it is one after a bare `@`.
 

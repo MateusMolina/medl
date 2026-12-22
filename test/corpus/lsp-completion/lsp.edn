@@ -153,7 +153,6 @@
            :expect-some [{:insertText "x/x_"} {:insertText "x/mailto:me"}] :expect-none [{:insertText "[x/x_]"}]}]}
 
  {:name "what-is-put-is-judged-without-the-text-after-it" :satisfy [:lsp/lsp-completion]
-  ;; escalations/esc-completion-before-text.medl
   :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @y.\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
