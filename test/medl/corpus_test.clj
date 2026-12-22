@@ -642,7 +642,6 @@
 (deftest textmate-comment-in-head
   ;; the highlight cases read the innermost mapped scope alone, and a theme
   ;; styles by the whole stack: a comment in a head is in no scope of the head
-  ;; (@editor/editor-highlight)
   (let [texts ["## Methods ;; a note\ny" "[:fig [#f]] Caption ;; a note\ny"]
         scopes (fn [text tokens]
                  (vec (for [[s e scopes] tokens] [(subs text s e) (vec (rest scopes))])))

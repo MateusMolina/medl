@@ -265,7 +265,7 @@ def one_line(rule):
     return r
 
 # A head ends where a `;;` comment opens, so the comment takes no scope of the
-# head (@editor/editor-highlight): the rule holding the head reads the comment.
+# head, whose style a theme would give it: the rule holding the head reads it.
 HEAD_END = r"(?=" + COMMENT + r")|$"
 
 def head(begin, name=HEADING):

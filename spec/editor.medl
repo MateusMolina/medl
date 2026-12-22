@@ -29,7 +29,7 @@ Requirements follow @workflow.
     An @editor MUST comment out a @parser/line that is not a @parser/line of a @parser/fence, where its program can, by writing `;; ` at its indentation (@parser/comment-open).
 
 [:req [#editor-highlight]]
-    An @editor MUST highlight medl files with a @highlight/highlighter, giving each @highlight/class a colour of its theme and showing no part in a style of a part that holds it.
+    An @editor MUST highlight medl files with a @highlight/highlighter, giving each @highlight/class a colour of its theme.
 
 [:req [#editor-server]]
     An @editor MUST start the @lsp/lsp for its medl files, with its root folder.
