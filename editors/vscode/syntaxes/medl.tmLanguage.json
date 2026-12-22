@@ -161,12 +161,15 @@
         {
           "name": "markup.heading.medl meta.heading.medl",
           "begin": "\\G[ \\t]+(?=\\S)",
-          "end": "$",
+          "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
           "patterns": [
             {
               "include": "#inline"
             }
           ]
+        },
+        {
+          "include": "#comment"
         }
       ],
       "while": "(?!)"
@@ -239,12 +242,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -276,12 +282,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -320,12 +329,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -354,12 +366,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -391,12 +406,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -435,12 +453,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -469,12 +490,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -506,12 +530,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -550,12 +577,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -584,12 +614,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -621,12 +654,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -665,12 +701,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -699,12 +738,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -736,12 +778,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -780,12 +825,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -814,12 +862,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -851,12 +902,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -895,12 +949,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -929,12 +986,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -966,12 +1026,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1010,12 +1073,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1044,12 +1110,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1081,12 +1150,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1125,12 +1197,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1159,12 +1234,15 @@
                 {
                   "name": "markup.heading.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1194,12 +1272,15 @@
                 {
                   "name": "markup.heading.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1237,12 +1318,15 @@
                 {
                   "name": "markup.heading.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1270,12 +1354,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1305,12 +1392,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -1348,12 +1438,15 @@
                 {
                   "name": "strong.medl meta.heading.medl",
                   "begin": "\\G[ \\t]+(?=\\S)",
-                  "end": "$",
+                  "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                   "patterns": [
                     {
                       "include": "#inline"
                     }
                   ]
+                },
+                {
+                  "include": "#comment"
                 }
               ],
               "while": "(?!)"
@@ -2857,12 +2950,15 @@
             {
               "name": "markup.heading.medl meta.heading.medl",
               "begin": "\\G[ \\t]+(?=\\S)",
-              "end": "$",
+              "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
               "patterns": [
                 {
                   "include": "#inline"
                 }
               ]
+            },
+            {
+              "include": "#comment"
             }
           ],
           "while": "(?!)"
@@ -2935,12 +3031,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -2972,12 +3071,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3016,12 +3118,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3050,12 +3155,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3087,12 +3195,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3131,12 +3242,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3165,12 +3279,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3202,12 +3319,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3246,12 +3366,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3280,12 +3403,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3317,12 +3443,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3361,12 +3490,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3395,12 +3527,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3432,12 +3567,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3476,12 +3614,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3510,12 +3651,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3547,12 +3691,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3591,12 +3738,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3625,12 +3775,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3662,12 +3815,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3706,12 +3862,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3740,12 +3899,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3777,12 +3939,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3821,12 +3986,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3855,12 +4023,15 @@
                     {
                       "name": "markup.heading.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3890,12 +4061,15 @@
                     {
                       "name": "markup.heading.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3933,12 +4107,15 @@
                     {
                       "name": "markup.heading.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -3966,12 +4143,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -4001,12 +4181,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"
@@ -4044,12 +4227,15 @@
                     {
                       "name": "strong.medl meta.heading.medl",
                       "begin": "\\G[ \\t]+(?=\\S)",
-                      "end": "$",
+                      "end": "(?=(?<!\\S);{2,}(?=\\s|$))|$",
                       "patterns": [
                         {
                           "include": "#inline"
                         }
                       ]
+                    },
+                    {
+                      "include": "#comment"
                     }
                   ],
                   "while": "(?!)"

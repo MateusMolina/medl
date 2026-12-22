@@ -639,6 +639,27 @@
           (let [got (spans input (char-classes h input tokens) ignore)]
             (is (= (:spans c) got) (str (:name h) ": expect " (pr-str (:spans c)) ", got " (pr-str got))))))))))
 
+(deftest textmate-comment-in-head
+  ;; the highlight cases read the innermost mapped scope alone, and a theme
+  ;; styles by the whole stack: a comment in a head is in no scope of the head
+  ;; (@editor/editor-highlight)
+  (let [texts ["## Methods ;; a note\ny" "[:fig [#f]] Caption ;; a note\ny"]
+        scopes (fn [text tokens]
+                 (vec (for [[s e scopes] tokens] [(subs text s e) (vec (rest scopes))])))
+        [section fig] (map scopes texts (tm-tokens (:grammar (second highlighters)) texts))
+        comment-token [";; a note" ["comment.line.double-semicolon.medl"]]]
+    (is (= [["##" ["markup.heading.medl" "punctuation.definition.marker.medl"]]
+            [" " ["markup.heading.medl" "meta.heading.medl"]]
+            ["Methods " ["markup.heading.medl" "meta.heading.medl"]]
+            comment-token
+            ["y" []]]
+           section))
+    (is (= [[" " ["strong.medl" "meta.heading.medl"]]
+            ["Caption " ["strong.medl" "meta.heading.medl"]]
+            comment-token
+            ["y" []]]
+           (vec (take-last 4 fig))))))
+
 ;; --- discovery -------------------------------------------------------------
 
 (defn- case-dirs [] (filter #(.isDirectory %) (.listFiles root)))

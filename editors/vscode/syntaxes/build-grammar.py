@@ -264,8 +264,12 @@ def one_line(rule):
     r["while"] = NEVER
     return r
 
+# A head ends where a `;;` comment opens, so the comment takes no scope of the
+# head (@editor/editor-highlight): the rule holding the head reads the comment.
+HEAD_END = r"(?=" + COMMENT + r")|$"
+
 def head(begin, name=HEADING):
-    return {"name": name, "begin": begin, "end": r"$", "patterns": [{"include": "#inline"}]}
+    return {"name": name, "begin": begin, "end": HEAD_END, "patterns": [{"include": "#inline"}]}
 
 LEAD = r"^[ \t]*"
 
@@ -363,7 +367,7 @@ def line_rules(exact=False):
          "endCaptures": glued_caps(0)},
         one_line({"begin": r"^[ \t]*(#+)(?=[ \t]|$)",
                   "beginCaptures": {"1": {"name": "markup.heading.medl " + MARK}},
-                  "patterns": [head(r"\G[ \t]+(?=\S)", SECTION_HEADING)]}),
+                  "patterns": [head(r"\G[ \t]+(?=\S)", SECTION_HEADING), {"include": "#comment"}]}),
         *item(exact=exact),
     ]
     openers = [opener(*o) for o in OPENERS]
@@ -387,7 +391,7 @@ def opener(tag, name, head_name=HEADING):
     r = {"begin": r"^[ \t]*(?=\[[ \t]*:" + tag + ")", "end": r"$|(?!\G)^",
          "patterns": [{"include": "#blocks-prose"},
                       one_line({"begin": r"(?=(?<=\])[ \t]+\S)",
-                                "patterns": [head(r"\G[ \t]+(?=\S)", head_name)]})]}
+                                "patterns": [head(r"\G[ \t]+(?=\S)", head_name), {"include": "#comment"}]})]}
     if name: r["name"] = name
     return r
 
