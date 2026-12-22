@@ -2,7 +2,6 @@
   "name": "tree-sitter-medl",
   "version": "0.1.0",
   "description": "Tree-sitter grammar for medl (portable; used by Neovim/Helix/Zed/Emacs, not VS Code).",
-  "main": "bindings/node",
   "scripts": {
     "generate": "tree-sitter generate",
     "test": "tree-sitter test"

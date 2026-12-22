@@ -1,6 +1,6 @@
 # medl
 
-[:menu]{@vocabulary{Use cases} @learn{Learn medl} @try{Try it} @parser{Specification} @contributing{Contributing}}
+[:menu]{@vocabulary{Use cases} @learn{Learn medl} @try{Try it} @architecture{Specification} @contributing{Contributing}}
 
 [:tagline]{A specification language for people and agents: write almost like markdown and extend it when you need it.}
 
@@ -210,6 +210,7 @@
 [#specification]
 
 medl is specified in medl: each document below is a page of this site, rendered from its source.
+@architecture{How the specification is organized} shows how they connect, and @contributing{Contributing} how to change them.
 
 [:pages]
 

@@ -1,15 +1,14 @@
 ;; The specification workflow's project config (workflow/workflow.medl).
-;; Areas: the areas a change touches decide which checks run and whose approval
-;; it needs (@workflow/area, @workflow/approval). Files in no area — discussions,
-;; site, CI, this file — need neither.
+;; Areas: the areas a change touches decide which checks run (@workflow/area).
+;; Files in no area — workflow/,
+;; tools/, .agents/skills/, CI, this file — are the workflow's own.
 ;; test/corpus holds the implementation-independent conformance corpus; the
 ;; Clojure tests under test/medl test this implementation and belong to it.
 ;; test/inspections.medl holds the inspections: what a person checked that no test can.
-;; .agents/skills holds the agent skills (symlinked from .claude/skills for Claude Code);
-;; all of them are tooling, in no area, as tools/ is beside src/.
+;; .agents/skills holds the agent skills (symlinked from .claude/skills for Claude Code).
 {:areas {:spec ["spec/*.medl"]
          :test ["test/corpus/**"]
-         :inspection ["test/inspections.medl" "test/inspections/**/*.medl"]
+         :inspection ["test/inspections.medl"]
          :state ["test/state/**/*.edn"]
          :escalation ["escalations/*.medl"]
          :impl ["src/**" "test/medl/**" "editors/**" "tree-sitter-medl/**"]

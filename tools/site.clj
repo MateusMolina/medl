@@ -3,12 +3,13 @@
 
 (ns site
   "Renders the website, medl.dev, into target/site/: the landing page from
-  docs/index.medl, the contributing page from docs/contributing.medl, and one
-  page per spec/*.medl. Project tooling, not part of
+  docs/index.medl, the contributing page from docs/contributing.medl, the
+  specification's overview from docs/architecture.medl, and one page per
+  spec/*.medl. Project tooling, not part of
   medl: it reads documents only through the medl command (MEDL_COMMAND, else
   `bb medl`), as any backend would, and gives the landing page's own blocks
   (:tagline, :principle, :usecase, :snippet, :step, :way, :editor, :tool, :cta,
-  :pages) their HTML. The live editor is the ClojureScript build of medl's own
+  :pages, :components) their HTML. The live editor is the ClojureScript build of medl's own
   parser and analysis with tools/site/editor.cljs, compiled with the clojure
   command."
   (:require [babashka.fs :as fs]
@@ -293,6 +294,39 @@
                                    (ports :output))
                       ["  classDef comp stroke-width:2px"]))))
 
+(defn- target-head
+  "The text of the head of the block a reference resolves to, or else how the
+  reference reads."
+  [ctx [_ _ & marks :as ref]]
+  (let [[_ path & ks] (some #(when (and (block? %) (= :resolved (tag %))) %) marks)
+        named (fn [x k] (some #(when (and (block? %) (some #{[:id k]} (kids %))) %)
+                              (tree-seq coll? seq x)))
+        b     (when path (reduce named (get-in ctx [:docs path :document]) ks))]
+    (or (some-> b head plain not-empty) (ref-text ref))))
+
+(defn- flows-diagram
+  "A Mermaid flowchart of a :components block: each `[:flow from to] label` an
+  arrow. An end is a string, drawn rounded, or a reference to a component,
+  drawn by the head of its block."
+  [ctx b]
+  (let [label (fn [x] (str "\"`" (mermaid-text x) "`\""))
+        flows (for [f (kids b) :when (and (block? f) (= :flow (tag f)))
+                    :let [[from to :as ends] (filter #(or (string? %) (and (block? %) (= :ref (tag %)))) (kids f))]]
+                (if (= 2 (count ends))
+                  [from to (some-> (head f) plain not-empty)]
+                  (throw (ex-info (str "a :flow needs two ends: " (pr-str f)) {}))))
+        nodes (distinct (mapcat #(take 2 %) flows))
+        id    (into {} (map-indexed (fn [i n] [n (str "n" i)]) nodes))]
+    (str/join "\n"
+              (concat ["flowchart LR"]
+                      (for [n nodes]
+                        (if (string? n)
+                          (str "  " (id n) "(" (label n) ")")
+                          (str "  " (id n) "[" (label (target-head ctx n)) "]:::comp")))
+                      (for [[from to l] flows]
+                        (str "  " (id from) " -->" (when l (str "|" (label l) "|")) " " (id to)))
+                      ["  classDef comp stroke-width:2px"]))))
+
 (defn- code-lines
   "Hiccup for highlighted runs, one block per line, so that a line too long
   for the screen wraps under its own indentation (see .ln in the CSS)."
@@ -398,6 +432,7 @@
                        g
                        (let [[t attrs top & more] g]
                          (into [t attrs top [:figure.diagram [:pre.mermaid (diagram x)]]] more))))
+        :components [:figure.diagram {:id (anchor-of ctx x)} [:pre.mermaid (flows-diagram ctx x)]]
         :principle [:section.principle {:id (anchor-of ctx x)}
                     [:div.kicker "The principle"]
                     (heading ctx x 2)
@@ -615,6 +650,7 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
 (def ^:private doc-pages
   "The pages rendered from docs/, besides the spec's: source to page."
   {"docs/index.medl"        "index.html"
+   "docs/architecture.medl" "architecture.html"
    "docs/contributing.medl" "contributing.html"})
 
 (defn -main [& _]
@@ -641,14 +677,15 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
               (for [s sources]
                 (let [page (pages s)
                       doc  (get-in docs [s :document])
-                      ctx  {:pages pages :spec-pages spec-pages :rel (rel-fn page)
+                      ctx  {:docs docs :pages pages :spec-pages spec-pages :rel (rel-fn page)
                             :editor? (str/includes? (pr-str doc) "[:editor")
-                            :diagrams? (boolean (find-block doc :component))
+                            :diagrams? (boolean (or (find-block doc :component) (find-block doc :components)))
                             :menu    (find-block landing :menu)
                             :credit  (find-block landing :credit)
                             :anchors (anchors doc) :chain [] :depth 1 :source s}
-                      nav  (when (str/starts-with? s "spec/")
-                             (for [{:keys [path title]} spec-pages]
+                      nav  (when (or (= s "docs/architecture.medl") (str/starts-with? s "spec/"))
+                             (for [{:keys [path title]} (cons {:path "docs/architecture.medl" :title "overview"}
+                                                              spec-pages)]
                                {:href ((:rel ctx) (pages path)) :label title
                                 :current? (= path s)}))]
                   [page (page-html ctx (if (= s "docs/index.medl") "medl" (title-of doc))

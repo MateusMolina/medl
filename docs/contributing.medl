@@ -7,8 +7,8 @@ Two building blocks carry every change: a **spec** and an **unfold**.
 ## Ways in
 [#ways]
 
-medl has one maintainer, who reviews every change to the contract and has little time for anything else.
-So there are two ways in: work that a machine can check, and work that starts as an issue the maintainer has accepted.
+Maintainers have little time to review.
+So there are two ways in: work that a machine can check, and work that starts as an accepted issue.
 Any other pull request from outside is closed automatically, with a link back to this page.
 
 [:way [#gap] [:by :brainpower]] Find a gap in the specification
@@ -85,16 +85,17 @@ A test is a case of the conformance corpus, in `test/corpus/`, that gives an inp
 
 An unfold brings the implementation in line with the specification.
 It takes the open requirements, those added or changed since their last unfold, and turns them into tests, implementation and stamps that record what was unfolded; where the specification is silent or contradicts itself, it escalates the question to a person instead of guessing.
-Every requirement already in the specification is agreed, so an unfold needs no approval, only the checks, and independent requirements can unfold in parallel.
-For now, only the maintainer runs unfolds (@unfold-later{see why}).
+Every requirement already in the specification is agreed, so independent requirements can unfold in parallel.
+For now, only maintainers run unfolds (@unfold-later{see why}).
 
 ## How a change lands
 [#changes]
 
-- The maintainer merges every pull request.
-- A pull request from outside stays open if it links an issue labelled _open for contribution_, if it only adds corpus cases for the mutants it names, or if it is a small fix with the cases it makes pass; any other is closed automatically.
-- A change to `spec/`, to the inspections or to the escalations needs the maintainer's approval.
-- Everything else, corpus, implementation, tooling and documentation, is checked by CI.
+Every change lands as a pull request that a maintainer reviews and merges.
+
+- A change to `spec/`, to the inspections or to the escalations gets the closest look: it is the contract, and no check can judge it.
+- CI checks the result of merging it, and lists every existing test it alters.
+- Commit messages are free.
 
 ```sh
 # the whole suite
@@ -103,7 +104,7 @@ bb test
 bb open
 # the requirements no test covers
 bb trace
-# the checks a pull request must pass
+# the workflow's checks, on what is staged
 bb check-change
 # the corpus cases a pull request adds for surviving mutants
 bb check-mutant-case
@@ -116,7 +117,6 @@ The rules in full are in @[https://github.com/MateusMolina/medl/blob/main/workfl
 ## An honest note
 [#note]
 
-I don't know yet how this workflow will work in a public repository: so far I have worked on medl alone, for a few months.
-But I would like to find out, and to find ways to get it right.
+I don't know yet how this workflow will work in a public repository, and I would like to find out.
 
 If you wish to collaborate on the methodology, write me at @[mailto:contact@mmolina.me]{contact@mmolina.me}.

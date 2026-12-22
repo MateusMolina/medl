@@ -1,38 +1,27 @@
 # medl
 
-medl is specified in medl. The requirements in `spec/` are the contract; read `workflow/workflow.medl` and `workflow.edn` before making changes.
+medl is specified in medl: the requirements in `spec/` are the contract, and everything else is checked against it.
 
-## Layout
+- `workflow/workflow.medl` says how a change is made and what it must pass. Read it before changing anything.
+- `workflow.edn` says which files each area holds. `bb tasks` lists the commands.
+- `CONTRIBUTING.md` says which contributions are open to people outside the project.
 
-- `spec/` — specification documents (`:spec` area)
-- `test/corpus/` — implementation-independent conformance corpus (`:test` area)
-- `test/inspections.medl` — human inspections for requirements no test can check (`:inspection` area)
-- `src/medl/`, `test/medl/`, `editors/`, `tree-sitter-medl/` — implementation and implementation tests (`:impl` area)
-- `.agents/skills/` — workflow skills (`unfold`, `fix`, `spec`, `triage`, `audit`, `exhaust`; all tooling, in no area)
-- `tools/` — project tooling (mutation testing, etc.)
+## Which skill
 
-## Commands
+| You want to | Skill |
+|---|---|
+| change what medl should do | `spec` |
+| implement what the specification already says | `unfold` |
+| correct behaviour that breaks a requirement | `fix` |
+| find what the tests miss | `audit` |
+| choose what to work on | `triage` |
+| do everything that needs no person | `exhaust` |
 
-```sh
-bb test               # full test suite
-bb test-cljs          # conformance corpus through the ClojureScript build (clojure + node)
-bb impl-test          # implementation tests for touched parts of :impl
-bb open               # requirements waiting for an unfold
-bb trace              # traceability and specification lint
-bb check-staged       # pre-commit content checks on staged drafts
-bb check-change       # change-level gate (PR or commit range --base/--head)
-bb check-merge-result # merge-queue gate against --base <rev>
-bb check-complete     # workspace completeness gate (trace + open)
-bb stamp              # update working-tree EDN stamps (test/state/**/*.edn)
-bb mutate             # mutation testing against the conformance corpus
-bb medl <args>        # medl CLI (parse, analyze, rename, remove, lsp)
-```
+They are in `.agents/skills/`. A change to `docs/`, a tool, a skill or CI needs none.
 
-## Workflow rules
+## Rules
 
-- No change declares a kind; the areas a change touches (`workflow.edn`) decide which checks run (`bb check-change` on pull requests, `.githooks/pre-commit` / `bb check-staged` on staged drafts) and whose approval it needs (`.github/CODEOWNERS`, `@workflow/approval`).
-- Commit messages and pull request titles are free; use the workflow vocabulary as a convention (`spec(cli): …`, `unfold(cli): …`, `fix(cli): …`, `test(cli): …`, `refactor(cli): …`, `workflow(…): …`, `docs: …`) without expecting any check to enforce it.
-- Changes touching `spec/`, `test/inspections.medl` or `escalations/` require an owner's approval before landing (on a pull request, or from the person before committing to `main`).
-- Include a `Co-Authored-By:` trailer on agent commits.
-- Never bypass hooks with `--no-verify`.
-- Use the matching skill in `.agents/skills/` for workflow tasks: `spec`, `unfold`, `fix`, `triage`, `audit`, `exhaust`.
+- Work on a branch and land through a pull request. Commit messages are free.
+- Never decide the contract alone: a change to `spec/`, `test/inspections.medl` or `escalations/` is a person's decision. Never merge a pull request.
+- Before you hand work over, run `bb test`, `bb impl-test` and `bb trace`.
+- Never bypass a hook with `--no-verify`.

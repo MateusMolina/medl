@@ -55,7 +55,7 @@
   [external-patterns path]
   (boolean (some #(re-find (glob->regex %) path) external-patterns)))
 
-;; --- fingerprints (@analysis/normal-form, @workflow/fingerprint-digest, @workflow/canonical-edn)
+;; --- fingerprints (@analysis/normal-form, @workflow/fingerprint)
 
 (defn normalize-block
   "Normalize a compiled @block/block before digesting (@analysis/normal-form),
@@ -90,7 +90,7 @@
       :else           (str "\\" ch))))
 
 (defn canonical-edn
-  "Canonical EDN string of an @block/edn-value (@workflow/canonical-edn)."
+  "Canonical EDN string of an @block/edn-value."
   [x]
   (cond
     (nil? x)            "nil"
@@ -196,21 +196,6 @@
   [{:keys [req severity where message]}]
   (str (name (or severity :error)) "  @workflow/" (name req) "  "
        (if (keyword? where) (fmt-id where) where) "  " message))
-
-(defn- message-refs
-  "Every reference target @parser reads in a commit message (@workflow/desc-names),
-  as \"doc/id\" or bare \"id\"."
-  [message]
-  (for [r (:refs (a/index "message" (str message)))
-        t (:targets r)]
-    (if (namespace t) (str (namespace t) "/" (name t)) (name t))))
-
-(defn- names-req?
-  "True when `ref` names one of `reqs` (\"doc/id\" strings): exactly, or by a
-  bare id that some document defines."
-  [reqs ref]
-  (or (contains? reqs ref)
-      (some #(str/ends-with? % (str "/" ref)) reqs)))
 
 (defn- qualify [doc k]
   (if (namespace k) k (keyword doc (name k))))
@@ -865,7 +850,7 @@
                     (open-reqs (or spec {}) (or state {}) (or escalations {}) external-spec index index-path))]
     (vec (concat tvs lvs ovs))))
 
-;; --- change-level checks (@workflow/check-change*) -------------------------
+;; --- change-level checks (@workflow/check-change) -------------------------
 
 (defn- state-format-violations
   "Violations of @workflow/state-format in `state-docs` ({path edn-source})."
@@ -938,7 +923,7 @@
       (mapv #(assoc (violation :esc-no-stamp (:message %)) :where (:id %) :severity :error) vs))))
 
 (defn- spec-change-violations
-  "Violations of @workflow/check-change-spec when a change touches `spec`."
+  "Violations of @workflow/check-change when a change touches `spec`."
   [spec index-after inspections-after escalations-after index-path external-spec]
   (when (seq spec)
     (let [g          (graph spec index-after (or inspections-after {}) (or index-path default-index-path) (or escalations-after {}))
@@ -972,7 +957,7 @@
      b)))
 
 (defn- changed-trace-violations
-  "Violations of @workflow/check-change-trace on `:test`, `:inspection` and
+  "Violations of @workflow/check-change on `:test`, `:inspection` and
   `:escalation` blocks added or modified by a change."
   [spec index-before index-after inspections-before inspections-after
    escalations-before escalations-after index-path external-spec]
@@ -1053,60 +1038,35 @@
               base
               (mapcat rel/edges g)))))
 
-(defn- names-test?
-  "True when `message` names test id string `tid` as a token (not as a
-  substring of a longer id)."
-  [message tid]
-  (boolean
-   (re-find (re-pattern (str "(?<![A-Za-z0-9_+-])"
-                             (java.util.regex.Pattern/quote tid)
-                             "(?![A-Za-z0-9_+-])"))
-            (str message))))
-
-(defn- test-change-named-violations
-  "Violations of @workflow/test-change-named for a change that touches no file
-  of the `spec` area."
-  [message refs spec index-before index-after index-path external-spec]
+(defn- test-change-notes
+  "A note for each test of a remaining requirement that a change changes or
+  removes, so that a reviewer sees it (@workflow/check-tests)."
+  [spec index-before index-after index-path external-spec]
   (when (and (seq spec) (some? index-before) (some? index-after))
     (let [before  (indexed-tests spec index-before index-path external-spec)
           after   (indexed-tests spec index-after index-path external-spec)
           sinfo   (spec-info spec)
           all-eps (into (set (keys before)) (keys after))]
       (vec
-       (for [[ep {:keys [id digest reqs]}] (sort-by key compare-endpoints before)
-             :let [a        (get after ep)
-                   removed? (nil? a)
-                   changed? (and a (not= digest (:digest a)))
-                   sat-eps  (if removed? reqs (into reqs (:reqs a)))
-                   sat-ids  (set (keep #(when-let [k (:key (get sinfo %))] (key-str k)) sat-eps))]
-             :when (and (or removed? changed?) (seq sat-ids))
-             :let [has-test? (names-test? message id)
-                   has-req?  (boolean (some #(names-req? sat-ids %) refs))]
-             :when (not (and has-test? has-req?))]
-         (let [verb     (if removed? "removed" "changed")
-               req-list (str/join ", " (sort (map #(str "@" %) sat-ids)))
-               msg      (cond
-                          (and (not has-test?) (not has-req?))
-                          (str verb " test " id " must be named in the message together with a requirement it satisfies (" req-list ")")
-                          (not has-test?)
-                          (str verb " test " id " must be named in the message")
-                          :else
-                          (str verb " test " id " must name a requirement it satisfies (" req-list ")"))]
-           {:req :test-change-named :where (display-id all-eps ep) :severity :error :message msg}))))))
+       (for [[ep {:keys [digest reqs]}] (sort-by key compare-endpoints before)
+             :let [a       (get after ep)
+                   sat-eps (into reqs (:reqs a))
+                   sat-ids (sort (keep #(when-let [k (:key (get sinfo %))] (str "@" (key-str k))) sat-eps))]
+             :when (and (not= digest (:digest a)) (seq sat-ids))]
+         {:req :check-tests :where (display-id all-eps ep) :severity :note
+          :message (str "this change " (if a "changes" "removes") " a test of " (str/join ", " sat-ids))})))))
 
 (defn check
-  "Violations of the workflow's change-level requirements (@workflow/check-change*)
-  by one change (pull request or commit).
+  "Violations of the workflow's change-level requirements (@workflow/check-change)
+  by one change, and a note for each test it changes or removes.
 
-  `change` is {:message str-or-nil, :files [{:status s :path p :from p?} …],
+  `change` is {:files [{:status s :path p :from p?} …],
   :spec {doc src}?, :index-before str?, :index-after str?,
   :inspections-before {doc src}?, :inspections-after {doc src}?,
   :state-before {path src}?, :state-after {path src}?,
   :escalations-before {doc src}?, :escalations-after {doc src}?}.
-  When `:message` is nil (e.g. a local pre-commit check on a draft),
-  @workflow/test-change-named is skipped.
   `config` is {:areas … :external-spec […]? :index str?}."
-  [{:keys [message files spec index-before index-after
+  [{:keys [files spec index-before index-after
            inspections-before inspections-after
            state-before state-after escalations-before escalations-after]}
    {:keys [areas external-spec index]}]
@@ -1115,7 +1075,6 @@
                                  :let [area (area-of areas p)]
                                  :when area]
                              area))
-        refs       (when (some? message) (message-refs message))
         spec-vs    (when (touched-areas :spec)
                      (spec-change-violations spec index-after inspections-after escalations-after index external-spec))
         fmt-vs     (when (touched-areas :state)
@@ -1128,8 +1087,7 @@
                                              inspections-before inspections-after
                                              escalations-before escalations-after
                                              index external-spec)
-        tcn-vs     (when (and (some? message) (not (touched-areas :spec)))
-                     (test-change-named-violations message refs spec index-before index-after index external-spec))]
+        notes      (test-change-notes spec index-before index-after index external-spec)]
     (mapv #(merge {:severity :error :where "this change"} %)
           (cond-> []
             (seq spec-vs)  (into spec-vs)
@@ -1137,11 +1095,11 @@
             (seq stamp-vs) (into stamp-vs)
             (seq no-st-vs) (into no-st-vs)
             (seq trace-vs) (into trace-vs)
-            (seq tcn-vs)   (into tcn-vs)))))
+            (seq notes)    (into notes)))))
 
 ;; --- the corpus ------------------------------------------------------------
 
-(def ^:private per-case-files #{"cases.edn" "query.edn" "cli.edn" "lsp.edn" "highlight.edn" "commits.edn" "trace.edn" "open.edn" "fingerprint.edn" "lint.edn" "indexer.edn" "report.edn"})
+(def ^:private per-case-files #{"cases.edn" "cli.edn" "lsp.edn" "highlight.edn"})
 
 (defn- data-digest [x]
   (str "sha256:" (sha256-hex (canonical-edn x))))
@@ -1244,11 +1202,6 @@
 (defn- head-rev []
   (try (str/trim (git "rev-parse" "--verify" "-q" "HEAD")) (catch Exception _ nil)))
 
-(defn strip-comments
-  "A commit message without git's `#` comment lines."
-  [message]
-  (str/join "\n" (remove #(str/starts-with? % "#") (str/split-lines message))))
-
 (defn- project []
   (let [cwd    (.getCanonicalPath (io/file (or sh/*sh-dir* ".")))
         root   (if (.exists (io/file cwd "workflow.edn"))
@@ -1305,8 +1258,8 @@
 
 (defn- run-change-check
   "Check one change from `base` (nil on initial commit) to `head` (\":\" for
-  staged index) with description `message` (nil skips message checks)."
-  [root config base head message prefix]
+  staged index)."
+  [root config base head prefix]
   (let [areas   (:areas config)
         proj    (assoc config :root root :index (or (:index config) default-index-path))
         files   (vec (diff-files base head))
@@ -1321,8 +1274,7 @@
         index-before (if (touched :test)
                        (indexer-at proj base)
                        index-after)
-        vs      (check {:message message
-                        :files   files
+        vs      (check {:files   files
                         :spec    spec
                         :index-before index-before
                         :index-after  index-after
@@ -1340,18 +1292,17 @@
 
 (defn check-staged
   "The pre-commit hook: run the change-level content checks on the staged
-  changes without any message rule or @workflow/test-change-named (a draft
-  commit has no description yet). Returns an exit code; prints each violation."
+  changes. Returns an exit code; prints each violation."
   []
   (let [root   (str/trim (git "rev-parse" "--show-toplevel"))
         config (read-config root)]
     (if-not config
       0
-      (run-change-check root config (head-rev) ":" nil "pre-commit: "))))
+      (run-change-check root config (head-rev) ":" "pre-commit: "))))
 
 (defn check-change-cmd
-  "Check a pull request or commit change range (@workflow/check-change*):
-  `bb check-change [--base <rev>] [--head <rev>] [--message <str> | --message-file <path>]`."
+  "Check a pull request or commit change range (@workflow/check-change):
+  `bb check-change [--base <rev>] [--head <rev>]`."
   [& args]
   (let [opts    (loop [xs args, m {}]
                   (if-let [k (first xs)]
@@ -1362,13 +1313,8 @@
     (if-not config
       0
       (let [head    (or (get opts "--head") ":")
-            base    (or (get opts "--base") (head-rev))
-            message (cond
-                      (get opts "--message")      (get opts "--message")
-                      (get opts "--message-file") (strip-comments (slurp (get opts "--message-file")))
-                      (not= head ":")             (git "log" "-1" "--format=%B" head)
-                      :else                       "")]
-        (run-change-check root config base head message "check-change: ")))))
+            base    (or (get opts "--base") (head-rev))]
+        (run-change-check root config base head "check-change: ")))))
 
 ;; --- commands --------------------------------------------------------------
 
