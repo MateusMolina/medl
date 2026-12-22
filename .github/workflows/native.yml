@@ -12,6 +12,7 @@ on:
     paths:
       - "src/**"
       - "deps.edn"
+      - "THIRD-PARTY-LICENSES.txt"
       - "bb.edn"
       - "test/medl/corpus_test.clj"
       - "test/corpus/cli-*/**"
@@ -22,6 +23,7 @@ on:
     paths:
       - "src/**"
       - "deps.edn"
+      - "THIRD-PARTY-LICENSES.txt"
       - "bb.edn"
       - "test/medl/corpus_test.clj"
       - "test/corpus/cli-*/**"
@@ -71,15 +73,27 @@ jobs:
           exe=target/medl
           if [ -f target/medl.exe ]; then exe=target/medl.exe; fi
           MEDL_COMMAND="$exe" bb test-command
+      # the licenses of medl and of everything compiled into the command; the
+      # runtime's come from the GraalVM that built it
+      - name: Collect the licenses
+        shell: bash
+        run: |
+          set -u
+          out=target/medl-licenses
+          mkdir -p "$out/graalvm"
+          cp LICENSE NOTICE THIRD-PARTY-LICENSES.txt "$out/"
+          cp "$GRAALVM_HOME"/LICENSE* "$out/graalvm/"
+          cp -RL "$GRAALVM_HOME/legal/java.base" "$out/graalvm/"
+          find "$out" -type f
       # an archive keeps the executable bit, which an artifact alone loses
       - name: Package it
         shell: bash
         run: |
           mkdir -p dist
           if [ -f target/medl.exe ]; then
-            7z a "dist/medl-${{ matrix.platform }}.zip" ./target/medl.exe
+            7z a "dist/medl-${{ matrix.platform }}.zip" ./target/medl.exe ./target/medl-licenses
           else
-            tar czf "dist/medl-${{ matrix.platform }}.tar.gz" -C target medl
+            tar czf "dist/medl-${{ matrix.platform }}.tar.gz" -C target medl medl-licenses
           fi
       - uses: actions/setup-node@v4
         with:
@@ -90,6 +104,7 @@ jobs:
         run: |
           mkdir -p bin
           if [ -f ../../target/medl.exe ]; then cp ../../target/medl.exe bin/; else cp ../../target/medl bin/; fi
+          cp -R ../../target/medl-licenses bin/
           npm ci
           npx --yes @vscode/vsce@3 package --target ${{ matrix.vscode }} -o "../../dist/medl-vscode-${{ matrix.platform }}.vsix"
       - uses: actions/upload-artifact@v4

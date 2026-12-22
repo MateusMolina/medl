@@ -47,7 +47,8 @@ More use cases, a step-by-step introduction and a live editor are on
 
 Each [release](https://github.com/MateusMolina/medl/releases) has the `medl`
 command for Linux x64, macOS (arm64 and x64) and Windows x64, and the VS Code
-extension with it inside. Nothing else needs installing.
+extension with it inside. Nothing else needs installing. The licenses of what
+the command includes are in the `medl-licenses` folder beside it.
 
 - **The command line:** unpack `medl-<platform>.tar.gz` (`.zip` on Windows) onto
   your `PATH`. `medl parse doc.medl` prints the EDN, `medl analyze <folder>` the
