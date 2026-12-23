@@ -1,0 +1,11 @@
+[:def [:id :new] [:id :old [:deprecated "2026"]] [:id :p :q] [:id "x" :r]] D
+
+[:ref :new]
+
+[:ref :old]
+
+[:ref :p]
+
+[:ref :q]
+
+[:ref :r]

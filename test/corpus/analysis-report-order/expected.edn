@@ -5,4 +5,4 @@
  {:doc [:doc
         [:path "a.medl"]
         [:x [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :unreferable-id :a.b]]
-        [:y [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :unreferable-id :a.b]]]}}
+        [:x [:id :a.b] [:report :warning :duplicate :a.b] [:report :warning :unreferable-id :a.b]]]}}

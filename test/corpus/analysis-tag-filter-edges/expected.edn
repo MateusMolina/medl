@@ -1,0 +1,16 @@
+;; @analysis/resolve-tag — tag filter in :use, lent lookup, fallback inside wrong-tag scope,
+;; qualified document, ambiguity, and first [:tag t] wins
+{"a.medl"
+ {:doc
+  [:doc
+   [:path "a.medl"]
+   [:use [:ref :u [:tag :fig] [:resolved "b.medl" :u]]]
+   [:def [:id :u] [:comp [:id :k]]]
+   [:def [:id :x] [:fig [:id :x]]]
+   [:ref :k [:tag :comp] [:resolved "a.medl" :k]]
+   [:ref :k2 [:tag :comp] [:resolved "b.medl" :k2]]
+   [:ref :x [:tag :fig] [:resolved "a.medl" :x :x]]
+   [:ref :g/g [:tag :doc] [:resolved "g.medl"]]
+   [:ref :g/g [:tag :fig] [:report :error :unresolved]]
+   [:ref :dup [:tag :fig] [:report :error :ambiguous ["b.medl" :dup] ["g.medl" :dup]]]
+   [:ref :m [:tag :fig] [:tag :def] [:resolved "b.medl" :m]]]}}

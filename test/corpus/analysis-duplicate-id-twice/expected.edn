@@ -1,4 +1,4 @@
 ;; @analysis/report-duplicate — a block that writes a shared id twice holds one report for it.
 {"a.medl" {:doc [:doc [:path "a.medl"]
                   [:p [:id :a] [:id :a] P [:report :warning :duplicate :a]]
-                  [:q [:id :a] Q [:report :warning :duplicate :a]]]}}
+                  [:p [:id :a] Q [:report :warning :duplicate :a]]]}}

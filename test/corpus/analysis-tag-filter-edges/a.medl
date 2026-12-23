@@ -1,0 +1,19 @@
+[:use @fig::u]
+
+[:def::u [:comp::k]]
+
+[:def::x [:fig::x]]
+
+[:ref :k [:tag :comp]]
+
+[:ref :k2 [:tag :comp]]
+
+[:ref :x [:tag :fig]]
+
+[:ref :g/g [:tag :doc]]
+
+[:ref :g/g [:tag :fig]]
+
+[:ref :dup [:tag :fig]]
+
+[:ref :m [:tag :fig] [:tag :def]]

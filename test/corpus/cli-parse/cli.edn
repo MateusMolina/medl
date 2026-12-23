@@ -22,8 +22,8 @@
   :expect {:exit 0 :out [:doc [:p "café ｡ 😀"]] :err-empty true}}
  {:name "diagnostics-go-to-stderr" :satisfy [:cli/parse :cli/diagnostics]
   :args ["parse" "doc.medl"]
-  :files {"doc.medl" "a @b::k"}
-  :expect {:exit 0 :out [:doc [:p "a " [:error [:message "the target does not read back as EDN"] "@b::k"]]] :err-some true}}
+  :files {"doc.medl" "a @b::k::l"}
+  :expect {:exit 0 :out [:doc [:p "a " [:error [:message "the target does not read back as EDN"] "@b::k::l"]]] :err-some true}}
  {:name "an-error-in-running-text-goes-to-stderr" :satisfy [:cli/diagnostics]
   :args ["parse" "doc.medl"]
   :files {"doc.medl" "see @a/b/c."}

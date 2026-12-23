@@ -1,1 +1,1 @@
-[:def [#term]] Term one
+[:def::term] Term one

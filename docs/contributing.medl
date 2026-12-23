@@ -5,23 +5,23 @@ The specification is written in medl, in `spec/`, so the method is a use of the 
 Two building blocks carry every change: a **spec** and an **unfold**.
 
 ## Ways in
-[#ways]
+::ways
 
 Maintainers have little time to review.
 So there are two ways in: work that a machine can check, and work that starts as an accepted issue.
 Any other pull request from outside is closed automatically, with a link back to this page.
 
-[:way [#gap] [:by :brainpower]] Find a gap in the specification
+[:way::gap [:by :brainpower]] Find a gap in the specification
     Find an input on which the specification is silent, or that two readings of it give two outputs for, and open an issue with it: the input, the requirements it touches, and what each reading gives.
     An accepted gap gets the label _open for contribution_; then a pull request that links the issue can follow, with the spec change and its corpus cases.
 
     [:cta]{@[https://github.com/MateusMolina/medl/issues/new?template=spec-gap.md]{Report a gap}}
 
-[:way [#method] [:by :brainpower]] Shape the method
+[:way::method [:by :brainpower]] Shape the method
     The workflow is an experiment: where it breaks is worth knowing.
     To work on it with us, see @note{the honest note}.
 
-[:way [#mutant] [:by :compute]] Kill a mutant
+[:way::mutant [:by :compute]] Kill a mutant
     `bb mutate` changes the implementation one small piece at a time, and reports each change no corpus case notices: a _surviving mutant_.
     Add a case to `test/corpus/` that notices one, and the pull request checks itself: CI confirms that it only adds cases, that the mutant survives without them, and that they kill it.
 
@@ -35,7 +35,7 @@ Any other pull request from outside is closed automatically, with a link back to
     In the pull request's description, name each mutant on a line of its own, as `Mutant: {:file … :fn … :desc … :form … :nth …}`.
     Cases that pass are reviewed in batches: each is one input and the output it expects.
 
-[:way [#fix] [:by :compute]] Fix a bug
+[:way::fix [:by :compute]] Fix a bug
     A fix restores a requirement that the implementation breaks.
     Add a corpus case that fails on `main` and names that requirement, then change `src/` until it passes: at most 40 changed lines, and no other files.
     CI confirms that the new cases fail without the fix and pass with it, and that no existing case changes; a diff this small is then quick to review.
@@ -47,19 +47,19 @@ Any other pull request from outside is closed automatically, with a link back to
 
     A larger fix, or one to the tooling in `tools/`, starts as an issue.
 
-[:way [#audit] [:by :compute]] Audit the corpus
+[:way::audit [:by :compute]] Audit the corpus
     Run `bb trace` and `bb mutate`, or have your agent run the `/audit` skill, and post what they find as an issue: each gap in the corpus, and the requirement it touches.
     An audit changes nothing, so anyone can run one.
 
     [:cta]{@[https://github.com/MateusMolina/medl/issues/new?template=audit.md]{Post an audit}}
 
-[:way [#unfold-later] [:by :compute]] Unfold: not yet
+[:way::unfold-later [:by :compute]] Unfold: not yet
     Unfolds from outside are not accepted yet.
     An unfold is code, and no check can tell whether code does only what the tests ask, so every unfold would need a full review, at the rate agents can write them.
     Later, unfolds may open to contributors who have built trust through changes a machine can check.
 
 ## Spec
-[#spec]
+::spec
 
 A spec change alters the contract.
 It adds, rewords, generalizes or removes requirements, together with the conformance tests that show each one, and a person decides it and approves both the text and its tests.
@@ -68,7 +68,7 @@ Before a requirement is added, the change looks for one to remove or generalize 
 A requirement is a `:req` block in `spec/`:
 
 ```medl
-[:req [#medn-prose]]
+[:req::medn-prose]
     In @medn, a `{{…}}` span whose `{{` is an @opening-delimiter MUST read its text in @prose and splice the items it produces into the vector or list it stands in.
 ```
 
@@ -76,12 +76,12 @@ A test is a case of the conformance corpus, in `test/corpus/`, that gives an inp
 
 ```clj
 {:name "symbol" :satisfy [:parser/medn-prose]
- :input "[:def [#a] [:symbol {{$S$}}]] A"
+ :input "[:def::a [:symbol {{$S$}}]] A"
  :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
 ```
 
 ## Unfold
-[#unfold]
+::unfold
 
 An unfold brings the implementation in line with the specification.
 It takes the open requirements, those added or changed since their last unfold, and turns them into tests, implementation and stamps that record what was unfolded; where the specification is silent or contradicts itself, it escalates the question to a person instead of guessing.
@@ -89,7 +89,7 @@ Every requirement already in the specification is agreed, so independent require
 For now, only maintainers run unfolds (@unfold-later{see why}).
 
 ## How a change lands
-[#changes]
+::changes
 
 Every change lands as a pull request that a maintainer reviews and merges.
 
@@ -115,7 +115,7 @@ bb check-fix
 The rules in full are in @[https://github.com/MateusMolina/medl/blob/main/workflow/workflow.medl]{the workflow}, and the setup in @[https://github.com/MateusMolina/medl/blob/main/CONTRIBUTING.md]{CONTRIBUTING.md}.
 
 ## An honest note
-[#note]
+::note
 
 I don't know yet how this workflow will work in a public repository, and I would like to find out.
 

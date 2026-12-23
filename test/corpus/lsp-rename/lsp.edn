@@ -1,20 +1,20 @@
 ;; @lsp/rename — renaming keeps what every target resolves to; seen as the text
 ;; each changed document is left with.
 [{:name "rename-id-and-targets" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @a and @x/a|pl.\n"}
+  :files {"x.medl" "[:def::a] A\n" "y.medl" "See @a and @x/a|pl.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"] ["y.medl" "See @z and @x/z|pl.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"] ["y.medl" "See @z and @x/z|pl.\n"]}}]}
  {:name "rename-shadowed-takes-shortest" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "[:def [#z]] Z\n\nSee @a and @x/a.\n"}
+  :files {"x.medl" "[:def::a] A\n" "y.medl" "[:def::z] Z\n\nSee @a and @x/a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"] ["y.medl" "[:def [#z]] Z\n\nSee @x/z and @x/z.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"] ["y.medl" "[:def::z] Z\n\nSee @x/z and @x/z.\n"]}}]}
  {:name "rename-from-a-reference" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n\nSelf @a.\n" "y.medl" "See @a and @x/a|pl.\n"}
+  :files {"x.medl" "[:def::a] A\n\nSelf @a.\n" "y.medl" "See @a and @x/a|pl.\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/rename" :doc "y.medl" :at "@x/a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n\nSelf @z.\n"] ["y.medl" "See @z and @x/z|pl.\n"]}}]}
+           :expect #{["x.medl" "[:def::z] A\n\nSelf @z.\n"] ["y.medl" "See @z and @x/z|pl.\n"]}}]}
  {:name "rename-explicit-id" :satisfy [:lsp/lsp-rename]
   :files {"x.medl" "[:def [:id :a]] A\n\nsee @a\n"}
   :steps [{:open "x.medl"}
@@ -26,75 +26,75 @@
           {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "z"}
            :expect #{["x.medl" "[:def [:id :z]] A\n\nsee @z\n"]}}]}
  {:name "rename-in-a-group" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n[:def [#b]] B\n\nSee @[a b]{both}.\n"}
+  :files {"x.medl" "[:def::a] A\n[:def::b] B\n\nSee @[a b]{both}.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n[:def [#b]] B\n\nSee @[z b]{both}.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n[:def::b] B\n\nSee @[z b]{both}.\n"]}}]}
  {:name "rename-leaves-other-blocks" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "w.medl" "[:def [#a]] W\n\nOwn @a.\n" "y.medl" "See @x/a.\n"}
+  :files {"x.medl" "[:def::a] A\n" "w.medl" "[:def::a] W\n\nOwn @a.\n" "y.medl" "See @x/a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"] ["y.medl" "See @x/z.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"] ["y.medl" "See @x/z.\n"]}}]}
  {:name "rename-keeps-what-it-would-capture" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "far/q.medl" "[:def [#z]] Q\n" "y.medl" "See @z.\n"}
+  :files {"x.medl" "[:def::a] A\n" "far/q.medl" "[:def::z] Q\n" "y.medl" "See @z.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"] ["y.medl" "See @q/z.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"] ["y.medl" "See @q/z.\n"]}}]}
  ;; a target naming a document that would resolve to the block under the new
  ;; name has no spelling to keep it, so no rewrite meets @lsp/lsp-rename
  {:name "a-document-target-takes-the-documents-spelling" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "z.medl" "zed\n" "w.medl" "See @z.\n"}
+  :files {"x.medl" "[:def::a] A\n" "z.medl" "zed\n" "w.medl" "See @z.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"] ["w.medl" "See @z/z.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"] ["w.medl" "See @z/z.\n"]}}]}
 
  ;; spellings are judged in the workspace the whole rename leaves
  {:name "a-target-lent-through-a-renamed-use-keeps-its-spelling" :satisfy [:lsp/lsp-rename]
-  :files {"d.medl" "[:fig [#f1] [:comp [#c] [:out [#r]]]]
-[:fig [#f9] [:comp [#c] [:out [#r]]]]
-[:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+  :files {"d.medl" "[:fig::f1 [:comp::c [:out::r]]]
+[:fig::f9 [:comp::c [:out::r]]]
+[:fig::f2 [:use @f1] [:comp::e [:in::r]] [:conn @c.r @e.r]]
 "}
   :steps [{:open "d.medl"}
-          {:request "textDocument/rename" :doc "d.medl" :at "#f1" :params {:newName "zz"}
-           :expect #{["d.medl" "[:fig [#zz] [:comp [#c] [:out [#r]]]]
-[:fig [#f9] [:comp [#c] [:out [#r]]]]
-[:fig [#f2] [:use @zz] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+          {:request "textDocument/rename" :doc "d.medl" :at "::f1" :params {:newName "zz"}
+           :expect #{["d.medl" "[:fig::zz [:comp::c [:out::r]]]
+[:fig::f9 [:comp::c [:out::r]]]
+[:fig::f2 [:use @zz] [:comp::e [:in::r]] [:conn @c.r @e.r]]
 "]}}]}
  {:name "a-target-lent-through-a-use-in-another-document" :satisfy [:lsp/lsp-rename]
-  :files {"lib.medl" "[:fig [#f1] [:def [#k]]]
-[:fig [#f9] [:def [#k]]]
+  :files {"lib.medl" "[:fig::f1 [:def::k]]
+[:fig::f9 [:def::k]]
 " "y.medl" "[:use @f1]
 
 See @k.
 "}
   :steps [{:open "lib.medl"}
-          {:request "textDocument/rename" :doc "lib.medl" :at "#f1" :params {:newName "zz"}
-           :expect #{["lib.medl" "[:fig [#zz] [:def [#k]]]
-[:fig [#f9] [:def [#k]]]
+          {:request "textDocument/rename" :doc "lib.medl" :at "::f1" :params {:newName "zz"}
+           :expect #{["lib.medl" "[:fig::zz [:def::k]]
+[:fig::f9 [:def::k]]
 "] ["y.medl" "[:use @zz]
 
 See @k.
 "]}}]}
  {:name "a-target-the-new-name-would-hide-takes-the-shortest-spelling" :satisfy [:lsp/lsp-rename]
-  :files {"d.medl" "[:def [#j]] J
-[:fig [#f] [:def [#k]] See @j.]
+  :files {"d.medl" "[:def::j] J
+[:fig::f [:def::k] See @j.]
 "}
   :steps [{:open "d.medl"}
-          {:request "textDocument/rename" :doc "d.medl" :at "#j" :params {:newName "k"}
-           :expect #{["d.medl" "[:def [#k]] J
-[:fig [#f] [:def [#k]] See @d/k.]
+          {:request "textDocument/rename" :doc "d.medl" :at "::j" :params {:newName "k"}
+           :expect #{["d.medl" "[:def::k] J
+[:fig::f [:def::k] See @d/k.]
 "]}}]}
 
  ;; @lsp/lsp-rename-refuse
  {:name "refuse-name-taken" :satisfy [:lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n[:def [#z]] Z\n" "y.medl" "See @a.\n"}
+  :files {"x.medl" "[:def::a] A\n[:def::z] Z\n" "y.medl" "See @a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"} :expect none}]}
  {:name "refuse-name-taken-elsewhere-is-fine" :satisfy [:lsp/lsp-rename-refuse :lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n" "w.medl" "[:def [#z]] W\n"}
+  :files {"x.medl" "[:def::a] A\n" "w.medl" "[:def::z] W\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n"]}}]}
  {:name "refuse-a-document" :satisfy [:lsp/lsp-rename-refuse]
   :files {"x.medl" "text\n" "y.medl" "See @x.\n"}
   :steps [{:open "y.medl"}
@@ -110,128 +110,178 @@ See @k.
           {:request "textDocument/rename" :doc "x.medl" :at "@nope" :params {:newName "z"} :expect none}]}
 
  {:name "rename-at-the-end-of-the-id" :satisfy [:lsp/lsp-rename :lsp/lsp-reading]
-  :files {"x.medl" "[:def [#a]] A\n\nSee @a.\n"}
+  :files {"x.medl" "[:def::a] A\n\nSee @a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at ["#a" 2] :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n\nSee @z.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at ["::a" 3] :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n\nSee @z.\n"]}}]}
  {:name "rename-medn-targets" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:def [#a]] A\n\n[:ref :a]\n" "y.medl" "[:rel [:to [:ref :x/a]] {:in-data [:ref :x/a]}]\n"}
+  :files {"x.medl" "[:def::a] A\n\n[:ref :a]\n" "y.medl" "[:rel [:to [:ref :x/a]] {:in-data [:ref :x/a]}]\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n\n[:ref :z]\n"] ["y.medl" "[:rel [:to [:ref :x/z]] {:in-data [:ref :x/z]}]\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n\n[:ref :z]\n"] ["y.medl" "[:rel [:to [:ref :x/z]] {:in-data [:ref :x/z]}]\n"]}}]}
  {:name "refuse-name-taken-no-reference" :satisfy [:lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n[:def [#z]] Z\n"}
+  :files {"x.medl" "[:def::a] A\n[:def::z] Z\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"} :expect none}]}
  {:name "refuse-an-ambiguous-target-would-resolve" :satisfy [:lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] X\n" "w.medl" "[:def [#a]] W\n" "y.medl" "See @a.\n"}
+  :files {"x.medl" "[:def::a] X\n" "w.medl" "[:def::a] W\n" "y.medl" "See @a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"} :expect none}]}
  {:name "rename-a-path-prefix" :satisfy [:lsp/lsp-rename]
-  :files {"d.medl" "[:fig [#f1]\n    [:comp [#c] [:out [#r]]]\n    [:conn @c.r]]\n"}
+  :files {"d.medl" "[:fig::f1\n    [:comp::c [:out::r]]\n    [:conn @c.r]]\n"}
   :steps [{:open "d.medl"}
-          {:request "textDocument/rename" :doc "d.medl" :at "#c" :params {:newName "src"}
-           :expect #{["d.medl" "[:fig [#f1]\n    [:comp [#src] [:out [#r]]]\n    [:conn @src.r]]\n"]}}
+          {:request "textDocument/rename" :doc "d.medl" :at "::c" :params {:newName "src"}
+           :expect #{["d.medl" "[:fig::f1\n    [:comp::src [:out::r]]\n    [:conn @src.r]]\n"]}}
           {:request "textDocument/rename" :doc "d.medl" :at ["@c.r" 1] :params {:newName "src"}
-           :expect #{["d.medl" "[:fig [#f1]\n    [:comp [#src] [:out [#r]]]\n    [:conn @src.r]]\n"]}}]}
+           :expect #{["d.medl" "[:fig::f1\n    [:comp::src [:out::r]]\n    [:conn @src.r]]\n"]}}]}
  {:name "rename-to-a-name-that-starts-with-a-digit" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
-  :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @a, @[x/a] and [:ref :a].\n"}
+  :files {"x.medl" "[:def::a] A\n" "y.medl" "See @a, @[x/a] and [:ref :a].\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "1st"}
-           :expect #{["x.medl" "[:def [#1st]] A\n"] ["y.medl" "See @1st, @[x/1st] and [:ref :_1st].\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "1st"}
+           :expect #{["x.medl" "[:def::1st] A\n"] ["y.medl" "See @1st, @[x/1st] and [:ref :_1st].\n"]}}]}
  {:name "rename-to-a-digit-after-a-dot" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
-  :files {"x.medl" "[:fig [#f] [:def [#a]]]\n\nSee @f.a.\n"}
+  :files {"x.medl" "[:fig::f [:def::a]]\n\nSee @f.a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "1st"}
-           :expect #{["x.medl" "[:fig [#f] [:def [#1st]]]\n\nSee @f.1st.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "1st"}
+           :expect #{["x.medl" "[:fig::f [:def::1st]]\n\nSee @f.1st.\n"]}}]}
  {:name "rename-keeps-an-underscore-it-does-not-write" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:fig [#f] [:def [#1st]]]\n\nSee @f._1st.\n"}
+  :files {"x.medl" "[:fig::f [:def::1st]]\n\nSee @f._1st.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#f" :params {:newName "g"}
-           :expect #{["x.medl" "[:fig [#g] [:def [#1st]]]\n\nSee @g._1st.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::f" :params {:newName "g"}
+           :expect #{["x.medl" "[:fig::g [:def::1st]]\n\nSee @g._1st.\n"]}}]}
  {:name "rename-to-a-name-a-bracket-reads-as-a-url" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n\nSee @a.\n"}
+  :files {"x.medl" "[:def::a] A\n\nSee @a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "mailto:me"}
-           :expect #{["x.medl" "[:def [#mailto:me]] A\n\nSee @mailto:me.\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "mailto:me"}
+           :expect #{["x.medl" "[:def::mailto:me] A\n\nSee @mailto:me.\n"]}}]}
  {:name "refuse-a-name-no-reference-writes" :satisfy [:lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n"}
+  :files {"x.medl" "[:def::a] A\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "-x"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "-x"} :expect none}]}
  {:name "refuse-a-dotted-name" :satisfy [:lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n\nsee @a\n"}
+  :files {"x.medl" "[:def::a] A\n\nsee @a\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "a.b"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "a.b"} :expect none}]}
  {:name "refuse-a-rename-that-settles-an-ambiguity" :satisfy [:lsp/lsp-rename-refuse]
   ;; the top-level @c.r is ambiguous; with f1's c renamed it would name f2's r
-  :files {"d.medl" "[:fig [#f1]\n    [:comp [#c] [:out [#r]]]\n    [:comp [#e] [:in [#r]]]\n    [:conn @c.r @e.r]]\n[:fig [#f2]\n    [:comp [#c] [:out [#r]]]]\n\nSee @c.r.\n"}
+  :files {"d.medl" "[:fig::f1\n    [:comp::c [:out::r]]\n    [:comp::e [:in::r]]\n    [:conn @c.r @e.r]]\n[:fig::f2\n    [:comp::c [:out::r]]]\n\nSee @c.r.\n"}
   :steps [{:open "d.medl"}
-          {:request "textDocument/rename" :doc "d.medl" :at "#c" :params {:newName "src"} :expect none}]}
+          {:request "textDocument/rename" :doc "d.medl" :at "::c" :params {:newName "src"} :expect none}]}
  {:name "rename-in-another-scope-is-free" :satisfy [:lsp/lsp-rename-refuse :lsp/lsp-rename]
-  :files {"x.medl" "[:fig [#f1] [:comp [#a]]]\n[:fig [#f2] [:comp [#b]]]\n"}
+  :files {"x.medl" "[:fig::f1 [:comp::a]]\n[:fig::f2 [:comp::b]]\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#b" :params {:newName "a"}
-           :expect #{["x.medl" "[:fig [#f1] [:comp [#a]]]\n[:fig [#f2] [:comp [#a]]]\n"]}}
-          {:request "textDocument/rename" :doc "x.medl" :at "#f2" :params {:newName "f1"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::b" :params {:newName "a"}
+           :expect #{["x.medl" "[:fig::f1 [:comp::a]]\n[:fig::f2 [:comp::a]]\n"]}}
+          {:request "textDocument/rename" :doc "x.medl" :at "::f2" :params {:newName "f1"} :expect none}]}
  {:name "rename-beside-an-id-in-a-nested-scope-is-free" :satisfy [:lsp/lsp-rename-refuse :lsp/lsp-rename]
   ;; the comp's scope is the figure, the def's the document
-  :files {"x.medl" "[:fig [#f] [:comp [#a]]]\n[:def [#b]] B\n"}
+  :files {"x.medl" "[:fig::f [:comp::a]]\n[:def::b] B\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#b" :params {:newName "a"}
-           :expect #{["x.medl" "[:fig [#f] [:comp [#a]]]\n[:def [#a]] B\n"]}}]}
- {:name "rename-a-medn-target-after-data" :satisfy [:lsp/lsp-rename]
-  ;; the target of [:ref {:k 1} :a] is its keyword, not the map before it
-  :files {"x.medl" "[:def [#a]] A\n\nSee [:ref {:k 1} :a].\n"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::b" :params {:newName "a"}
+           :expect #{["x.medl" "[:fig::f [:comp::a]]\n[:def::a] B\n"]}}]}
+ {:name "rename-a-medn-target-is-its-first-child" :satisfy [:lsp/lsp-rename]
+  ;; @analysis/reference — the target of :ref is its first child, a keyword
+  :files {"x.medl" "[:def::a] A\n\nSee [:ref :a {:k 1}] and [:ref {:k 1} :a].\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "z"}
-           :expect #{["x.medl" "[:def [#z]] A\n\nSee [:ref {:k 1} :z].\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:def::z] A\n\nSee [:ref :z {:k 1}] and [:ref {:k 1} :a].\n"]}}]}
+ {:name "rename-a-block-a-path-goes-through-beside-another-of-its-id" :satisfy [:lsp/lsp-rename]
+  ;; `cat` alone is ambiguous, and in `cat.dog` it names the block the path goes through
+  :files {"x.medl" "[:fig::cat] F\n\n[:def::cat] D\n    [:fig::dog] The dog\n\nSee @cat.dog and @def::cat.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::cat] D" :params {:newName "animal"}
+           :expect #{["x.medl" "[:fig::cat] F\n\n[:def::animal] D\n    [:fig::dog] The dog\n\nSee @animal.dog and @def::animal.\n"]}}]}
+ {:name "rename-at-a-segment-a-path-goes-through" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[:fig::cat] F\n\n[:def::cat] D\n    [:fig::dog] The dog\n\nSee @cat.dog.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "cat.dog" :params {:newName "animal"}
+           :expect #{["x.medl" "[:fig::cat] F\n\n[:def::animal] D\n    [:fig::dog] The dog\n\nSee @animal.dog.\n"]}}]}
+ {:name "rename-to-an-id-of-another-tag" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
+  ;; a target the new name makes ambiguous takes a tag
+  :files {"x.medl" "[:fig::cat] F\n\n[:def::kit] K\n\nSee @kit and @cat.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::kit" :params {:newName "cat"}
+           :expect #{["x.medl" "[:fig::cat] F\n\n[:def::cat] K\n\nSee @def::cat and @fig::cat.\n"]}}]}
+ {:name "refuse-a-tag-a-keyword-target-would-need" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:fig::cat] F\n\n[:def::kit] K\n\n[:x [:ref :kit]]\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::kit" :params {:newName "cat"} :expect none}]}
  ;; found by bb mutate
  {:name "rename-a-documents-id" :satisfy [:lsp/lsp-rename]
-  :files {"x.medl" "[:title \"T\"]\n\n# T\n[#t]\n\n[:def [#a]] A\n\nSee @a and @t.\n"}
+  :files {"x.medl" "[:title \"T\"]\n\n# T\n::t\n\n[:def::a] A\n\nSee @a and @t.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "@t" :params {:newName "zz"}
-           :expect #{["x.medl" "[:title \"T\"]\n\n# T\n[#zz]\n\n[:def [#a]] A\n\nSee @a and @zz.\n"]}}]}
+           :expect #{["x.medl" "[:title \"T\"]\n\n# T\n::zz\n\n[:def::a] A\n\nSee @a and @zz.\n"]}}]}
  {:name "rename-the-last-segment-of-a-path" :satisfy [:lsp/lsp-rename]
-  :files {"d.medl" "[:fig [#f1]\n    [:comp [#c] [:out [#r]]]\n    [:conn @c.r]]\n"}
+  :files {"d.medl" "[:fig::f1\n    [:comp::c [:out::r]]\n    [:conn @c.r]]\n"}
   :steps [{:open "d.medl"}
-          {:request "textDocument/rename" :doc "d.medl" :at "#r" :params {:newName "zz"}
-           :expect #{["d.medl" "[:fig [#f1]\n    [:comp [#c] [:out [#zz]]]\n    [:conn @c.zz]]\n"]}}]}
+          {:request "textDocument/rename" :doc "d.medl" :at "::r" :params {:newName "zz"}
+           :expect #{["d.medl" "[:fig::f1\n    [:comp::c [:out::zz]]\n    [:conn @c.zz]]\n"]}}]}
  {:name "rename-a-segment-of-a-target-that-resolves-to-nothing" :satisfy [:lsp/lsp-rename]
   ;; found by bb mutate: the segment `a.k` names the block, though the target ends in an empty one
-  :files {"a.medl" "[:def [#k]] A\n" "n.medl" "See @[a.k.].\n"}
+  :files {"a.medl" "[:def::k] A\n" "n.medl" "See @[a.k.].\n"}
   :steps [{:open "a.medl"}
-          {:request "textDocument/rename" :doc "a.medl" :at "#k" :params {:newName "zz"}
-           :expect #{["a.medl" "[:def [#zz]] A\n"] ["n.medl" "See @[a.zz.].\n"]}}]}
+          {:request "textDocument/rename" :doc "a.medl" :at "::k" :params {:newName "zz"}
+           :expect #{["a.medl" "[:def::zz] A\n"] ["n.medl" "See @[a.zz.].\n"]}}]}
  {:name "rename-to-a-digit-a-target-that-takes-a-longer-spelling" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
-  :files {"1 x.medl" "[:def [#a]] A\n" "y.medl" "[:def [#2z]] B\n\nSee @a, @[a] and [:ref :a].\n"}
+  :files {"1 x.medl" "[:def::a] A\n" "y.medl" "[:def::2z] B\n\nSee @a, @[a] and [:ref :a].\n"}
   :steps [{:open "1 x.medl"}
-          {:request "textDocument/rename" :doc "1 x.medl" :at "#a" :params {:newName "2z"}
-           :expect #{["1 x.medl" "[:def [#2z]] A\n"]
-                     ["y.medl" "[:def [#2z]] B\n\nSee @1-x/2z, @[1-x/2z] and [:ref :_1-x/_2z].\n"]}}]}
+          {:request "textDocument/rename" :doc "1 x.medl" :at "::a" :params {:newName "2z"}
+           :expect #{["1 x.medl" "[:def::2z] A\n"]
+                     ["y.medl" "[:def::2z] B\n\nSee @1-x/2z, @[1-x/2z] and [:ref :_1-x/_2z].\n"]}}]}
  {:name "rename-an-id-to-the-edn-name-of-the-name-given" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
   :files {"x.medl" "[:def [:id :a]] A\n\nSee @a.\n"}
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "@a" :params {:newName "_1st"}
            :expect #{["x.medl" "[:def [:id :_1st]] A\n\nSee @1st.\n"]}}]}
  {:name "rename-to-a-name-only-a-bracket-writes" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
-  :files {"x.medl" "[:def [#a]] A\n\nSee @[a] and [:ref :a].\n"}
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @[a] and [:ref :a].\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
-           :expect #{["x.medl" "[:def [#b_]] A\n\nSee @[b_] and [:ref :b_].\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"}
+           :expect #{["x.medl" "[:def [:id :b_]] A\n\nSee @[b_] and [:ref :b_].\n"]}}]}
  {:name "rename-to-a-name-a-bare-target-cannot-write" :satisfy [:lsp/lsp-rename :lsp/lsp-written-target]
-  :files {"x.medl" "[:def [#a]] A\n\nSee @a, @a{the a} and @x/a.\n"}
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @a, @a{the a} and @x/a.\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
-           :expect #{["x.medl" "[:def [#b_]] A\n\nSee @[b_], @[b_]{the a} and @[x/b_].\n"]}}]}
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"}
+           :expect #{["x.medl" "[:def [:id :b_]] A\n\nSee @[b_], @[b_]{the a} and @[x/b_].\n"]}}]}
  {:name "refuse-a-name-a-bracket-cannot-write" :satisfy [:lsp/lsp-rename-refuse]
   ;; `@[mailto:me]` is a link
-  :files {"x.medl" "[:def [#a]] A\n\nSee @[a].\n"}
+  :files {"x.medl" "[:def::a] A\n\nSee @[a].\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "mailto:me"} :expect none}]}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "mailto:me"} :expect none}]}
 
  {:name "rename-to-a-name-a-bare-target-cannot-write-wherever-it-stands" :satisfy [:lsp/lsp-rename :lsp/lsp-written-target]
-  :files {"x.medl" "[:fig [#f] [:def [#a]]]\n\n_see @f.a_, [:cite @f.a] and @f.a[:pl].\n"}
+  :files {"x.medl" "[:fig::f [:def [:id :a]]]\n\n_see @f.a_, [:cite @f.a] and @f.a[:pl].\n"}
   :steps [{:open "x.medl"}
-          {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
-           :expect #{["x.medl" "[:fig [#f] [:def [#b_]]]\n\n_see @[f.b_]_, [:cite @[f.b_]] and @[f.b_][:pl].\n"]}}]}
-]
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"}
+           :expect #{["x.medl" "[:fig::f [:def [:id :b_]]]\n\n_see @[f.b_]_, [:cite @[f.b_]] and @[f.b_][:pl].\n"]}}]}
+
+ ;; an id written `::name`, and a target after a `t::`
+ {:name "rename-a-double-colon-id" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"x.medl" "[:def::a] A\n\nSee @a and @def::a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "1b"}
+           :expect #{["x.medl" "[:def::1b] A\n\nSee @1b and @def::1b.\n"]}}]}
+ {:name "rename-what-a-tag-filter-names" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @a and @fig::a.\n" "f.medl" "[:fig [:id :a]] F\n"}
+  :steps [{:open "f.medl"}
+          {:request "textDocument/rename" :doc "f.medl" :at ":a]" :params {:newName "z"}
+           :expect #{["x.medl" "[:def [:id :a]] A\n\nSee @a and @fig::z.\n"] ["f.medl" "[:fig [:id :z]] F\n"]}}]}
+ {:name "refuse-a-name-a-double-colon-does-not-write" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def ::a] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "b_"} :expect none}]}
+ {:name "refuse-a-name-a-tag-filter-does-not-take" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:fig [:id :a]] A\n\nSee @fig::a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"} :expect none}]}
+ {:name "rename-a-tag-filter-in-a-ref-bracket-to-punctuation" :satisfy [:lsp/lsp-rename :lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:fig [:id :a]] A\n\nSee @[fig::a].\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"}
+           :expect #{["x.medl" "[:fig [:id :b_]] A\n\nSee @[fig::b_].\n"]}}]}
+ {:name "rename-a-tag-filter-that-becomes-shadowed" :satisfy [:lsp/lsp-rename :analysis/resolve-tag]
+  :files {"x.medl" "[:fig::z] Z\n\nSee @fig::a.\n" "f.medl" "[:fig::a] F\n"}
+  :steps [{:open "f.medl"}
+          {:request "textDocument/rename" :doc "f.medl" :at "::a" :params {:newName "z"}
+           :expect #{["x.medl" "[:fig::z] Z\n\nSee @fig::f/z.\n"] ["f.medl" "[:fig::z] F\n"]}}]}]

@@ -29,12 +29,15 @@
 
 (def ^:private atom-chars "[^\\s\\[\\](){}\",;]")
 
+(def ^:private id-re #"^::[A-Za-z0-9](?:[A-Za-z0-9.*+!\-_?$%&=<>:#]*[A-Za-z0-9+\-$%&=<>#])?")
+(def ^:private kw-re #"^:[^\s\[\](){}\",;:](?:[^\s\[\](){}\",;:]|:(?!:[A-Za-z0-9]))*")
+
 (defn- edn-token
   "The token at `j`: [kind text], kind one of :ws :id :open-prose :open :close
   :string :comment :reference :keyword :data :other."
   [s j medn?]
   (or (some-> (at #"^\s+" s j) (->> (vector :ws)))
-      (when medn? (some-> (at #"^\[\s*#[^\s\[\](){}\"#][^\s\[\](){}\"]*\s*\]" s j) (->> (vector :id))))
+      (when medn? (some-> (at id-re s j) (->> (vector :id))))
       (when medn? (when (str/starts-with? (subs s j) "{{") [:open-prose "{{"]))
       (some-> (at #"^(#\{|[\[({])" s j) (->> (vector :open)))
       (some-> (at #"^[\])}]" s j) (->> (vector :close)))
@@ -42,9 +45,9 @@
       (some-> (at #"^;[^\n]*" s j) (->> (vector :comment)))
       (when medn?
         (some-> (at (re-pattern (str "^@" atom-chars "+")) s j)
-                (str/replace #"\.+$" "")
+                (str/replace #"[.:!?_*]+$" "")
                 (->> (vector :reference))))
-      (some-> (at (re-pattern (str "^:" atom-chars "*")) s j) (->> (vector :keyword)))
+      (some-> (at (if medn? kw-re (re-pattern (str "^:" atom-chars "*"))) s j) (->> (vector :keyword)))
       (some-> (at (re-pattern (str "^" atom-chars "+")) s j) (->> (vector :data)))
       [:other (subs s j (inc j))]))
 
@@ -117,10 +120,12 @@
                     (some->> (at #"^_[^_\n]+_(?![A-Za-z0-9])" s j) (vector :emphasis)))
                   (some->> (at #"^@\[[^\]\n]*\]" s j)
                            (#(vector (if (re-find #"://|^@\[\s*mailto:" %) :link :reference) %)))
-                  (some-> (at #"^@[A-Za-z_*+!?<>=][^\s\[\](){}\",;]*" s j)
-                          (str/replace #"[.:]+$" "")
+                  (some-> (at #"^@[A-Za-z0-9][^\s\[\](){}\",;]*" s j)
+                          (str/replace #"[.:!?_*]+$" "")
                           (->> (vector :reference)))
-                  (when (at #"^\[\s*[:#\[@]" s j) [:bracket nil])
+                  (when-not (and prev (re-find #"[A-Za-z0-9/.\-:_]" prev))
+                    (some->> (at id-re s j) (vector :id)))
+                  (when (at #"^\[\s*[:\[@]" s j) [:bracket nil])
                   [base (subs s j (inc j))])]
           (if (= :bracket cls)
             (let [[bruns k] (edn-form s j true)] (recur k (into runs bruns)))
@@ -152,7 +157,7 @@
                              (some->> (at #"^(-|\d+\.)(?=\s)" s j) (vector :marker))
                              [nil ""])
                 base       (cond (and (= :marker mcls) (str/starts-with? m "#")) :heading
-                                 (at #"^\[\s*[:#\[@]" s j) :heading)
+                                 (at #"^\[\s*[:\[@]" s j) :heading)
                 [oruns k]  (if (and (nil? mcls) base)
                              (edn-form s j true)
                              [[] (+ j (count m))])

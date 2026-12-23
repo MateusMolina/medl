@@ -9,23 +9,23 @@
  {:name "section-heading-with-strong" :satisfy [:highlight/highlight-class]
   :input "## Methods **now**" :spans [[:marker "##"] [:heading "Methods"] [:strong "**now**"]]}
  {:name "heading-holding-an-id-bracket" :satisfy [:highlight/highlight-class]
-  :input "## Methods [#methods]" :spans [[:marker "##"] [:heading "Methods ["] [:id "#methods"] [:heading "]"]]}
+  :input "## Methods [::methods]" :spans [[:marker "##"] [:heading "Methods ["] [:id "::methods"] [:heading "]"]]}
  {:name "a-reference-and-an-id-that-start-with-a-digit" :satisfy [:highlight/highlight-class]
-  :input "see @1st, @a/2 and @[3 b]\n\n[:fig [#4th]] F" :spans [[:reference "@1st"] [:reference "@a/2"] [:reference "@[3 b]"] [:tag ":fig"] [:id "#4th"] [:heading "F"]]}
+  :input "see @1st, @a/2 and @[3 b]\n\n[:fig::4th] F" :spans [[:reference "@1st"] [:reference "@a/2"] [:reference "@[3 b]"] [:tag ":fig"] [:id "::4th"] [:heading "F"]]}
  {:name "heading-then-section-id-below" :satisfy [:highlight/highlight-class]
-  :input "## Methods\n[#methods]" :spans [[:marker "##"] [:heading "Methods"] [:id "#methods"]]}
+  :input "## Methods\n::methods" :spans [[:marker "##"] [:heading "Methods"] [:id "::methods"]]}
  {:name "escape-in-a-heading" :satisfy [:highlight/highlight-class]
   :input "# A \\* b" :spans [[:marker "#"] [:heading "A"] [:escape "\\*"] [:heading "b"]]}
  {:name "hash-without-space-is-text" :satisfy [:highlight/highlight-class]
   :input "#x and y" :spans []}
  {:name "list-items" :satisfy [:highlight/highlight-class]
-  :input "- see {@x|pl}.\n\n1. one\n2. two" :spans [[:marker "-"] [:reference "@x|pl"] [:marker "1."] [:marker "2."]]}
+  :input "- see {@x|pl}.\n\n1. one\n2. two" :spans [[:marker "-"] [:reference "@x"] [:marker "1."] [:marker "2."]]}
  {:name "opener-and-its-head" :satisfy [:highlight/highlight-class]
-  :input "[:fig [#f] [:n 2]] Cap"
-  :spans [[:tag ":fig"] [:id "#f"] [:tag ":n"] [:data "2"] [:heading "Cap"]]}
+  :input "[:fig::f [:n 2]] Cap"
+  :spans [[:tag ":fig"] [:id "::f"] [:tag ":n"] [:data "2"] [:heading "Cap"]]}
  {:name "opener-whose-glued-bracket-goes-on" :satisfy [:highlight/highlight-class]
-  :input "[:x [#i]][:y {\n  :a 1}]"
-  :spans [[:tag ":x"] [:id "#i"] [:tag ":y"] [:data "{\n  :a 1}"]]}
+  :input "[:x::i][:y {\n  :a 1}]"
+  :spans [[:tag ":x"] [:id "::i"] [:tag ":y"] [:data "{\n  :a 1}"]]}
  {:name "indented-opener-whose-glued-bracket-goes-on" :satisfy [:highlight/highlight-class]
   :input "- a\n  [:x][:y {\n  :a 1}] T"
   :spans [[:marker "-"] [:tag ":x"] [:tag ":y"] [:data "{\n  :a 1}"] [:heading "T"]]}
@@ -105,15 +105,13 @@
  {:name "bracket-in-a-block" :satisfy [:highlight/highlight-class]
   :input "[:satisfy @[a b]]" :spans [[:tag ":satisfy"] [:reference "@[a b]"]]}
  {:name "references-in-data" :satisfy [:highlight/highlight-class]
-  :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:data "["] [:reference "@a @b"] [:data "] {:k"] [:reference "@c"] [:data "}"]]}
- {:name "vector-of-ref-and-string-in-prose-is-text-and-a-reference" :satisfy [:highlight/highlight-class]
-  :input "see [@a \"t\"] x" :spans [[:reference "@a"]]}
+  :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:reference "[@a @b]"] [:data "{:k"] [:reference "@c"] [:data "}"]]}
+ {:name "a-bracket-that-starts-with-a-reference" :satisfy [:highlight/highlight-class]
+  :input "see [@a \"t\"] x" :spans [[:reference "[@a"] [:string "\"t\""] [:reference "]"]]}
  {:name "a-path-in-brackets-is-text" :satisfy [:highlight/highlight-class]
   :input "the file [src/medl/x.clj] here" :spans []}
- {:name "a-reference-and-a-dot-in-brackets-is-text-with-the-reference" :satisfy [:highlight/highlight-class]
-  :input "a [@r.] b" :spans [[:reference "@r"]]}
  {:name "a-reference-alone-in-brackets" :satisfy [:highlight/highlight-class]
-  :input "a [@r] b" :spans [[:reference "@r"]]}
+  :input "a [@r] b" :spans [[:reference "[@r]"]]}
  {:name "a-row-with-a-discarded-form-and-a-comma" :satisfy [:highlight/highlight-class]
   :input "a [[:a] , #_ 1] b" :spans [[:tag ":a"]]}
  {:name "reference-with-a-glued-bracket" :satisfy [:highlight/highlight-class]
@@ -121,27 +119,27 @@
   :spans [[:reference "@a["] [:tag ":locator"] [:string "\"S\""] [:reference "]"]]}
 
  ;; brackets, data vectors and gluing: in prose a `[…]` is a bracket only as a
- ;; block, a `[#name]` or glued to an inline block (@parser/bracket)
+ ;; block, a row of blocks or glued to an inline block (@parser/bracket)
  {:name "non-block-vector-in-prose-is-text" :satisfy [:highlight/highlight-class]
   :input "a [1, 2] b" :spans []}
  {:name "glued-chain-on-emphasis" :satisfy [:highlight/highlight-class]
   :input "_amazing_[:blink][:colored :blue]"
   :spans [[:emphasis "_amazing_["] [:tag ":blink"] [:emphasis "]["] [:tag ":colored"] [:data ":blue"] [:emphasis "]"]]}
  {:name "glued-id-and-unglued-id" :satisfy [:highlight/highlight-class]
-  :input "_here_[#h][:k] and text [#p] more"
-  :spans [[:emphasis "_here_["] [:id "#h"] [:emphasis "]["] [:tag ":k"] [:emphasis "]"] [:id "#p"]]}
+  :input "_here_[::h][:k] and text ::p more"
+  :spans [[:emphasis "_here_["] [:id "::h"] [:emphasis "]["] [:tag ":k"] [:emphasis "]"] [:id "::p"]]}
  {:name "glued-data-vector-on-emphasis" :satisfy [:highlight/highlight-class]
   :input "_amazing_[[:blink] [:colored :blue]]"
-  :spans [[:emphasis "_amazing_"] [:data "[["] [:tag ":blink"] [:data "] ["] [:tag ":colored"] [:data ":blue]]"]]}
+  :spans [[:emphasis "_amazing_[["] [:tag ":blink"] [:emphasis "] ["] [:tag ":colored"] [:data ":blue"] [:emphasis "]]"]]}
  {:name "glued-on-opener" :satisfy [:highlight/highlight-class]
   :input "[:b \"x\"][:k 1] more"
   :spans [[:strong "["] [:tag ":b"] [:string "\"x\""] [:strong "]["] [:tag ":k"] [:data "1"] [:strong "]"] [:heading "more"]]}
  {:name "plain-vectors-in-prose-are-text" :satisfy [:highlight/highlight-class]
   :input "a [x] and [1, 2] here" :spans []}
  {:name "a-vector-glued-to-emphasis-is-data-and-one-glued-to-text-is-text" :satisfy [:highlight/highlight-class]
-  :input "_x_[1 2] and x[1 2]" :spans [[:emphasis "_x_"] [:data "[1 2]"]]}
+  :input "_x_[1 2] and x[1 2]" :spans [[:emphasis "_x_"]]}
  {:name "vectors-glued-to-code-and-a-reference" :satisfy [:highlight/highlight-class]
-  :input "`f`[1] and @a[2]" :spans [[:code "`f`"] [:data "[1]"] [:reference "@a"] [:data "[2]"]]}
+  :input "`f`[1] and @a[2]" :spans [[:code "`f`"] [:reference "@a"]]}
  {:name "emphasis-runs-over-a-bracket-that-is-text" :satisfy [:highlight/highlight-class]
   :input "a [_x] y_ and _a [b_ c]" :spans [[:emphasis "_x] y_"] [:emphasis "_a [b_"]]}
  {:name "emphasis-runs-over-a-bracket-that-is-text-on-a-continued-line" :satisfy [:highlight/highlight-class]
@@ -167,14 +165,14 @@
  {:name "a-fence-closes-on-its-backticks-alone" :satisfy [:highlight/highlight-class]
   :input "```\nx\n```medl\ny\n```\nz" :spans [[:code "```\nx\n```medl\ny\n```"]]}
  {:name "fence-with-opening-brackets" :satisfy [:highlight/highlight-class]
-  :input "```clj [#ex][:wide]\n(+ 1 2)\n```"
-  :spans [[:code "```clj ["] [:id "#ex"] [:code "]["] [:tag ":wide"] [:code "]\n(+ 1 2)\n```"]]}
+  :input "```clj::ex [:wide]\n(+ 1 2)\n```"
+  :spans [[:code "```clj"] [:id "::ex"] [:code "["] [:tag ":wide"] [:code "]\n(+ 1 2)\n```"]]}
  {:name "fence-with-closing-brackets" :satisfy [:highlight/highlight-class]
-  :input "```clj [#ex]\n(+ 1 2)\n```[:wide]"
-  :spans [[:code "```clj ["] [:id "#ex"] [:code "]\n(+ 1 2)\n```["] [:tag ":wide"] [:code "]"]]}
+  :input "```clj::ex\n(+ 1 2)\n```[:wide]"
+  :spans [[:code "```clj"] [:id "::ex"] [:code "(+ 1 2)\n```["] [:tag ":wide"] [:code "]"]]}
  {:name "math-fence-with-closing-brackets" :satisfy [:highlight/highlight-class]
-  :input "$$\nE = mc^2\n$$[#eq][:numbered]"
-  :spans [[:math "$$\nE = mc^2\n$$["] [:id "#eq"] [:math "]["] [:tag ":numbered"] [:math "]"]]}
+  :input "$$\nE = mc^2\n$$::eq[:numbered]"
+  :spans [[:math "$$\nE = mc^2\n$$"] [:id "::eq"] [:math "["] [:tag ":numbered"] [:math "]"]]}
 
  ;; blocks and EDN
  {:name "block-of-a-classed-tag" :satisfy [:highlight/highlight-class]
@@ -191,8 +189,8 @@
           [:reference "@block/content"] [:heading ": the block"] [:reference "@medn-id"] [:heading "gives"]
           [:code "["] [:tag ":written"] [:code "]"] [:heading "a string,"] [:code "`$…$`"] [:heading ","] [:code "`` `…` ``"]]}
  {:name "lines-after-an-unclassed-block" :satisfy [:highlight/highlight-class]
-  :input "[:x] T\n  more\n[#y]"
-  :spans [[:tag ":x"] [:heading "T"] [:id "#y"]]}
+  :input "[:x] T\n  more\n::y"
+  :spans [[:tag ":x"] [:heading "T"] [:id "::y"]]}
  {:name "tags-that-start-like-classed-ones" :satisfy [:highlight/highlight-class]
   :input "see [:evaluate x], [:bold y] and [:input z]"
   :spans [[:tag ":evaluate"] [:data "x"] [:tag ":bold"] [:data "y"] [:tag ":input"] [:data "z"]]}
@@ -312,4 +310,21 @@
 
  ;; a `[` that a later line balances begins a bracket, which an unbalanced one does not (@highlight/well-formed)
  {:name "bracket-balanced-on-a-later-line" :satisfy [:highlight/highlight-class]
-  :input "a [:x\n1]" :spans [[:tag ":x"] [:data "1"]]}]
+  :input "a [:x\n1]" :spans [[:tag ":x"] [:data "1"]]}
+
+ {:name "double-colon-ids-and-tag-filters" :satisfy [:highlight/highlight-class]
+  :input "[:fig::f [:n 2]] Cap\n\nsee @fig::f here ::c [:cite @fig::f]"
+  :spans [[:tag ":fig"] [:id "::f"] [:tag ":n"] [:data "2"] [:heading "Cap"] [:reference "@fig::f"] [:id "::c"]
+          [:tag ":cite"] [:reference "@fig::f"]]}
+ {:name "bare-id-glued" :satisfy [:highlight/highlight-class]
+  :input "_here_::here and _here_[::here]"
+  :spans [[:emphasis "_here_"] [:id "::here"] [:emphasis "_here_["] [:id "::here"] [:emphasis "]"]]}
+ {:name "double-colon-in-words-is-text" :satisfy [:highlight/highlight-class]
+  :input "std::vector, 1::a, a-::b, :::note, x/::a and y.::a"
+  :spans []}
+ {:name "id-written-out-takes-first-child" :satisfy [:highlight/highlight-class]
+  :input "[:def [:id :p :q]] D"
+  :spans [[:tag ":def"] [:tag ":id"] [:id ":p"] [:data ":q"] [:heading "D"]]}
+ {:name "fence-with-closing-bare-id" :satisfy [:highlight/highlight-class]
+  :input "```clj::ex\nx\n```::end"
+  :spans [[:code "```clj"] [:id "::ex"] [:code "x\n```"] [:id "::end"]]}]

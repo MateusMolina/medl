@@ -1,178 +1,267 @@
 {["spec/analysis.medl" :report-ambiguous]
- {:digest "sha256:4449854b0dac8e569e7564aa406c75f81360b2463e4904244b8104ddb7ade8de"
-  :deps {["spec/analysis.medl" :endpoint] "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
-         ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+ {:digest "sha256:3ab3d97f1d75eb81295f4bf47c1075704c1f7ce27bb3b7be34241f06b3106f90"
+  :deps {["spec/analysis.medl" :candidate] "sha256:14c525d2376da0471f99954889d5a0f4a0c5ecf5ba265afd5d508583d5e3e488"
+         ["spec/analysis.medl" :endpoint] "sha256:6e6f452ba123c68bfaab7096ba5c2811b3131b40f86cd4ef992ca97c39e97561"
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
+         ["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
-         ["spec/analysis.medl" :resolve-ambiguous] "sha256:bbec360a8c591797efcb86a619459e1190ec9855a12c4592cb30bd74a3057670"
+         ["spec/analysis.medl" :resolve-ambiguous] "sha256:0dd5027c49590c743c0e0e479f0a8ab0c10066929a1650ac677db31be620c5d6"
          ["spec/analysis.medl" :sequence-order] "sha256:4ca4f20867c2f51c93e3e9fa632c6f8ec5ba072fce1c65689acefaf93a393890"
-         ["spec/analysis.medl" :string-order] "sha256:d1a1e0624d992ad15ddbc3e0f46173d1d970f77514d064c79d4c042d4778e45c"}}
+         ["spec/analysis.medl" :string-order] "sha256:d1a1e0624d992ad15ddbc3e0f46173d1d970f77514d064c79d4c042d4778e45c"
+         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"}
+  :tests {["test/index.medl" :ambiguous-string-order] "sha256:807ee2b62c9dd98264d33cdad5824bbbc09bf8c65070c43f8467d6e8f1400fa8"
+          ["test/index.medl" :analysis-ambiguous] "sha256:a559ef07c96fc87a76be4dd23bd6132373a3cc0a9871d1fcc81d059a40ab53cb"
+          ["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-names-ambiguous] "sha256:2b5076a12cc7b5ecc543c35b896820706e30f0e11dae0a9c5e92694d1a0bb49f"
+          ["test/index.medl" :analysis-nearest-document] "sha256:2b9e96f9beae8c9f989093505e190c8f388ad907674bc7211de8e219efdfbaae"
+          ["test/index.medl" :analysis-path-candidates] "sha256:5ab3f9f821874a0d594793eccc34244dd438e339c64f22da1fb82b1e687f5cc8"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-same-id-other-tag] "sha256:18a289ebf91e163e9f3344a9747e0c567c34fae69718219ac018e8cf65bc4c5d"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"
+          ["test/index.medl" :shortest-path-ambiguous] "sha256:9d627da0f26295913931f9b08c2394a0ea26c51fb4d54bd565bbbe48c393de21"}}
 
  ["spec/analysis.medl" :report-duplicate]
- {:digest "sha256:91a888bf6bd6d828d764ef288d272194854ea57bc60fc625f7f5e7b1850cdc85"
-  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+ {:digest "sha256:6d5d478e9be2576fe05046990a85abb7ee11df29f0254d1a9a3befec1bec36c0"
+  :deps {["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :scope] "sha256:9845d7daf895b8a0f0a03b2c635e9aafe30a9f34f5db7682f52fadbe72c68bed"
          ["spec/block.medl" :blocks-of] "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"
-         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"}}
+         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"}
+  :tests {["test/index.medl" :analysis-duplicate-id-twice] "sha256:8f3d8b8f1e40111b690ca3281f18d9ad9f08a0c057c233024d42deb0abb51724"
+          ["test/index.medl" :analysis-duplicate-ids] "sha256:4fdbbcbaed9bcdca9337a708a66fce67db808d725043b9c8b7d20139627608f7"
+          ["test/index.medl" :analysis-report-order] "sha256:5dfa87b962cee8cf9e501d5ba7585380c183405c932575fb7fc1ce8cf9d4d980"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-same-id-other-tag] "sha256:18a289ebf91e163e9f3344a9747e0c567c34fae69718219ac018e8cf65bc4c5d"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"}}
 
  ["spec/analysis.medl" :report-order]
  {:digest "sha256:e91a7423dbbe3aca22f08477c941d23d71ea91f34c1f2cf5d36752169e5c7cd9"
   :deps {["spec/analysis.medl" :report] "sha256:27045ca7b9f30e1ca7bfc494d0362ec09fed8b4295c1970d394d5d56f331f2c8"
-         ["spec/analysis.medl" :reporting] "sha256:1821fa22afe3298cac11cd96b867e210c7b106e5707390ed5f55e73cfb942e8c"
+         ["spec/analysis.medl" :reporting] "sha256:677123ba9e4ff86bedb5ca68cab62b22ffdc977e096886834b2244784e9e47f7"
          ["spec/analysis.medl" :resolved-mark] "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"
          ["spec/analysis.medl" :resolved-workspace] "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"
          ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}
-  :tests {["test/index.medl" :analysis-duplicate-ids] "sha256:70802df69fcdd435d61278f1df2af9610f25e5506e5853d23c016ad778f92d4a"
-          ["test/index.medl" :analysis-report-order] "sha256:9ef5b2cc8029a01ec699f2553e9868773cd37f7d5a3d97d5381aa3a1dcdec477"
-          ["test/index.medl" :analysis-reports] "sha256:c859d33027416e75c125e420bbfbcbe35cf86a28bf03481d2ffe1235886ab6b4"}}
+  :tests {["test/index.medl" :analysis-duplicate-ids] "sha256:4fdbbcbaed9bcdca9337a708a66fce67db808d725043b9c8b7d20139627608f7"
+          ["test/index.medl" :analysis-report-order] "sha256:5dfa87b962cee8cf9e501d5ba7585380c183405c932575fb7fc1ce8cf9d4d980"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"}}
 
  ["spec/analysis.medl" :report-unreferable-id]
  {:digest "sha256:3e848386cb5c0537df42c18d08c1eb149a91bdd63336adc9c683fc0b712a4c4a"
-  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+  :deps {["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :referable] "sha256:8d757ff8887a492f95e013901858e99df82befe89cb04e945319fbd5b45e7120"
          ["spec/block.medl" :blocks-of] "sha256:a0cf86aef3bc0bcc94947a6f281a1b7c8e1dc2e3fad96a81d446454f93efe284"
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"}
-  :tests {["test/index.medl" :analysis-dotted-id] "sha256:923cfa4a073bc95b7e28a0cd4c82cb6e2346dd072ba1b1a2effb58586a9aadc7"
-          ["test/index.medl" :analysis-dotted-id-twice] "sha256:05929165bd8dc26e5dac03a98872a25361556c6bfe1493b6e9b60068f802ea93"
-          ["test/index.medl" :analysis-name-edges] "sha256:196b7f459d46288d25335af70a648760583eff91d0848488fc2d452d130bd943"
-          ["test/index.medl" :analysis-names] "sha256:b495760867cafc7876211b6c935d08dff18009059e53eb1c1a546bfc1ae5efc7"
-          ["test/index.medl" :analysis-report-order] "sha256:9ef5b2cc8029a01ec699f2553e9868773cd37f7d5a3d97d5381aa3a1dcdec477"
-          ["test/index.medl" :analysis-scopes] "sha256:f992747f7b75249cf303df7ed3be44dbaedda17d61ead0697ee77b3be6a2f48c"}}
+  :tests {["test/index.medl" :analysis-dotted-id] "sha256:9b40a689aefcef198f81d479aa41090231e95fcd64c0eb0c360ac609172156eb"
+          ["test/index.medl" :analysis-dotted-id-twice] "sha256:730d92a5a1e210e54b015f7d8f71df7fa181f149e00323e325a667443f4b3d1a"
+          ["test/index.medl" :analysis-name-edges] "sha256:0739efd14edc84fdfdcdd886a907616e7e411b9d5eeea5dbe9896a463cc73a6e"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
+          ["test/index.medl" :analysis-report-order] "sha256:5dfa87b962cee8cf9e501d5ba7585380c183405c932575fb7fc1ce8cf9d4d980"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"}}
 
  ["spec/analysis.medl" :report-unreferable-name]
  {:digest "sha256:04759ce6f3e35605f864976c1a3b79760e2b968033fb3ebd875be2a671312223"
   :deps {["spec/analysis.medl" :document-name] "sha256:cc594bb20c6738737015ab3173af24284b7ec7b02d41bbaaae32ec5ac33384c7"
          ["spec/analysis.medl" :referable] "sha256:8d757ff8887a492f95e013901858e99df82befe89cb04e945319fbd5b45e7120"
          ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"}
-  :tests {["test/index.medl" :analysis-name-edges] "sha256:196b7f459d46288d25335af70a648760583eff91d0848488fc2d452d130bd943"
-          ["test/index.medl" :analysis-names] "sha256:b495760867cafc7876211b6c935d08dff18009059e53eb1c1a546bfc1ae5efc7"
-          ["test/index.medl" :analysis-scopes] "sha256:f992747f7b75249cf303df7ed3be44dbaedda17d61ead0697ee77b3be6a2f48c"}}
+  :tests {["test/index.medl" :analysis-name-edges] "sha256:0739efd14edc84fdfdcdd886a907616e7e411b9d5eeea5dbe9896a463cc73a6e"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"}}
 
  ["spec/analysis.medl" :resolve-ambiguous]
- {:digest "sha256:bbec360a8c591797efcb86a619459e1190ec9855a12c4592cb30bd74a3057670"
-  :deps {["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
-         ["spec/analysis.medl" :resolution] "sha256:4b6deaec7baa67810d7fbdee397c44f7bd10af8cbd13bf5f16491f509bfc714a"}
-  :tests {["test/index.medl" :ambiguous-string-order] "sha256:ac6bbd361c7a7e93271d5cbe9b159eb8064e3e272525237a7bd28c6b37c0c8b2"
-          ["test/index.medl" :analysis-ambiguous] "sha256:b2c3724d20593911b6b32219a2e5598ccd34a2a6840b8247baeae11f131851b0"
-          ["test/index.medl" :analysis-documents] "sha256:ccc5bb5345ba372e9ccf636d6a97a587cc25d6aaec03d85e8b4f0e27f363e859"
-          ["test/index.medl" :analysis-folders] "sha256:51e244708cb39f9bc5db6df18af58bda50420fb83d63f812f545458366c12bcd"
-          ["test/index.medl" :analysis-nearest-document] "sha256:cd798b36a37faa93974da0e6411c46bb0d96bf03d8df606008cd6568303c6836"
-          ["test/index.medl" :analysis-qualified] "sha256:e9db9519e14c4fbbcae0267f5d6f3dfd9a341b1f557be1bc7f23b19da7a5f714"
-          ["test/index.medl" :analysis-reports] "sha256:c859d33027416e75c125e420bbfbcbe35cf86a28bf03481d2ffe1235886ab6b4"
-          ["test/index.medl" :analysis-scopes] "sha256:f992747f7b75249cf303df7ed3be44dbaedda17d61ead0697ee77b3be6a2f48c"
-          ["test/index.medl" :analysis-use] "sha256:2142cb8f91056177a29c3a535a8221d088cb2e2f587110676e982cef0a38edb7"
-          ["test/index.medl" :analysis-use-blocks] "sha256:c26cf7eae9cdc8fcc5919a0449009d6c5d57129e5124d3f8b10146fa835f64a6"
-          ["test/index.medl" :shortest-path-ambiguous] "sha256:9dd0028d3b9730c94f797cf1ebc998c1093ef971497028f2f5800ce949ccbd79"}}
+ {:digest "sha256:0dd5027c49590c743c0e0e479f0a8ab0c10066929a1650ac677db31be620c5d6"
+  :deps {["spec/analysis.medl" :candidate] "sha256:14c525d2376da0471f99954889d5a0f4a0c5ecf5ba265afd5d508583d5e3e488"
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}
+  :tests {["test/index.medl" :ambiguous-string-order] "sha256:807ee2b62c9dd98264d33cdad5824bbbc09bf8c65070c43f8467d6e8f1400fa8"
+          ["test/index.medl" :analysis-ambiguous] "sha256:a559ef07c96fc87a76be4dd23bd6132373a3cc0a9871d1fcc81d059a40ab53cb"
+          ["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-nearest-document] "sha256:2b9e96f9beae8c9f989093505e190c8f388ad907674bc7211de8e219efdfbaae"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"
+          ["test/index.medl" :shortest-path-ambiguous] "sha256:9d627da0f26295913931f9b08c2394a0ea26c51fb4d54bd565bbbe48c393de21"}}
 
  ["spec/analysis.medl" :resolve-enclosing]
  {:digest "sha256:a773bb23204a3f0d1b354f0e566f0dd636ce3f37082b573f824e7303cb6ccee9"
   :deps {["spec/analysis.medl" :enclosing] "sha256:2b0d8c2d3b20e370dcbace890b89f9e360c9879b1fc9eed60624af98aaf79cde"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :in-scope] "sha256:cffca99ca2ccac0155073cf58b0ac4b7ac82e2a4ee8a9b9f08543042b44b5c9e"
          ["spec/analysis.medl" :own-lookup] "sha256:4a3ef62e1e1736ca2289eb52fae8b9cde664e8823a44ef22912a0d35cff87315"
-         ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+         ["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
          ["spec/analysis.medl" :used] "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"
-         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}}
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}
+  :tests {["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"}}
 
  ["spec/analysis.medl" :resolve-local]
  {:digest "sha256:a50e3488723726da586dd4107f8e4999946cfc596281bc8befdb32d6840e4be1"
   :deps {["spec/analysis.medl" :enclosing] "sha256:2b0d8c2d3b20e370dcbace890b89f9e360c9879b1fc9eed60624af98aaf79cde"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :own-lookup] "sha256:4a3ef62e1e1736ca2289eb52fae8b9cde664e8823a44ef22912a0d35cff87315"
-         ["spec/analysis.medl" :resolve-enclosing] "sha256:a773bb23204a3f0d1b354f0e566f0dd636ce3f37082b573f824e7303cb6ccee9"}}
+         ["spec/analysis.medl" :resolve-enclosing] "sha256:a773bb23204a3f0d1b354f0e566f0dd636ce3f37082b573f824e7303cb6ccee9"}
+  :tests {["test/index.medl" :analysis-document-id] "sha256:b796266bf706b47e7ffa642c0bef7d67aacf0320f452e84a94a6ff5449bf9266"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-id-with-blocks] "sha256:43699d3f5db5c02e536501e9f2fffa53d1c1a13698782432b3021db1264ddc0d"
+          ["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"
+          ["test/index.medl" :shortest-path] "sha256:7240a85fbc45462101c0589090178be4bbecb37c53014e8ef371c21c5bda63cd"}}
 
  ["spec/analysis.medl" :resolve-namespace-folder]
  {:digest "sha256:1d51f69cd5417549d80580563c334e5350d19512994bdbb014e3bd958b7fd4b4"
   :deps {["spec/analysis.medl" :path-name] "sha256:5ff51ab21840cf34944bf536da4f5f4c1398d3088333ffd53a1e9cd6b40300ea"}
-  :tests {["test/index.medl" :analysis-documents] "sha256:ccc5bb5345ba372e9ccf636d6a97a587cc25d6aaec03d85e8b4f0e27f363e859"
-          ["test/index.medl" :analysis-name-edges] "sha256:196b7f459d46288d25335af70a648760583eff91d0848488fc2d452d130bd943"
-          ["test/index.medl" :analysis-names] "sha256:b495760867cafc7876211b6c935d08dff18009059e53eb1c1a546bfc1ae5efc7"
-          ["test/index.medl" :analysis-qualified] "sha256:e9db9519e14c4fbbcae0267f5d6f3dfd9a341b1f557be1bc7f23b19da7a5f714"}}
+  :tests {["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"
+          ["test/index.medl" :analysis-name-edges] "sha256:0739efd14edc84fdfdcdd886a907616e7e411b9d5eeea5dbe9896a463cc73a6e"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"}}
 
  ["spec/analysis.medl" :resolve-nearest]
  {:digest "sha256:931cedc54927338c3743255dd11fd2a4ab261aed76ecf3e8a50a0813f9236c9c"
   :deps {["spec/analysis.medl" :document-name] "sha256:cc594bb20c6738737015ab3173af24284b7ec7b02d41bbaaae32ec5ac33384c7"
          ["spec/analysis.medl" :folder-distance] "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :own-lookup] "sha256:4a3ef62e1e1736ca2289eb52fae8b9cde664e8823a44ef22912a0d35cff87315"
          ["spec/analysis.medl" :used] "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"
          ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"
          ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}
-  :tests {["test/index.medl" :analysis-document-id] "sha256:f3b9690e69ffbe777fe6881d24cb9d1507b274ef572629d915d78b6b5aecbf8f"
-          ["test/index.medl" :analysis-documents] "sha256:ccc5bb5345ba372e9ccf636d6a97a587cc25d6aaec03d85e8b4f0e27f363e859"
-          ["test/index.medl" :analysis-folders] "sha256:51e244708cb39f9bc5db6df18af58bda50420fb83d63f812f545458366c12bcd"
-          ["test/index.medl" :analysis-name-edges] "sha256:196b7f459d46288d25335af70a648760583eff91d0848488fc2d452d130bd943"
-          ["test/index.medl" :analysis-names] "sha256:b495760867cafc7876211b6c935d08dff18009059e53eb1c1a546bfc1ae5efc7"
+  :tests {["test/index.medl" :analysis-document-id] "sha256:b796266bf706b47e7ffa642c0bef7d67aacf0320f452e84a94a6ff5449bf9266"
+          ["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-name-edges] "sha256:0739efd14edc84fdfdcdd886a907616e7e411b9d5eeea5dbe9896a463cc73a6e"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
           ["test/index.medl" :analysis-names-ambiguous] "sha256:2b5076a12cc7b5ecc543c35b896820706e30f0e11dae0a9c5e92694d1a0bb49f"
-          ["test/index.medl" :analysis-nearest-document] "sha256:cd798b36a37faa93974da0e6411c46bb0d96bf03d8df606008cd6568303c6836"
-          ["test/index.medl" :analysis-own-lookup] "sha256:28b518810ea17f343943d6e95be1b7eda1f7622a3853bd28a0f08ba38d727b49"
-          ["test/index.medl" :analysis-qualified] "sha256:e9db9519e14c4fbbcae0267f5d6f3dfd9a341b1f557be1bc7f23b19da7a5f714"
-          ["test/index.medl" :analysis-use] "sha256:2142cb8f91056177a29c3a535a8221d088cb2e2f587110676e982cef0a38edb7"
-          ["test/index.medl" :lsp-navigation+definition-a-farther-block-does-not-hide-a-document] "sha256:fe459441dd9d8e100f643735b37098d95a8da58ec4d4344a95563b3b5eded6bd"
-          ["test/index.medl" :shortest-path] "sha256:76e4970ffd6d623a356ef5d0bf9e772ab3b768194802b28f448114c6b690d9eb"}}
+          ["test/index.medl" :analysis-nearest-document] "sha256:2b9e96f9beae8c9f989093505e190c8f388ad907674bc7211de8e219efdfbaae"
+          ["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :lsp-navigation+definition-a-farther-block-does-not-hide-a-document] "sha256:620e32eebce30005970b0d6bf699248c6bd98a4bd2b7ee61afa2ccbbeb58911c"
+          ["test/index.medl" :shortest-path] "sha256:7240a85fbc45462101c0589090178be4bbecb37c53014e8ef371c21c5bda63cd"}}
 
  ["spec/analysis.medl" :resolve-path]
- {:digest "sha256:eddb1916fc625b421ae33aecfab68170f4aebcaa8e8b4645e965211740334b6f"
-  :deps {["spec/analysis.medl" :lookup] "sha256:460fd20372cf359ca47c8801c43862c06c19016eab6375837da1525f1997aec9"
-         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}}
+ {:digest "sha256:6824a94df731b6226cb8db1df979eee5e0f2f7f757d30eebf9b3ff8ff84c31c5"
+  :deps {["spec/analysis.medl" :candidate] "sha256:14c525d2376da0471f99954889d5a0f4a0c5ecf5ba265afd5d508583d5e3e488"
+         ["spec/analysis.medl" :lookup] "sha256:460fd20372cf359ca47c8801c43862c06c19016eab6375837da1525f1997aec9"
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}
+  :tests {["test/index.medl" :analysis-document-id] "sha256:b796266bf706b47e7ffa642c0bef7d67aacf0320f452e84a94a6ff5449bf9266"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
+          ["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-path-candidates] "sha256:5ab3f9f821874a0d594793eccc34244dd438e339c64f22da1fb82b1e687f5cc8"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"}}
 
  ["spec/analysis.medl" :resolve-path-empty]
  {:digest "sha256:845ff6df1b64f5ac73ae9407b94660c044bfbf27a0690d482ee95032c175dabe"
   :deps {["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
-         ["spec/analysis.medl" :segment] "sha256:6cf66e8ceab74584afed281fcde45af5e0c950b5ed5b052342bfc10a04621196"}}
-
- ["spec/analysis.medl" :resolve-path-prefix]
- {:digest "sha256:236a8c25eb8db598d21dcc1c09c486da3544d43284fdd4a1c0d7c71251eb2042"
-  :deps {["spec/analysis.medl" :resolve-ambiguous] "sha256:bbec360a8c591797efcb86a619459e1190ec9855a12c4592cb30bd74a3057670"}}
+         ["spec/analysis.medl" :segment] "sha256:0411f6cf347182214f8d44c59de741e49c59fecda005003aa9733299facd0e76"}
+  :tests {["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :lsp-diagnostics+an-empty-last-segment-after-an-ambiguous-prefix-is-unresolved] "sha256:98ddfca4229c94aef0c167ff5153aa7f7495b24726e45168a54ac471f16a22be"}}
 
  ["spec/analysis.medl" :resolve-qualified]
  {:digest "sha256:62b2069de109aa5cd4e7bfe6e7868aaf2307bf3c92f846d4f51820f2ea0b69f6"
   :deps {["spec/analysis.medl" :folder-distance] "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :own-lookup] "sha256:4a3ef62e1e1736ca2289eb52fae8b9cde664e8823a44ef22912a0d35cff87315"
-         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}}
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}
+  :tests {["test/index.medl" :analysis-document-id] "sha256:b796266bf706b47e7ffa642c0bef7d67aacf0320f452e84a94a6ff5449bf9266"
+          ["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-names] "sha256:8ffd6bdb10a75fe1328ad1ca968cd30ceea22467be8cbd9dc83e2bed1e3f102a"
+          ["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"
+          ["test/index.medl" :shortest-path] "sha256:7240a85fbc45462101c0589090178be4bbecb37c53014e8ef371c21c5bda63cd"}}
 
  ["spec/analysis.medl" :resolve-qualified-document]
  {:digest "sha256:1850581cce7641811c5d5b9fd98f372453a7f44c9a0a1d894deb72866068341e"
   :deps {["spec/analysis.medl" :document-name] "sha256:cc594bb20c6738737015ab3173af24284b7ec7b02d41bbaaae32ec5ac33384c7"
          ["spec/analysis.medl" :folder-distance] "sha256:00c151a46acf7aa5de716f16421f5634d8025562a10cfc1719ee01d4175cd8e3"
-         ["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"}
-  :tests {["test/index.medl" :analysis-documents] "sha256:ccc5bb5345ba372e9ccf636d6a97a587cc25d6aaec03d85e8b4f0e27f363e859"}}
+         ["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"}
+  :tests {["test/index.medl" :analysis-documents] "sha256:631d481900ee464cca2b3a6922daf39205b8112971c1faf7f512e5174236c57a"}}
+
+ ["spec/analysis.medl" :resolve-tag]
+ {:digest "sha256:757506f05e43d7a7e6a6a09e622433a4d39227addcf4003556c48226612cb76d"
+  :deps {["spec/analysis.medl" :candidate] "sha256:14c525d2376da0471f99954889d5a0f4a0c5ecf5ba265afd5d508583d5e3e488"
+         ["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
+         ["spec/analysis.medl" :scope] "sha256:9845d7daf895b8a0f0a03b2c635e9aafe30a9f34f5db7682f52fadbe72c68bed"
+         ["spec/analysis.medl" :segment] "sha256:0411f6cf347182214f8d44c59de741e49c59fecda005003aa9733299facd0e76"
+         ["spec/analysis.medl" :tag-filter] "sha256:4e77bbcc27cfb8ef05f7df1b4d3737bc8f86c394eac855fdf4501274cbbb16e3"
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"
+         ["spec/block.medl" :document] "sha256:47663865a8fc939c27359331723daac48fed03130a650ceb5c97fb9150a2f71b"
+         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"}
+  :tests {["test/index.medl" :analysis-path-candidates] "sha256:5ab3f9f821874a0d594793eccc34244dd438e339c64f22da1fb82b1e687f5cc8"
+          ["test/index.medl" :analysis-same-id-other-tag] "sha256:18a289ebf91e163e9f3344a9747e0c567c34fae69718219ac018e8cf65bc4c5d"
+          ["test/index.medl" :analysis-tag-filter] "sha256:03a94ea410336628d8207c939ad935f55dbec3e8aa5c49633193d15744b942fb"
+          ["test/index.medl" :analysis-tag-filter-edges] "sha256:3278ebdd12fc7d435898cfe792cbde5419ee77b52e700d73851fe4ed1f40cf8a"
+          ["test/index.medl" :lsp-actions+ambiguous-with-a-tag-filter] "sha256:0b2508a268c741ab967063e5051cbe6771fb6a2f95a39a6e2f484116cc4bb924"
+          ["test/index.medl" :lsp-navigation+definition-at-a-segment-a-tag-filter-leads-through] "sha256:d7bad3e4f9c7e5f12f460858197a1d0d089a37bd48e3e6cd28b8e7d906cd8907"
+          ["test/index.medl" :lsp-navigation+definition-with-a-tag-filter] "sha256:6718646028a8a5a4e2269416b1738ed7e1fc15bc915437c93409c208b735ea81"
+          ["test/index.medl" :lsp-navigation+references-and-hover-with-a-tag-filter] "sha256:2cfa25cfa2e654180545d9d1593a8a7cd8815b82c606d68436ddfd6d92d70246"
+          ["test/index.medl" :lsp-rename+rename-a-tag-filter-that-becomes-shadowed] "sha256:c75454146b59fdc7bfc5936ac68648dd88d9bf67baaff2e9bbe18f2078b812ed"}}
 
  ["spec/analysis.medl" :resolve-unresolved]
  {:digest "sha256:1e602d3b54a4411858a661d6fae404e144d860599920c1063eb357b3299b6f08"
-  :deps {["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
-         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}}
+  :deps {["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
+         ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"}
+  :tests {["test/index.medl" :analysis-id-with-blocks] "sha256:43699d3f5db5c02e536501e9f2fffa53d1c1a13698782432b3021db1264ddc0d"
+          ["test/index.medl" :analysis-path-candidates] "sha256:5ab3f9f821874a0d594793eccc34244dd438e339c64f22da1fb82b1e687f5cc8"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :shortest-path] "sha256:7240a85fbc45462101c0589090178be4bbecb37c53014e8ef371c21c5bda63cd"}}
 
  ["spec/analysis.medl" :resolve-use]
  {:digest "sha256:30f611ee36066d97859dc64190f306dc280c2ce97cdacb1f163be2c4ebac5743"
-  :deps {["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+  :deps {["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
          ["spec/analysis.medl" :reference-group] "sha256:5cb49e89950bd16ba74b9c0766ef4f9353944c0e596c071d9f7990a93b62482d"
          ["spec/analysis.medl" :used] "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"
          ["spec/block.medl" :children] "sha256:8491ceaf49e7edb84e0225bf90c396d04a76f9970793a3366cb747259ce611fb"
-         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"}}
+         ["spec/block.medl" :tag] "sha256:4716a50914ffc809d7413ebe73ec1f02ae438c98a927cc26ae812287a3b06b7f"}
+  :tests {["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"}}
 
  ["spec/analysis.medl" :resolve-use-document]
  {:digest "sha256:0a1cf6aa5fac0ffe06ebc3ffe067594d668ffdcdd4300cc7c6822b9932a9531a"
-  :deps {["spec/analysis.medl" :id] "sha256:e1ac042f130215059ed3e88f7045fa6133ba00642183859d5f47729d1916419a"
+  :deps {["spec/analysis.medl" :id] "sha256:3a96d188bd65503467004af39c488aed99f129fb29325d485b59e5fabe1b0573"
          ["spec/analysis.medl" :own-lookup] "sha256:4a3ef62e1e1736ca2289eb52fae8b9cde664e8823a44ef22912a0d35cff87315"
          ["spec/analysis.medl" :used] "sha256:c45af68a891ca57bfd61c29b24fa1177df2eaf8432a710e3fd05df2ab2d7e155"
-         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}}
+         ["spec/block.medl" :block] "sha256:08b7cbf3ce39cde6ec42b7f8d8376c91c3e463370002b27839fab46fa2ae9fe6"}
+  :tests {["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :lsp-navigation+definition-through-a-use] "sha256:bad0ff1f22ea917b6321455bb09e697d53f6f5f3654425e21ddba2d938a535bf"}}
 
  ["spec/analysis.medl" :resolved-mark]
  {:digest "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"
-  :deps {["spec/analysis.medl" :endpoint] "sha256:942b837cbf9e858dae7311e1d021f4166370e3dbda1bd7b53f28d6ca35d4784d"
-         ["spec/analysis.medl" :reference] "sha256:ccd4f7adae6456274926f7d341d1b4c89b0c0ee727df11f269185ea9749a93b0"
+  :deps {["spec/analysis.medl" :endpoint] "sha256:6e6f452ba123c68bfaab7096ba5c2811b3131b40f86cd4ef992ca97c39e97561"
+         ["spec/analysis.medl" :reference] "sha256:951a0a919331b1a8a2a0fb5f3731eebfd8e83481cca076e567b24b3d1c63b8e1"
          ["spec/analysis.medl" :reference-target] "sha256:92ae365698c3e73fd27bb1e7e86e15d4d5e81afefadf014734a81a9750f494ea"
          ["spec/analysis.medl" :resolved-workspace] "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"
-         ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"}}
+         ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"}
+  :tests {["test/index.medl" :analysis-data] "sha256:bec927d5846a1f88f78c0181fc569c052e8c5a2a4d1e3ace2ba445f70bcccdcb"
+          ["test/index.medl" :analysis-document-id] "sha256:b796266bf706b47e7ffa642c0bef7d67aacf0320f452e84a94a6ff5449bf9266"
+          ["test/index.medl" :analysis-folders] "sha256:6d2b7671175a3d0c026fb312073c79b95d7438a108714283aa84e2460f610804"
+          ["test/index.medl" :analysis-id-with-blocks] "sha256:43699d3f5db5c02e536501e9f2fffa53d1c1a13698782432b3021db1264ddc0d"
+          ["test/index.medl" :analysis-nearest-document] "sha256:2b9e96f9beae8c9f989093505e190c8f388ad907674bc7211de8e219efdfbaae"
+          ["test/index.medl" :analysis-own-lookup] "sha256:9094c84440d69335f388ecb8fab67395982f605216c67c0c56c5e5f8f5f67503"
+          ["test/index.medl" :analysis-qualified] "sha256:f2dc2ec15333d75ada332adcf4b496e4f671fc1f992ff1d5f86460207e106d65"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"
+          ["test/index.medl" :analysis-same-id-other-tag] "sha256:18a289ebf91e163e9f3344a9747e0c567c34fae69718219ac018e8cf65bc4c5d"
+          ["test/index.medl" :analysis-scopes] "sha256:9fe6705cf4877c3e47aaf7bd3d3cb8c7a9aab86f12d96ae498753ba83d3d24b6"
+          ["test/index.medl" :analysis-use] "sha256:24d4b32b9a09a8982a913d4e9339ec65e103d737a02d512221305fdf66c46006"
+          ["test/index.medl" :analysis-use-blocks] "sha256:0fc4f29719a8ad81fe786ad5e3fbecf5fe17e30836a64e5164cbdfd2e63ba4bc"
+          ["test/index.medl" :shortest-path] "sha256:7240a85fbc45462101c0589090178be4bbecb37c53014e8ef371c21c5bda63cd"}}
 
  ["spec/analysis.medl" :resolved-only]
  {:digest "sha256:b97789d9016633af4337de20e024d02124f97b9f4bc2a418056e0ae762c08408"
-  :deps {["spec/analysis.medl" :reporting] "sha256:1821fa22afe3298cac11cd96b867e210c7b106e5707390ed5f55e73cfb942e8c"
+  :deps {["spec/analysis.medl" :reporting] "sha256:677123ba9e4ff86bedb5ca68cab62b22ffdc977e096886834b2244784e9e47f7"
          ["spec/analysis.medl" :resolved-mark] "sha256:4b1087155ebfdc170fcf1c55c53416a84e8cecb09f6b651c1a562198cba28862"
          ["spec/analysis.medl" :resolved-workspace] "sha256:fa9a3cf33dbc75a3d1b6dc4be5ddca9bc2cd7545493f79bfa7b921a6363e1708"
          ["spec/analysis.medl" :workspace] "sha256:092c0c027f7f7ed10ed7ad74ce2b015ccae04082a64452cd4efb667020a0ee05"}
-  :tests {["test/index.medl" :analysis-glued] "sha256:a5db7a42c0908d0a06c4e8c0253c3f7a09b2b5260f495e7d8f45967f78bcb82a"
-          ["test/index.medl" :analysis-reports] "sha256:c859d33027416e75c125e420bbfbcbe35cf86a28bf03481d2ffe1235886ab6b4"}}}
+  :tests {["test/index.medl" :analysis-glued] "sha256:c491606c5f871dcc4369515eaf03e4526238da144984fac340016f3ee86c2315"
+          ["test/index.medl" :analysis-reports] "sha256:a4f3a36906aa74cc1ee28ad837d30c96d7d820c098aef1bb118c65ba7158a3b5"}}}

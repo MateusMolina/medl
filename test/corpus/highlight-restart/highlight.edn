@@ -37,7 +37,7 @@ b
  {:name "a-heading-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
   :input "a **b\n## T" :ignore ["a **b"] :spans [[:marker "##"] [:heading "T"]]}
  {:name "an-opener-after-a-paragraph-left-open" :satisfy [:highlight/highlight-restart]
-  :input "a `b\n[:def [#x]] T" :ignore ["a `b"] :spans [[:tag ":def"] [:id "#x"] [:heading "T"]]}
+  :input "a `b\n[:def::x] T" :ignore ["a `b"] :spans [[:tag ":def"] [:id "::x"] [:heading "T"]]}
 
  ;; a `[` that would begin no bracket, closed or not, holds no line
  {:name "an-item-after-a-bracket-that-is-no-block" :satisfy [:highlight/highlight-restart]
@@ -53,10 +53,6 @@ b
   :input "a [@a/b/c\n\nb _c_." :ignore ["a [@a/b/c"] :spans [[:emphasis "_c_"]]}
  {:name "an-item-after-a-path-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
   :input "a [src/a\n- b" :spans [[:marker "-"]]}
- {:name "an-item-after-a-reference-and-a-number-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
-  :input "a [@r 1\n- b" :spans [[:reference "@r"] [:marker "-"]]}
- {:name "a-reference-and-a-number-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
-  :input "a [@r 1\n\nb _c_." :spans [[:reference "@r"] [:emphasis "_c_"]]}
  {:name "a-block-and-a-symbol-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
   :input "a [[:a] x\n\nb _c_." :spans [[:tag ":a"] [:emphasis "_c_"]]}
  {:name "a-path-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
@@ -74,7 +70,7 @@ b
 
  ;; a line that leaves the block the text is in begins a text of its own
  {:name "a-line-after-a-block-left-open" :satisfy [:highlight/highlight-restart]
-  :input "[:def [#x]] T\n    a _b\nc_ d." :ignore ["a _b"] :spans [[:tag ":def"] [:id "#x"] [:heading "T"]]}
+  :input "[:def::x] T\n    a _b\nc_ d." :ignore ["a _b"] :spans [[:tag ":def"] [:id "::x"] [:heading "T"]]}
  {:name "a-line-after-an-item-left-open" :satisfy [:highlight/highlight-restart]
   :input "- a\n    b _c\nd_ e." :ignore ["b _c"] :spans [[:marker "-"]]}
  {:name "a-line-after-a-fence-child-left-open" :satisfy [:highlight/highlight-restart]
@@ -82,4 +78,4 @@ b
 
  ;; the text of an opener whose bracket closes on a later line starts where the opener does
  {:name "an-opener-closing-on-a-later-line" :satisfy [:highlight/highlight-restart]
-  :input "a _b\n\n[:x\n  [#f]] A cat" :ignore ["a _b"] :spans [[:tag ":x"] [:id "#f"] [:heading "A cat"]]}]
+  :input "a _b\n\n[:x\n  ::f] A cat" :ignore ["a _b"] :spans [[:tag ":x"] [:id "::f"] [:heading "A cat"]]}]

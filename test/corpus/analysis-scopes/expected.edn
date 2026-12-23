@@ -1,7 +1,7 @@
 ;; @analysis/resolution — ids scoped to the block that holds them: a reference looks among
 ;; the blocks in scope of the blocks enclosing it, nearest first, then anywhere in its
-;; document; a path names a block inside another, its ambiguous prefix passing on its
-;; candidates, and a path with an empty segment resolves to nothing; endpoints take as
+;; document; a path names a block inside another, found below any candidate of its
+;; prefix, and a path with an empty segment resolves to nothing; endpoints take as
 ;; many enclosing ids as make them unique; references in data resolve, in a list too; a
 ;; document named by an id it carries alone resolves to itself; duplicates share an id in
 ;; one scope.
@@ -32,7 +32,7 @@
     " and "
     [:ref
      :c.r
-     [:report :error :ambiguous ["d.medl" :f1 :c] ["d.medl" :f2 :c]]]
+     [:resolved "d.medl" :c :r]]
     "."]]},
  "dup.medl"
  {:doc
@@ -67,7 +67,7 @@
     "."]
    [:proof
     {:for [:ref :me [:resolved "ev.medl"]]}
-    [[:ref :me [:resolved "ev.medl"]]]]
+    [:ref :me [:resolved "ev.medl"]]]
    [:def [:id :x] [:h "X"]]
    [:p
     "See "

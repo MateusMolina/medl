@@ -23,11 +23,11 @@
   (filter block? (children x)))
 
 (defn ids
-  "The @analysis/id|pl of a block: the keyword of each of its `[:id k]`
-  children, in order."
+  "The @analysis/id|pl of a block: the first child of each of its `:id`
+  children when it is a keyword without a namespace, in order."
   [x]
   (vec (for [c (child-blocks x)
-             :when (and (= :id (first c)) (= 2 (count c)) (keyword? (second c)) (nil? (namespace (second c))))]
+             :when (and (= :id (first c)) (keyword? (second c)) (nil? (namespace (second c))))]
          (second c))))
 
 (defn id
@@ -160,11 +160,16 @@
   "For each of the @block/blocks-of `doc`, in the order of `blocks`, its
   @analysis/endpoint, or nil when it has no id: `[p & ks]`, `ks` the shortest
   final run of its id chain that ends the id chain of no other block of `doc`,
-  or its whole chain when every run does; `[p]` for the document itself."
+  or its whole chain when every run does, with `[:tag t]`, `t` its tag, after it
+  when a block of another tag has that chain; `[p]` for the document itself."
   [doc]
   (let [p      (path doc)
         chains (id-chains doc)
-        by-end (group-by peek (remove nil? chains))]
+        by-end (group-by peek (remove nil? chains))
+        tags   (mapv first (blocks doc))
+        ;; {chain #{tag …}} of the chains several blocks have
+        shared (reduce (fn [m [c t]] (update m c (fnil conj #{}) t)) {}
+                       (remove (comp nil? first) (map vector chains tags)))]
     (vec (map-indexed
           (fn [i chain]
             (cond
@@ -177,5 +182,6 @@
                                             :when (not-any? #(ends-with? % run) others)]
                                         run))
                                chain)]
-                (into [p] run))))
+                (cond-> (into [p] run)
+                  (< 1 (count (get shared chain))) (conj [:tag (nth tags i)])))))
           chains))))

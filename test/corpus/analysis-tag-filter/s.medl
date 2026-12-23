@@ -1,0 +1,5 @@
+[:def [:id :x] [:fig [:id :x]]] D
+
+[:fig [:id :x]] F
+
+[:ref :x [:tag :fig]]

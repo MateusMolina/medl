@@ -3,7 +3,7 @@
 The language server serves medl documents to an editor over the Language Server Protocol (LSP): navigation, completion, diagnostics and edits.
 This document specifies what it answers.
 
-[:component [#lsp]] Language Server
+[:component::lsp] Language Server
     [:input] an editor's messages, over the Language Server Protocol
     [:input @analysis/workspace] the documents under the editor's root folder, and its open files
     [:output] its answers and notifications, over the same protocol
@@ -13,102 +13,103 @@ This document specifies what it answers.
 Requirements follow @workflow.
 
 ## Principles
-[#principles]
+::principles
 
 - **One reading.** The server reads a document as @parser does and resolves its references as @analysis does, so what an editor shows agrees with what a document compiles to.
 - **The workspace is the unit.** A reference can name a block of any document under the root folder, so every answer is computed over the whole @analysis/workspace, not over the document in view.
 
 ## Concepts
-[#concepts]
+::concepts
 
-[:def [#position]] Position
+[:def::position] Position
     A line and a character of a document's text, as the LSP counts them: both from 0.
     A @position lies in a @parser/source-range from its first character up to the @position right after its last, both included.
 
-[:def [#open-document]] Open Document
+[:def::open-document] Open Document
     A document the editor has opened and not closed; its text is the editor's, which may differ from its file's.
 
-[:def [#symbol]] Symbol
+[:def::symbol] Symbol
     A @analysis/id whose @parser/source-range a @position lies in, or the @analysis/segment whose @parser/source-range it lies in: the block it names (@analysis/resolution).
 
 ## The model
-[#model]
+::model
 
-[:req [#lsp-reading]]
+[:req::lsp-reading]
     A @position MUST count as on a @block/block, a @analysis/id or a @analysis/reference exactly when it lies in the @parser/source-range of one in the @block/document @parser compiles from the document's text.
 
 So an `@a` inside inline code or a fence is no reference for any request, and an `@[a b]` group is a @analysis/reference-group of two references.
 
-[:req [#lsp-workspace]]
+[:req::lsp-workspace]
     The server MUST resolve against the @analysis/workspace of the root folder the editor names when it starts, its `rootUri` or else its first workspace folder, with the text of each @open-document in place of its file's and each @open-document of a file outside that folder in it too; an @open-document with no file is in no @analysis/workspace.
 
-[:req [#lsp-refresh]]
+[:req::lsp-refresh]
     After any change to a document of the @analysis/workspace, in the editor or on disk, created or deleted included, the diagnostics last published for each @open-document MUST be those @lsp-diagnostics or @lsp-diagnostics-alone gives for it.
 
-[:req [#lsp-close]]
+[:req::lsp-close]
     An @open-document that closes MUST get an empty list of diagnostics.
 
 A change in one document can resolve or break a reference in another, so every @open-document is checked again.
 
-[:req [#lsp-capabilities]]
+[:req::lsp-capabilities]
     The server's answer to `initialize` MUST advertise the capability of each request this document requires it to answer and of no other request, and the synchronization of opening, changing and closing a document.
 
 An editor offers only what the server advertises: a capability left out hides a request the server answers, and one too many sends requests nothing answers.
 How a capability is configured beyond being there, such as the characters that trigger completion, is the server's choice, as are the kinds it gives symbols and completion items.
 
-[:req [#lsp-written-name]]
+[:req::lsp-written-name]
     An @analysis/id, a @analysis/document-name or a @analysis/path-name that the server shows, or puts in a document other than in a keyword, MUST be written without the `_` that starts it when a digit follows that `_`.
 
-So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `[#1st]`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
+So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `::1st`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
 
-[:req [#lsp-written-target]]
-    A @analysis/reference-target `t` that the server puts after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce `[:ref :t]`.
+[:req::lsp-written-target]
+    A @analysis/spelling that the server puts right after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce the @analysis/reference with its @analysis/reference-target and @analysis/tag-filter.
 
 A bare `@x_` is `@x` before the text `_` (@parser/ref-punctuation), so the @analysis/id `:x_` is offered after an `@` as `[x_]`, which makes it `@[x_]`.
 
-[:def [#offered-spelling]] Offered Spelling
-    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, with no text right after the reference, is read as that @analysis/reference-target or the part of one it replaces.
+[:def::offered-spelling] Offered Spelling
+    Of a set of @analysis/spelling[:pl], where a @analysis/reference-target stands: each @analysis/shortest-spelling of the set that, put there as @lsp-written-name and @lsp-written-target say, with no text right after the reference, is read as that @analysis/reference-target with the @analysis/tag-filter of the spelling.
 
 Inside `@[…]`, `mailto:me` is read as a URL (@parser/ref-url), so it is no @offered-spelling there, while it is one after a bare `@`.
 
 ## Diagnostics
-[#diagnostics]
+::diagnostics
 
-[:req [#lsp-diagnostics]]
+[:req::lsp-diagnostics]
     The diagnostics of an @open-document in an @analysis/workspace MUST be exactly one for each @analysis/finding of its document in the @analysis/resolved-workspace of @lsp-workspace.
 
-[:req [#lsp-diagnostics-alone]]
+[:req::lsp-diagnostics-alone]
     The diagnostics of an @open-document in no @analysis/workspace MUST be exactly one for each @analysis/finding of the @block/document @parser compiles from its text.
 
-[:req [#lsp-diagnostic-reference]]
+[:req::lsp-diagnostic-reference]
     The diagnostic of an `:ambiguous` or `:unresolved` @analysis/report MUST lie at the @parser/source-range of the @analysis/reference-target of the @analysis/reference that holds it.
 
-[:req [#lsp-diagnostic-id]]
+[:req::lsp-diagnostic-id]
     The diagnostic of an @analysis/report `[:report s :duplicate k]` or `[:report s :unreferable-id k]` MUST lie at the @parser/source-range of the first of the @analysis/id[:pl] of the block that holds it that is `k`.
 
-[:req [#lsp-diagnostic-block]]
+[:req::lsp-diagnostic-block]
     The diagnostic of any other @analysis/finding MUST lie at the start of the @parser/source-range of the @parser/error block it is, or of the block that holds the @analysis/report it is.
 
-[:req [#lsp-severity]]
+[:req::lsp-severity]
     Each diagnostic MUST be published with the severity `:error` for a @parser/error block, and with the severity `s` for an @analysis/report `[:report s k & data]`.
 
 ## Code actions
-[#code-actions]
+::code-actions
 
-[:req [#lsp-fix-ambiguous]]
-    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @offered-spelling of each candidate, where the @analysis/reference stands, by the @analysis/last-name of the target or, when the candidates are those of a prefix of the target (@analysis/resolve-path-prefix), of the shortest such prefix; the fix replaces the target, or its part that writes that prefix, with that spelling, and changes nothing else of the @analysis/reference.
+[:req::lsp-fix-ambiguous]
+    For the diagnostic of an ambiguous @analysis/reference-target, the server MUST offer one quick fix for each @offered-spelling of each @analysis/candidate, where the @analysis/reference stands, by the @analysis/last-name of the target; the fix puts that spelling, with the `t::` it writes, if any, in place of the target, and changes nothing else of the @analysis/reference.
 
 ## Rename
-[#rename]
+::rename
 
-[:req [#lsp-rename]]
-    Renaming a @symbol to a new name, the @parser/edn-name of the name the editor gives, MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target[:pl] of the @analysis/workspace so that, in the @analysis/workspace the rename leaves, every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that spelling resolves there as the target did, and takes the @analysis/shortest-spelling there of the block it resolved to, from where it stands and by its @analysis/last-name after the rename, where it does not.
+[:req::lsp-rename]
+    Renaming a @symbol to a new name, the @parser/edn-name of the name the editor gives, MUST rewrite the @analysis/id it is named by to the new name and the @analysis/reference-target[:pl] of the @analysis/workspace so that, in the @analysis/workspace the rename leaves, every target resolves as it did and no @analysis/segment names the renamed block by the old name: a target keeps its spelling, the new name in place of the name of each @analysis/segment that named the block by it, its namespace kept, where that spelling resolves there as the target did, and takes the @analysis/shortest-spelling there, with the `t::` it writes, if any, of the block it resolved to, from where it stands and by its @analysis/last-name after the rename, where it does not.
 
-[:req [#lsp-rename-refuse]]
+[:req::lsp-rename-refuse]
     Renaming MUST give no edit when one of these holds:
     - the @position is on no @symbol or on a @analysis/segment that names a document;
     - the new name of @lsp-rename is not @analysis/referable;
-    - the new name is an @analysis/id of another block with the same @analysis/scope (@analysis/report-duplicate);
+    - the new name is not the whole @parser/bare-name of a `::` it would be written after, that of the @analysis/id or that of a bare `@t::m` (@parser/ref-tag);
+    - the new name is an @analysis/id of another block with the same @analysis/scope and @block/tag (@analysis/report-duplicate);
     - a target would take the @analysis/shortest-spelling of a block that has several;
     - no rewrite meets @lsp-rename.
 
@@ -116,9 +117,9 @@ The @analysis/workspace the rename leaves holds every rewrite the rename makes, 
 That @analysis/workspace does not depend on the order in which targets are judged: a target in a `[:use …]` resolves as though no block used another (@analysis/resolve-use), and every other target depends on the targets of `[:use …]` children only through the blocks they resolve to, which the rename keeps.
 
 ```medl
-;; /d.medl  [:fig [#f1] [:comp [#c] [:out [#r]]]]
-;;          [:fig [#f9] [:comp [#c] [:out [#r]]]]
-;;          [:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+;; /d.medl  [:fig::f1 [:comp::c [:out::r]]]
+;;          [:fig::f9 [:comp::c [:out::r]]]
+;;          [:fig::f2 [:use @f1] [:comp::e [:in::r]] [:conn @c.r @e.r]]
 rename f1 to zz                          → [:use @zz]; @c.r is kept, as through [:use @zz] it resolves as before
 ```
 
@@ -126,49 +127,51 @@ A target that names a document and would resolve to the block under the new name
 What a @analysis/reference holds beside its target, as the text of `@x{the x}` or the `[:pl]` of `@x[:pl]`, is not part of its target, so it survives a rename.
 
 ## Navigation
-[#navigation]
+::navigation
 
-[:def [#pointed-target]] Pointed Target
+[:def::pointed-target] Pointed Target
     Of an @analysis/reference, at a @position in it: when the @position lies in an @analysis/segment, what that @analysis/segment names; otherwise what the target of the innermost @analysis/reference the @position lies in resolves to (@analysis/resolution).
 
-[:req [#lsp-definition]]
-    Definition at a @analysis/reference MUST give the location of its @pointed-target: the @parser/source-range of the @analysis/id it is named by or the start of a document, and every candidate of an ambiguous one; at any other @position, none.
+[:req::lsp-definition]
+    Definition at a @analysis/reference MUST give the location of its @pointed-target: the @parser/source-range of the @analysis/id it is named by or the start of a document, and every @analysis/candidate of an ambiguous one or, at a @analysis/segment that names nothing, of the target that ends with it; at any other @position, none.
 
-[:req [#lsp-references]]
+[:req::lsp-references]
     References at a @symbol MUST give the @parser/source-range of every @analysis/segment in the @analysis/workspace that names its block, and the @parser/source-range of each of its @analysis/id[:pl] when the editor asks to include the declaration, and no other.
 
-[:req [#lsp-hover]]
+[:req::lsp-hover]
     Hover at a @analysis/reference whose @pointed-target is a block `b` MUST show the first @parser/head of `b`, or else its first @analysis/id, or else its @analysis/document-name, with the @block/tag of `b`.
 
-[:req [#lsp-hover-text]]
+[:req::lsp-hover-text]
     When the @pointed-target of an @analysis/reference is a block `b` that is no @block/document, hover at that @analysis/reference MUST show, after what @lsp-hover shows, the text of the @parser/source-range of each block of @block/tag `:p`, `:list` or `:code-block` among the @block/children of `b`, in order, less the indentation of the body of `b`, as markdown.
 
-[:req [#lsp-hover-none]]
+[:req::lsp-hover-none]
     Hover MUST show nothing at a @analysis/reference whose @pointed-target is no block, and at any other @position that @lsp-hover-block leaves.
 
-[:req [#lsp-hover-block]]
+[:req::lsp-hover-block]
     When the editor starts the server with the initialization option `hoverBlock` set to `true`, hover at a @position at no @analysis/reference that lies in the @parser/source-range of the @block/tag of a @block/block written as a @parser/bracket or read in @parser/medn MUST show the EDN of that block as it stands in the @block/document @parser compiles from the document's text.
 
 So an author sees what the text around a tag compiles to, its head and its glued brackets included (@parser/principles, Sugar desugars), before analysis marks or reports anything in it.
 The option is off unless the editor sets it, so a hover over every tag does not cover the text being written; an @editor/editor lets its user set it (@editor/editor-options).
 
 ```medl
-[:fig [#f] [:n 2]] Cap     hover at :fig → [:fig [:id :f] [:n 2] [:h "Cap"]]
+[:fig::f [:n 2]] Cap     hover at :fig → [:fig [:id :f] [:n 2] [:h "Cap"]]
 _x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
 [:ref :a]                  hover at :ref → as @lsp-hover says, at a reference
 ```
 
-[:req [#lsp-symbols]]
+[:req::lsp-symbols]
     Document symbols MUST give the document's `:sec` blocks (@parser/heading), nested as they nest, and every other of the @block/blocks-of its @block/document with a @analysis/id, inside the innermost `:sec` that holds it or else at the top level; each named by its first @parser/head, else its first @analysis/id, else its @block/tag, at its @parser/source-range, with the @parser/source-range of that @parser/head or @analysis/id as its selection.
 
-[:req [#lsp-folding]]
+[:req::lsp-folding]
     Folding ranges MUST give one range for each of the @block/blocks-of the @block/document other than the document itself whose @parser/source-range spans more than one line, over the lines of that range, and no other.
 
 A list and its first item start on one line, as a section and its heading do; an editor may fold any one of the ranges that start on a line.
 
-[:req [#lsp-completion]]
-    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace whose block has an @offered-spelling by it where the target stands, once for each, inserted as it is put there.
+[:req::lsp-completion]
+    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, or after the `t::` of @parser/ref-tag in either, completion MUST offer every @analysis/id `k` of the @analysis/workspace whose block has an @offered-spelling by `k` where the target stands, once for each such spelling, inserted as that spelling is put there, and no other @analysis/id.
 
-[:req [#lsp-completion-qualified]]
+So after `@fig::` completion offers only the names of figures, as only a figure has a @analysis/spelling there, and after `@`, beside `[:fig::cat]` and `[:def::cat]`, it offers `fig::cat` and `def::cat`.
+
+[:req::lsp-completion-qualified]
     When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @offered-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or of all of them when none has one.
 

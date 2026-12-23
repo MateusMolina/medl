@@ -25,7 +25,7 @@ nothing, so a drifted term is an error instead of a quiet misunderstanding.
 
 ```medl
 ;; glossary.medl
-[:def [#token]] Token
+[:def::token] Token
     A signed value that names a session.
 
 ;; api.medl

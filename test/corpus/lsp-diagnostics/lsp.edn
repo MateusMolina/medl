@@ -9,7 +9,7 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 4 0 13] :severity 1}}}]}
  {:name "unresolved-in-a-group" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def [#a]] A\n\nSee @[a nope].\n"}
+  :files {"x.medl" "[:def::a] A\n\nSee @[a nope].\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [2 8 2 12] :severity 1}}}]}
  {:name "unresolved-with-a-display" :satisfy [:lsp/lsp-diagnostics]
@@ -17,12 +17,12 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 4 0 9] :severity 1}}}]}
  {:name "ambiguous" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-reference]
-  :files {"a.medl" "[:def [#block]] A\n" "b.medl" "[:def [#block]] B\n" "y.medl" "See @block.\n"}
+  :files {"a.medl" "[:def::block] A\n" "b.medl" "[:def::block] B\n" "y.medl" "See @block.\n"}
   :steps [{:open "y.medl"}
           {:diagnostics "y.medl" :expect #{{:range [0 4 0 10] :severity 1}}}]}
  {:name "a-glued-name-is-no-finding" :satisfy [:lsp/lsp-diagnostics]
   ;; `per-@a` is text, though `a` names a block, and nothing reports it
-  :files {"x.medl" "[:def [#a]] A\n\nper-@a.\n"}
+  :files {"x.medl" "[:def::a] A\n\nper-@a.\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
  {:name "a-glued-name-naming-nothing-is-no-finding" :satisfy [:lsp/lsp-diagnostics]
@@ -50,36 +50,36 @@
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 8 _ _] :severity 1}}}]}
  {:name "duplicate-id-at-each-id" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-id]
-  :files {"x.medl" "[:def [#a]] A\n[:def [#a]] B\n"}
+  :files {"x.medl" "[:def::a] A\n[:def::a] B\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 7 0 9] :severity 2} {:range [1 7 1 9] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [0 5 0 8] :severity 2} {:range [1 5 1 8] :severity 2}}}]}
  {:name "a-duplicate-diagnostic-for-each-id-a-block-shares" :satisfy [:lsp/lsp-diagnostic-id :lsp/lsp-severity]
-  :files {"x.medl" "[:p [#a] [#b] P]\n[:q [#a] [#b] Q]\n"}
+  :files {"x.medl" "[:p::a ::b P]\n[:p::a ::b Q]\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 5 0 7] :severity 2} {:range [0 10 0 12] :severity 2}
-                                           {:range [1 5 1 7] :severity 2} {:range [1 10 1 12] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [0 3 0 6] :severity 2} {:range [0 7 0 10] :severity 2}
+                                           {:range [1 3 1 6] :severity 2} {:range [1 7 1 10] :severity 2}}}]}
  {:name "a-shared-id-written-twice-is-told-once-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id :lsp/lsp-diagnostics]
-  :files {"x.medl" "[:p [#a] [#a] P]\n[:q [#a] Q]\n"}
+  :files {"x.medl" "[:p::a ::a P]\n[:p::a Q]\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 5 0 7] :severity 2} {:range [1 5 1 7] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [0 3 0 6] :severity 2} {:range [1 3 1 6] :severity 2}}}]}
  {:name "a-shared-id-written-twice-after-another-id-is-told-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id]
-  :files {"x.medl" "[:p [#b] [#a] [#a] P]\n[:q [#a] Q]\n"}
+  :files {"x.medl" "[:p::b ::a ::a P]\n[:p::a Q]\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 10 0 12] :severity 2} {:range [1 5 1 7] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [0 7 0 10] :severity 2} {:range [1 3 1 6] :severity 2}}}]}
  {:name "a-dotted-id-written-twice-is-told-once-at-its-first-writing" :satisfy [:lsp/lsp-diagnostic-id]
-  :files {"x.medl" "[:r [#b.c] [#b.c] R]\n"}
+  :files {"x.medl" "[:r::b.c ::b.c R]\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 5 0 9] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [0 3 0 8] :severity 2}}}]}
  {:name "a-dotted-id-in-a-reference-is-a-warning-at-the-id" :satisfy [:lsp/lsp-diagnostic-id :lsp/lsp-severity]
-  :files {"x.medl" "[:def [#a]] A\n\nSee [:ref :a [#x.y]].\n"}
+  :files {"x.medl" "[:def::a] A\n\nSee [:ref :a ::x.y].\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [2 14 2 18] :severity 2}}}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 13 2 18] :severity 2}}}]}
  {:name "no-lints-of-its-own" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:title \"T\"]\n\n# T\n[#t]\n\n[:def [#a]] A\n\nSee @a and @t.\n"}
+  :files {"x.medl" "[:title \"T\"]\n\n# T\n::t\n\n[:def::a] A\n\nSee @a and @t.\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
  {:name "all-together" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def [#a]] A\n\nper-@a, @nope and `@nope`.\n"}
+  :files {"x.medl" "[:def::a] A\n\nper-@a, @nope and `@nope`.\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [2 8 2 13] :severity 1}}}]}
 
@@ -87,19 +87,19 @@
   :files {"x.medl" "[:ref :nope]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 6 0 11] :severity 1}}}]}
- {:name "a-ref-with-two-targets-is-no-reference" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def [#a]] A\n\nSee [:ref :a :nope].\n"}
+ {:name "the-target-of-a-ref-is-its-first-child" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee [:ref :nope :a] and [:ref \"x\" :nope].\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect []}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 10 2 15] :severity 1}}}]}
  {:name "dotted-id-and-dotted-name" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
-  :files {"x.medl" "[#a.b]\n\ntext\n" "notes.v2.medl" "text\n"}
+  :files {"x.medl" "::a.b\n\ntext\n" "notes.v2.medl" "text\n"}
   :steps [{:open "x.medl"}
           {:open "notes.v2.medl"}
-          {:diagnostics "x.medl" :expect #{{:range [0 1 0 5] :severity 2}}}
+          {:diagnostics "x.medl" :expect #{{:range [0 0 0 5] :severity 2}}}
           {:diagnostics "notes.v2.medl" :expect #{{:range [0 0 0 0] :severity 2}}}]}
  {:name "an-empty-last-segment-after-an-ambiguous-prefix-is-unresolved" :satisfy [:lsp/lsp-diagnostics :analysis/resolve-path-empty]
   ;; found by bb mutate: `a.` has an empty segment, so it resolves to nothing, though `a` names two documents
-  :files {"p/a.medl" "[:def [#k]] P\n" "q/a.medl" "[:def [#k]] Q\n" "n.medl" "See @[a.].\n"}
+  :files {"p/a.medl" "[:def::k] P\n" "q/a.medl" "[:def::k] Q\n" "n.medl" "See @[a.].\n"}
   :steps [{:open "n.medl"}
           {:diagnostics "n.medl" :expect #{{:range [0 6 0 8] :severity 1}}}]}
  {:name "a-dotted-name-at-the-start-of-the-document's-block" :satisfy [:lsp/lsp-diagnostics]
@@ -108,28 +108,28 @@
   :steps [{:open "notes.v2.medl"}
           {:diagnostics "notes.v2.medl" :expect #{{:range [1 0 1 0] :severity 2}}}]}
  {:name "a-query-block-is-a-block-as-any-other" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "text\n\n  [:query [#q] [:limit 1]]\n"}
+  :files {"x.medl" "text\n\n  [:query::q [:limit 1]]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect []}]}
  {:name "an-untitled-buffer-has-only-the-errors-of-its-text" :satisfy [:lsp/lsp-diagnostics-alone :lsp/lsp-diagnostic-block]
-  :files {"a.medl" "[:def [#a]] A\n"}
+  :files {"a.medl" "[:def::a] A\n"}
   :steps [{:open "a.medl"}
           {:open-untitled "u1" :text "see @a/b/c.\n"}
           {:diagnostics "untitled:u1" :expect #{{:range [0 4 _ _] :severity 1}}}]}
  {:name "an-untitled-buffer-resolves-nothing" :satisfy [:lsp/lsp-diagnostics-alone]
   ;; `b` names nothing, and the document the parser compiles holds no report
-  :files {"a.medl" "[:def [#a]] A\n"}
+  :files {"a.medl" "[:def::a] A\n"}
   :steps [{:open "a.medl"}
-          {:open-untitled "u1" :text "See @b and [:x [#d] [#d]] and [:y [#d]] and [#e.f]\n"}
+          {:open-untitled "u1" :text "See @b and [:x::d ::d] and [:y::d] and ::e.f\n"}
           {:diagnostics "untitled:u1" :expect []}]}
  {:name "an-untitled-buffer-keeps-its-diagnostics-when-a-document-changes" :satisfy [:lsp/lsp-refresh :lsp/lsp-diagnostics-alone]
   :files {"a.medl" "text\n"}
   :steps [{:open "a.medl"}
           {:open-untitled "u1" :text "see @a/b/c.\n"}
-          {:change "a.medl" :text "[:def [#a]] A\n"}
+          {:change "a.medl" :text "[:def::a] A\n"}
           {:diagnostics "untitled:u1" :expect #{{:range [0 4 _ _] :severity 1}}}]}
  {:name "a-name-no-at-writes" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity :lsp/lsp-diagnostic-id :lsp/lsp-diagnostic-block]
-  :files {"a (1).medl" "[:def [:id :1st]] A\n\n[:def [#1st]] B\n"}
+  :files {"a (1).medl" "[:def [:id :1st]] A\n\n[:def::1st] B\n"}
   :steps [{:open "a (1).medl"}
           {:diagnostics "a (1).medl" :expect #{{:range [0 11 0 15] :severity 2} {:range [0 0 0 0] :severity 2}}}]}
 ]

@@ -1,0 +1,17 @@
+;; @analysis/resolve-tag — a tag filter takes part in the search: a nearer block of another tag
+;; hides nothing, a block of another tag is no candidate, and what a path starts with is not narrowed
+{"a.medl"
+ {:doc
+  [:doc
+   [:path "a.medl"]
+   [:def [:id :cat] [:h "Cat"]]
+   [:fig [:id :f]
+    [:comp [:id :c]]
+    [:fig [:id :c]]]
+   [:ref :cat [:resolved "a.medl" :cat]]
+   [:ref :cat [:tag :fig] [:resolved "b.medl" :cat]]
+   [:ref :a/cat [:tag :fig] [:report :error :unresolved]]
+   [:ref :f.c [:tag :comp] [:resolved "a.medl" :f :c [:tag :comp]]]
+   [:ref :g [:tag :doc] [:resolved "g.medl"]]
+   [:ref :h [:tag :fig] [:report :error :unresolved]]]}
+ "s.medl" {:marks {:x [[:resolved "s.medl" :x [:tag :fig]]]}}}

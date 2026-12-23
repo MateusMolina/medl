@@ -1,9 +1,9 @@
-[#me]
+::me
 
 See @me, and [:eval (count @me)].
 
 [:proof {:for @me} [@me]]
 
-[:def [#x]] X
+[:def::x] X
 
 See [:ref :.x] and [:ref :x..y].

@@ -1,0 +1,17 @@
+[:def [:id :cat]] Cat
+
+[:fig [:id :f]]
+  [:comp [:id :c]]
+  [:fig [:id :c]]
+
+[:ref :cat]
+
+[:ref :cat [:tag :fig]]
+
+[:ref :a/cat [:tag :fig]]
+
+[:ref :f.c [:tag :comp]]
+
+[:ref :g [:tag :doc]]
+
+[:ref :h [:tag :fig]]

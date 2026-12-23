@@ -1,5 +1,44 @@
 [
   {
+    "type": "bare_id",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
+        {
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "block",
     "named": true,
     "fields": {},
@@ -32,6 +71,10 @@
           "named": true
         },
         {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
@@ -40,7 +83,11 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -48,7 +95,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -67,6 +122,57 @@
     }
   },
   {
+    "type": "block_row",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "discard",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "code",
     "named": true,
     "fields": {},
@@ -79,11 +185,27 @@
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         }
       ]
@@ -127,6 +249,10 @@
           "named": true
         },
         {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
@@ -135,7 +261,11 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -143,7 +273,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -190,6 +328,10 @@
           "named": true
         },
         {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
@@ -198,11 +340,23 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
           "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -249,6 +403,10 @@
           "named": true
         },
         {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
@@ -257,11 +415,23 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
           "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -308,6 +478,10 @@
           "named": true
         },
         {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
@@ -316,7 +490,11 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -324,7 +502,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -339,6 +525,25 @@
     }
   },
   {
+    "type": "discard",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_d_atom",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "document",
     "named": true,
     "root": true,
@@ -347,6 +552,14 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
         {
           "type": "code",
           "named": true
@@ -373,10 +586,6 @@
         },
         {
           "type": "held_block",
-          "named": true
-        },
-        {
-          "type": "id_bracket",
           "named": true
         },
         {
@@ -427,15 +636,19 @@
       "required": false,
       "types": [
         {
+          "type": "bare_id",
+          "named": true
+        },
+        {
           "type": "block",
           "named": true
         },
         {
-          "type": "code",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "code",
           "named": true
         },
         {
@@ -447,11 +660,19 @@
           "named": true
         },
         {
+          "type": "glued_span",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -463,7 +684,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -502,7 +731,7 @@
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "block_row",
           "named": true
         },
         {
@@ -518,55 +747,40 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         }
       ]
     }
   },
   {
-    "type": "group",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "block",
-          "named": true
-        },
-        {
-          "type": "data_vector",
-          "named": true
-        },
-        {
-          "type": "display",
-          "named": true
-        },
-        {
-          "type": "edn_comment",
-          "named": true
-        },
-        {
-          "type": "id_bracket",
-          "named": true
-        },
-        {
-          "type": "ref_name",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "head",
+    "type": "glued_span",
     "named": true,
     "fields": {},
     "children": {
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
         {
           "type": "code",
           "named": true
@@ -588,7 +802,121 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "inline_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "math",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "span",
+          "named": true
+        },
+        {
+          "type": "strikethrough",
+          "named": true
+        },
+        {
+          "type": "strong",
+          "named": true
+        },
+        {
+          "type": "word",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "group",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
+        {
+          "type": "bracket_name",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "head",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
+        {
+          "type": "code",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
+          "named": true
+        },
+        {
+          "type": "group",
           "named": true
         },
         {
@@ -654,6 +982,14 @@
       "required": true,
       "types": [
         {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
+        {
           "type": "code",
           "named": true
         },
@@ -683,10 +1019,6 @@
         },
         {
           "type": "held_block",
-          "named": true
-        },
-        {
-          "type": "id_bracket",
           "named": true
         },
         {
@@ -737,7 +1069,7 @@
     }
   },
   {
-    "type": "id_bracket",
+    "type": "id_head_block",
     "named": true,
     "fields": {},
     "children": {
@@ -745,11 +1077,71 @@
       "required": true,
       "types": [
         {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "discard",
+          "named": true
+        },
+        {
           "type": "edn_comment",
           "named": true
         },
         {
+          "type": "group",
+          "named": true
+        },
+        {
           "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "string",
           "named": true
         }
       ]
@@ -768,11 +1160,27 @@
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         }
       ]
@@ -791,11 +1199,7 @@
           "named": true
         },
         {
-          "type": "data_vector",
-          "named": true
-        },
-        {
-          "type": "display",
+          "type": "block_row",
           "named": true
         },
         {
@@ -803,15 +1207,106 @@
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "glued_span",
           "named": true
         },
         {
-          "type": "url",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
           "type": "url_item",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "link_head_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
+          "type": "data_vector",
+          "named": true
+        },
+        {
+          "type": "datum",
+          "named": true
+        },
+        {
+          "type": "discard",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "string",
           "named": true
         }
       ]
@@ -825,6 +1320,14 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
         {
           "type": "code",
           "named": true
@@ -843,10 +1346,6 @@
         },
         {
           "type": "group",
-          "named": true
-        },
-        {
-          "type": "id_bracket",
           "named": true
         },
         {
@@ -901,11 +1400,27 @@
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         }
       ]
@@ -924,11 +1439,19 @@
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
           "named": true
         },
         {
@@ -942,6 +1465,10 @@
         {
           "type": "math_open",
           "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
         }
       ]
     }
@@ -954,6 +1481,14 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "bare_id",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
         {
           "type": "code",
           "named": true
@@ -972,10 +1507,6 @@
         },
         {
           "type": "group",
-          "named": true
-        },
-        {
-          "type": "id_bracket",
           "named": true
         },
         {
@@ -1033,7 +1564,7 @@
     }
   },
   {
-    "type": "reference",
+    "type": "ref_head_block",
     "named": true,
     "fields": {},
     "children": {
@@ -1045,15 +1576,110 @@
           "named": true
         },
         {
+          "type": "data_list",
+          "named": true
+        },
+        {
+          "type": "data_map",
+          "named": true
+        },
+        {
+          "type": "data_set",
+          "named": true
+        },
+        {
           "type": "data_vector",
           "named": true
         },
         {
-          "type": "display",
+          "type": "datum",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "discard",
+          "named": true
+        },
+        {
+          "type": "edn_comment",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "medn_prose",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_name",
+          "named": true
+        },
+        {
+          "type": "reference",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reference",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "block_row",
+          "named": true
+        },
+        {
+          "type": "glued_span",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
+          "named": true
+        },
+        {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -1072,7 +1698,15 @@
       "required": false,
       "types": [
         {
+          "type": "bare_id",
+          "named": true
+        },
+        {
           "type": "block",
+          "named": true
+        },
+        {
+          "type": "block_row",
           "named": true
         },
         {
@@ -1084,10 +1718,6 @@
           "named": true
         },
         {
-          "type": "data_vector",
-          "named": true
-        },
-        {
           "type": "emphasis",
           "named": true
         },
@@ -1096,11 +1726,19 @@
           "named": true
         },
         {
+          "type": "glued_span",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -1112,7 +1750,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -1147,15 +1793,19 @@
       "required": false,
       "types": [
         {
+          "type": "bare_id",
+          "named": true
+        },
+        {
           "type": "block",
           "named": true
         },
         {
-          "type": "code",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "code",
           "named": true
         },
         {
@@ -1167,11 +1817,19 @@
           "named": true
         },
         {
+          "type": "glued_span",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -1183,7 +1841,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -1218,15 +1884,19 @@
       "required": false,
       "types": [
         {
+          "type": "bare_id",
+          "named": true
+        },
+        {
           "type": "block",
           "named": true
         },
         {
-          "type": "code",
+          "type": "block_row",
           "named": true
         },
         {
-          "type": "data_vector",
+          "type": "code",
           "named": true
         },
         {
@@ -1238,11 +1908,19 @@
           "named": true
         },
         {
+          "type": "glued_span",
+          "named": true
+        },
+        {
           "type": "group",
           "named": true
         },
         {
-          "type": "id_bracket",
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "id_head_block",
           "named": true
         },
         {
@@ -1254,7 +1932,15 @@
           "named": true
         },
         {
+          "type": "link_head_block",
+          "named": true
+        },
+        {
           "type": "math",
+          "named": true
+        },
+        {
+          "type": "ref_head_block",
           "named": true
         },
         {
@@ -1289,6 +1975,10 @@
     "named": false
   },
   {
+    "type": "#_",
+    "named": false
+  },
+  {
     "type": "#{",
     "named": false
   },
@@ -1317,6 +2007,10 @@
     "named": false
   },
   {
+    "type": ":",
+    "named": false
+  },
+  {
     "type": "@",
     "named": false
   },
@@ -1337,11 +2031,15 @@
     "named": false
   },
   {
-    "type": "datum",
+    "type": "_d_atom",
     "named": true
   },
   {
-    "type": "display",
+    "type": "bracket_name",
+    "named": true
+  },
+  {
+    "type": "datum",
     "named": true
   },
   {
@@ -1398,10 +2096,6 @@
   },
   {
     "type": "tag",
-    "named": true
-  },
-  {
-    "type": "url",
     "named": true
   },
   {

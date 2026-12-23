@@ -1,0 +1,21 @@
+[:fig::cat]
+    [:fig::dog] One
+
+[:def::cat]
+    [:fig::dog] Two
+
+[:def::kit] K
+
+[:def::kit] L
+
+[:fig::kit] M
+
+[:ref :cat]
+
+[:ref :cat [:tag :def]]
+
+[:ref :cat.dog [:tag :fig]]
+
+[:ref :kit [:tag :def]]
+
+[:ref :kit [:tag :fig]]

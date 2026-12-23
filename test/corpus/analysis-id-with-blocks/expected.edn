@@ -1,0 +1,6 @@
+;; @analysis/id — an `:id` names its block by its first child, a keyword, whatever else it holds
+{"a.medl" {:marks {:new [[:resolved "a.medl" :new]]
+                   :old [[:resolved "a.medl" :new]]
+                   :p [[:resolved "a.medl" :new]]
+                   :q [[:report :error :unresolved]]
+                   :r [[:report :error :unresolved]]}}}

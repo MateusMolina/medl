@@ -51,7 +51,7 @@ Escalate only with evidence; without it, the implementation is wrong and you kee
 One file per escalation, `escalations/esc-<short-name>.medl`:
 
 ```medl
-[:escalation [#esc-<short-name>]
+[:escalation::esc-<short-name>
   [:escalates @doc/r1 @doc/r2]
   "Witness: <input>. Reading 1 (followed): <result>. Reading 2: <result>."]
 ```

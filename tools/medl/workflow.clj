@@ -137,24 +137,26 @@
   longer endpoint, or bare `:doc` for a document."
   [[p & ks]]
   (let [doc (a/document-name p)]
-    (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc))))
+    (if (seq ks) (keyword doc (str/join "." (map name (filter keyword? ks)))) (keyword doc))))
 
 (defn endpoint-vector?
-  "True when `x` is a vector of a string followed by zero or more keywords
-  without a namespace (@workflow/state-format)."
+  "True when `x` is an @analysis/endpoint: a vector of a string, zero or more
+  keywords without a namespace and, after a keyword, at most one `[:tag t]`
+  (@workflow/state-format)."
   [x]
   (and (vector? x)
        (pos? (count x))
        (string? (first x))
-       (every? #(and (keyword? %) (nil? (namespace %))) (rest x))))
+       (let [tagged? (and (< 2 (count x)) (vector? (peek x)))]
+         (and (or (not tagged?) (let [[t k :as v] (peek x)] (and (= 2 (count v)) (= :tag t) (keyword? k))))
+              (every? #(and (keyword? %) (nil? (namespace %))) (rest (if tagged? (pop x) x)))))))
 
 (defn- compare-endpoints
   "Compare two endpoint vectors by @analysis/sequence-order of their items
   compared in @analysis/string-order, keywords without their `:`."
   [a b]
-  (q/sequence-compare q/string-compare
-                      (cons (str (first a)) (map name (rest a)))
-                      (cons (str (first b)) (map name (rest b)))))
+  (let [items (fn [e] (cons [0 (str (first e))] (map #(if (vector? %) [1 (key-str (second %))] [0 (name %)]) (rest e))))]
+    (q/sequence-compare (fn [[k x] [l y]] (if (= k l) (q/string-compare x y) (compare k l))) (items a) (items b))))
 
 (defn parse-state-file
   "Read a `state` file's text as a single top-level EDN map whose keys are
@@ -373,7 +375,7 @@
   @workflow/satisfy relations, each target document-qualified."
   [tests]
   (apply str (for [{:keys [id digest satisfy]} tests]
-               (str "[:test [#" (local-id id) "]"
+               (str "[:test::" (local-id id)
                     (when digest (str " [:digest " (escape-edn-string digest) "]"))
                     (apply str (for [r satisfy] (str " [:satisfy @" (namespace r) "/" (name r) "]")))
                     "]\n"))))
@@ -415,7 +417,7 @@
   [test? [p & ks :as e]]
   (if (and (test? e) (= 1 (count ks)))
     (first ks)
-    (let [doc (a/document-name p)] (if (seq ks) (keyword doc (str/join "." (map name ks))) (keyword doc)))))
+    (let [doc (a/document-name p)] (if (seq ks) (keyword doc (str/join "." (map name (filter keyword? ks)))) (keyword doc)))))
 
 (defn- blocks-with-where
   "For every block of `doc` matching one of `tags` (including id-less blocks),
@@ -675,9 +677,10 @@
 (defn- spell-endpoint
   "Unambiguous medl reference spelling for a spec endpoint `[path & ks]`."
   [[p & ks]]
-  (let [doc (a/document-name p)]
+  (let [doc (a/document-name p)
+        tag (when (vector? (last ks)) (str (key-str (second (last ks))) "::"))]
     (if (seq ks)
-      (str "@" doc "/" (str/join "." (map name ks)))
+      (str "@" tag doc "/" (str/join "." (map name (filter keyword? ks))))
       (str "@" doc "/" doc))))
 
 (defn stamp-entry

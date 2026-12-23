@@ -9,7 +9,7 @@ Found a gap, or want to help? Here is what is open to contributions, and how a c
 [:cta]{@contributing{How to contribute}}
 
 ## The components
-[#component-map]
+::component-map
 
 An arrow runs from a component to one that builds on it, labelled with what it hands over.
 
@@ -38,7 +38,7 @@ Two ideas hold them together:
 - **One reading.** Only the parser says what a text means and only analysis says what a reference points at. The language server, the highlighter and the editor must agree with them, so what you see while writing is what the document compiles to.
 
 ## The documents
-[#document-map]
+::document-map
 
 [:documents]
   [:document] @block/block{block}
@@ -66,7 +66,7 @@ Two ideas hold them together:
 New to it? Read @block/block{block} first, then @parser/parser{parser} and @analysis/analysis{analysis}; the other four can be read in any order.
 
 ## Inside a document
-[#document-parts]
+::document-parts
 
 The documents are built from the same few parts, though not every one has them all:
 
@@ -80,7 +80,7 @@ A requirement uses the terms by reference, so its exact meaning is always one cl
 This one, @editor/editor-server, connects two components:
 
 ```medl
-[:req [#editor-server]]
+[:req::editor-server]
     An @editor MUST start the @lsp/lsp for its medl files, with its root folder.
 ```
 
@@ -88,7 +88,7 @@ This one, @editor/editor-server, connects two components:
 These references are the connections between the documents, and `medl analyze` reports any that names nothing.
 
 ## From requirement to code
-[#requirement-to-code]
+::requirement-to-code
 
 - **Tests** in `test/corpus/` give an input and the output expected, and name the requirements they satisfy. They depend on no implementation, so another one could run them too.
 - **Inspections** in `test/inspections.medl` record what a person checked where no test can, as for the editor.
@@ -97,7 +97,7 @@ These references are the connections between the documents, and `medl analyze` r
 The rules that keep them in step are in @[https://github.com/MateusMolina/medl/blob/main/workflow/workflow.medl]{the workflow}.
 
 ## Change it
-[#change-it]
+::change-it
 
 @contributing{The contributing page} says which contributions are open and how each one lands.
 The most useful one for a reader of the specification is @contributing/gap{a gap}: an input on which it is silent, or that two readings of it give two outputs for.
