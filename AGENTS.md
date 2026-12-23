@@ -21,7 +21,7 @@ They are in `.agents/skills/`. A change to `docs/`, a tool, a skill or CI needs 
 
 ## Rules
 
-- Work on a branch and land through a pull request. Commit messages are free.
-- Never decide the contract alone: a change to `spec/`, `test/inspections.medl` or `escalations/` is a person's decision. Never merge a pull request.
-- Before you hand work over, run `bb test`, `bb impl-test` and `bb trace`.
+- Work on a branch. It lands as a pull request or merged directly into `main`. Commit messages are free.
+- Never decide the contract alone: a change to `spec/`, `test/inspections.medl` or `escalations/` is a person's decision. Merge or push to `main` only when the maintainer says so.
+- Before you hand work over, run `bb test`, `bb impl-test` and `bb trace`. Before you push a direct merge, also run `bb check-change --base origin/main` and `bb check-merge-result --base origin/main` on it.
 - Never bypass a hook with `--no-verify`.
