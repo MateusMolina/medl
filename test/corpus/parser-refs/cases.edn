@@ -151,6 +151,14 @@
   :input "per-@[a]" :doc [:doc [:p "per-" [:ref :a]]]}
  {:name "after-an-emphasis-underscore" :satisfy [:parser/ref-glued]
   :input "_@a_" :doc [:doc [:p [:i [:ref :a]]]]}
+ {:name "after-a-closing-emphasis-underscore" :satisfy [:parser/ref-glued :parser/ref-at]
+  :input "_x_@a and **_y_@b**" :doc [:doc [:p [:i "x"] [:ref :a] " and " [:b [:i "y"] [:ref :b]]]]}
+ {:name "a-name-after-a-closing-underscore-is-read-whole" :satisfy [:parser/ref-at :parser/partner-refs]
+  :input "_x_@a._b c_" :doc [:doc [:p [:i "x"] [:ref :a._b] " c_"]]}
+ {:name "a-span-glued-after-a-closing-underscore-spans-lines" :satisfy [:parser/ref-at :parser/bracket-lines]
+  :input "_x_@a{two\nlines}" :doc [:doc [:p [:i "x"] [:ref :a "two\nlines"]]]}
+ {:name "glued-after-an-underscore-that-is-text" :satisfy [:parser/ref-glued]
+  :input "snake_@a, _@b and _x\\_@c" :doc [:doc [:p "snake_@a, _@b and _x_@c"]]}
  {:name "after-a-parenthesis" :satisfy [:parser/ref-glued :parser/ref-at]
   :input "(@a)" :doc [:doc [:p "(" [:ref :a] ")"]]}
  {:name "after-a-quote" :satisfy [:parser/ref-glued :parser/ref-at]
