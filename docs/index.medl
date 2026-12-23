@@ -72,7 +72,7 @@
 
 [:step::prose] Write prose
     Headings, paragraphs, lists, emphasis, code and math are written as in markdown.
-    These are the only markdown notations medl reads: markdown's single stars, links, tables, quotes and images stay text; a link is written `@[https://…]` (step 2), and a block that has no notation is written as EDN (step 4).
+    These are the only markdown notations medl reads: markdown's single stars, links, tables, quotes and images stay text; a link is written `@[https://…]` (step 2), and a block that has no notation is written as EDN (step 5).
 
     [:snippet]
         ```medl
@@ -118,6 +118,25 @@
         ```
         ```medl [:file "api/routes.medl"]
         Every route checks a @token, and a login opens an @auth.session/token.
+        ```
+
+[:step::tags] Tell blocks apart by tag
+    Blocks of different tags may share an id: a definition, a requirement and a figure can all be `login`.
+    Write the tag before the id to say which one you mean: `@fig::login` is the figure, and a bare `@login` that fits two blocks is reported as ambiguous.
+    The tag filters while medl looks near before far, so `@fig::login` passes over the two `login` blocks beside it and finds the figure one folder up.
+
+    [:snippet [:run :analyze [:show "auth/session.medl"]]]
+        ```medl [:file "screens.medl"]
+        [:fig::login [:src "login.png"]] The login screen
+        ```
+        ```medl [:file "auth/session.medl"]
+        [:def::login] Login
+            Trading a password for a token.
+
+        [:req::login] Logins expire
+            A @def::login MUST expire after a day.
+
+        See @req::login and @fig::login.
         ```
 
 [:step::own-blocks] Write your own blocks

@@ -583,6 +583,17 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
     : {fontFamily: 'system-ui, sans-serif', fontSize: '14px', primaryColor: '#f6f6f8', primaryBorderColor: '#3b5bdb',
        primaryTextColor: '#1d1d1f', lineColor: '#6b6b70', edgeLabelBackground: '#ffffff', tertiaryColor: '#ffffff'}});")
 
+(defn- editor-loader
+  "Loads the live editor's script from `src` once an editor is near the screen;
+  until then the page shows the output rendered with it."
+  [src]
+  (str "const near = new IntersectionObserver(es => {
+  if (!es.some(e => e.isIntersecting)) return;
+  near.disconnect();
+  document.head.append(Object.assign(document.createElement('script'), {src: '" src "'}));
+}, {rootMargin: '800px'});
+for (const e of document.querySelectorAll('.editor')) near.observe(e);"))
+
 (defn- page-html [ctx title nav-items body]
   (str "<!DOCTYPE html>\n"
        (h/html
@@ -603,7 +614,7 @@ mermaid.initialize({startOnLoad: true, securityLevel: 'strict', theme: 'base',
              (for [{:keys [href label current?]} nav-items]
                [:a {:href href :class (when current? "current")} label])])
           [:main body]
-          (when (:editor? ctx) [:script {:src ((:rel ctx) "editor.js") :defer true}])
+          (when (:editor? ctx) [:script (h/raw (editor-loader ((:rel ctx) "editor.js")))])
           (when (:diagrams? ctx) [:script {:type "module"} (h/raw mermaid-init)])
           [:footer (when-let [c (:credit ctx)] [:p (render-kids ctx c true)])
            "Rendered from " [:a {:href (str github (:source ctx))} (:source ctx)]
