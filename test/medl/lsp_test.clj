@@ -19,7 +19,8 @@
         trig (set (get-in r [:result :capabilities :completionProvider :triggerCharacters]))]
     (is (contains? trig "@"))
     (is (contains? trig "[") "`@[` opens a group: completion is asked for its first item")
-    (is (contains? trig " ") "a space inside `@[…]` starts the next item: completion is asked for it")))
+    (is (contains? trig " ") "a space inside `@[…]` starts the next item: completion is asked for it")
+    (is (contains? trig ":") "`@t::` starts a tag-filtered reference: completion is asked for it")))
 
 (deftest folding-range-request
   (let [s (open {:docs {}} "file:///parser.medl" "spec/parser.medl")
@@ -84,7 +85,7 @@
 (deftest hover-over-section-ref
   (let [[s _] (lsp/process {:docs {}} {:method "textDocument/didOpen"
                                        :params {:textDocument {:uri "file:///w.medl"
-                                                               :text "## Escalation\n[#escalation]\n\nSee @escalation.\n"}}})
+                                                               :text "## Escalation\n::escalation\n\nSee @escalation.\n"}}})
         idx (get-in s [:docs "file:///w.medl" :index])
         ;; the ref whose single target is the same-doc :escalation section
         r (first (filter #(= [:escalation] (:targets %)) (:refs idx)))
@@ -107,8 +108,8 @@
         _        (is (seq (diags-for outs a)) "@x unresolved while nothing defines it")
         [_ outs] (lsp/process s {:method "textDocument/didChange"
                                  :params {:textDocument {:uri b}
-                                          :contentChanges [{:text "[:def [#x]] X"}]}})]
-    (is (= [] (diags-for outs a)) "defining #x in b clears the squiggle in a")))
+                                          :contentChanges [{:text "[:def::x] X"}]}})]
+    (is (= [] (diags-for outs a)) "defining ::x in b clears the squiggle in a")))
 
 (deftest close-and-watch-rescan-from-disk
   (let [dir (doto (java.io.File/createTempFile "medl" "") (.delete) (.mkdirs))
@@ -120,18 +121,18 @@
         [s _] (lsp/process s {:method "textDocument/didOpen"
                               :params {:textDocument {:uri a :text "See @x."}}})]
     (testing "a file created after initialize is seen via didChangeWatchedFiles"
-      (spit fb "[:def [#x]] X")
+      (spit fb "[:def::x] X")
       (let [[s2 outs] (lsp/process s {:method "workspace/didChangeWatchedFiles"
                                       :params {:changes [{:uri b :type 1}]}})]
         (is (= [] (diags-for outs a)))
         (testing "closing a buffer keeps its on-disk content, not the initialize-time scan"
           (let [[s3 _]    (lsp/process s2 {:method "textDocument/didOpen"
-                                           :params {:textDocument {:uri b :text "[:def [#x]] X"}}})
+                                           :params {:textDocument {:uri b :text "[:def::x] X"}}})
                 [_ outs3] (lsp/process s3 {:method "textDocument/didClose"
                                            :params {:textDocument {:uri b}}})]
             (is (= [] (diags-for outs3 a)) "x still resolves after b is closed")))))
     (testing "a deleted file stops resolving"
-      (spit fb "[:def [#x]] X")
+      (spit fb "[:def::x] X")
       (let [[s4 outs4] (lsp/process s {:method "workspace/didChangeWatchedFiles"
                                        :params {:changes [{:uri b :type 1}]}})
             _          (is (= [] (diags-for outs4 a)) "resolves while b exists")

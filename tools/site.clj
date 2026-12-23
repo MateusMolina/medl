@@ -263,7 +263,7 @@
   (cond (string? x) x
         (not (block? x)) ""
         :else (case (tag x)
-                :ref  (let [w (remove #(and (block? %) (#{:pl :resolved :report} (tag %))) (drop 2 x))]
+                :ref  (let [w (remove #(and (block? %) (#{:pl :tag :resolved :report} (tag %))) (drop 2 x))]
                         (if (seq w) (apply str (map plain w)) (ref-text x)))
                 (:id :resolved :report :comment) ""
                 :code (last x)
@@ -415,7 +415,7 @@
                                 (:clj :clojure :edn) (code-lines (hl/edn text))
                                 (code-lines [[nil text]]))]])
         :ref     (let [href  (ref-href ctx x)
-                       words (remove #(and (block? %) (#{:pl :resolved :report} (tag %))) (drop 2 x))]
+                       words (remove #(and (block? %) (#{:pl :tag :resolved :report} (tag %))) (drop 2 x))]
                    [:a {:class (if href "ref" "ref unresolved") :href href
                         :title (str "@" (subs (str (second x)) 1))}
                     (if (seq words) (render-kids ctx' words true) (ref-text x))])

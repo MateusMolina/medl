@@ -1,0 +1,5 @@
+[:fig::m1 [:k::q [:out::w]]]
+
+[:fig::m2 [:k::q [:z::y [:out::w]]]]
+
+[:ref :q.w]

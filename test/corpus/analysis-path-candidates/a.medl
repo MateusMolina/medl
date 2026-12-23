@@ -1,0 +1,19 @@
+[:fig::cat [:wide]] A cat
+
+[:def::cat] The animal
+    [:def::cat] The cat
+    [:fig::dog] The dog
+
+[:ref :cat [:tag :fig]]
+
+[:ref :cat [:tag :def]]
+
+[:ref :cat.cat]
+
+[:ref :cat.dog]
+
+[:ref :cat.cat [:tag :def]]
+
+[:ref :cat.dog [:tag :def]]
+
+[:ref :cat.dog [:tag :fig]]

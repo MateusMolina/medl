@@ -1,4 +1,4 @@
-[:def [#term]] Term
+[:def::term] Term
     a definition worth citing across docs
 
 See @term.

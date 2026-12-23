@@ -77,13 +77,37 @@ static void skip_eol(TSLexer *lexer) {
   if (lexer->lookahead == '\n') advance(lexer);
 }
 
-// Skip zero or more balanced `[…]` brackets on the current line (skipping
-// strings inside them), separated by horizontal whitespace, up to EOL.
+static inline bool is_name_char(int32_t c) {
+  return iswalnum((wint_t)c) || c == '.' || c == '*' || c == '+' || c == '!' || c == '-' ||
+         c == '_' || c == '?' || c == '$' || c == '%' || c == '&' || c == '=' || c == '<' ||
+         c == '>' || c == ':' || c == '#' || c == '/';
+}
+
+static inline bool is_trailing_punct(int32_t c) {
+  return c == '.' || c == ':' || c == '!' || c == '?' || c == '_' || c == '*';
+}
+
+// Skip zero or more balanced `[…]` brackets and `::name` ids on the current
+// line (skipping strings inside brackets), separated by horizontal whitespace,
+// up to EOL (@parser/fence).
 static bool skip_fence_brackets_eol(TSLexer *lexer) {
   uint32_t n = 0;
   for (;;) {
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer);
     if (at_eol(lexer)) return true;
+    if (lexer->lookahead == ':') {
+      advance(lexer);
+      if (lexer->lookahead != ':') return false;
+      advance(lexer);
+      if (!iswalnum((wint_t)lexer->lookahead)) return false;
+      int32_t last = 0;
+      while (!at_eol(lexer) && is_name_char(lexer->lookahead) && n++ < MAX_SCAN) {
+        last = lexer->lookahead;
+        advance(lexer);
+      }
+      if (is_trailing_punct(last)) return false;
+      continue;
+    }
     if (lexer->lookahead != '[') return false;
     uint32_t depth = 1;
     advance(lexer);
@@ -108,7 +132,7 @@ static bool skip_fence_brackets_eol(TSLexer *lexer) {
 }
 
 // Does a line that opens a held block start at the lexer: a code fence, a `$$`
-// fence, or a balanced opener whose first item is a keyword?
+// fence, or a balanced opener whose first item is a keyword, `::name` or `@…`?
 static bool opens_held(TSLexer *lexer) {
   int32_t c = lexer->lookahead;
   if (c == '`') {
@@ -118,6 +142,23 @@ static bool opens_held(TSLexer *lexer) {
     }
     while (!at_eol(lexer) && lexer->lookahead != ' ' && lexer->lookahead != '\t' &&
            lexer->lookahead != '`' && lexer->lookahead != '[') {
+      if (lexer->lookahead == ':') {
+        advance(lexer);
+        if (lexer->lookahead == ':') {
+          // `::` starts an id on the fence line: validate the id right here
+          advance(lexer);
+          if (!iswalnum((wint_t)lexer->lookahead)) return false;
+          int32_t last = 0;
+          uint32_t n = 0;
+          while (!at_eol(lexer) && is_name_char(lexer->lookahead) && n++ < MAX_SCAN) {
+            last = lexer->lookahead;
+            advance(lexer);
+          }
+          if (is_trailing_punct(last)) return false;
+          break;
+        }
+        continue;
+      }
       advance(lexer);
     }
     return skip_fence_brackets_eol(lexer);
@@ -134,9 +175,21 @@ static bool opens_held(TSLexer *lexer) {
            lexer->lookahead == '\n' || lexer->lookahead == '\r') {
       advance(lexer);
     }
-    if (lexer->lookahead != ':') return false;
-    advance(lexer);
-    if (!is_letter(lexer->lookahead)) return false;
+    if (lexer->lookahead == ':') {
+      advance(lexer);
+      if (lexer->lookahead == ':') {
+        advance(lexer);
+        if (!iswalnum((wint_t)lexer->lookahead)) return false;
+      } else if (lexer->lookahead == 0 || iswspace((wint_t)lexer->lookahead) ||
+                 lexer->lookahead == ']' || lexer->lookahead == '[') {
+        return false;
+      }
+    } else if (lexer->lookahead == '@') {
+      advance(lexer);
+      if (lexer->lookahead != '[' && !iswalnum((wint_t)lexer->lookahead)) return false;
+    } else {
+      return false;
+    }
     uint32_t depth = 1, n = 0;
     while (!lexer->eof(lexer) && n++ < MAX_SCAN) {
       int32_t d = lexer->lookahead;
@@ -189,6 +242,14 @@ static bool skip_brackets_buf(const int32_t *ln, int len, int j) {
   for (;;) {
     while (j < len && blank_char(ln[j])) j++;
     if (j >= len) return true;
+    if (ln[j] == ':' && j + 1 < len && ln[j + 1] == ':') {
+      j += 2;
+      if (j >= len || !iswalnum((wint_t)ln[j])) return false;
+      int start = j;
+      while (j < len && is_name_char(ln[j])) j++;
+      if (j > start && is_trailing_punct(ln[j - 1])) return false;
+      continue;
+    }
     if (ln[j] != '[') return false;
     int depth = 1;
     j++;
@@ -211,7 +272,10 @@ static bool skip_brackets_buf(const int32_t *ln, int len, int j) {
 static bool fence_at(const int32_t *ln, int len, int p) {
   if (p + 2 >= len || ln[p] != '`' || ln[p + 1] != '`' || ln[p + 2] != '`') return false;
   int j = p + 3;
-  while (j < len && !blank_char(ln[j]) && ln[j] != '`' && ln[j] != '[') j++;
+  while (j < len && !blank_char(ln[j]) && ln[j] != '`' && ln[j] != '[') {
+    if (ln[j] == ':' && j + 1 < len && ln[j + 1] == ':') break;
+    j++;
+  }
   return skip_brackets_buf(ln, len, j);
 }
 
@@ -224,7 +288,13 @@ static bool block_at(const int32_t *ln, int len, int p) {
   if (p >= len || ln[p] != '[') return false;
   int j = p + 1;
   while (j < len && (blank_char(ln[j]) || ln[j] == ',')) j++;
-  return j + 1 < len && ln[j] == ':' && is_letter(ln[j + 1]);
+  if (j + 1 >= len) return false;
+  if (ln[j] == ':') {
+    if (ln[j + 1] == ':') return j + 2 < len && iswalnum((wint_t)ln[j + 2]);
+    return !blank_char(ln[j + 1]) && ln[j + 1] != ']' && ln[j + 1] != '[';
+  }
+  if (ln[j] == '@') return ln[j + 1] == '[' || iswalnum((wint_t)ln[j + 1]);
+  return false;
 }
 
 static bool list_marker_at(const int32_t *ln, int len, int p) {
@@ -386,63 +456,28 @@ static int balanced_end(const Text *t, int i) {
   return -1;
 }
 
-static int after_display(const Text *t, int k) {
-  if (at(t, k) != '|') return k;
-  if (at(t, k + 1) == '"') {
-    int e = string_end(t, k + 1);
-    return e < 0 ? k : e;
-  }
-  int j = k + 1;
-  for (int32_t c; (c = at(t, j)) != 0 && !iswspace((wint_t)c) && c != ']' && c != '}' && c != '{' &&
-                  c != '[' && c != '(' && c != '"' && c != '|';) {
-    j++;
-  }
-  while (j > k + 1 && ref_punct(t->b[j - 1])) j--;
-  return j > k + 1 ? j : k;
-}
-
-static bool scheme_at(const Text *t, int i) {
-  if (at(t, i) == 'm' && at(t, i + 1) == 'a' && at(t, i + 2) == 'i' && at(t, i + 3) == 'l' &&
-      at(t, i + 4) == 't' && at(t, i + 5) == 'o' && at(t, i + 6) == ':') {
-    return true;
-  }
-  if (!ascii_letter(at(t, i))) return false;
-  int j = i + 1;
-  for (int32_t c; (c = at(t, j)) != 0 && (ascii_letter(c) || (c >= '0' && c <= '9') || c == '+' || c == '.' || c == '-');) j++;
-  return at(t, j) == ':' && at(t, j + 1) == '/' && at(t, j + 2) == '/';
-}
-
 static int ref_end(const Text *t, int i) {
   if (at(t, i + 1) == '[') {
-    int e = balanced_end(t, i + 1);
-    return e < 0 ? -1 : after_display(t, e);
+    return balanced_end(t, i + 1);
   }
   int32_t p = at(t, i - 1);
   if (i > 0 && (word_char(p) || p == '/' || p == '.' || p == '_' || p == '-')) return -1;
   int j = i + 1;
-  if (scheme_at(t, j)) {
-    int opens = 0, closes = 0;
-    for (int32_t c; (c = at(t, j)) != 0 && !iswspace((wint_t)c) && c != '|' && c != '[';) {
-      if (c == '(') opens++;
-      if (c == ')') closes++;
-      j++;
-    }
-    while (j > i + 1) {
-      int32_t c = t->b[j - 1];
-      if (c == ')' && opens > closes - 1) break;
-      if (!ref_punct(c)) break;
-      if (c == ')') closes--;
-      j--;
-    }
-    return after_display(t, j);
-  }
-  if (!ascii_letter(at(t, j))) return -1;
-  for (int32_t c; (c = at(t, j)) != 0 && (ascii_letter(c) || (c >= '0' && c <= '9') || c == '/' || c == '_' ||
-                                          c == '.' || c == ':' || c == '*' || c == '-');) {
-    j++;
-  }
-  while (j > i + 1 && ref_punct(t->b[j - 1])) j--;
-  return j > i + 1 ? after_display(t, j) : -1;
+  if (!word_char(at(t, j))) return -1;
+  while (j < t->n && is_name_char(t->b[j])) j++;
+  while (j > i + 1 && is_trailing_punct(t->b[j - 1])) j--;
+  return j > i + 1 ? j : -1;
+}
+
+static int id_end(const Text *t, int i, bool glued) {
+  if (at(t, i) != ':' || at(t, i + 1) != ':') return -1;
+  int32_t p = at(t, i - 1);
+  if (i > 0 && !glued && (word_char(p) || p == '/' || p == '.' || p == '_' || p == '-' || p == ':')) return -1;
+  int j = i + 2;
+  if (!word_char(at(t, j))) return -1;
+  while (j < t->n && is_name_char(t->b[j])) j++;
+  while (j > i + 2 && is_trailing_punct(t->b[j - 1])) j--;
+  return j > i + 2 ? j : -1;
 }
 
 static inline bool terminator(int32_t c) {
@@ -450,31 +485,48 @@ static inline bool terminator(int32_t c) {
 }
 
 // after the `]` of the `[…]` at `i` when it is a bracket of prose
-// (@parser/bracket): its first item written as a keyword, a `[#name]`
-// (@parser/medn-id), or `glued` to an inline block; else -1. `*block` tells
-// whether a bracket right after it is glued too.
-static int bracket_end(const Text *t, int i, bool glued, bool *block) {
+// (@parser/bracket): its first item written as a keyword, `::name`, `@…`, or a
+// row of blocks; else -1. `*block` tells whether an item right after it is glued.
+static int bracket_end(const Text *t, int i, bool *block) {
   int e = balanced_end(t, i);
   if (e < 0) return -1;
-  *block = true;
-  if (glued) return e;
   int j = i + 1;
   while (j < e && (ws(t->b[j]) || t->b[j] == ',')) j++;
   int32_t c = at(t, j), d = at(t, j + 1);
-  if (c == ':' && j + 1 < e && !ws(d) && !terminator(d)) return e;
-  if (c == '#' && d != '#' && d != '_') {
-    int k = j + 1;
-    while (k < e && !ws(t->b[k]) && !terminator(t->b[k]) && t->b[k] != '/') k++;
-    int m = k;
-    while (m < e && ws(t->b[m])) m++;
-    if (k > j + 1 && m == e - 1) return e;
+  if (c == ':' && j + 1 < e && !ws(d) && !terminator(d)) {
+    if (d != ':' || word_char(at(t, j + 2))) {
+      *block = true;
+      return e;
+    }
+  }
+  if (c == '@' && (d == '[' || word_char(d))) {
+    *block = true;
+    return e;
+  }
+  if (c == '[') {
+    // a row of blocks starts with a nested bracket
+    *block = false;
+    return e;
   }
   *block = false;
   return -1;
 }
 
+static int brace_end(const Text *t, int i) {
+  int depth = 0;
+  for (int j = i + 1; j < t->n; j++) {
+    if (t->b[j] == '\\' && ascii_punct(at(t, j + 1))) { j++; continue; }
+    if (t->b[j] == '{') depth++;
+    else if (t->b[j] == '}') {
+      if (depth == 0) return j + 1;
+      depth--;
+    }
+  }
+  return -1;
+}
+
 // after an opaque prose unit at `i`, or -1; `*block` tells whether it is an
-// inline block that a bracket right after it is glued to (@parser/glued)
+// inline block that a bracket, span or `::name` right after it is glued to
 static int unit_end(const Text *t, int i, bool glued, bool *block) {
   int32_t c = t->b[i];
   *block = false;
@@ -491,12 +543,22 @@ static int unit_end(const Text *t, int i, bool glued, bool *block) {
       *block = k >= 0;
       return k < 0 ? i + 1 : k + 1;
     }
+    case '{': {
+      int e = brace_end(t, i);
+      *block = e >= 0;
+      return e;
+    }
     case '[':
-      return bracket_end(t, i, glued, block);
+      return bracket_end(t, i, block);
     case '@': {
       int e = ref_end(t, i);
       if (e >= 0) { *block = true; return e; }
       return at(t, i + 1) == '[' ? i + 2 : -1;
+    }
+    case ':': {
+      int e = id_end(t, i, glued);
+      if (e >= 0) { *block = true; return e; }
+      return -1;
     }
     default:
       return -1;

@@ -1,1 +1,1 @@
-[:def [#block]] A
+[:def::block] A

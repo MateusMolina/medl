@@ -1,0 +1,29 @@
+;; @analysis/report-duplicate — blocks of one scope share an id without a report when their tags
+;; differ, and hold one when they do not; @analysis/endpoint — a tag follows the ids where a block
+;; of another tag has the same chain. Two figures of one id in two blocks of one id are
+;; told apart by neither a path nor a tag.
+{"a.medl"
+ {:doc
+  [:doc
+   [:path "a.medl"]
+   [:fig [:id :cat] [:fig [:id :dog] [:h "One"]]]
+   [:def [:id :cat] [:fig [:id :dog] [:h "Two"]]]
+   [:def [:id :kit] [:h "K"] [:report :warning :duplicate :kit]]
+   [:def [:id :kit] [:h "L"] [:report :warning :duplicate :kit]]
+   [:fig [:id :kit] [:h "M"]]
+   [:ref :cat [:report :error :ambiguous ["a.medl" :cat [:tag :def]] ["a.medl" :cat [:tag :fig]]]]
+   [:ref :cat [:tag :def] [:resolved "a.medl" :cat [:tag :def]]]
+   [:ref :cat.dog [:tag :fig] [:report :error :ambiguous ["a.medl" :cat :dog] ["a.medl" :cat :dog]]]
+   [:ref :kit [:tag :def] [:report :error :ambiguous ["a.medl" :kit [:tag :def]] ["a.medl" :kit [:tag :def]]]]
+   [:ref :kit [:tag :fig] [:resolved "a.medl" :kit [:tag :fig]]]]}
+ ;; an id sorts before a tag, whatever their names
+ "order.medl"
+ {:doc
+  [:doc
+   [:path "order.medl"]
+   [:sec [:id :s] [:fig [:id :cat]] [:a [:id :cat] [:x [:id :cat]]]]
+   [:sec [:id :r] [:a [:id :cat] [:x [:id :cat]]]]
+   [:ref :cat
+    [:report :error :ambiguous
+     ["order.medl" :r :cat] ["order.medl" :r :cat :cat]
+     ["order.medl" :s :cat :cat] ["order.medl" :s :cat [:tag :a]] ["order.medl" :s :cat [:tag :fig]]]]]}}

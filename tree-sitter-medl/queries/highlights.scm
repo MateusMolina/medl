@@ -56,8 +56,16 @@
 (math) @markup.math
 (math_fence) @markup.math
 (link) @markup.link.url
+(link_head_block) @markup.link.url
+(inline_block (link_head_block)) @markup.link.url
+(opener_line (inline_block (link_head_block))) @markup.link.url
+(held_block (opener_line (inline_block (link_head_block)))) @markup.link.url
 (reference) @markup.link
 (group) @markup.link
+(ref_head_block) @markup.link
+(inline_block (ref_head_block)) @markup.link
+(opener_line (inline_block (ref_head_block))) @markup.link
+(held_block (opener_line (inline_block (ref_head_block)))) @markup.link
 
 (heading_marker) @punctuation.special
 (list_marker) @punctuation.special
@@ -67,7 +75,7 @@
 (data_list) @constant
 (data_set) @constant
 (datum) @constant
-((block (tag) @_t (datum) @label) (#eq? @_t ":id"))
+((block (tag) @_t . (datum) @label) (#eq? @_t ":id") (#match? @label "^:[^/]+$"))
 (tag) @tag
 (id) @label
 (string) @string

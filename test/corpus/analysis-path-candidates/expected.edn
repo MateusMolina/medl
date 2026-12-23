@@ -1,0 +1,36 @@
+;; @analysis/resolve-path — a path looks inside every candidate of its prefix, at each `.`:
+;; one block found there resolves it, several are its candidates, none leaves it unresolved;
+;; a tag filter narrows only what the whole path names
+{"a.medl"
+ {:doc
+  [:doc
+   [:path "a.medl"]
+   [:fig [:id :cat] [:wide] [:h "A cat"]]
+   [:def [:id :cat] [:h "The animal"]
+    [:def [:id :cat] [:h "The cat"]]
+    [:fig [:id :dog] [:h "The dog"]]]
+   [:ref :cat [:tag :fig] [:resolved "a.medl" :cat [:tag :fig]]]
+   [:ref :cat [:tag :def] [:resolved "a.medl" :cat [:tag :def]]]
+   [:ref :cat.cat [:resolved "a.medl" :cat :cat]]
+   [:ref :cat.dog [:resolved "a.medl" :dog]]
+   [:ref :cat.cat [:tag :def] [:resolved "a.medl" :cat :cat]]
+   [:ref :cat.dog [:tag :def] [:report :error :unresolved]]
+   [:ref :cat.dog [:tag :fig] [:resolved "a.medl" :dog]]]}
+ "b.medl"
+ {:doc
+  [:doc
+   [:path "b.medl"]
+   [:fig [:id :f1] [:comp [:id :c] [:in [:id :r] [:pin [:id :p]]]]]
+   [:fig [:id :f2] [:comp [:id :c] [:out [:id :r]]]]
+   [:ref :c.r [:report :error :ambiguous ["b.medl" :f1 :c :r] ["b.medl" :f2 :c :r]]]
+   [:ref :c.r [:tag :in] [:resolved "b.medl" :f1 :c :r]]
+   [:ref :c.r.p [:resolved "b.medl" :p]]
+   [:ref :c.zz [:report :error :unresolved]]]}
+ ;; each candidate is looked in by itself: the w in scope of one q hides no w deeper in the other
+ "c.medl"
+ {:doc
+  [:doc
+   [:path "c.medl"]
+   [:fig [:id :m1] [:k [:id :q] [:out [:id :w]]]]
+   [:fig [:id :m2] [:k [:id :q] [:z [:id :y] [:out [:id :w]]]]]
+   [:ref :q.w [:report :error :ambiguous ["c.medl" :q :w] ["c.medl" :y :w]]]]}}

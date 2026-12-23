@@ -204,4 +204,8 @@
  {:name "a-row-of-shorthands-glued" :satisfy [:parser/medn-head :parser/bracket-glued]
   :input "{prose}[[:atr] [@ref] [::x]]" :doc [:doc [:p [:span "prose" [:atr] [:ref :ref] [:id :x]]]]}
  {:name "a-ref-and-data-in-brackets" :satisfy [:parser/medn-head]
-  :input "as in [@smith p 3]" :doc [:doc [:p "as in " [:ref :smith p 3]]]}]
+  :input "as in [@smith p 3]" :doc [:doc [:p "as in " [:ref :smith p 3]]]}
+ {:name "id-after-opening-emphasis-underscore-and-bare-at" :satisfy [:parser/id-glued :parser/id-at]
+  :input "_::a_ and @::b" :doc [:doc [:p [:i [:id :a]] " and @" [:id :b]]]}
+ {:name "discard-before-shorthand-in-bracket" :satisfy [:parser/medn-head :parser/bracket-gives]
+  :input "a [#_ 1 @a] b" :doc [:doc [:p "a " [:ref :a] " b"]]}]

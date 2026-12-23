@@ -2,7 +2,7 @@
 
 What a person checked that no test can (@workflow/inspection).
 
-[:inspection [#insp-editor-vscode]
+[:inspection::insp-editor-vscode
   [:satisfy @editor/editor-answers
     [:digest "sha256:aa798f09efda5ca75e3c7905187f5e032a2346fab80e7d78599a66b7a6598273"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
@@ -11,7 +11,7 @@ What a person checked that no test can (@workflow/inspection).
     [:digest "sha256:31380706aed685498b435c08debfe1989099c7978394fdce7974aba763b0c864"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]
     [:dep @parser/comment-open [:digest "sha256:78c71f1ad81a8ac2e5189c2c9097553870166418135febb09d74c173d204a118"]]
-    [:dep @parser/fence [:digest "sha256:f364b787311aa2da5a6585b982ed84817e0c8fa8d3d7add4a6d192b1b1b0d59d"]]
+    [:dep @parser/fence [:digest "sha256:eea5104c309bfc4f48fa6a7e53a60be4b092652b5c11b9b90c321de023226bed"]]
     [:dep @parser/line [:digest "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"]]]
   [:satisfy @editor/editor-files
     [:digest "sha256:398d14409fb480f3cd6d2373de3b264a4f04ed9e5f27a01ac13104aafb22cee9"]
@@ -30,7 +30,7 @@ What a person checked that no test can (@workflow/inspection).
     [:dep @lsp/lsp [:digest "sha256:054dd9c61d47ca4064c432d77d8170eaf61ed4c6f2504ea3d31636a397340e30"]]]
   "Checked in editors/vscode: package.json makes every .medl file medl and lets its user set both initialization options the server reads (refStyle, hoverBlock); extension.js starts medl lsp over stdio for the medl files of the workspace folder, takes every answer from it, and adds only the math hover preview, at a math span where the server's hover is empty; language-configuration.json comments out a line with ;; and a space at its indentation (VS Code cannot leave out the lines of a fence)."]
 
-[:inspection [#insp-editor-vscode-highlight]
+[:inspection::insp-editor-vscode-highlight
   [:satisfy @editor/editor-highlight
     [:digest "sha256:a7e43f8d443792791ab62f0598cea167fdf02d8b0994e059e7e2ddf0e7b021e7"]
     [:dep @editor/editor [:digest "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"]]

@@ -107,20 +107,30 @@
 (defn- spelling [kw] (if (namespace kw) (str (namespace kw) "/" (name kw)) (name kw)))
 
 (defn- id-ranges
-  "{id [range …]} of the `[:id k]` children of `b`, from where @parser read them."
+  "{id [range …]} of the `:id` children of `b` whose first child is a keyword
+  without a namespace, from where @parser read them."
   [b]
   (reduce (fn [m c]
-            (if (and (block? c) (= :id (first c)) (keyword? (second c)))
+            (if (and (block? c) (= :id (first c)) (keyword? (second c)) (nil? (namespace (second c))))
               (update m (second c) (fnil conj []) (::p/range (meta c)))
               m))
           {} (q/children b)))
 
 (defn- reference?
-  "A @analysis/reference: a `:ref` block holding exactly one keyword child."
+  "A @analysis/reference: a `:ref` block whose first child is a keyword."
   [b]
-  (and (block? b) (= :ref (first b)) (= 1 (count (filter keyword? (rest b))))))
+  (and (block? b) (= :ref (first b)) (keyword? (second b))))
 
-(defn- target-of [r] (first (filter keyword? (rest r))))
+(defn- target-of [r] (second r))
+
+(defn- tag-filter-of
+  "The @analysis/tag-filter of reference `r`: the keyword `t` of its first child
+  `[:tag t]`, or nil."
+  [r]
+  (some (fn [c]
+          (when (and (block? c) (= :tag (first c)) (= 2 (count c)) (keyword? (second c)))
+            (second c)))
+        (rest r)))
 
 (defn- in-data
   "The places, nearest first, of a reference that stands in data rather than in
@@ -166,7 +176,7 @@
                     owner (cond (and p (= :use (tag p))) g
                                 (and p g (= :refs (tag p)) (= :use (tag g))) o)]
                 (if (and owner (reference? b))
-                  (update m owner (fnil conj []) {:target (target-of b) :enc (vec (rseq anc))})
+                  (update m owner (fnil conj []) {:target (target-of b) :tag-filter (tag-filter-of b) :enc (vec (rseq anc))})
                   m)))
             {} blocks)))
 
@@ -225,23 +235,34 @@
 
 (defn- inside? [info n of] (and (not= n of) (some #{of} (:anc (rec info n)))))
 
+(defn- tag-ok?
+  "Does block `n` of `info` pass @analysis/tag-filter `tf` (or is `tf` nil)?"
+  [info n tf]
+  (or (nil? tf) (= tf (:tag (rec info n)))))
+
 (defn- lookup
-  "@analysis/lookup of `k` in block `of`: the blocks with that id in scope of
-  it, or else every block with that id inside it."
-  [info of k]
-  (let [ns (get (:by-id info) k)]
-    (or (seq (filter #(in-scope? info % of) ns))
-        (seq (filter #(inside? info % of) ns)))))
+  "@analysis/lookup of `k` in block `of`, narrowed by @analysis/tag-filter `tf`
+  when non-nil (@analysis/resolve-tag): the blocks with that id in scope of it,
+  or else every block with that id inside it, each scope staying as it is."
+  ([info of k] (lookup info of k nil))
+  ([info of k tf]
+   (let [ns (filter #(tag-ok? info % tf) (get (:by-id info) k))]
+     (or (seq (filter #(in-scope? info % of) ns))
+         (seq (filter #(inside? info % of) ns))))))
 
 (defn- own-lookup
-  "@analysis/own-lookup of `k` in block `of`: the block itself when it carries
-  `k` and no block in scope of it does, and otherwise the @analysis/lookup of
-  `k` in it."
-  [info of k]
-  (if (and (some #{k} (:ids (rec info of)))
-           (not-any? #(in-scope? info % of) (get (:by-id info) k)))
-    [of]
-    (lookup info of k)))
+  "@analysis/own-lookup of `k` in block `of`, narrowed by @analysis/tag-filter
+  `tf` when non-nil (@analysis/resolve-tag): the block itself when it carries
+  `k`, passes `tf`, and no block in scope of it does, and otherwise the
+  @analysis/lookup of `k` in it."
+  ([info of k] (own-lookup info of k nil))
+  ([info of k tf]
+   (let [ns (filter #(tag-ok? info % tf) (get (:by-id info) k))]
+     (if (and (tag-ok? info of tf)
+              (some #{k} (:ids (rec info of)))
+              (not-any? #(in-scope? info % of) ns))
+       [of]
+       (lookup info of k tf)))))
 
 (defn- use-place?
   "Does a reference whose enclosing blocks, nearest first, are `enc` stand in a
@@ -257,19 +278,14 @@
 (defn- used
   "The @analysis/used blocks of block `n` of `info`, as candidates `[info m]`."
   [infos info n]
-  (for [{:keys [target enc]} (get (:uses info) n)
-        :let [r (resolve* infos {:info info :enc enc} target)]
+  (for [{:keys [target tag-filter enc]} (get (:uses info) n)
+        :let [r (resolve* infos {:info info :enc enc} target tag-filter)]
         :when (= :ok (:status r))]
     (first (:candidates r))))
 
-(defn- answer
-  ([cands] (answer cands nil))
-  ([cands prefix]
-   (let [cands (vec (distinct cands))]
-     (case (count cands)
-       0 {:status :unresolved :candidates []}
-       1 {:status :ok :candidates cands}
-       (cond-> {:status :ambiguous :candidates cands} prefix (assoc :prefix prefix))))))
+(defn- answer [cands]
+  (let [cands (vec (distinct cands))]
+    {:status (case (count cands) 0 :unresolved 1 :ok :ambiguous) :candidates cands}))
 
 (defn indexed
   "`infos` as a vector that also finds, for an id, the documents whose blocks
@@ -315,58 +331,57 @@
 
 (defn resolve*
   "Resolve `target` from `place` ({:info :enc}, a document and the numbers of the
-  blocks enclosing the reference there, nearest first) against `infos`:
+  blocks enclosing the reference there, nearest first) against `infos`, with
+  optional @analysis/tag-filter `tf` (@analysis/resolve-tag):
   {:status :ok|:ambiguous|:unresolved, :candidates [[info n] …]}, `n` 0 for a
-  document. A path whose prefix has several candidates takes them, with
-  `:prefix` the shortest such prefix (@analysis/resolve-path-prefix). `infos`
-  is `indexed`."
-  [infos {from :info enc :enc} target]
-  (let [nm  (name target)
-        ns* (namespace target)]
-    (cond
-      (empty-segment? nm) (answer [])                                     ; @analysis/resolve-path-empty
+  document. `infos` is `indexed`."
+  ([infos place target] (resolve* infos place target nil))
+  ([infos {from :info enc :enc} target tf]
+   (let [nm      (name target)
+         ns*     (namespace target)
+         doc-ok? (or (nil? tf) (= :doc tf))]
+     (cond
+       (empty-segment? nm) (answer [])                                    ; @analysis/resolve-path-empty
 
-      (str/includes? nm ".")                                               ; @analysis/resolve-path
-      (let [i   (str/last-index-of nm ".")
-            pre (keyword ns* (subs nm 0 i))
-            k   (keyword (subs nm (inc i)))
-            r   (resolve* infos {:info from :enc enc} pre)]
-        (case (:status r)
-          :unresolved (answer [])
-          :ambiguous  (answer (:candidates r) (or (:prefix r) pre))
-          (let [[info n] (first (:candidates r))]
-            (answer (map (fn [m] [info m]) (lookup info n k))))))
+       (str/includes? nm ".")                                             ; @analysis/resolve-path
+       (let [i   (str/last-index-of nm ".")
+             pre (keyword ns* (subs nm 0 i))
+             k   (keyword (subs nm (inc i)))
+             r   (resolve* infos {:info from :enc enc} pre nil)]
+         (answer (for [[info n] (:candidates r), m (lookup info n k tf)] [info m])))
 
-      ns*                                                                  ; @analysis/resolve-qualified
-      (let [k     (keyword nm)
-            docs  (named-docs infos ns*)
-            found (nearest from (for [d docs :let [ns (own-lookup d 0 k)] :when ns] [d ns]))]
-        (if (seq found)
-          (answer (for [[d ns] found, n ns] [d n]))
-          (answer (when (= nm (last (str/split ns* #"\.")))               ; @analysis/resolve-qualified-document
-                    (for [[d] (nearest from (map vector docs docs))] [d 0])))))
+       ns*                                                                ; @analysis/resolve-qualified
+       (let [k     (keyword nm)
+             docs  (named-docs infos ns*)
+             found (nearest from (for [d docs :let [ns (own-lookup d 0 k tf)] :when ns] [d ns]))]
+         (if (seq found)
+           (answer (for [[d ns] found, n ns] [d n]))
+           (answer (when (and doc-ok? (= nm (last (str/split ns* #"\.")))) ; @analysis/resolve-qualified-document
+                     (for [[d] (nearest from (map vector docs docs))] [d 0])))))
 
-      :else
-      (let [k      target
-            uses?  (not (use-place? from enc))
-            lent-k (fn [of] (when uses? (seq (distinct (mapcat (fn [[i m]] (map (fn [x] [i x]) (own-lookup i m k)))
+       :else
+       (let [k      target
+             uses?  (not (use-place? from enc))
+             lent-k (fn [of] (when uses? (seq (distinct (mapcat (fn [[i m]] (map (fn [x] [i x]) (own-lookup i m k tf)))
                                                                 (used infos from of))))))]
-        (or (some (fn [of]                                                 ; @analysis/resolve-enclosing
-                    (if-let [ns (seq (filter #(in-scope? from % of) (get (:by-id from) k)))]
-                      (answer (map (fn [n] [from n]) ns))
-                      (when (pos? of) (some-> (lent-k of) answer))))
-                  enc)
-            (when-let [ns (own-lookup from 0 k)]                             ; @analysis/resolve-local
-              (answer (map (fn [n] [from n]) ns)))
-            (some-> (lent-k 0) answer)                                     ; @analysis/resolve-use-document
-            (let [found  (nearest from (concat                              ; @analysis/resolve-nearest
-                                        (for [d (docs-with infos k)
-                                              :when (not= (:path d) (:path from))
-                                              :let [ns (own-lookup d 0 k)] :when ns]
-                                          [d ns])
-                                        (for [d (docs-named infos nm)] [d nil])))
-                  blocks (for [[d ns] found, n ns] [d n])]
-              (answer (if (seq blocks) blocks (for [[d] found] [d 0])))))))))
+         (or (some (fn [of]                                               ; @analysis/resolve-enclosing
+                     (if-let [ns (seq (filter #(and (tag-ok? from % tf) (in-scope? from % of))
+                                              (get (:by-id from) k)))]
+                       (answer (map (fn [n] [from n]) ns))
+                       (when (pos? of) (some-> (lent-k of) answer))))
+                   enc)
+             (when-let [ns (own-lookup from 0 k tf)]                      ; @analysis/resolve-local
+               (answer (map (fn [n] [from n]) ns)))
+             (some-> (lent-k 0) answer)                                   ; @analysis/resolve-use-document
+             (let [found  (nearest from (concat                           ; @analysis/resolve-nearest
+                                         (for [d (docs-with infos k)
+                                               :when (not= (:path d) (:path from))
+                                               :let [ns (own-lookup d 0 k tf)] :when ns]
+                                           [d ns])
+                                         (when doc-ok?
+                                           (for [d (docs-named infos nm)] [d nil]))))
+                   blocks (for [[d ns] found, n ns] [d n])]
+               (answer (if (seq blocks) blocks (for [[d] found] [d 0]))))))))))
 
 (defn endpoint
   "The @analysis/endpoint of a candidate `[info n]`."
@@ -379,11 +394,12 @@
   (q/sequence-compare a b))
 
 (defn- compare-endpoints
-  "In @analysis/sequence-order, the path and the names of the ids compared in
-  @analysis/string-order (@analysis/resolve-ambiguous)."
+  "In @analysis/sequence-order, the path and the names of the ids, and of the
+  tag after them, compared in @analysis/string-order, an id before a tag
+  (@analysis/report-ambiguous)."
   [a b]
-  (q/sequence-compare q/string-compare
-                      (cons (str (first a)) (map name (rest a))) (cons (str (first b)) (map name (rest b)))))
+  (let [items (fn [e] (cons [0 (str (first e))] (map #(if (vector? %) [1 (spelling (second %))] [0 (name %)]) (rest e))))]
+    (q/sequence-compare (fn [[k x] [l y]] (if (= k l) (q/string-compare x y) (compare k l))) (items a) (items b))))
 
 (defn- sort-endpoints [es] (sort compare-endpoints es))
 
@@ -393,12 +409,12 @@
 
 (defn- duplicates
   "{n [id …]}: the blocks that share an id with another block of the same
-  @analysis/scope, and those ids (@analysis/report-duplicate)."
+  @analysis/scope and tag, and those ids (@analysis/report-duplicate)."
   [info]
-  (let [groups (group-by (juxt first second)
-                         (for [{:keys [n ids scope]} (:blocks info), k (distinct ids)] [scope k n]))]
-    (reduce (fn [m [[_ k] xs]]
-              (if (< 1 (count xs)) (reduce #(update %1 (nth %2 2) (fnil conj []) k) m xs) m))
+  (let [groups (group-by pop
+                         (for [{:keys [n ids scope tag]} (:blocks info), k (distinct ids)] [scope tag k n]))]
+    (reduce (fn [m [[_ _ k] xs]]
+              (if (< 1 (count xs)) (reduce #(update %1 (peek %2) (fnil conj []) k) m xs) m))
             {} groups)))
 
 (defn- reports
@@ -415,7 +431,7 @@
   "A reference's mark or its report (@analysis/resolved-mark,
   @analysis/resolve-ambiguous, @analysis/resolve-unresolved)."
   [infos place r]
-  (let [{:keys [status candidates]} (resolve* infos place (target-of r))]
+  (let [{:keys [status candidates]} (resolve* infos place (target-of r) (tag-filter-of r))]
     (case status
       :ok         [(into [:resolved] (endpoint (first candidates)))]
       :ambiguous  [(into [:report :error :ambiguous] (sort-endpoints (map endpoint candidates)))]
@@ -568,8 +584,9 @@
     (if (or (not= (:line (:start tr)) (:line (:end tr)))
             (and ns* (not slash))
             (not= nm (if (str/starts-with? text ":") written (p/edn-name written))))
-      [{:prefix t :name nm :written nm :range tr}]
-      (let [l (:line (:start tr)) c0 (:character (:start tr))]
+      [{:prefix t :name nm :written nm :last? true :range tr}]
+      (let [l (:line (:start tr)) c0 (:character (:start tr))
+            k (dec (count parts))]
         (loop [i 0, at (+ c0 lead), out []]
           (if (= i (count parts))
             out
@@ -580,6 +597,7 @@
                      (conj out {:prefix (keyword ns* (str/join "." (take (inc i) parts)))
                                 :name (nth parts i)
                                 :written w
+                                :last? (= i k)
                                 :range {:start {:line l :character start} :end {:line l :character end}}})))))))))
 
 ;; --- the index -----------------------------------------------------------------
@@ -599,8 +617,10 @@
                    at   (when (= \[ (nth text col nil))
                           (let [j (loop [j (inc col)] (if (and (< j (count text)) (str/blank? (str (nth text j)))) (recur (inc j)) j))]
                             (when (and (str/starts-with? (subs text j) tag)
-                                       (let [c (nth text (+ j (count tag)) nil)]
-                                         (or (nil? c) (str/blank? (str c)) (#{\[ \] \{ \} \( \) \" \;} c))))
+                                       (let [after (subs text (+ j (count tag)))
+                                             c     (first after)]
+                                         (or (nil? c) (str/blank? (str c)) (#{\[ \] \{ \} \( \) \" \; \,} c)
+                                             (str/starts-with? after "::"))))
                               j)))]
              :when at]
          {:range (lsp-range [[line at] [line (+ at (count tag))]])
@@ -620,7 +640,7 @@
                              :when (::p/range (meta b))
                              :let [m (meta b), t (target-of b)
                                    tr (lsp-range (or (first (::p/targets m)) (::p/range m)))]]
-                         {:targets [t] :place place
+                         {:targets [t] :tag-filter (tag-filter-of b) :place place
                           :range (lsp-range (::p/range m))
                           :target-ranges [tr]
                           :segments (segments lines t tr)})))
@@ -686,17 +706,18 @@
 
 (defn resolve-target
   "Resolve a target keyword from `place` (a reference's enclosing blocks in the
-  document `idx`) against `workspace`: {:status :ok|:ambiguous|:error, :target,
-  :block {:uri :n :id}, :blocks, :locations, :prefix}. `:id` is nil for a
-  document."
-  ([idx workspace target] (resolve-target idx workspace target [0]))
-  ([idx workspace target enc]
-   (let [{:keys [status candidates prefix]} (resolve* (infos-of workspace) (place-of idx enc) target)
-         k      (keyword (last (str/split (name (or prefix target)) #"\.")))
+  document `idx`) against `workspace`, with optional @analysis/tag-filter `tf`:
+  {:status :ok|:ambiguous|:error, :target, :block {:uri :n :id}, :blocks,
+  :locations}. `:id` is nil for a document."
+  ([idx workspace target] (resolve-target idx workspace target [0] nil))
+  ([idx workspace target enc] (resolve-target idx workspace target enc nil))
+  ([idx workspace target enc tf]
+   (let [{:keys [status candidates]} (resolve* (infos-of workspace) (place-of idx enc) target tf)
+         k      (keyword (last (str/split (name target) #"\.")))
          blocks (mapv #(located % k) candidates)]
      (case status
        :ok        {:status :ok :target target :block (first blocks) :locations (:locations (first blocks))}
-       :ambiguous {:status :ambiguous :blocks blocks :candidates (count blocks) :prefix prefix
+       :ambiguous {:status :ambiguous :blocks blocks :candidates (count blocks)
                    :locations (vec (mapcat :locations blocks))}
        {:status :error}))))
 
@@ -774,17 +795,41 @@
   "The @analysis/shortest-spelling|pl of `blk` ({:uri :n}) by `k`, from `enc` in
   `idx`: the fewest characters, first in the order of @analysis/spelling,
   several when that order does not tell them apart. With `pred`, only the
-  spellings it accepts count."
-  ([idx workspace blk k enc] (shortest-spellings idx workspace blk k enc (constantly true)))
-  ([idx workspace blk k enc pred]
+  spellings it accepts count; with `tf`, resolved under that @analysis/tag-filter,
+  written there; without, a block that no target alone names is spelled after
+  its tag, `t::m`."
+  ([idx workspace blk k enc] (shortest-spellings idx workspace blk k enc (constantly true) nil))
+  ([idx workspace blk k enc pred] (shortest-spellings idx workspace blk k enc pred nil))
+  ([idx workspace blk k enc pred tf]
    (let [cands (filter #(pred (:kw %)) (spellings-by workspace blk k))
-         ok?   (fn [{:keys [kw]}] (let [r (resolve-target idx workspace kw enc)]
-                                    (and (= :ok (:status r)) (same-block? blk (:block r)))))
-         best  (some #(when (ok? %) %) cands)]
-     (when best
-       (vec (for [c (take-while #(not (pos? (compare-keys % best))) cands)
-                  :when (zero? (compare-keys c best)) :when (ok? c)]
-              (spelling (:kw c))))))))
+         under (fn [tf pre]
+                 (let [ok?  (fn [{:keys [kw]}]
+                              (let [r (resolve-target idx workspace kw enc tf)]
+                                (and (= :ok (:status r)) (same-block? blk (:block r)))))
+                       best (some #(when (ok? %) %) cands)]
+                   (when best
+                     (vec (for [c (take-while #(not (pos? (compare-keys % best))) cands)
+                                :when (zero? (compare-keys c best)) :when (ok? c)]
+                            (str pre (spelling (:kw c))))))))]
+     (or (under tf "")
+         (when-not tf
+           (let [t (:tag (rec (:info (index-of workspace (:uri blk))) (:n blk)))]
+             (under t (str (spelling t) "::"))))))))
+
+(defn- spelled-parts
+  "[tag target] of a spelling `t::m` or `m`: \"t::\" or \"\", and `m`."
+  [s]
+  (if-let [i (str/index-of s "::")] [(subs s 0 (+ i 2)) (subs s (+ i 2))] ["" s]))
+
+(defn- spelled-kw
+  "The target of a spelling, without its tag."
+  [s]
+  (keyword (second (spelled-parts s))))
+
+(defn- written-spelling
+  "A spelling with its names as @lsp/lsp-written-name writes them."
+  [s]
+  (let [[t m] (spelled-parts s)] (str t (p/written-target m))))
 
 (defn block-spelling
   "The target of a block reference of block `n` of `info`, from `place`
@@ -833,6 +878,25 @@
 
 (defn- def-at [idx pos] (first (filter #(in-range? (:range %) pos) (:defs idx))))
 
+(defn- seg-tf [r s] (when (:last? s) (:tag-filter r)))
+
+(defn- segment-target
+  "What segment `s` of reference `r` of `idx` names, as `resolve-target` gives
+  it: of several candidates, the one in whose @analysis/lookup the block the
+  next segment names lies, when there is one such (@analysis/segment)."
+  [idx workspace r s]
+  (let [res (resolve-target idx workspace (:prefix s) (:place r) (seg-tf r s))
+        nxt (second (drop-while #(not= (:prefix s) (:prefix %)) (:segments r)))]
+    (or (when (and nxt (= :ambiguous (:status res)))
+          (when-let [{:keys [uri n]} (:block (segment-target idx workspace r nxt))]
+            (let [k    (keyword (:name nxt))
+                  thru (filter #(and (= uri (:uri %))
+                                     (some #{n} (lookup (:info (index-of workspace uri)) (:n %) k (seg-tf r nxt))))
+                               (:blocks res))]
+              (when (= 1 (count thru))
+                {:status :ok :target (:prefix s) :block (first thru) :locations (:locations (first thru))}))))
+        res)))
+
 (defn- symbol-at
   "The block a @lsp/symbol names: the id at `pos`, or what the segment at `pos`
   names."
@@ -840,7 +904,7 @@
   (if-let [d (def-at idx pos)]
     {:uri (:uri idx) :n (:n d) :id (:id d)}
     (when-let [[r s] (segment-at idx pos)]
-      (let [res (resolve-target idx workspace (:prefix s) (:place r))]
+      (let [res (segment-target idx workspace r s)]
         (when (= :ok (:status res)) (:block res))))))
 
 ;; ---------------------------------------------------------------------------
@@ -848,19 +912,20 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- at-reference
-  "What a request at `pos` on a reference asks about: the segment there, or the
-  whole target off its segments: [target place]."
-  [idx pos]
+  "What a request at `pos` on a reference asks about, as `resolve-target` gives
+  it: what the segment there names, or the whole target off its segments."
+  [idx workspace pos]
   (if-let [[r s] (segment-at idx pos)]
-    [(:prefix s) (:place r)]
-    (when-let [r (ref-at idx pos)] [(first (:targets r)) (:place r)])))
+    (segment-target idx workspace r s)
+    (when-let [r (ref-at idx pos)]
+      (resolve-target idx workspace (first (:targets r)) (:place r) (:tag-filter r)))))
 
 (defn definition
   "@lsp/lsp-definition: where what the segment at `pos` names, or the target of
   the reference there, resolves; every candidate of an ambiguous one."
   [idx workspace pos]
-  (when-let [[t place] (at-reference idx pos)]
-    (vec (:locations (resolve-target idx workspace t place)))))
+  (when-let [res (at-reference idx workspace pos)]
+    (vec (:locations res))))
 
 (defn- every-segment
   "[doc-index ref segment] for every segment of the workspace."
@@ -881,7 +946,7 @@
               (for [[_ rs] (:id-ranges r), rg rs]
                 {:uri (:uri blk) :range (if rg (lsp-range rg) doc-top)})))
           (for [[index r s] (every-segment workspace)
-                :when (same-block? blk (:block (resolve-target index workspace (:prefix s) (:place r))))]
+                :when (same-block? blk (:block (segment-target index workspace r s)))]
             {:uri (:uri index) :range (:range s)})))))
 
 (defn- describe
@@ -934,13 +999,12 @@
   (@lsp/lsp-hover-block)."
   ([idx workspace pos] (hover idx workspace pos {}))
   ([idx workspace pos {:keys [hover-block]}]
-   (if-let [[t place] (at-reference idx pos)]
-     (let [res (resolve-target idx workspace t place)]
-       (when (= :ok (:status res))
-         (let [{:keys [uri n] :as blk} (:block res)
-               body (body-text (index-of workspace uri) n)]
-           {:contents {:kind "markdown"
-                       :value (str (describe workspace blk) (when body (str "\n\n" body)))}})))
+   (if-let [res (at-reference idx workspace pos)]
+     (when (= :ok (:status res))
+       (let [{:keys [uri n] :as blk} (:block res)
+             body (body-text (index-of workspace uri) n)]
+         {:contents {:kind "markdown"
+                     :value (str (describe workspace blk) (when body (str "\n\n" body)))}}))
      (when hover-block
        (when-let [{:keys [edn]} (some #(when (in-range? (:range %) pos) %) (:tag-ranges idx))]
          {:contents {:kind "markdown" :value (str "```edn\n" edn "\n```")}})))))
@@ -954,86 +1018,124 @@
              :when (> (:line end) (:line start))]
          {:startLine (:line start) :endLine (:line end) :kind "region"})))
 
-(defn- form-of
-  "How the target whose text is `text` is written: `@` before it, the keyword
-  `:` of medn, or \"\" for an item of `@[…]` (@parser/source-range)."
-  [text]
-  (cond (str/starts-with? text ":") ":" (str/starts-with? text "@") "@" :else ""))
+(defn- target-ctx
+  "How a reference's target at `tr` in `idx` is written: {:form :kw|:bare|:bare-tag|:bracket|:bracket-tag :prefix str}.
+  `:prefix` is `\"t::\"` when the target follows a `t::` of @parser/ref-tag."
+  [idx r tr]
+  (let [text (text-at (:lines idx) tr)]
+    (cond
+      (str/starts-with? text ":") {:form :kw}
+      (str/starts-with? text "@") {:form :bare}
+      :else
+      (let [line  (nth (:lines idx) (:line (:start tr)) "")
+            col   (:character (:start tr))
+            pre   (subs line 0 (min col (count line)))
+            tag-m (re-find #"([A-Za-z0-9.*+!\-_?$%&=<>:#/]+::)$" pre)]
+        (if-let [tag-pre (second tag-m)]
+          (let [tcol (- col (count tag-pre))
+                bare? (and (pos? tcol) (= \@ (nth line (dec tcol))))]
+            {:form (if bare? :bare-tag :bracket-tag) :prefix tag-pre})
+          {:form :bracket})))))
 
 (defn- write-target
-  "The text that writes a target spelled `s` in the form `form`, its names,
-  other than in a keyword, as @lsp/lsp-written-name writes them."
-  [form s]
-  (str form (if (= ":" form) s (p/written-target s))))
+  "The text that writes a target spelled `s` in context `ctx`, its names, other
+  than in a keyword, as @lsp/lsp-written-name writes them."
+  [{:keys [form]} s]
+  (case form
+    :kw   (str ":" s)
+    :bare (str "@" (written-spelling s))
+    (written-spelling s)))
 
 (defn- writes?
-  "Does `text`, written for a target in any of the forms of `write-target`,
-  give the target `kw`? A bare `@name` leaves trailing punctuation as text, and
-  `@[…]` reads `mailto:` as a URL."
-  [text kw]
-  (or (str/starts-with? text ":")
-      (p/reads-ref? (if (str/starts-with? text "@") text (str "@[" text "]")) kw)))
+  "Does `text`, written for a target in context `ctx`, give the target `kw`? A
+  bare `@name` or `@t::name` leaves trailing punctuation as text, `@[…]` reads
+  `mailto:` as a URL, and a keyword holds no tag."
+  [{:keys [form prefix]} text kw]
+  (case form
+    :kw          (not (str/includes? text "::"))
+    :bare        (p/reads-ref? text kw)
+    :bare-tag    (p/reads-ref? (str "@" prefix text) kw)
+    :bracket-tag (p/reads-ref? (str "@[" prefix text "]") kw)
+    :bracket     (p/reads-ref? (str "@[" text "]") kw)))
 
 (defn- put
-  "`text`, which writes a target or the part of one before `rest`, as the server
-  puts it there: itself, or with its name in `[…]` where a bare `@name` does not
-  give the target (@lsp/lsp-written-target); nil when neither is read as `kw`
+  "`text`, which writes a target in context `ctx`, as the server puts it there: itself, or with its name in `[…]` where a
+  bare `@name` right after an `@` does not give the target
+  (@lsp/lsp-written-target); nil when neither is read as `kw`
   (@lsp/offered-spelling)."
-  ([text kw] (put text kw ""))
-  ([text kw rest]
-   (some #(when (writes? (str % rest) kw) %)
-         (cons text (when (= "@" (form-of text)) [(str "@[" (subs text 1) "]")])))))
+  [{:keys [form] :as ctx} text kw]
+  (some #(when (writes? (if (and (= :bare form) (str/starts-with? % "@["))
+                          {:form :bare}
+                          ctx)
+                        % kw)
+           %)
+        (cons text (when (= :bare form) [(str "@[" (subs text 1) "]")]))))
 
 (defn- ref-context
-  "The column where the target typed before `pos` starts and its form
-  (`form-of`), when @parser would read it as a reference: after an `@`, or where
-  an item of `@[…]` starts, its `]` written or not (@lsp/lsp-completion); nil
-  otherwise."
+  "The column where the target typed before `pos` starts, its context
+  (`target-ctx` shape) and its @analysis/tag-filter, when @parser would read it
+  as a reference: after an `@`, where an item of `@[…]` starts, its `]` written
+  or not, or after the `t::` of @parser/ref-tag in either (@lsp/lsp-completion);
+  nil otherwise."
   [idx pos]
   (let [lines  (:lines idx)
         line   (nth lines (:line pos) "")
         ch     (min (count line) (:character pos))
         before (subs line 0 ch)
         after  (subs line ch)
-        reads? (fn [line' from]
+        reads  (fn [line' from]
                  (let [src  (str/join "\n" (assoc (if (< (:line pos) (count lines)) lines (conj lines "")) (:line pos) line'))
                        tree (:tree (p/parse* src))]
-                   (some #(and (= :ref (first (:b %)))
-                               (some (fn [[start]] (= [(:line pos) from] start)) (::p/targets (meta (:b %)))))
+                   (some #(when (and (= :ref (first (:b %)))
+                                     (some (fn [[start]] (= [(:line pos) from] start)) (::p/targets (meta (:b %)))))
+                            {:tf (tag-filter-of (:b %))})
                          (:refs (scan tree)))))]
-    (or (when-let [typed (second (re-find #"(?<!\[)@([A-Za-z0-9/_.:*-]*)$" before))]
+    (or (when-let [[_ tag-pre typed] (re-find #"(?<!\[)@([A-Za-z0-9.*+!\-_?$%&=<>:#/]+::)([A-Za-z0-9/_.*+!\-?$%&=<>:#]*)$" before)]
+          (let [from (- ch (count typed))]
+            (when-let [{:keys [tf]} (reads (str before "x" after) from)]
+              [from {:form :bare-tag :prefix tag-pre} tf])))
+        (when-let [typed (second (re-find #"(?<!\[)@([A-Za-z0-9/_.:*-]*)$" before))]
           (let [from (- ch (count typed))]
             ;; a bare target's range starts at its `@` (@parser/source-range)
-            (when (reads? (str before "x" after) (dec from)) [from "@"])))
+            (when-let [{:keys [tf]} (reads (str before "x" after) (dec from))]
+              [from {:form :bare} tf])))
+        (when-let [[_ tag-pre typed] (re-find #"@\[(?:[^\[\]]*\s)?([A-Za-z0-9.*+!\-_?$%&=<>:#/]+::)([A-Za-z0-9/_.*+!\-?$%&=<>:#]*)$" before)]
+          (let [from   (- ch (count typed))
+                closed (if (re-find #"^[^\[\]]*\]" after) after (str "]" after))]
+            (when-let [{:keys [tf]} (reads (str before "x" closed) from)]
+              [from {:form :bracket-tag :prefix tag-pre} tf])))
         (when-let [typed (second (re-find #"@\[(?:[^\[\]]*\s)?([A-Za-z0-9/_.:*-]*)$" before))]
           (let [from   (- ch (count typed))
                 closed (if (re-find #"^[^\[\]]*\]" after) after (str "]" after))]
-            (when (reads? (str before "x" closed) from) [from ""]))))))
+            (when-let [{:keys [tf]} (reads (str before "x" closed) from)]
+              [from {:form :bracket} tf]))))))
 
 (defn completion
-  "@lsp/lsp-completion: after an `@` read as a reference, every id of the
-  workspace with an @lsp/offered-spelling where the target stands, once for
-  each, or those of its spellings with a namespace when `{:ref-style
+  "@lsp/lsp-completion: after an `@` read as a reference, or after `t::`, every
+  id of the workspace with an @lsp/offered-spelling where the target stands,
+  once for each, or those of its spellings with a namespace when `{:ref-style
   \"qualified\"}` (@lsp/lsp-completion-qualified)."
   ([idx workspace pos] (completion idx workspace pos {}))
   ([idx workspace pos opts]
-   (when-let [[from form] (ref-context idx pos)]
+   (when-let [[from ctx tf] (ref-context idx pos)]
      (let [rng  {:start {:line (:line pos) :character from} :end pos}
            enc  (enclosing-at (:info idx) pos)
-           qual (= "qualified" (:ref-style opts))]
+           qual (= "qualified" (:ref-style opts))
+           drop-sigil (if (= :bare (:form ctx)) 1 0)]
        (vec (distinct
              (for [{:keys [uri index]} (all-docs workspace)
                    {:keys [id n tag head]} (:defs index)
+                   :when (or (nil? tf) (= tag tf))
                    :let [blk {:uri uri :n n :id id}
-                         ss  (or (when qual (shortest-spellings idx workspace blk id enc #(some? (namespace %))))
-                                 (shortest-spellings idx workspace blk id enc))]
+                         ss  (or (when qual (shortest-spellings idx workspace blk id enc #(some? (namespace %)) tf))
+                                 (shortest-spellings idx workspace blk id enc (constantly true) tf))]
                    s ss
-                   :let [written (write-target form s)
-                         text    (put written (keyword s))]
+                   :let [written (write-target ctx s)
+                         text    (put ctx written (spelled-kw s))]
                    :when text
-                   ;; the range starts after the `@`, which stays
-                   :let [text (subs text (count form))
-                         typed (subs written (count form))]]
+                   ;; for a bare `@`, the range starts after the `@`, which stays
+                   :let [text (subs text drop-sigil)
+                         typed (subs written drop-sigil)]]
                (cond-> {:label text :kind 18 :detail (str (name tag) (when head (str " " head)))
                         :textEdit {:range rng :newText text}}
                  ;; an editor filters by what stands in the range, the name typed
@@ -1046,7 +1148,7 @@
   [idx workspace]
   (for [r (:refs idx)
         [t tr] (map vector (:targets r) (:target-ranges r))
-        :let [res (resolve-target idx workspace t (:place r))]
+        :let [res (resolve-target idx workspace t (:place r) (:tag-filter r))]
         :when (not= :ok (:status res))]
     [t tr res r]))
 
@@ -1069,21 +1171,23 @@
         dups  (duplicates info)]
     (vec (concat
           (diagnostics-alone idx)
-          (for [[t tr res r] (target-problems idx workspace)]
+          (for [[t tr res r] (target-problems idx workspace)
+                :let [pre (str "@" (when-let [tf (:tag-filter r)] (str (spelling tf) "::")))]]
             {:range tr :source "medl"
              :severity (lsp-severity :error)
              :message (if (= :ambiguous (:status res))
-                        (str "ambiguous reference @" (p/written-target (spelling t)) ": "
+                        (str "ambiguous reference " pre (p/written-target (spelling t)) ": "
                              (str/join ", " (for [blk (:blocks res)]
-                                              (if-let [ss (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))]
-                                                (str/join " or " (map #(str "@" (p/written-target %)) ss))
+                                              (if-let [ss (shortest-spellings idx workspace blk (name-of workspace blk) (:place r) (constantly true)
+                                                                              (:tag-filter r))]
+                                                (str/join " or " (map #(str pre (written-spelling %)) ss))
                                                 (str (str/join "/" (map p/written-name (take-last 3 (:segs (index-of workspace (:uri blk))))))
-                                                     (when (:id blk) (str "#" (p/written-name (name (:id blk))))))))))
-                        (str "unresolved reference @" (p/written-target (spelling t))))})
+                                                     (when (:id blk) (str "::" (p/written-name (name (:id blk))))))))))
+                        (str "unresolved reference " pre (p/written-target (spelling t))))})
           (for [[n ks] dups, k (distinct ks)
                 :let [rg (first (get (:id-ranges (rec info n)) k))]]
             {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
-             :message (str "another block in the same scope carries the id :" (name k))})
+             :message (str "another `:" (spelling (:tag (rec info n))) "` in the same scope carries the id :" (name k))})
           (for [{:keys [ids id-ranges]} (:blocks info), k (distinct ids) :when (not (referable? (name k)))
                 :let [rg (first (get id-ranges k))]]
             {:range (if rg (lsp-range rg) doc-top) :source "medl" :severity (lsp-severity :warning)
@@ -1094,16 +1198,10 @@
 
 (defn- same-range? [a b] (= (select-keys a [:start :end]) (select-keys b [:start :end])))
 
-(defn- prefix-range
-  "The part of the target over `tr` that writes its prefix `pre`."
-  [r pre]
-  (let [s (some #(when (= pre (:prefix %)) %) (:segments r))]
-    (if s {:start (:start (:range (first (:segments r)))) :end (:end (:range s))} (first (:target-ranges r)))))
-
 (defn code-actions
   "Quick fixes for the diagnostics of a `textDocument/codeAction` request: one
-  per shortest spelling of each candidate of an ambiguous target, or of the
-  shortest prefix whose candidates they are (@lsp/lsp-fix-ambiguous)."
+  per shortest spelling of each candidate of an ambiguous target
+  (@lsp/lsp-fix-ambiguous)."
   [idx workspace diags]
   (let [uri (:uri idx)
         fix (fn [d title rng text]
@@ -1113,17 +1211,12 @@
      (for [d diags
            [t tr res r] (target-problems idx workspace)
            :when (and (= :ambiguous (:status res)) (same-range? tr (:range d)))
-           :let [pre  (:prefix res)
-                 rng  (if pre (prefix-range r pre) tr)
-                 text (text-at (:lines idx) tr)
-                 ;; what follows the part the fix replaces
-                 rest (subs text (- (:character (:end rng)) (:character (:start tr))))
-                 more (if pre (subs (name t) (count (name pre))) "")]
+           :let [ctx (target-ctx idx r tr)]
            blk (:blocks res)
-           s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r))
-           :let [new (put (write-target (form-of text) s) (keyword (str s more)) rest)]
+           s (shortest-spellings idx workspace blk (name-of workspace blk) (:place r) (constantly true) (:tag-filter r))
+           :let [new (put ctx (write-target ctx s) (spelled-kw s))]
            :when new]
-       (fix d (str "Write @" (p/written-target s)) rng new)))))
+       (fix d (str "Write @" (written-spelling s)) tr new)))))
 
 ;; --- rename (@lsp/rename) --------------------------------------------------------
 
@@ -1183,13 +1276,19 @@
         info   (:info home)
         brec   (some->> (:n blk) (rec info))]
     (when (and blk (:id blk) (referable? new-name)
-               (not-any? #(and (not= (:n blk) %) (= (:scope brec) (:scope (rec info %))))
+               (not-any? #(and (not= (:n blk) %) (= ((juxt :scope :tag) brec) ((juxt :scope :tag) (rec info %))))
                          (get (:by-id info) new-id)))
-      (let [decl   (for [rg (get (:id-ranges brec) (:id blk)) :when rg
-                         :let [lr (lsp-range rg)
-                               sigil (first (text-at (:lines home) lr))]]
-                     [(:uri blk) {:range lr
-                                  :newText (str sigil (if (= \: sigil) new-name (p/written-name new-name)))}])
+      (let [decl   (vec
+                    (for [rg (get (:id-ranges brec) (:id blk)) :when rg
+                          :let [lr  (lsp-range rg)
+                                txt (text-at (:lines home) lr)
+                                dc? (str/starts-with? txt "::")
+                                nw  (if dc?
+                                      (str "::" (p/written-name new-name))
+                                      (str ":" new-name))]]
+                      (if (and dc? (not (p/reads-id? nw new-id)))
+                        ::refuse
+                        [(:uri blk) {:range lr :newText nw}])))
             ;; the edits of the targets for which `use?` holds, each judged in
             ;; `ws'`, the workspace as `done` leaves it
             judge  (fn [done use?]
@@ -1200,20 +1299,22 @@
                              :when (= use? (use-place? (:info index) (:place r)))
                              :let [t      (first (:targets r))
                                    tr     (first (:target-ranges r))
-                                   before (resolve-target index workspace t (:place r))
+                                   tf     (:tag-filter r)
+                                   ctx    (target-ctx index r tr)
+                                   before (resolve-target index workspace t (:place r) tf)
                                    idxs   (set (keep-indexed
                                                 (fn [i s] (when (and (= (name (:id blk)) (:name s))
-                                                                     (same-block? blk (:block (resolve-target index workspace (:prefix s) (:place r)))))
+                                                                     (same-block? blk (:block (segment-target index workspace r s))))
                                                             i))
                                                 (:segments r)))
                                    parts  (str/split (name t) #"\." -1)
                                    keep   (if (seq idxs)
                                             (keyword (namespace t) (str/join "." (map-indexed #(if (idxs %1) new-name %2) parts)))
                                             t)
-                                   after  (resolve-target index' ws' keep (:place r'))
+                                   after  (resolve-target index' ws' keep (:place r') (:tag-filter r'))
                                ;; no edit where the form there cannot write the target
                                edit   (fn [text kw]
-                                        (if-let [text (put text kw)]
+                                        (if-let [text (put ctx text kw)]
                                           [(:uri index) {:range tr :newText text}]
                                           ::refuse))]]
                          (cond
@@ -1222,19 +1323,20 @@
                            (= :ok (:status before))
                            (let [want  (:block before)
                                  last* (if (idxs (dec (count parts))) new-id (keyword (last parts)))
-                                 ss    (shortest-spellings index' ws' want last* (:place r'))]
+                                 ss    (shortest-spellings index' ws' want last* (:place r') (constantly true) (:tag-filter r'))]
                              (if (= 1 (count ss))
-                               (edit (write-target (form-of (text-at (:lines index) tr)) (first ss))
-                                     (keyword (first ss)))
+                               (edit (write-target ctx (first ss))
+                                     (spelled-kw (first ss)))
                                ::refuse))
                            :else ::refuse))))
             ;; a `:use` target resolves as though no block used another, and
             ;; every other target depends on those only through the blocks they
             ;; resolve to: rewrite them first
-            uses   (remove nil? (judge decl true))
-            others (when-not (some #{::refuse} uses)
+            uses   (when-not (some #{::refuse} decl)
+                     (remove nil? (judge decl true)))
+            others (when (and (not (some #{::refuse} decl)) (not (some #{::refuse} uses)))
                      (remove nil? (judge (concat decl uses) false)))
             edits  (concat uses others)]
-        (when-not (some #{::refuse} edits)
+        (when (and (not (some #{::refuse} decl)) (not (some #{::refuse} edits)))
           (reduce (fn [m [uri e]] (update m uri (fnil conj []) e))
                   {} (concat decl edits)))))))

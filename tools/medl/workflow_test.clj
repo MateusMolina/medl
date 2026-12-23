@@ -27,7 +27,7 @@
 
 (deftest a-failing-indexer-stops-the-tool
   (let [dir (temp-repo {"workflow.edn" "{:areas {:spec [\"spec/*.medl\"]} :indexer \"echo broken >&2; exit 3\"}"
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n"}
                        ["workflow: x"])]
     (sh/with-sh-dir dir
       (let [e (try (wf/trace-cmd) nil (catch clojure.lang.ExceptionInfo e e))]
@@ -68,17 +68,17 @@
 (deftest area-driven-checks
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
-                        "index.txt" "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n"
+                        "index.txt" "[:test::t1 [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
                        ["initial"])]
     (sh/with-sh-dir dir
       (testing "a change touching spec, test, state and src passes"
-        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+        (spit (io/file dir "spec/a.medl") "[:req::r1]\n    It MUST hold.\n\n[:req::r2]\n    It MUST pass.\n")
         (io/make-parents (io/file dir "test/golden/t2.edn"))
         (spit (io/file dir "test/golden/t2.edn") "{}\n")
         (spit (io/file dir "index.txt")
-              (str "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"
-                   "[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n"))
+              (str "[:test::t1 [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"
+                   "[:test::t2 [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n"))
         (io/make-parents (io/file dir "src/a.clj"))
         (spit (io/file dir "src/a.clj") "(ns a)\n")
         (is (= 0 (wf/stamp-cmd "@a/r2")))
@@ -103,7 +103,7 @@
 
 (deftest stamp-and-open-work-purely-from-working-tree
   (let [dir (temp-repo {"workflow.edn" config
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n\n[:req::r2]\n    It MUST pass.\n"}
                        ["initial"])]
     (sh/with-sh-dir dir
       (is (= #{[:a/r1 :added] [:a/r2 :added]} (open-edn)))
@@ -118,7 +118,7 @@
       (testing "stamp --all skips requirements with an unsettled escalation"
         (let [ef (io/file dir "escalations/esc-r2.medl")]
           (io/make-parents ef)
-          (spit ef "[:escalation [#e2] [:escalates @a/r2] \"Witness: x\"]\n"))
+          (spit ef "[:escalation::e2 [:escalates @a/r2] \"Witness: x\"]\n"))
         (is (= 0 (wf/stamp-cmd "--all")))
         (is (= #{[:a/r2 :escalated]} (open-edn)))
         (sh/sh "git" "add" "-A" "--" ".")
@@ -132,8 +132,8 @@
 
 (deftest nested-spec-folders-sharing-basename-stamp-cleanly
   (let [dir (temp-repo {"workflow.edn" config
-                        "spec/a/foo.medl" "[:req [#r]]\n    It MUST hold.\n"
-                        "spec/b/foo.medl" "[:req [#r]]\n    It MUST pass.\n"}
+                        "spec/a/foo.medl" "[:req::r]\n    It MUST hold.\n"
+                        "spec/b/foo.medl" "[:req::r]\n    It MUST pass.\n"}
                        ["spec: nested"])]
     (sh/with-sh-dir dir
       (testing "endpoint vector stamps one nested doc without touching the sibling"
@@ -150,15 +150,15 @@
 (deftest check-change-over-pr-range-and-indexer-diff
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
-                        "index.txt" "[:test [#t-orphan]]\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n"
+                        "index.txt" "[:test::t-orphan]\n"}
                        ["workflow: base"])]
     (sh/with-sh-dir dir
-      (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+      (spit (io/file dir "spec/a.medl") "[:req::r1]\n    It MUST hold.\n\n[:req::r2]\n    It MUST pass.\n")
       (let [tf (io/file dir "test/golden/t.edn")]
         (io/make-parents tf)
         (spit tf "{}"))
-      (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n")
+      (spit (io/file dir "index.txt") "[:test::t-orphan]\n[:test::t2 [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n")
       (is (= 0 (wf/stamp-cmd "@a/r2")))
       (sh/sh "git" "add" "-A" "--" ".")
       (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: partial")
@@ -166,7 +166,7 @@
         (is (= 0 (binding [*err* (java.io.StringWriter.)]
                    (wf/check-change-cmd "--base" "HEAD~1" "--head" "HEAD")))))
       (testing "adding a new orphan test fails check-change-trace"
-        (spit (io/file dir "index.txt") "[:test [#t-orphan]]\n[:test [#t2] [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n[:test [#t-new-orphan]]\n")
+        (spit (io/file dir "index.txt") "[:test::t-orphan]\n[:test::t2 [:digest \"sha256:t2\"] [:satisfy @a/r2]]\n[:test::t-new-orphan]\n")
         (sh/sh "git" "add" "-A" "--" ".")
         (sh/sh "git" "commit" "-q" "--no-verify" "-m" "wip: orphan")
         (is (= 1 (binding [*err* (java.io.StringWriter.)]
@@ -175,9 +175,9 @@
 (deftest external-spec-excluded-from-stamp-and-complete-check
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :state [\"test/state/**/*.edn\"]} :external-spec [\"spec/ext.medl\"] :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
-                        "spec/ext.medl" "[:req [#e1]]\n    It MUST hold externally.\n"
-                        "index.txt" "[:test [#t1] [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n"
+                        "spec/ext.medl" "[:req::e1]\n    It MUST hold externally.\n"
+                        "index.txt" "[:test::t1 [:digest \"sha256:t1\"] [:satisfy @a/r1]]\n"}
                        ["spec: init"])]
     (sh/with-sh-dir dir
       (is (= 0 (wf/stamp-cmd "--all")))
@@ -258,8 +258,8 @@
         (is (not= (m1 :p/c1) (m1 :p/c3))))
       (testing "index-text prints one [:digest \"sha256:...\"] child per :test block"
         (let [txt (wf/index-text (wf/corpus-tests dir areas))]
-          (is (str/includes? txt (str "[:test [#d1] [:digest \"" (m1 :d1) "\"] [:satisfy @a/r1]]")))
-          (is (str/includes? txt (str "[:test [#p+c1] [:digest \"" (m1 :p/c1) "\"] [:satisfy @a/r1]]")))))
+          (is (str/includes? txt (str "[:test::d1 [:digest \"" (m1 :d1) "\"] [:satisfy @a/r1]]")))
+          (is (str/includes? txt (str "[:test::p+c1 [:digest \"" (m1 :p/c1) "\"] [:satisfy @a/r1]]")))))
       (testing "changing a nested file in a directory case changes its digest"
         (spit (io/file dir "test/corpus/d1/sub/extra.medl") "changed\n")
         (let [m2 (by-id)]
@@ -272,8 +272,8 @@
 (deftest stamps-carry-tests-and-track-test-changes
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"] :state [\"test/state/**/*.edn\"] :impl [\"src/**\"]} :indexer \"cat index.txt\"}"
         dir (temp-repo {"workflow.edn" cfg
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n"
-                        "index.txt" "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"}
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n"
+                        "index.txt" "[:test::t1 [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"}
                        ["initial"])]
     (sh/with-sh-dir dir
       (testing "stamp without :tests stays current (tests added since its unfold open nothing)"
@@ -303,20 +303,20 @@
         (sh/sh "git" "commit" "-q" "--no-verify" "-m" "stamp with tests"))
       (testing "adding a second test later opens nothing (uc-add-test)"
         (spit (io/file dir "index.txt")
-              (str "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
-                   "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+              (str "[:test::t1 [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+                   "[:test::t2 [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
         (is (= [] (read-string (with-out-str (wf/open-cmd "--edn"))))))
       (testing "changing a recorded test's digest opens the requirement via that test"
         (spit (io/file dir "index.txt")
-              (str "[:test [#t1] [:digest \"sha256:ccc\"] [:satisfy @a/r1]]\n"
-                   "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
+              (str "[:test::t1 [:digest \"sha256:ccc\"] [:satisfy @a/r1]]\n"
+                   "[:test::t2 [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n"))
         (let [open (read-string (with-out-str (wf/open-cmd "--edn")))]
           (is (= 1 (count open)))
           (is (= :test (:status (first open))))
           (is (= ["test/index.medl" :t1] (:via-endpoint (first open))))))
       (testing "removing a recorded test or dropping its :satisfy opens the requirement via that test"
         (spit (io/file dir "index.txt")
-              "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n")
+              "[:test::t2 [:digest \"sha256:bbb\"] [:satisfy @a/r1]]\n")
         (let [open (read-string (with-out-str (wf/open-cmd "--edn")))]
           (is (= 1 (count open)))
           (is (= :test (:status (first open))))
@@ -330,10 +330,10 @@
 
 (deftest changed-tests-are-noted-and-never-fail
   (let [cfg "{:areas {:spec [\"spec/*.medl\"] :test [\"test/golden/**\"]} :indexer \"cat index.txt\"}"
-        t1  "[:test [#t1] [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
-        t2  "[:test [#t2] [:digest \"sha256:bbb\"] [:satisfy @a/r2]]\n"
+        t1  "[:test::t1 [:digest \"sha256:aaa\"] [:satisfy @a/r1]]\n"
+        t2  "[:test::t2 [:digest \"sha256:bbb\"] [:satisfy @a/r2]]\n"
         dir (temp-repo {"workflow.edn" cfg
-                        "spec/a.medl" "[:req [#r1]]\n    It MUST hold.\n\n[:req [#r2]]\n    It MUST pass.\n"
+                        "spec/a.medl" "[:req::r1]\n    It MUST hold.\n\n[:req::r2]\n    It MUST pass.\n"
                         "test/golden/t.edn" "v1\n"
                         "index.txt" (str t1 t2)}
                        ["initial"])
@@ -344,7 +344,7 @@
               (check-change-err))]
     (sh/with-sh-dir dir
       (testing "adding a test, or a satisfy relation, notes nothing"
-        (is (= {:exit 0 :err ""} (run (str t1 t2 "[:test [#t3] [:digest \"sha256:ccc\"] [:satisfy @a/r1]]\n"))))
+        (is (= {:exit 0 :err ""} (run (str t1 t2 "[:test::t3 [:digest \"sha256:ccc\"] [:satisfy @a/r1]]\n"))))
         (is (= {:exit 0 :err ""} (run (str t1 (str/replace t2 "@a/r2" "@a/r2 @a/r1"))))))
       (testing "a changed test is noted with its requirement"
         (let [{:keys [exit err]} (run (str (str/replace t1 "aaa" "zzz") t2))]
@@ -352,10 +352,10 @@
           (is (re-find #"note .*t1.*changes a test of @a/r1" err))
           (is (not (re-find #"t2" err)))))
       (testing "a removed test is noted, also when the change touches the specification"
-        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST still hold.\n\n[:req [#r2]]\n    It MUST pass.\n")
+        (spit (io/file dir "spec/a.medl") "[:req::r1]\n    It MUST still hold.\n\n[:req::r2]\n    It MUST pass.\n")
         (let [{:keys [exit err]} (run t2)]
           (is (= 0 exit))
           (is (re-find #"note .*t1.*removes a test of @a/r1" err))))
       (testing "a test removed with its requirement is not"
-        (spit (io/file dir "spec/a.medl") "[:req [#r1]]\n    It MUST hold.\n")
+        (spit (io/file dir "spec/a.medl") "[:req::r1]\n    It MUST hold.\n")
         (is (= {:exit 0 :err ""} (run t1)))))))

@@ -1,9 +1,9 @@
-[:fig [#x_]] A
+[:fig [:id :x_]] A
 
-[:fig [#mailto:me]] B
+[:fig::mailto:me] B
 
 [:fig [:id :mailto:x_]] C
 
-[:fig [#1.2]] D
+[:fig::1.2] D
 
 See @1 and @v1.2.z/k.

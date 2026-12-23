@@ -1,7 +1,7 @@
-[:fig [#h1] [:comp [#k]]]
+[:fig::h1 [:comp::k]]
 
-[:fig [#h4] [:comp [#k]]]
+[:fig::h4 [:comp::k]]
 
-[:fig [#h2] [:use @h1]]
+[:fig::h2 [:use @h1]]
 
-[:fig [#h3] [:use @h2] [:p @k]]
+[:fig::h3 [:use @h2] [:p @k]]

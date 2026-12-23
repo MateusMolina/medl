@@ -1,3 +1,3 @@
-[:def [#k]] K in y
+[:def::k] K in y
 
-[#d]
+::d

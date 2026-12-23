@@ -9,7 +9,7 @@
             [medl.query :as q]))
 
 (deftest ids-and-heads
-  (let [doc (p/parse "[:def [#token] [#tok]] Token\n    A thing.")
+  (let [doc (p/parse "[:def::token ::tok] Token\n    A thing.")
         b   (second doc)]
     (is (= [:token :tok] (q/ids b)))
     (is (= :token (q/id b)))

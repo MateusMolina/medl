@@ -3,7 +3,7 @@
 A highlighter classes the characters of a medl text so that an editor can colour them: markers, heads, emphasis, code, references, and the EDN of a block.
 This document specifies the classes and which characters take each.
 
-[:component [#highlighter]] Highlighter
+[:component::highlighter] Highlighter
     [:input] medl text
     [:output] a @class for each character of it, or none
     [:behavior]
@@ -12,27 +12,27 @@ This document specifies the classes and which characters take each.
 Requirements follow @workflow.
 
 ## Principles
-[#principles]
+::principles
 
 - **One reading.** A highlighter shows a text as @parser reads it, as the language server does (@lsp/principles), so the colours an author sees never disagree with what the document compiles to.
 - **Any editor.** A @class names what @parser reads, never how an editor shows it: every @highlighter, in any editor, maps its own scopes to the @class[:pl] and is checked by the same cases.
 
 ## Concepts
-[#concepts]
+::concepts
 
-[:def [#class]] Class
+[:def::class] Class
     A keyword that @classes gives a part of a @block/document.
 
-[:def [#innermost]] Innermost Part
+[:def::innermost] Innermost Part
     Of the parts of @classes whose @parser/source-range holds a character, the one whose @parser/source-range lies within every other's; of two with the same @parser/source-range, the one nested in the other in the @block/document.
 
-[:def [#well-formed]] Well-Formed Text
+[:def::well-formed] Well-Formed Text
     A medl text whose @block/document, as @parser compiles it, holds no @parser/error block, in which every @parser/opening-delimiter other than a run of `;` has its @parser/closing-partner, and in which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape[:pl] that is followed, after any whitespace, by a `:`, a `[` or an `@` lacks a `]` that balances it.
 
 ## Classes
-[#classes-section]
+::classes-section
 
-[:classes [#classes]]
+[:classes::classes]
   [:part] a @parser/marker other than an @parser/opener
       [:class] `:marker`
   [:part] a @parser/head
@@ -64,7 +64,7 @@ Requirements follow @workflow.
   [:part] an @parser/escape that @parser/edn-escape reads as its character alone
       [:class] `:escape`
 
-[:req [#highlight-class]]
+[:req::highlight-class]
     On a @well-formed text, a highlighter MUST give each character other than a space, a tab, a line break, or the `@[` of a @parser/ref-bracket whose first item starts on a later line, the @class that @classes gives its @innermost part, and no @class to a character that no part of @classes holds.
 
 A part is classed by what @parser reads, not by how it was written: `**x**` and `[:b "x"]` are both a `:b` block, and inside the second its @block/tag and its string are classed too, as the @innermost parts there.
@@ -83,7 +83,7 @@ a \*b\* c               → :escape "\*", :escape "\*"
 Where a text is not @well-formed, whether a part ends can depend on text a @highlighter has not read yet, so @highlight-class leaves such text to each @highlighter.
 On @well-formed text a @highlighter can tell where each part ends.
 
-[:req [#highlight-restart]]
+[:req::highlight-restart]
     On any medl text, for each @parser/line whose text is read in @parser/prose (@parser/line-text) and not added to the text of an earlier @parser/line (@parser/continue) nor read as one @parser/line with an earlier one (@parser/bracket-lines), and before which no `[` or `{` of @parser/prose outside @parser/verbatim text and @parser/escape[:pl], after the nearest blank @parser/line or @parser/fence above it, lacks a `]` or `}` that balances it and could begin a @parser/bracket, or a `{…}` span @parser/glued to a block, if a `]` or `}` came later, a @highlighter MUST give the characters from its start to the end of that text the @class[:pl] it gives them in the text that starts at that @parser/line.
 
 No @parser/opening-delimiter read in @parser/prose has its @parser/closing-partner in another text, so a @highlighter that ends every part at such a @parser/line keeps an unclosed delimiter, or one it misreads, from colouring more than the text it stands in.

@@ -87,7 +87,7 @@
    :documentSymbolProvider true
    :foldingRangeProvider true
    :renameProvider true
-   :completionProvider {:triggerCharacters ["@" "/" "[" " "]}
+   :completionProvider {:triggerCharacters ["@" "/" "[" " " ":"]}
    :codeActionProvider {:codeActionKinds ["quickfix"]}})
 
 (defn process

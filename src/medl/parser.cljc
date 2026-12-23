@@ -37,9 +37,9 @@
 ;; Where a block was read from rides on the document as metadata, which leaves
 ;; its value unchanged: `::range` [[line col] [line col]], its
 ;; @parser/source-range, on every block, and on an `[:id k]` child (the token
-;; that names it: `#k` of `[#k]`, or `:k` of `[:id :k]`); a reference's
-;; `::targets`, the range of its target; and `::block-range` on `[:id k]`, the
-;; run that writes the block itself (`[#k]` or `[:id :k]`).
+;; that names it: `::k`, or `:k` of `[:id :k]`); a reference's `::targets`, the
+;; range of its target; and `::block-range` on `[:id k]`, the run that writes
+;; the block itself (`::k`, `[::k …]` or `[:id :k …]`).
 
 (defn- text-pos
   "index → [line col] for a text that starts at [line col] and may span lines."
@@ -260,36 +260,133 @@
   [target rng trng]
   (with-meta [:ref target] {::range rng ::targets [trng]}))
 
-(defn- bare-name
-  "The name of a bare `@name` at `i`: the characters a name takes, without a
-  trailing run of @parser/ref-punctuation; nil when it does not start with a
-  letter or a digit (@parser/ref-at)."
-  [^String s i]
+(defn- bare-name-at
+  "The @parser/bare-name starting at `start`: the run of `name-char?` characters
+  less any trailing run of @parser/ref-punctuation, when it starts with a letter
+  or a digit; else nil."
+  [^String s start]
   (let [n (count s)
-        e (loop [j (inc i)] (if (and (< j n) (name-char? (nth s j))) (recur (inc j)) j))
-        e (loop [e e] (if (and (> e (inc i)) (contains? trailing-punct (nth s (dec e)))) (recur (dec e)) e))]
-    (when (and (> e (inc i)) (letter-or-digit? (nth s (inc i))))
-      (subs s (inc i) e))))
+        e (loop [j start] (if (and (< j n) (name-char? (nth s j))) (recur (inc j)) j))
+        e (loop [e e] (if (and (> e start) (contains? trailing-punct (nth s (dec e)))) (recur (dec e)) e))]
+    (when (and (> e start) (letter-or-digit? (nth s start)))
+      (subs s start e))))
 
-(defn- read-bare-ref
-  "`@name` at `i` → [ref end], or nil (@parser/ref-at). A name with more than
-  one `/` is an error block (@parser/ref-error), and so is a target that would
-  not read back as EDN, which cannot be made (@parser/parse-total)."
-  [^String s i pos]
-  (when-let [nm (bare-name s i)]
-    (let [e (+ i 1 (count nm))
-          t (keyword (edn-name nm))]
-      (cond
-        (slashes? nm)
-        [(error-block (pos i) two-slashes (subs s i e)) e]
-        (not (edn-value? t))
-        [(error-block (pos i) "the target does not read back as EDN" (subs s i e)) e]
-        :else
-        [(ref-block t [(pos i) (pos e)] [(pos i) (pos e)]) e]))))
+(defn- bare-name
+  "The @parser/bare-name of an `@` at `i`, or nil."
+  [^String s i]
+  (bare-name-at s (inc i)))
+
+(defn- read-tag-keyword
+  "If `:t` reads in EDN as a keyword (at most one `/`, reading back equal),
+  return it; else nil."
+  [^String t]
+  (when (and (seq t) (not (slashes? t)))
+    (try (let [k (read-edn (str ":" t))]
+           (when (and (keyword? k) (= (str ":" t) (pr-str k)) (edn-value? k))
+             k))
+         (catch #?(:clj Exception :cljs :default) _ nil))))
 
 (def ^:private scheme-re
   "A URI scheme and `://`, or `mailto:` (@parser/ref-url)."
   #"^(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:)")
+
+(defn- read-ref-name
+  "Read a reference name `nm` starting at `name-start` (its outer range starting
+  at `rng-start`), handling `t::m` (@parser/ref-tag). Returns `{:node block}` or
+  `{:error msg}`. `bare?` is true for `@name`, false for an item of `@[…]`."
+  [^String nm rng-start name-start pos bare?]
+  (let [end (+ name-start (count nm))]
+    (if-let [idx (str/index-of nm "::")]
+      (let [t-str   (subs nm 0 idx)
+            m-str   (subs nm (+ idx 2))
+            t-kw    (read-tag-keyword t-str)
+            m-start (+ name-start idx 2)]
+        (cond
+          (nil? t-kw)
+          {:error "the target does not read back as EDN"}
+          (or (str/includes? m-str "::")
+              (empty? m-str)
+              (not (letter-or-digit? (nth m-str 0)))
+              (not (every? name-char? m-str))
+              (and (not bare?) (re-find scheme-re m-str)))
+          {:error "the target does not read back as EDN"}
+          (slashes? m-str)
+          {:error two-slashes}
+          :else
+          (let [m-kw (keyword (edn-name m-str))]
+            (if (edn-value? m-kw)
+              (let [tag-blk (with-meta [:tag t-kw] {::range [(pos name-start) (pos m-start)]})]
+                {:node (with-meta [:ref m-kw tag-blk]
+                         {::range [(pos rng-start) (pos end)]
+                          ::targets [[(pos m-start) (pos end)]]})})
+              {:error "the target does not read back as EDN"}))))
+      (cond
+        (not (and (seq nm) (letter-or-digit? (nth nm 0)) (every? name-char? nm)))
+        {:error (str "@[…] holds " nm ", neither a name nor a URL")}
+        (slashes? nm)
+        {:error two-slashes}
+        :else
+        (let [t (keyword (edn-name nm))]
+          (if (edn-value? t)
+            {:node (ref-block t [(pos rng-start) (pos end)] [(pos rng-start) (pos end)])}
+            {:error "the target does not read back as EDN"}))))))
+
+(defn- read-bare-ref
+  "`@name` at `i` → [ref end], or nil (@parser/ref-at, @parser/ref-tag). A name
+  that neither reads is an error block (@parser/ref-error)."
+  [^String s i pos]
+  (when-let [nm (bare-name s i)]
+    (let [e (+ i 1 (count nm))
+          {:keys [node error]} (read-ref-name nm i (inc i) pos true)]
+      [(if error (error-block (pos i) error (subs s i e)) node) e])))
+
+(defn- id-start?
+  "Is the `::` at `i` in prose an id, not part of a word (@parser/id-glued)?
+  `glue` as in `ref-start?`."
+  [^String s i glue]
+  (or (zero? i)
+      (let [p (nth s (dec i))]
+        (if (= p \_)
+          (= glue i)
+          (not (or (letter-or-digit? p) (#{\/ \. \- \:} p)))))))
+
+(defn- bare-id-name
+  "The @parser/bare-name of a `::` at `i`, or nil."
+  [^String s i]
+  (when (and (= \: (char-at s i)) (= \: (char-at s (inc i))))
+    (bare-name-at s (+ i 2))))
+
+(defn- id-end
+  "Index after the `::name` at `i` in prose, or nil when it writes none."
+  [^String s i glue]
+  (when (id-start? s i glue)
+    (when-let [nm (bare-id-name s i)]
+      (+ i 2 (count nm)))))
+
+(defn- read-bare-id
+  "`::name` at `i` → [id-or-error-block end], or nil (@parser/id-at,
+  @parser/id-error)."
+  [^String s i pos]
+  (when-let [nm (bare-id-name s i)]
+    (let [e (+ i 2 (count nm))]
+      (if (str/includes? nm "/")
+        [(error-block (pos i) "an id holds no /" (subs s i e)) e]
+        (let [n (edn-name nm)
+              k (try (let [k (read-edn (str ":" n))]
+                       (when (and (keyword? k) (nil? (namespace k)) (= n (name k)) (edn-value? k))
+                         k))
+                     (catch #?(:clj Exception :cljs :default) _ nil))]
+          (if k
+            [(with-meta [:id k] {::range [(pos i) (pos e)] ::block-range [(pos i) (pos e)]}) e]
+            [(error-block (pos i) "the id does not read back as EDN" (subs s i e)) e]))))))
+
+(defn reads-id?
+  "Does `text`, `::name` of @parser/id-at, produce `[:id target]` and nothing
+  else?"
+  [^String text target]
+  (when (str/starts-with? text "::")
+    (when-let [[node e] (read-bare-id text 0 (constantly [0 0]))]
+      (and (= e (count text)) (= [:id target] node)))))
 
 (defn- link-block
   "`[:link [:href u]]`, carrying where it was read from."
@@ -342,15 +439,11 @@
         (let [te   (item-end j)
               item (subs s j te)
               _    (when (empty? item) (throw (ex-info (str "unexpected " (nth s j) " in @[…]") {})))
-              node (cond
-                     (re-find scheme-re item) (link-block item [(pos j) (pos te)])
-                     (and (letter-or-digit? (nth item 0)) (every? name-char? item) (slashes? item))
-                     (throw (ex-info two-slashes {}))
-                     (and (letter-or-digit? (nth item 0)) (every? name-char? item))
-                     (let [t (keyword (edn-name item))]
-                       (when-not (edn-value? t) (throw (ex-info "the target does not read back as EDN" {})))
-                       (ref-block t [(pos j) (pos te)] [(pos j) (pos te)]))
-                     :else (throw (ex-info (str "@[…] holds " item ", neither a name nor a URL") {})))]
+              node (if (re-find scheme-re item)
+                     (link-block item [(pos j) (pos te)])
+                     (let [{:keys [node error]} (read-ref-name item j j pos false)]
+                       (when error (throw (ex-info error {})))
+                       node))]
           (recur (skip-sp te) (conj items node)))))))
 
 (defn- read-ref-bracket-or-error
@@ -363,8 +456,9 @@
            [(error-block (pos i) (or (ex-message ex) (str ex)) (subs s i e)) e]))))
 
 (defn reads-ref?
-  "Does `text`, `@name` of @parser/ref-at or `@[name]` of @parser/ref-bracket,
-  produce `[:ref target]` and nothing else?"
+  "Does `text`, `@name` of @parser/ref-at/@parser/ref-tag or `@[name]` of
+  @parser/ref-bracket, produce a `:ref` block with target `target` and nothing
+  else?"
   [^String text target]
   (let [bracket? (str/starts-with? text "@[")
         nm       (subs text (if bracket? 2 1) (- (count text) (if bracket? 1 0)))
@@ -373,7 +467,7 @@
          (let [[node e] (if bracket?
                           (read-ref-bracket-or-error text 0 pos)
                           (read-bare-ref text 0 pos))]
-           (and (= e (count text)) (= [:ref target] node))))))
+           (and (= e (count text)) (= :ref (first node)) (= target (second node)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; balanced spans and brackets (@parser/delimiters)
@@ -479,6 +573,17 @@
               (cond (not= c (:close top)) nil
                     (= 1 (count stack)) (inc j)
                     :else (recur (inc j) (rest stack)))
+              (= c \:)
+              (if (= \: (char-at s (inc j)))
+                (if-let [nm (bare-id-name s j)]
+                  (recur (+ j 2 (count nm)) (dec-pending stack))
+                  (recur (token-end s j) (dec-pending stack)))
+                (let [te  (token-end s j)
+                      tok (subs s j te)
+                      k   (str/index-of tok "::")]
+                  (if (and k (> k 1) (bare-id-name s (+ j k)))
+                    (recur (+ j k) (dec-pending stack))
+                    (recur te (dec-pending stack)))))
               :else
               (recur (token-end s j) (dec-pending stack)))))))))
 
@@ -487,21 +592,6 @@
 ;; ---------------------------------------------------------------------------
 
 (defn- block? [x] (and (vector? x) (keyword? (first x))))
-
-(defn- id-name
-  "The name of the id `[#nm]` writes, the @parser/edn-name of `nm`, when `nm`
-  holds no `/`, is not `_`, does not start with `#` and that name reads in EDN
-  as a keyword (@parser/medn-id); else nil."
-  [^String nm]
-  (when (and (seq nm)
-             (not= nm "_")
-             (not (str/starts-with? nm "#"))
-             (not (str/includes? nm "/")))
-    (let [n (edn-name nm)]
-      (when (try (let [k (read-edn (str ":" n))]
-                   (and (keyword? k) (nil? (namespace k)) (= n (name k))))
-                 (catch #?(:clj Exception :cljs :default) _ false))
-        n))))
 
 (defn- slashed-name?
   "Is the token `t` a keyword or a symbol that holds more than one `/`
@@ -571,47 +661,57 @@
                  items
                  (conj items (assoc item :at j :src (subs s j e)))))))))
 
-(defn- read-medn-id
-  "If the bracket `[…]` at `i` is `[#name]` (@parser/medn-id), return
-  `[[:id :n] end]`, `n` the @parser/edn-name of `name`, with `::range` on
-  `#name` and `::block-range` on `[…]`;
-  else nil."
-  [^String s i pos]
-  (let [n (count s)
-        skip-sp (fn [k] (loop [k k] (if (and (< k n) (whitespace? (nth s k))) (recur (inc k)) k)))
-        h (skip-sp (inc i))]
-    (when (and (< h n) (= \# (nth s h)))
-      (let [te (token-end s (inc h))
-            nm (id-name (subs s (inc h) te))
-            c  (skip-sp te)]
-        (when (and nm (< c n) (= \] (nth s c)))
-          [(with-meta [:id (keyword nm)]
-             {::range [(pos h) (pos te)]
-              ::block-range [(pos i) (pos (inc c))]})
-           (inc c)])))))
-
 (defn- keyword-first
-  "The first item of the `[…]` at `i`, when it is written as a keyword: its
-  token; else nil."
+  "The first item of the `[…]` at `i`, when it is written as a keyword (not
+  `::name`): its token (up to any `::name` that ends it); else nil."
   [^String s i]
   (let [j (skip-ws s (inc i))
         k (char-at s (inc j))]
-    (when (and (= \: (char-at s j)) k (not (ws? k)) (not (terminators k)))
-      (subs s j (token-end s j)))))
+    (when (and (= \: (char-at s j)) k (not= \: k) (not (ws? k)) (not (terminators k)))
+      (let [te  (token-end s j)
+            tok (subs s j te)
+            idx (str/index-of tok "::")]
+        (if (and idx (> idx 1) (bare-id-name s (+ j idx)))
+          (subs tok 0 idx)
+          tok)))))
+
+(defn- shorthand-first
+  "When the first item of the `[…]` at `i` is written as an `@…` of @parser/refs
+  or a `::name` of @parser/ids (@parser/medn-head), return `:ok` if it reads as
+  a non-error block, `:error` if as an error block; else nil."
+  [^String s i]
+  (let [j (skip-ws s (inc i))
+        c (char-at s j)]
+    (cond
+      (= c \@)
+      (cond
+        (= \[ (char-at s (inc j)))
+        (when (ref-bracket-end s (inc j))
+          (let [[node] (read-ref-bracket-or-error s j (constantly [0 0]))]
+            (if (= :error (first node)) :error :ok)))
+        :else
+        (when-let [[node] (read-bare-ref s j (constantly [0 0]))]
+          (if (= :error (first node)) :error :ok)))
+
+      (and (= c \:) (= \: (char-at s (inc j))))
+      (when-let [[node] (read-bare-id s j (constantly [0 0]))]
+        (if (= :error (first node)) :error :ok))
+
+      :else nil)))
 
 (declare read-bracket-vec)
 
 (defn- block-valued?
   "Does the medn item `item` play the role of a block (@roles): a `[…]` block,
-  or an `@…`; an error block stands for the block it replaces, a `[…]` of
-  @parser/medn-unreadable or an unreadable `@…`, not for a keyword or a
-  symbol. A `{{…}}` item does not."
+  an `@…`, or a `::name`; an error block stands for the block it replaces, a
+  `[…]` of @parser/medn-unreadable, an unreadable `@…` or an unreadable
+  `::name`, not for a keyword or a symbol. A `{{…}}` item does not."
   [{:keys [v prose]}]
   (and (not prose)
        (block? v)
        (or (not= :error (first v))
            (let [src (str (nth v 2 nil))]
-             (or (str/starts-with? src "[") (str/starts-with? src "@"))))))
+             (or (str/starts-with? src "[") (str/starts-with? src "@") (str/starts-with? src "::"))))))
 
 (defn- row-of-blocks?
   "Does the content of the `[…]` from `i` to `e` of prose `s`, read in
@@ -626,18 +726,18 @@
 
 (defn- bracket-unit
   "The `[…]` at `i` of prose `s`, when it is a @parser/bracket: its first item
-  written as a keyword, a `[#name]` of @parser/medn-id, or items that read as
-  blocks. [end block? row?]: `block?` when it is a block that a bracket or a
-  `{…}` span can glue to (@parser/glued), `row?` when it gives its items
-  (@parser/bracket-gives); nil when it is no bracket, its `[` then text like
-  any other character."
+  written as a keyword, an `@…` of @parser/refs or a `::name` of @parser/ids, or
+  items that read as blocks. [end block? row?]: `block?` when it is a block that
+  a bracket, `{…}` span or `::name` can glue to (@parser/glued), `row?` when it
+  gives its items (@parser/bracket-gives); nil when it is no bracket, its `[`
+  then text like any other character."
   [^String s i]
   (when-let [e (balanced-end s i)]
-    (cond
-      (read-medn-id s i (constantly nil)) [e true false]
-      :else (if-let [k (keyword-first s i)]
-              [e (not (slashed-name? k)) false]
-              (when (row-of-blocks? s i e) [e false true])))))
+    (if-let [k (keyword-first s i)]
+      [e (not (slashed-name? k)) false]
+      (if-let [sh (shorthand-first s i)]
+        [e (= :ok sh) false]
+        (when (row-of-blocks? s i e) [e false true])))))
 
 (defn- comment-end
   "Index where the `;;…` span of prose `s` that a run of `;` at `i` opens ends,
@@ -668,38 +768,50 @@
     \{ (if-let [e (brace-span-end s i)] [e true] [(inc i) false])
     \[ (when-let [[e blk] (bracket-unit s i)] [e blk])
     \@ (if-let [e (ref-end s i glue)] [e true] (when (= \[ (char-at s (inc i))) [(+ i 2) false]))
+    \: (when-let [e (id-end s i glue)] [e true])
     \; (when-let [e (comment-end s i)] [e false])
     nil))
 
 (defn- read-bracket-vec
   "Read the `[…]` vector at `i` in medn: [{:v value} end]."
   [^String s i pos]
-  (if-let [[id-blk e] (read-medn-id s i pos)]
-    [{:v id-blk} e]
-    (let [[items e] (read-items s (inc i) \] pos true)
-          vs (mapv :v items)
-          [head & more] items]
-      (cond
-        ;; a keyword that is the tag, and unreadable: the whole block is one
-        ;; error block (@parser/medn-unreadable)
-        (and head (not (:prose head)) (str/starts-with? (:src head) ":") (slashed-name? (:src head)))
-        [{:v (error-block (pos i) two-slashes (subs s i e))} e]
-        (and head (not (:prose head)) (keyword? (:v head)))
-        [{:v (with-meta vs
-               (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (= 1 (count more))
-                                                      (not (:prose (first more)))
-                                                      (keyword? (:v (first more))) (first more))]
-                         ;; an id written out: the keyword that names it (@parser/source-range),
-                         ;; and the run that writes the block (@cli/analyze)
-                         {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
-                         {::range [(pos i) (pos e)]})
-                 ;; a reference written in medn: its target is its keyword
-                 (= :ref (:v head))
-                 (assoc ::targets (vec (for [{:keys [v at src prose]} more
-                                             :when (and (not prose) (keyword? v))]
-                                         [(pos at) (pos (+ at (count src)))])))))}
-         e]
-        :else [{:v vs} e]))))
+  (let [[items e] (read-items s (inc i) \] pos true)
+        vs (mapv :v items)
+        [head & more] items]
+    (cond
+      ;; a vector whose first item is `@…` or `::name` (@parser/medn-head)
+      (and head (:shorthand head))
+      (let [v (:v head)]
+        (if (= :error (first v))
+          [{:v (error-block (pos i) (second (second v)) (subs s i e))} e]
+          (let [m   (meta v)
+                blk (into v (map :v more))]
+            [{:v (with-meta blk
+                   (if (::block-range m)
+                     (assoc m ::block-range [(pos i) (pos e)])
+                     (assoc m ::range [(pos i) (pos e)])))}
+             e])))
+      ;; a keyword that is the tag, and unreadable: the whole block is one
+      ;; error block (@parser/medn-unreadable)
+      (and head (not (:prose head)) (str/starts-with? (:src head) ":") (slashed-name? (:src head)))
+      [{:v (error-block (pos i) two-slashes (subs s i e))} e]
+      (and head (not (:prose head)) (keyword? (:v head)))
+      [{:v (with-meta vs
+             (cond-> (if-let [{:keys [at src]} (and (= :id (:v head)) (seq more)
+                                                    (not (:prose (first more)))
+                                                    (keyword? (:v (first more)))
+                                                    (nil? (namespace (:v (first more))))
+                                                    (first more))]
+                       ;; an id written out: its first child keyword (@parser/source-range),
+                       ;; and the run that writes the block (@cli/analyze)
+                       {::range [(pos at) (pos (+ at (count src)))] ::block-range [(pos i) (pos e)]}
+                       {::range [(pos i) (pos e)]})
+               ;; a reference written in medn: its target is its first child keyword
+               (and (= :ref (:v head)) (seq more) (not (:prose (first more))) (keyword? (:v (first more))))
+               (assoc ::targets (let [{:keys [at src]} (first more)]
+                                  [[(pos at) (pos (+ at (count src)))]]))))}
+       e]
+      :else [{:v vs} e])))
 
 (defn- read-next-non-discard
   "Read the next non-discarded medn item starting at `i` (skipping `#_`
@@ -752,10 +864,22 @@
                   [{:v (tagged-literal sym v)} e]))))))
       (= c \@) (if-let [[r e] (or (when (= d \[) (read-ref-bracket-or-error s i pos))
                                   (read-bare-ref s i pos))]
-                 [{:v r} e]
+                 [{:v r :shorthand true} e]
                  (throw (ex-info "a reference needs a name after @" {})))
+      (and (= c \:) (= d \:))
+      (if-let [[id-blk e] (read-bare-id s i pos)]
+        [{:v id-blk :shorthand true} e]
+        (let [e (token-end s i)]
+          [{:v (read-edn (subs s i e))} e]))
       (#{\) \] \}} c) (throw (ex-info (str "unexpected " c) {}))
-      :else (let [e (token-end s i)
+      :else (let [e   (token-end s i)
+                  e   (if (= \: c)
+                        (let [tok (subs s i e)
+                              k   (str/index-of tok "::")]
+                          (if (and k (> k 1) (bare-id-name s (+ i k)))
+                            (+ i k)
+                            e))
+                        e)
                   tok (subs s i e)]
               (when (= e i) (throw (ex-info (str "unreadable " c) {})))
               (if (slashed-name? tok)
@@ -832,7 +956,7 @@
 
 (def ^:private prose-special
   "The characters a branch of `inline` other than plain text may start at."
-  #"[\\`$*_~\[{@;]")
+  #"[\\`$*_~\[{@;:]")
 
 (defn- sb-length [sb]
   #?(:clj (.length ^StringBuilder sb) :cljs (.getLength ^StringBuffer sb)))
@@ -958,19 +1082,32 @@
              ;; escalations/esc-unbalanced-bracket-well-formed.medl reads it
              (= c \[)
              (let [glued? (and (= glue i) (glue-target? (peek out)))]
-               (if-let [[e blk row?] (bracket-unit s i)]
+               (if-let [[e blk] (bracket-unit s i)]
                  (let [v     (read-bracket-safe s i e pos)
-                       items (if row? v [v])]
+                       items (if (block? v) [v] v)]
                    (if glued?
                      (let [prev (peek out)]
                        (recur e (conj (pop out) (widen (with-meta (into prev items) (meta prev)) (pos e))) e))
                      (let [out (into (flush-text sb out) (map #(ranged % (pos i) (pos e)) items))]
                        (recur e out (if blk e -1)))))
                  (do (when (and (nil? (balanced-end s i))
-                                (or (keyword-first s i) (#{\# \[ \@} (char-at s (skip-ws s (inc i))))))
+                                (#{\: \[ \@} (char-at s (loop [k (inc i)]
+                                                          (if (and (< k n) (whitespace? (nth s k))) (recur (inc k)) k)))))
                        (unclosed! (pos i) "["))
                      (.append sb c)
                      (recur (inc i) out -1))))
+
+             ;; a bare `::name` id (@parser/id-at, @parser/id-error, @parser/id-glued, @parser/bracket-glued)
+             (and (= c \:) (= \: (char-at s (inc i))))
+             (if (id-start? s i glue)
+               (if-let [[node e] (read-bare-id s i pos)]
+                 (if (and (= glue i) (glue-target? (peek out)))
+                   (let [prev (peek out)]
+                     (recur e (conj (pop out) (widen (with-meta (conj prev node) (meta prev)) (pos e))) e))
+                   (let [[out e] (emit node e)]
+                     (recur e out (if (glue-target? node) e -1))))
+                 (do (.append sb "::") (recur (+ i 2) out -1)))
+               (do (.append sb c) (recur (inc i) out -1)))
 
              ;; a reference or link written `@[…]` (@parser/ref-bracket)
              (and (= c \@) (= \[ (char-at s (inc i))))
@@ -1018,11 +1155,11 @@
         [col i])
       [col i])))
 
-(defn- parse-fence-brackets
-  "Parse zero or more balanced brackets from `start` to the end of trimmed line
-  `t`: [[b-start b-end] …], or nil if anything else stands there. When
-  `allow-ws?` is false (closing fence line), no whitespace may appear before or
-  between brackets (@parser/fence)."
+(defn- parse-fence-items
+  "Parse zero or more balanced brackets and `::name` ids from `start` to the end
+  of trimmed line `t`: [[kind start end] …] (`kind` `:bracket` or `:id`), or nil
+  if anything else stands there. When `allow-ws?` is false (closing fence line),
+  no whitespace may appear before or between items (@parser/fence)."
   [^String t start allow-ws?]
   (let [n (count t)
         skip (fn [k] (if allow-ws?
@@ -1032,8 +1169,23 @@
       (cond
         (>= j n) acc
         (= \[ (nth t j)) (when-let [e (balanced-end t j)]
-                           (recur (skip e) (conj acc [j e])))
+                           (recur (skip e) (conj acc [:bracket j e])))
+        (= \: (nth t j)) (when-let [nm (bare-id-name t j)]
+                           (let [e (+ j 2 (count nm))]
+                             (recur (skip e) (conj acc [:id j e]))))
         :else nil))))
+
+(defn- fence-lang
+  "The optional language right after three backticks of `tt`: characters other
+  than whitespace, backtick and `[`, up to a `::` (@parser/fence)."
+  [^String tt]
+  (let [n (count tt)]
+    (loop [j 3]
+      (cond
+        (>= j n) (subs tt 3 j)
+        (let [c (nth tt j)] (or (whitespace? c) (= \` c) (= \[ c))) (subs tt 3 j)
+        (and (= \: (nth tt j)) (= \: (char-at tt (inc j)))) (subs tt 3 j)
+        :else (recur (inc j))))))
 
 (defn- fence-open
   "If trimmed line `tt` opens a fence (@parser/fence), return
@@ -1041,13 +1193,13 @@
   [^String tt]
   (cond
     (str/starts-with? tt "```")
-    (when-let [[_ lang] (re-find #"^```([^\s`\[]*)" tt)]
-      (when-let [bs (parse-fence-brackets tt (+ 3 (count lang)) true)]
+    (let [lang (fence-lang tt)]
+      (when-let [bs (parse-fence-items tt (+ 3 (count lang)) true)]
         {:delim "```" :lang (when (seq lang) (keyword lang))
          :lang-src (when (seq lang) lang) :lang-off 0 :brackets bs}))
 
     (str/starts-with? tt "$$")
-    (when-let [bs (parse-fence-brackets tt 2 true)]
+    (when-let [bs (parse-fence-items tt 2 true)]
       {:delim "$$" :lang :math :lang-src nil :lang-off nil :brackets bs})
 
     :else nil))
@@ -1084,13 +1236,13 @@
   {:col :text :brackets :last}; else nil."
   [lines k ^String delim]
   (when-let [[[text bs] j c0] (fence-lines lines k delim
-                                           #(some->> (parse-fence-brackets % (count delim) false) (vector %)))]
+                                           #(some->> (parse-fence-items % (count delim) false) (vector %)))]
     {:line k :col c0 :text text :brackets bs :last j}))
 
 (defn- may-be-bracket?
   "Can the `[` at `at` of `text` begin a @parser/bracket, as far as `text`
-  shows: with no first item yet, or one that starts as a keyword, a `[#name]`
-  or a block does?"
+  shows: with no first item yet, or one that starts as a keyword, an `@…`, a
+  `::name`, a block or `#_`?"
   [^String text at]
   (let [j (skip-ws text (inc at))]
     (or (>= j (count text)) (boolean (#{\: \# \[ \@ \{} (nth text j)))))) 
@@ -1167,39 +1319,66 @@
                    (catch #?(:clj Exception :cljs :default) _ ::error))]
         (or (= v ::error) (block? v))))))
 
+(defn- extend-glued
+  "Extend `text` (ending on line `j`) past any brackets, `{…}` spans and
+  `::name` ids glued at `e`: [text e j]."
+  [lines j ^String text e]
+  (loop [text text, e e, j j]
+    (if-let [[text' e' j'] (case (char-at text e)
+                             \[ (extend-bracket lines j text e)
+                             \{ (extend-brace lines j text e)
+                             \: (when-let [nm (bare-id-name text e)]
+                                  [text (+ e 2 (count nm)) j])
+                             nil)]
+      (recur text' e' j')
+      [text e j])))
+
 (defn- extend-opener
   "If line `i` (at col `c0`) starts with an @parser/opener (a bracket that is a
-  @block/block, plus any brackets glued to it), read as one line with the
-  lines its brackets, and those in the text after them, close on
-  (@parser/bracket-lines), return {:raw-text :trail :trail-off :last :full};
-  else nil."
+  @block/block, or a `::name` of @parser/ids with nothing but what is glued to
+  it on its line, plus any brackets, `{…}` spans or `::name`s glued to it),
+  read as one line with the lines its brackets, and those in the text after
+  them, close on (@parser/bracket-lines), return
+  {:raw-text :trail :trail-off :last :full}; else nil."
   [lines i c0]
-  (when-let [[text e j] (extend-bracket lines i (subs (nth lines i) c0) 0)]
-    (when (silent-opener? text e)
-      (loop [text text, e e, j j]
-        (if-let [[text' e' j'] (case (char-at text e)
-                                 \[ (extend-bracket lines j text e)
-                                 \{ (extend-brace lines j text e)
-                                 nil)]
-          (recur text' e' j')
-          (let [[full j] (join-brackets lines j text e)]
-            {:raw-text (subs full 0 e) :trail (str/trimr (subs full e)) :trail-off e :last j :full full}))))))
+  (let [t (subs (nth lines i) c0)]
+    (cond
+      (str/starts-with? t "[")
+      (when-let [[text e j] (extend-bracket lines i t 0)]
+        (when (silent-opener? text e)
+          (let [[text e j] (extend-glued lines j text e)
+                [full j] (join-brackets lines j text e)]
+            {:raw-text (subs full 0 e) :trail (str/trimr (subs full e)) :trail-off e :last j :full full})))
+
+      (str/starts-with? t "::")
+      (when-let [nm (bare-id-name t 0)]
+        (let [e0 (+ 2 (count nm))
+              [text e j] (extend-glued lines i t e0)]
+          (when (str/blank? (subs text e))
+            {:raw-text (subs text 0 e) :trail "" :trail-off e :last j :full text})))
+
+      :else nil)))
 
 (defn- read-opener
-  "Read the opener (first bracket and all brackets and `{…}` spans glued to
-  it) in `raw-text`, starting at `[line col]`: the resulting block."
+  "Read the opener (first bracket or `::name`, and all brackets, `{…}` spans and
+  `::name`s glued to it) in `raw-text`, starting at `[line col]`: the resulting
+  block."
   [^String raw-text pos]
   (let [n (count raw-text)
-        e0 (balanced-end raw-text 0)
-        b0 (read-bracket-safe raw-text 0 e0 pos)]
+        [b0 e0] (if (str/starts-with? raw-text "::")
+                  (read-bare-id raw-text 0 pos)
+                  (let [e (balanced-end raw-text 0)]
+                    [(read-bracket-safe raw-text 0 e pos) e]))]
     (loop [b b0, at e0]
       (if (< at n)
-        (let [[e items] (if (= \{ (nth raw-text at))
-                          (let [e (brace-span-end raw-text at)]
-                            [e (read-nested-text raw-text (inc at) (dec e) pos)])
-                          (let [[e _ row?] (bracket-unit raw-text at)
+        (let [[e items] (case (nth raw-text at)
+                          \{ (let [e (brace-span-end raw-text at)]
+                               [e (read-nested-text raw-text (inc at) (dec e) pos)])
+                          \: (let [[id-blk e] (read-bare-id raw-text at pos)]
+                               [e [id-blk]])
+                          (let [[e] (bracket-unit raw-text at)
                                 v (read-bracket-safe raw-text at e pos)]
-                            [e (if row? v [v])]))]
+                            [e (if (block? v) [v] v)]))]
           (recur (widen (with-meta (into b items) (meta b)) (pos e)) e))
         b))))
 
@@ -1244,8 +1423,8 @@
               (recur (inc j) (conj out (assoc rec :kind :heading :level (count (re-find #"^#+" t))
                                               :text (str/trimr text) :text-col (+ c0 lead) :last j))))
 
-            ;; a bracket at the start of a line: an opener, or prose
-            (and (str/starts-with? t "[") (extend-opener lines i c0))
+            ;; a bracket or `::name` at the start of a line: an opener, or prose
+            (and (or (str/starts-with? t "[") (str/starts-with? t "::")) (extend-opener lines i c0))
             (let [{:keys [raw-text trail trail-off last full]} (extend-opener lines i c0)]
               (if (str/blank? trail)
                 (recur (inc last) (conj out (assoc rec :kind :form :raw-text raw-text :last last)))
@@ -1444,18 +1623,20 @@
                {:kids [(apply ranged (into [:list] (concat given (:items g))) (group-range (:nodes g)))]}))))
 
 (defn- fence-brackets
-  "Read the brackets `bs` (`[[start end] …]`) on fence line `line-text` at
+  "Read the items `bs` (`[[kind start end] …]`) on fence line `line-text` at
   `[line col]`; a bracket may go on over later lines (@parser/bracket-lines).
-  A bracket gives what @parser/bracket-gives says, and any other `[…]` is an
-  error block (@parser/code-fence)."
+  A bracket gives what @parser/bracket-gives says, a `::name` what @parser/ids
+  says, and any other `[…]` is an error block (@parser/code-fence)."
   [line-text line col bs]
   (let [pos (text-pos line-text [line col])]
-    (vec (mapcat (fn [[a b]]
-                   (if-let [[_ _ row?] (bracket-unit line-text a)]
-                     (let [v (read-bracket-safe line-text a b pos)]
-                       (if row? v [v]))
-                     [(error-block (pos a) "a [...] on a fence line is a block or a row of blocks"
-                                   (subs line-text a b))]))
+    (vec (mapcat (fn [[kind a b]]
+                   (if (= :id kind)
+                     [(first (read-bare-id line-text a pos))]
+                     (if (bracket-unit line-text a)
+                       (let [v (read-bracket-safe line-text a b pos)]
+                         (if (block? v) [v] v))
+                       [(error-block (pos a) "a [...] on a fence line is a block or a row of blocks"
+                                     (subs line-text a b))])))
                  bs))))
 
 (defn- block-of

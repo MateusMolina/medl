@@ -241,4 +241,14 @@
   :input "@[fig::-a] and @a/b/c::d" :doc [:doc [:p [:error [:message _] "@[fig::-a]"] " and " [:error [:message _] "@a/b/c::d"]]]}
 
  {:name "tag-filter-as-written" :satisfy [:parser/ref-tag]
-  :input "@3d::m" :doc [:doc [:p [:ref :m [:tag :3d]]]]}]
+  :input "@3d::m" :doc [:doc [:p [:ref :m [:tag :3d]]]]}
+ {:name "tag-filter-target-starts-with-a-digit" :satisfy [:parser/ref-tag]
+  :input "@fig::1st" :doc [:doc [:p [:ref :_1st [:tag :fig]]]]}
+ {:name "tag-filter-with-mailto-bare-and-in-bracket" :satisfy [:parser/ref-tag :parser/ref-error]
+  :input "@fig::mailto:me and @[fig::mailto:me]"
+  :doc [:doc [:p [:ref :mailto:me [:tag :fig]] " and " [:error [:message _] "@[fig::mailto:me]"]]]}
+ {:name "tag-filter-empty-parts-and-invalid-tag" :satisfy [:parser/ref-error]
+  :input "@[fig::] and @[::a] and @1/2::a"
+  :doc [:doc [:p [:error [:message _] "@[fig::]"] " and " [:error [:message _] "@[::a]"] " and " [:error [:message _] "@1/2::a"]]]}
+ {:name "url-with-double-colon-in-bracket" :satisfy [:parser/ref-url]
+  :input "@[https://x.org/a::b]" :doc [:doc [:p [:link [:href "https://x.org/a::b"]]]]}]

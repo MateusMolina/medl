@@ -24,9 +24,19 @@
   :input "[:x \"a ::b\" 1 ; ::c\n]" :doc [:doc [:x "a ::b" 1]]}
  {:name "an-id-with-a-namespace-is-an-error" :satisfy [:parser/medn-content :parser/id-error]
   :input "[:x ::a/b]" :doc [:doc [:x [:error [:message _] "::a/b"]]]}
+ {:name "invalid-id-ending-a-tag" :satisfy [:parser/medn-content :parser/id-error]
+  :input "[:fig::a::b]" :doc [:doc [:fig [:error [:message _] "::a::b"]]]}
+ {:name "unreadable-tag-before-an-id" :satisfy [:parser/medn-content :parser/medn-unreadable]
+  :input "[:a/b/c::d]" :doc [:doc [:error [:message _] "[:a/b/c::d]"]]}
+ {:name "medn-head-error-id-makes-vector-an-error" :satisfy [:parser/medn-head :parser/id-error]
+  :input "[:x [::a/b [:k]] [@[] [:pl]]]"
+  :doc [:doc [:x [:error [:message _] "[::a/b [:k]]"] [:error [:message _] "[@[] [:pl]]"]]]}
+ {:name "medn-head-with-tag-filter-and-link" :satisfy [:parser/medn-head :parser/ref-tag :parser/ref-url]
+  :input "[:x [@fig::a [:pl]] [@[https://x.org] \"site\"]]"
+  :doc [:doc [:x [:ref :a [:tag :fig] [:pl]] [:link [:href "https://x.org"] "site"]]]}
  {:name "tagged-literals" :satisfy [:parser/medn-edn]
-  :input "[:x [#inst \"2020-01-01\"] #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\" #geo/point [1 2] #js {:a 1} [##Inf]]"
-  :expect [:x [#inst "2020-01-01"] #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6" #geo/point [1 2] #js {:a 1} [##Inf]]}
+  :input "[:x [#inst \"2020-01-01\"] #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\" #geo/point [1 2] #foo {:a 1} [##Inf]]"
+  :expect [:x [#inst "2020-01-01"] #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6" #geo/point [1 2] #foo {:a 1} [##Inf]]}
  {:name "bare-hash-without-form-is-error" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:x [#f]]" :doc [:doc [:error [:message _] "[:x [#f]]"]]}
 

@@ -1,0 +1,11 @@
+[:fig::f1 [:comp::c [:in::r [:pin::p]]]]
+
+[:fig::f2 [:comp::c [:out::r]]]
+
+[:ref :c.r]
+
+[:ref :c.r [:tag :in]]
+
+[:ref :c.r.p]
+
+[:ref :c.zz]

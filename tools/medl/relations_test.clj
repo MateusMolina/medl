@@ -31,81 +31,81 @@
 (def ^:private cases
   "[name source #{[from to type] …}]"
   [["satisfy-child"
-    "[:inspection [#i] [:satisfy @r1 @r2]]\n[:r [#r1]]\n[:r [#r2]]"
+    "[:inspection::i [:satisfy @r1 @r2]]\n[:r::r1]\n[:r::r2]"
     #{(edge :i :r1 :satisfy) (edge :i :r2 :satisfy)}]
    ["through-a-reference-group"
-    "[:inspection [#i] [:satisfy @[r1 r2]]]\n[:r [#r1]]\n[:r [#r2]]"
+    "[:inspection::i [:satisfy @[r1 r2]]]\n[:r::r1]\n[:r::r2]"
     #{(edge :i :r1 :satisfy) (edge :i :r2 :satisfy)}]
    ["the-text-a-group-holds-cuts-no-edge"
-    "[:test [#t]]\n    @[r1 r2]{both}\n[:r [#r1]]\n[:r [#r2]]"
+    "[:test::t]\n    @[r1 r2]{both}\n[:r::r1]\n[:r::r2]"
     #{(edge :t :r1 :p) (edge :t :r2 :p)}]
    ["a-string-beside-a-group-cuts-the-edge"
-    "[:test [#t]]\n    see @[r1 r2]\n[:r [#r1]]\n[:r [#r2]]"
+    "[:test::t]\n    see @[r1 r2]\n[:r::r1]\n[:r::r2]"
     #{}]
    ["a-bracket-of-references-in-a-block-is-data"
-    "[:inspection [#i] [:satisfy [@r1 @r2]]]\n[:r [#r1]]\n[:r [#r2]]"
+    "[:inspection::i [:satisfy [1 @r1 @r2]]]\n[:r::r1]\n[:r::r2]"
     #{}]
    ["a-block-beside-the-reference-is-no-text"
-    "[:test [#t] [:satisfy @r [:author \"m\"]]]\n[:r [#r]]"
+    "[:test::t [:satisfy @r [:author \"m\"]]]\n[:r::r]"
     #{(edge :t :r :satisfy)}]
    ["typed-by-the-childs-tag"
-    "[:req [#a] [:refines @b] [:see @b]]\n[:req [#b]]"
+    "[:req::a [:refines @b] [:see @b]]\n[:req::b]"
     #{(edge :a :b :refines) (edge :a :b :see)}]
    ["a-paragraph-that-is-a-reference-alone"
-    "[:x [#a]]\n  @r\n[:r [#r]]"
+    "[:x::a]\n  @r\n[:r::r]"
     #{(edge :a :r :p)}]
    ["from-a-nested-block"
-    "[:outer [:x [#a] [:rel @r]]]\n[:r [#r]]"
+    "[:outer [:x::a [:rel @r]]]\n[:r::r]"
     #{(edge :a :r :rel)}]
    ["to-the-block-of-an-alias"
-    "[:x [#a] [#alias] [:rel @r2]]\n[:r [#r] [#r2]]"
+    "[:x::a ::alias [:rel @r2]]\n[:r::r ::r2]"
     #{(edge :a :r :rel)}]
    ["to-a-document"
-    "[:x [#b] [:see @a]]"
+    "[:x::b [:see @a]]"
     #{(edge :b :doc :see)}]
    ["from-the-document"
-    "[#d]\n[:see @r]\n[:r [#r]]"
+    "::d\n[:see @r]\n[:r::r]"
     #{(edge :doc :r :see)}]
    ["identical-edges-are-one"
-    "[:x [#a] [:rel @r] [:rel @r]]\n[:r [#r]]"
+    "[:x::a [:rel @r] [:rel @r]]\n[:r::r]"
     #{(edge :a :r :rel)}]
    ;; the witness of the spec session: one-ended selectors can't tell
    ;; a→c, b→d from a→d, b→c
    ["which-block-links-to-which"
-    "[:x [#a] [:rel @c]]\n[:x [#b] [:rel @d]]\n[:y [#c]]\n[:y [#d]]"
+    "[:x::a [:rel @c]]\n[:x::b [:rel @d]]\n[:y::c]\n[:y::d]"
     #{(edge :a :c :rel) (edge :b :d :rel)}]
    ["text-beside-the-reference"
-    "[:x [#a] [:p \"see \" @b]]\n[:b [#b]]"
+    "[:x::a [:p \"see \" @b]]\n[:b::b]"
     #{}]
    ["a-reference-child-of-the-block-itself"
-    "[:p [#x] \"see \" @a]\n[:a [#a]]"
+    "[:p::x \"see \" @a]\n[:a::a]"
     #{}]
    ["a-head-links-nothing"
-    "[:def [#x]] @y\n[:y [#y]]"
+    "[:def::x] @y\n[:y::y]"
     #{}]
    ["no-id-to-link-from"
-    "[:satisfy @r]\n[:r [#r]]"
+    "[:satisfy @r]\n[:r::r]"
     #{}]
    ["unresolved-links-nothing"
-    "[:x [#a] [:rel @nowhere]]"
+    "[:x::a [:rel @nowhere]]"
     #{}]
    ["a-reference-group-child-links-nothing"
-    "[:x [#x] @[a b]]\n[:a [#a]]\n[:b [#b]]"
+    "[:x::x @[a b]]\n[:a::a]\n[:b::b]"
     #{}]
    ["a-group-in-running-text"
-    "see @[a b]. [#x]\n\n[:a [#a]]\n[:b [#b]]"
+    "see @[a b]. ::x\n\n[:a::a]\n[:b::b]"
     #{}]
    ["a-reference-in-data-links-nothing"
-    "[:x [#a] [:rel {:k @r}]]\n[:r [#r]]"
+    "[:x::a [:rel {:k @r}]]\n[:r::r]"
     #{}]
    ["a-keyword-links-nothing"
-    "[:x [#a] [:rel :r]]\n[:r [#r]]"
+    "[:x::a [:rel :r]]\n[:r::r]"
     #{}]
    ["references-in-prose-link-nothing"
-    "See @a and @[b c].\n\n[:a [#a]]"
+    "See @a and @[b c].\n\n[:a::a]"
     #{}]
    ["from-blocks-sharing-an-id-in-two-scopes"
-    "[:fig [#f1] [:comp [#c] [:satisfy @r]]]\n[:fig [#f2] [:comp [#c] [:satisfy @r]]]\n[:req [#r]]"
+    "[:fig::f1 [:comp::c [:satisfy @r]]]\n[:fig::f2 [:comp::c [:satisfy @r]]]\n[:req::r]"
     #{(edge [:f1 :c] :r :satisfy) (edge [:f2 :c] :r :satisfy)}]])
 
 (deftest edges

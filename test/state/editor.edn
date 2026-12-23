@@ -7,7 +7,7 @@
  {:digest "sha256:31380706aed685498b435c08debfe1989099c7978394fdce7974aba763b0c864"
   :deps {["spec/editor.medl" :editor] "sha256:ebe14ffc7b39d4bc1282d0d35be4cee666f98a6979f7635a6ccd20292308c8eb"
          ["spec/parser.medl" :comment-open] "sha256:78c71f1ad81a8ac2e5189c2c9097553870166418135febb09d74c173d204a118"
-         ["spec/parser.medl" :fence] "sha256:f364b787311aa2da5a6585b982ed84817e0c8fa8d3d7add4a6d192b1b1b0d59d"
+         ["spec/parser.medl" :fence] "sha256:eea5104c309bfc4f48fa6a7e53a60be4b092652b5c11b9b90c321de023226bed"
          ["spec/parser.medl" :line] "sha256:702fce262c95d019a0b3b01a0f40bad350a0bf52df90c3a09c14c1293f543c17"}}
 
  ["spec/editor.medl" :editor-files]

@@ -1,7 +1,7 @@
-[:fig [#site] [:x [#org]]]
+[:fig::site [:x::org]]
 
 Write to user@site.org.
 
-[:fig [#f1] [:comp [#k]]]
+[:fig::f1 [:comp::k]]
     per-@k inside f1.
-[:fig [#f2] [:comp [#k]]]
+[:fig::f2 [:comp::k]]

@@ -92,4 +92,10 @@
 
  {:name "bare-ids-on-the-lines-of-a-fence" :satisfy [:parser/code-fence]
   :input "```clj::ex [:wide]\nx\n```::b\n\n$$ ::eq\ny\n$$"
-  :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "x" [:id :b]] [:code-block [:lang :math] [:id :eq] "y"]]}]
+  :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "x" [:id :b]] [:code-block [:lang :math] [:id :eq] "y"]]}
+ {:name "bare-id-without-language-and-adjacent-bracket-on-fence" :satisfy [:parser/code-fence]
+  :input "```::ex\nx\n```::b[:k]\n\n```clj::c[:wide]\ny\n```"
+  :doc [:doc [:code-block [:id :ex] "x" [:id :b] [:k]] [:code-block [:lang :clj] [:id :c] [:wide] "y"]]}
+ {:name "invalid-bare-id-on-a-fence-line-is-an-error" :satisfy [:parser/code-fence :parser/id-error]
+  :input "```clj::a/b\nx\n```"
+  :doc [:doc [:code-block [:lang :clj] [:error [:message _] "::a/b"] "x"]]}]

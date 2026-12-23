@@ -1,0 +1,5 @@
+[:sec::s [:fig::cat] [:a::cat [:x::cat]]]
+
+[:sec::r [:a::cat [:x::cat]]]
+
+[:ref :cat]
