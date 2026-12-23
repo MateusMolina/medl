@@ -376,4 +376,8 @@
           {:request "textDocument/hover" :doc "y.medl" :at "@1st"
            :expect {:contents {:kind "markdown" :value "**1st** `:fig`"}}}
           {:request "textDocument/documentSymbol" :doc "x.medl" :expect [{:name "1st" :children []}]}]}
-]
+
+ {:name "definition-with-a-tag-filter" :satisfy [:lsp/lsp-definition :analysis/resolve-tag]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @fig::a.\n" "f.medl" "[:fig [:id :a]] F\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/definition" :doc "x.medl" :at "a." :expect [{:uri "f.medl" :range [0 11 0 13]}]}]}]

@@ -20,8 +20,8 @@
   :input "[:x [:k 1]\n     [:j 2]]\n  body" :doc [:doc [:x [:k 1] [:j 2] [:p "body"]]]}
  {:name "indented-line-below-a-fence-is-its-child" :satisfy [:parser/nest-parent]
   :input "```clj\nx\n```\n  more\nnext" :doc [:doc [:code-block [:lang :clj] "x" [:p "more"]] [:p "next"]]}
- {:name "indented-id-below-a-fence" :satisfy [:parser/nest-parent :parser/medn-id]
-  :input "```clj\nx\n```\n  [#c]" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
+ {:name "indented-id-below-a-fence" :satisfy [:parser/nest-parent :parser/id-at]
+  :input "```clj\nx\n```\n  [::c]" :doc [:doc [:code-block [:lang :clj] "x" [:id :c]]]}
 
  ;; @parser/continue — lazy continuation of prose and item lines, and bare openers
  {:name "bare-opener-continues-prose" :satisfy [:parser/continue]
@@ -34,14 +34,14 @@
   :input "- a\nmore\n- b" :doc [:doc [:list [:item "a\nmore"] [:item "b"]]]}
  {:name "lazy-continuation-of-item-with-opener" :satisfy [:parser/continue :parser/join]
   :input "- a\nmore\n[:x]\n- b" :doc [:doc [:list [:item "a\nmore\n" [:x]] [:item "b"]]]}
- {:name "lazy-continuation-of-item-with-id" :satisfy [:parser/continue :parser/medn-id]
-  :input "- a\nmore\n[#x]\n- b" :doc [:doc [:list [:item "a\nmore\n" [:id :x]] [:item "b"]]]}
+ {:name "lazy-continuation-of-item-with-id" :satisfy [:parser/continue :parser/id-at]
+  :input "- a\nmore\n[::x]\n- b" :doc [:doc [:list [:item "a\nmore\n" [:id :x]] [:item "b"]]]}
  {:name "a-row-of-blocks-continues-prose" :satisfy [:parser/continue :parser/bracket-place]
   :input "a\n[[:x 1]]\nb" :doc [:doc [:p "a\n" [:x 1] "\nb"]]}
  {:name "continued-item-inside-list-opener" :satisfy [:parser/continue :parser/join-parent :parser/continue-children]
-  :input "[:list [#x]]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a\nmore"]]]}
+  :input "[:list ::x]\n  - a\n  more" :doc [:doc [:list [:id :x] [:item "a\nmore"]]]}
  {:name "bare-opener-after-opener-does-not-continue" :satisfy [:parser/continue :parser/line-marker :parser/line-text]
-  :input "[:component [#c]] C\n    [:output] x\n    [:behavior]"
+  :input "[:component ::c] C\n    [:output] x\n    [:behavior]"
   :doc [:doc [:component [:id :c] [:h "C"] [:output [:h "x"]] [:behavior]]]}
  {:name "indented-block-under-item-is-child-not-continued" :satisfy [:parser/continue :parser/nest-parent :parser/continue-children]
   :input "- item\n  [:unverified]\n- two" :doc [:doc [:list [:item "item" [:unverified]] [:item "two"]]]}
@@ -74,7 +74,7 @@
   :input "[:list [:style :roman]]\n  1. a\n  2. b"
   :doc [:doc [:list [:style :roman] [:ordered] [:item "a"] [:item "b"]]]}
  {:name "prose-into-a-p" :satisfy [:parser/join-parent]
-  :input "[:p [#x]]\n  one\n  two" :doc [:doc [:p [:id :x] "one\ntwo"]]}
+  :input "[:p ::x]\n  one\n  two" :doc [:doc [:p [:id :x] "one\ntwo"]]}
  {:name "another-parent-gets-the-join" :satisfy [:parser/join-parent]
   :input "[:sec] S\n  - a" :doc [:doc [:sec [:h "S"] [:list [:item "a"]]]]}
  {:name "a-tag-the-parent-has-is-not-given-again" :satisfy [:parser/join-parent]

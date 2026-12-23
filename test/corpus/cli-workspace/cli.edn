@@ -289,4 +289,10 @@ See @k.
            :out [{:path "x.medl" :range [[0 7] [0 9]] :text "#b_"}
                  {:path "y.medl" :range [[0 4] [0 6]] :text "@[b_]"}
                  {:path "y.medl" :range [[0 13] [0 14]] :text "b_"}]}}
-]
+
+ {:name "analyze-ranges-of-a-tag-filter-and-an-id" :satisfy [:cli/analyze-ranges]
+  :args ["analyze" "."]
+  :files {"a.medl" "See @fig::b ::c"}
+  :expect {:exit 0 :err-some true
+           :out {"a.medl" {:document [:doc [:path "a.medl"] [:p "See " [:ref :b [:tag :fig] [:report :error :unresolved]] " " [:id :c]]]
+                           :ranges {[] [[0 0] [0 15]], [2] [[0 0] [0 15]], [2 2] [[0 4] [0 11]], [2 2 2] [[0 5] [0 10]], [2 4] [[0 12] [0 15]]}}}}}]

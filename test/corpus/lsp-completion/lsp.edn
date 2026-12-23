@@ -156,4 +156,15 @@
   :files {"x.medl" "[:def [#a]] A\n" "y.medl" "See @y.\n"}
   :steps [{:open "y.medl"}
           {:request "textDocument/completion" :doc "y.medl" :at ["See @" 5] :expect-some [{:insertText "a"}]}]}
-]
+
+ ;; after the `t::` of @parser/ref-tag, only the blocks of that tag
+ {:name "after-a-tag-filter" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:fig [:id :a]] A\n\n[:def [:id :b]] B\n" "y.medl" "See @fig::\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @fig::" 10]
+           :expect-some [{:insertText "a"}] :expect-none [{:insertText "b"}]}]}
+ {:name "after-a-tag-filter-in-a-ref-bracket" :satisfy [:lsp/lsp-completion]
+  :files {"x.medl" "[:fig [:id :a]] A\n\n[:def [:id :b]] B\n" "y.medl" "See @[b fig::\n"}
+  :steps [{:open "y.medl"}
+          {:request "textDocument/completion" :doc "y.medl" :at ["See @[b fig::" 13]
+           :expect-some [{:insertText "a"}] :expect-none [{:insertText "b"}]}]}]

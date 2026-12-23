@@ -53,10 +53,6 @@ b
   :input "a [@a/b/c\n\nb _c_." :ignore ["a [@a/b/c"] :spans [[:emphasis "_c_"]]}
  {:name "an-item-after-a-path-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
   :input "a [src/a\n- b" :spans [[:marker "-"]]}
- {:name "an-item-after-a-reference-and-a-number-in-an-open-bracket" :satisfy [:highlight/highlight-restart]
-  :input "a [@r 1\n- b" :spans [[:reference "@r"] [:marker "-"]]}
- {:name "a-reference-and-a-number-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
-  :input "a [@r 1\n\nb _c_." :spans [[:reference "@r"] [:emphasis "_c_"]]}
  {:name "a-block-and-a-symbol-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
   :input "a [[:a] x\n\nb _c_." :spans [[:tag ":a"] [:emphasis "_c_"]]}
  {:name "a-path-in-an-open-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]

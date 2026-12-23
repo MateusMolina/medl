@@ -59,10 +59,10 @@ How a capability is configured beyond being there, such as the characters that t
 [:req [#lsp-written-name]]
     An @analysis/id, a @analysis/document-name or a @analysis/path-name that the server shows, or puts in a document other than in a keyword, MUST be written without the `_` that starts it when a digit follows that `_`.
 
-So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `[#1st]`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
+So a block with the @analysis/id `:_1st` is offered as `@1st`, which reads as that @analysis/id (@parser/edn-name), and a rename to it writes `::1st`, or `:_1st` in EDN; what a rename leaves as it was keeps the `_` its author wrote.
 
 [:req [#lsp-written-target]]
-    A @analysis/reference-target `t` that the server puts after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce `[:ref :t]`.
+    A @analysis/reference-target `t` that the server puts right after an `@` that no `[` follows, written `n` as @lsp-written-name says, MUST be put as `[n]` when `@n` does not produce `[:ref :t]`.
 
 A bare `@x_` is `@x` before the text `_` (@parser/ref-punctuation), so the @analysis/id `:x_` is offered after an `@` as `[x_]`, which makes it `@[x_]`.
 
@@ -108,6 +108,7 @@ Inside `@[…]`, `mailto:me` is read as a URL (@parser/ref-url), so it is no @of
     Renaming MUST give no edit when one of these holds:
     - the @position is on no @symbol or on a @analysis/segment that names a document;
     - the new name of @lsp-rename is not @analysis/referable;
+    - the new name is not the whole @parser/bare-name of a `::` it would be written after, that of the @analysis/id or that of a bare `@t::m` (@parser/ref-tag);
     - the new name is an @analysis/id of another block with the same @analysis/scope (@analysis/report-duplicate);
     - a target would take the @analysis/shortest-spelling of a block that has several;
     - no rewrite meets @lsp-rename.
@@ -116,9 +117,9 @@ The @analysis/workspace the rename leaves holds every rewrite the rename makes, 
 That @analysis/workspace does not depend on the order in which targets are judged: a target in a `[:use …]` resolves as though no block used another (@analysis/resolve-use), and every other target depends on the targets of `[:use …]` children only through the blocks they resolve to, which the rename keeps.
 
 ```medl
-;; /d.medl  [:fig [#f1] [:comp [#c] [:out [#r]]]]
-;;          [:fig [#f9] [:comp [#c] [:out [#r]]]]
-;;          [:fig [#f2] [:use @f1] [:comp [#e] [:in [#r]]] [:conn @c.r @e.r]]
+;; /d.medl  [:fig::f1 [:comp::c [:out::r]]]
+;;          [:fig::f9 [:comp::c [:out::r]]]
+;;          [:fig::f2 [:use @f1] [:comp::e [:in::r]] [:conn @c.r @e.r]]
 rename f1 to zz                          → [:use @zz]; @c.r is kept, as through [:use @zz] it resolves as before
 ```
 
@@ -153,7 +154,7 @@ So an author sees what the text around a tag compiles to, its head and its glued
 The option is off unless the editor sets it, so a hover over every tag does not cover the text being written; an @editor/editor lets its user set it (@editor/editor-options).
 
 ```medl
-[:fig [#f] [:n 2]] Cap     hover at :fig → [:fig [:id :f] [:n 2] [:h "Cap"]]
+[:fig::f [:n 2]] Cap     hover at :fig → [:fig [:id :f] [:n 2] [:h "Cap"]]
 _x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
 [:ref :a]                  hover at :ref → as @lsp-hover says, at a reference
 ```
@@ -167,7 +168,9 @@ _x_[:k {{see @a}}]         hover at :k   → [:k "see " [:ref :a]]
 A list and its first item start on one line, as a section and its heading do; an editor may fold any one of the ranges that start on a line.
 
 [:req [#lsp-completion]]
-    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, completion MUST offer every @analysis/id of the @analysis/workspace whose block has an @offered-spelling by it where the target stands, once for each, inserted as it is put there.
+    After an `@` that @parser/ref-at would read as a @analysis/reference, or where an item of @parser/ref-bracket would start, its `]` written or not, or after the `t::` of @parser/ref-tag in either, completion MUST offer every @analysis/id `k` of the @analysis/workspace whose block has an @offered-spelling by `k` where the target stands, once for each such spelling, inserted as that spelling is put there, and no other @analysis/id.
+
+So after `@fig::` completion offers only the names of figures, as only a figure has a @analysis/spelling there.
 
 [:req [#lsp-completion-qualified]]
     When the editor starts the server with the initialization option `refStyle` set to `"qualified"`, completion MUST offer each @analysis/id instead as the @offered-spelling[:pl] of those of its @analysis/spelling[:pl] that have a namespace, or of all of them when none has one.

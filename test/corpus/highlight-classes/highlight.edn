@@ -105,15 +105,13 @@
  {:name "bracket-in-a-block" :satisfy [:highlight/highlight-class]
   :input "[:satisfy @[a b]]" :spans [[:tag ":satisfy"] [:reference "@[a b]"]]}
  {:name "references-in-data" :satisfy [:highlight/highlight-class]
-  :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:data "["] [:reference "@a @b"] [:data "] {:k"] [:reference "@c"] [:data "}"]]}
- {:name "vector-of-ref-and-string-in-prose-is-text-and-a-reference" :satisfy [:highlight/highlight-class]
-  :input "see [@a \"t\"] x" :spans [[:reference "@a"]]}
+  :input "[:x [@a @b] {:k @c}]" :spans [[:tag ":x"] [:reference "[@a @b]"] [:data "{:k"] [:reference "@c"] [:data "}"]]}
+ {:name "a-bracket-that-starts-with-a-reference" :satisfy [:highlight/highlight-class]
+  :input "see [@a \"t\"] x" :spans [[:reference "[@a"] [:string "\"t\""] [:reference "]"]]}
  {:name "a-path-in-brackets-is-text" :satisfy [:highlight/highlight-class]
   :input "the file [src/medl/x.clj] here" :spans []}
- {:name "a-reference-and-a-dot-in-brackets-is-text-with-the-reference" :satisfy [:highlight/highlight-class]
-  :input "a [@r.] b" :spans [[:reference "@r"]]}
  {:name "a-reference-alone-in-brackets" :satisfy [:highlight/highlight-class]
-  :input "a [@r] b" :spans [[:reference "@r"]]}
+  :input "a [@r] b" :spans [[:reference "[@r]"]]}
  {:name "a-row-with-a-discarded-form-and-a-comma" :satisfy [:highlight/highlight-class]
   :input "a [[:a] , #_ 1] b" :spans [[:tag ":a"]]}
  {:name "reference-with-a-glued-bracket" :satisfy [:highlight/highlight-class]
@@ -121,7 +119,7 @@
   :spans [[:reference "@a["] [:tag ":locator"] [:string "\"S\""] [:reference "]"]]}
 
  ;; brackets, data vectors and gluing: in prose a `[…]` is a bracket only as a
- ;; block, a `[#name]` or glued to an inline block (@parser/bracket)
+ ;; block, a row of blocks or glued to an inline block (@parser/bracket)
  {:name "non-block-vector-in-prose-is-text" :satisfy [:highlight/highlight-class]
   :input "a [1, 2] b" :spans []}
  {:name "glued-chain-on-emphasis" :satisfy [:highlight/highlight-class]
@@ -312,4 +310,9 @@
 
  ;; a `[` that a later line balances begins a bracket, which an unbalanced one does not (@highlight/well-formed)
  {:name "bracket-balanced-on-a-later-line" :satisfy [:highlight/highlight-class]
-  :input "a [:x\n1]" :spans [[:tag ":x"] [:data "1"]]}]
+  :input "a [:x\n1]" :spans [[:tag ":x"] [:data "1"]]}
+
+ {:name "double-colon-ids-and-tag-filters" :satisfy [:highlight/highlight-class]
+  :input "[:fig::f [:n 2]] Cap\n\nsee @fig::f here ::c [:cite @fig::f]"
+  :spans [[:tag ":fig"] [:id "::f"] [:tag ":n"] [:data "2"] [:heading "Cap"] [:reference "@fig::f"] [:id "::c"]
+          [:tag ":cite"] [:reference "@fig::f"]]}]

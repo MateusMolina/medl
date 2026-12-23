@@ -234,4 +234,23 @@ See @k.
   :steps [{:open "x.medl"}
           {:request "textDocument/rename" :doc "x.medl" :at "#a" :params {:newName "b_"}
            :expect #{["x.medl" "[:fig [#f] [:def [#b_]]]\n\n_see @[f.b_]_, [:cite @[f.b_]] and @[f.b_][:pl].\n"]}}]}
-]
+
+ ;; an id written `::name`, and a target after a `t::`
+ {:name "rename-a-double-colon-id" :satisfy [:lsp/lsp-rename :lsp/lsp-written-name]
+  :files {"x.medl" "[:def::a] A\n\nSee @a and @def::a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "1b"}
+           :expect #{["x.medl" "[:def::1b] A\n\nSee @1b and @def::1b.\n"]}}]}
+ {:name "rename-what-a-tag-filter-names" :satisfy [:lsp/lsp-rename]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee @a and @fig::a.\n" "f.medl" "[:fig [:id :a]] F\n"}
+  :steps [{:open "f.medl"}
+          {:request "textDocument/rename" :doc "f.medl" :at ":a]" :params {:newName "z"}
+           :expect #{["x.medl" "[:def [:id :a]] A\n\nSee @a and @fig::z.\n"] ["f.medl" "[:fig [:id :z]] F\n"]}}]}
+ {:name "refuse-a-name-a-double-colon-does-not-write" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:def ::a] A\n\nSee @a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at "::a" :params {:newName "b_"} :expect none}]}
+ {:name "refuse-a-name-a-tag-filter-does-not-take" :satisfy [:lsp/lsp-rename-refuse]
+  :files {"x.medl" "[:fig [:id :a]] A\n\nSee @fig::a.\n"}
+  :steps [{:open "x.medl"}
+          {:request "textDocument/rename" :doc "x.medl" :at ":a]" :params {:newName "b_"} :expect none}]}]

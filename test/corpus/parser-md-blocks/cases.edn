@@ -14,12 +14,12 @@
   :input "# T\n\n## A\nx" :doc [:doc [:h "T"] [:sec [:h "A"] [:p "x"]]]}
  {:name "document-head-at-its-position" :satisfy [:parser/heading-doc]
   :input "text\n# Title" :doc [:doc [:p "text"] [:h "Title"]]}
- {:name "document-head-after-the-first-line-id" :satisfy [:parser/medn-id :parser/heading-doc]
-  :input "[#x]\n# T" :doc [:doc [:id :x] [:h "T"]]}
+ {:name "document-head-after-the-first-line-id" :satisfy [:parser/id-at :parser/heading-doc]
+  :input "[::x]\n# T" :doc [:doc [:id :x] [:h "T"]]}
  {:name "two-document-heads" :satisfy [:parser/heading-doc]
   :input "# A\n\n# B" :doc [:doc [:h "A"] [:h "B"]]}
- {:name "section-id-on-line-below-heading" :satisfy [:parser/heading :parser/medn-id]
-  :input "## Methods\n[#methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
+ {:name "section-id-on-line-below-heading" :satisfy [:parser/heading :parser/id-at]
+  :input "## Methods\n[::methods]\ntext" :doc [:doc [:sec [:h "Methods"] [:id :methods] [:p "text"]]]}
 
  {:name "start-three" :satisfy [:parser/list-start]
   :input "3. three\n4. four" :expect [:list [:ordered] [:start 3] [:item "three"] [:item "four"]]}
@@ -46,32 +46,32 @@
  {:name "body-verbatim" :satisfy [:parser/code-fence]
   :input "```\n  **a**\n\n b @c\n```" :doc [:doc [:code-block "  **a**\n\n b @c"]]}
  {:name "brackets-on-the-opening-line" :satisfy [:parser/code-fence]
-  :input "```clj [#ex][:wide]\n(+ 1 2)\n```"
+  :input "```clj [::ex][:wide]\n(+ 1 2)\n```"
   :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
  {:name "a-path-in-brackets-on-the-opening-line-is-an-error-block" :satisfy [:parser/code-fence]
   :input "```clj [src/a/b]\nx\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[src/a/b]"] "x"]]}
  {:name "an-unreadable-ref-on-the-opening-line-is-an-error-block" :satisfy [:parser/code-fence]
-  :input "```clj [@a/b/c]\nx\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "@a/b/c"] "x"]]}
+  :input "```clj [@a/b/c]\nx\n```" :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[@a/b/c]"] "x"]]}
  {:name "a-path-in-brackets-on-the-closing-line-is-an-error-block" :satisfy [:parser/code-fence]
   :input "```\nx\n```[src/a/b]" :doc [:doc [:code-block "x" [:error [:message _] "[src/a/b]"]]]}
  {:name "brackets-on-opening-line-with-space" :satisfy [:parser/code-fence]
-  :input "```clj [#ex] [:wide]\n(+ 1 2)\n```"
+  :input "```clj [::ex] [:wide]\n(+ 1 2)\n```"
   :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
  {:name "brackets-on-closing-line-of-math" :satisfy [:parser/code-fence]
-  :input "$$\nE = mc^2\n$$[#eq][:numbered]"
+  :input "$$\nE = mc^2\n$$[::eq][:numbered]"
   :doc [:doc [:code-block [:lang :math] "E = mc^2" [:id :eq] [:numbered]]]}
  {:name "brackets-on-both-opening-and-closing-lines" :satisfy [:parser/code-fence]
-  :input "```clj [#ex]\n(+ 1 2)\n```[:wide]"
+  :input "```clj [::ex]\n(+ 1 2)\n```[:wide]"
   :doc [:doc [:code-block [:lang :clj] [:id :ex] "(+ 1 2)" [:wide]]]}
  {:name "brackets-on-opening-line-of-math" :satisfy [:parser/code-fence]
-  :input "$$ [#eq]\nE = mc^2\n$$"
+  :input "$$ [::eq]\nE = mc^2\n$$"
   :doc [:doc [:code-block [:lang :math] [:id :eq] "E = mc^2"]]}
  {:name "space-before-closing-bracket-does-not-close-fence" :satisfy [:parser/code-fence]
   :input "```\na\n``` [:wide]\nb\n```"
   :doc [:doc [:code-block "a\n``` [:wide]\nb"]]}
  {:name "space-between-closing-brackets-does-not-close-fence" :satisfy [:parser/code-fence]
-  :input "```\na\n```[#x] [:wide]\nb\n```"
-  :doc [:doc [:code-block "a\n```[#x] [:wide]\nb"]]}
+  :input "```\na\n```[::x] [:wide]\nb\n```"
+  :doc [:doc [:code-block "a\n```[::x] [:wide]\nb"]]}
  {:name "display" :satisfy [:parser/code-fence]
   :input "$$\nx^2 + y^2\n$$" :doc [:doc [:code-block [:lang :math] "x^2 + y^2"]]}
  {:name "several-lines" :satisfy [:parser/code-fence]
@@ -84,8 +84,12 @@
  {:name "a-vector-of-no-blocks-on-a-closing-fence-line-is-an-error" :satisfy [:parser/code-fence]
   :input "```\na\n```[1 2]" :doc [:doc [:code-block "a" [:error [:message _] "[1 2]"]]]}
  {:name "a-row-of-blocks-on-a-fence-line" :satisfy [:parser/code-fence :parser/bracket-gives]
-  :input "```clj [[#ex] [:wide]]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
+  :input "```clj [[::ex] [:wide]]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "(+ 1 2)"]]}
  {:name "an-opening-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]
   :input "```clj [:x\n  1]\n(+ 1 2)\n```" :doc [:doc [:code-block [:lang :clj] [:x 1] "(+ 1 2)"]]}
  {:name "a-closing-fence-line-whose-bracket-closes-on-a-later-line" :satisfy [:parser/code-fence :parser/bracket-lines]
-  :input "```\nx\n```[:y\n2]\nafter" :doc [:doc [:code-block "x" [:y 2]] [:p "after"]]}]
+  :input "```\nx\n```[:y\n2]\nafter" :doc [:doc [:code-block "x" [:y 2]] [:p "after"]]}
+
+ {:name "bare-ids-on-the-lines-of-a-fence" :satisfy [:parser/code-fence]
+  :input "```clj::ex [:wide]\nx\n```::b\n\n$$ ::eq\ny\n$$"
+  :doc [:doc [:code-block [:lang :clj] [:id :ex] [:wide] "x" [:id :b]] [:code-block [:lang :math] [:id :eq] "y"]]}]

@@ -67,7 +67,7 @@
     "."]
    [:proof
     {:for [:ref :me [:resolved "ev.medl"]]}
-    [[:ref :me [:resolved "ev.medl"]]]]
+    [:ref :me [:resolved "ev.medl"]]]
    [:def [:id :x] [:h "X"]]
    [:p
     "See "

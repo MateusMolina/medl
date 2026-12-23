@@ -22,7 +22,7 @@
   :args ["lsp"]
   :stdin [{:jsonrpc "2.0" :id 1 :method "initialize" :params {}}
           {:jsonrpc "2.0" :method "textDocument/didOpen"
-           :params {:textDocument {:uri "untitled:a" :languageId "medl" :version 1 :text "a @b::k"}}}
+           :params {:textDocument {:uri "untitled:a" :languageId "medl" :version 1 :text "a @b::k::l"}}}
           {:jsonrpc "2.0" :id 2 :method "shutdown"}
           {:jsonrpc "2.0" :method "exit"}]
   :expect {:exit 0

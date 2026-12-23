@@ -27,7 +27,7 @@ Requirements follow @workflow.
     Of the parts of @classes whose @parser/source-range holds a character, the one whose @parser/source-range lies within every other's; of two with the same @parser/source-range, the one nested in the other in the @block/document.
 
 [:def [#well-formed]] Well-Formed Text
-    A medl text whose @block/document, as @parser compiles it, holds no @parser/error block, in which every @parser/opening-delimiter other than a run of `;` has its @parser/closing-partner, and in which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape[:pl] that is followed, after any whitespace, by a `:`, a `#`, a `[` or an `@` lacks a `]` that balances it.
+    A medl text whose @block/document, as @parser compiles it, holds no @parser/error block, in which every @parser/opening-delimiter other than a run of `;` has its @parser/closing-partner, and in which no `[` of @parser/prose outside @parser/verbatim text and @parser/escape[:pl] that is followed, after any whitespace, by a `:`, a `[` or an `@` lacks a `]` that balances it.
 
 ## Classes
 [#classes-section]
@@ -74,7 +74,7 @@ Whether an `@[` opens a `:link` or an @analysis/reference depends on its first i
 ```medl
 ## Methods **now**      → :marker "##", :heading "Methods", :strong "**now**"
 - see @x[:pl].          → :marker "-", :reference "@x[", :tag ":pl", :reference "]"
-[:fig [#f] [:n 2]] Cap → :tag ":fig", :id "#f", :tag ":n", :data "2", :heading "Cap"
+[:fig::f [:n 2]] Cap   → :tag ":fig", :id "::f", :tag ":n", :data "2", :heading "Cap"
 `@a` and $x$            → :code "`@a`", :math "$x$"
 ;; see @a               → :comment ";; see @a"
 a \*b\* c               → :escape "\*", :escape "\*"

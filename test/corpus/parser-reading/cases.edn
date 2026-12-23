@@ -1,10 +1,10 @@
 ;; @parser/reading — the parser reads every input, and keeps what it cannot read as an `:error` block.
 ;; An `:error` block's message is the implementation's own (`_`).
 [{:name "unreadable-block" :satisfy [:parser/parse-total :parser/parse-error]
-  :input "[:def [#a] :symbol \\pi]\n\nStill here."
-  :doc [:doc [:error [:message _] "[:def [#a] :symbol \\pi]"] [:p "Still here."]]}
+  :input "[:def ::a :symbol \\pi]\n\nStill here."
+  :doc [:doc [:error [:message _] "[:def ::a :symbol \\pi]"] [:p "Still here."]]}
  {:name "unclosed-block-is-text" :satisfy [:parser/edn-text :parser/bracket-place :parser/partner-break]
-  :input "[:def [#b]\n\nAfter.]"
+  :input "[:def ::b\n\nAfter.]"
   :doc [:doc [:p "[:def " [:id :b]] [:p "After.]"]]}
  {:name "unreadable-bracket-in-prose" :satisfy [:parser/parse-total :parser/parse-error]
   :input "text [[:a 1x]] more\n\nnext"
@@ -28,9 +28,9 @@
   :input "```clj [#a 1x]\nx\n```"
   :doc [:doc [:code-block [:lang :clj] [:error [:message _] "[#a 1x]"] "x"]]}
  {:name "unreadable-reference-target" :satisfy [:parser/parse-total :parser/parse-error]
-  ;; `:a::b` does not read back as EDN
-  :input "@a::b"
-  :doc [:doc [:p [:error [:message _] "@a::b"]]]}
+  ;; `:a:::b` does not read back as EDN, and `:b` is no name
+  :input "@a:::b"
+  :doc [:doc [:p [:error [:message _] "@a:::b"]]]}
  {:name "unreadable-tokens" :satisfy [:parser/parse-total :parser/parse-error]
   ;; found by the generative parser test: `.f:`, `:k::` and `.a/` are no EDN; `.ok` is a symbol
   :input "[:def .f:]\n\n[:x :k:: 1]\n\n[:y .a/]\n\n[:z .ok]"
@@ -46,7 +46,7 @@
  {:name "left-open-before-a-paragraph" :satisfy [:parser/delim-unclosed]
   :input "a _b c.\n\nNext _p_." :doc [:doc [:p "a _b c."] [:p "Next " [:i "p"] "."]]}
  {:name "left-open-beside-an-unreadable-part" :satisfy [:parser/delim-unclosed :parser/parse-total :parser/parse-error]
-  :input "a **b @a::k c" :doc [:doc [:p "a **b " [:error [:message _] "@a::k"] " c"]]}
+  :input "a **b @a:::k c" :doc [:doc [:p "a **b " [:error [:message _] "@a:::k"] " c"]]}
  {:name "stars" :satisfy [:parser/delim-unclosed]
   :input "an **open delimiter" :doc [:doc [:p "an **open delimiter"]]}
  {:name "backtick-on-a-later-line" :satisfy [:parser/delim-unclosed]
@@ -97,8 +97,8 @@
   :input "" :doc [:doc]}
  {:name "a-doc-block-written-out-is-a-block-like-any-other" :satisfy [:parser/bracket-gives :parser/line-marker :parser/line-text]
   :input "[:doc [:k 1]\n [:p \"x\"]]" :doc [:doc [:doc [:k 1] [:p "x"]]]}
- {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/medn-id :parser/medn-edn :parser/medn-prose]
-  :input "[:doc\n [:x [#a] .f {:n 1} {{$m$}}]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
+ {:name "a-block-written-out-is-read-in-medn" :satisfy [:parser/id-at :parser/medn-edn :parser/medn-prose]
+  :input "[:doc\n [:x ::a .f {:n 1} {{$m$}}]]" :doc [:doc [:doc [:x [:id :a] .f {:n 1} [:code [:lang :math] "m"]]]]}
  {:name "a-keyword-ending-in-a-colon-does-not-read" :satisfy [:parser/parse-total :parser/parse-error]
   :input "[:x :k: 1]\n\nafter"
   :doc [:doc [:error [:message _] "[:x :k: 1]"] [:p "after"]]}

@@ -39,7 +39,7 @@
  {:name "url-in-parentheses" :satisfy [:parser/ref-url]
   :input "(@[https://w.org])" :expect [:p "(" [:link [:href "https://w.org"]] ")"]}
  {:name "url-glued-to-a-bracket" :satisfy [:parser/ref-url :parser/bracket-glued]
-  :input "@[https://x.org][#site]" :expect [:link [:href "https://x.org"] [:id :site]]}
+  :input "@[https://x.org][::site]" :expect [:link [:href "https://x.org"] [:id :site]]}
  {:name "url-in-medn" :satisfy [:parser/ref-url :parser/medn-content]
   :input "[:see @[https://medl.dev]]" :expect [:see [:link [:href "https://medl.dev"]]]}
  {:name "a-scheme-without-slashes-is-a-name" :satisfy [:parser/ref-url :parser/ref-at]
@@ -75,9 +75,9 @@
  {:name "references-in-a-block-are-not-a-group" :satisfy [:parser/ref-at]
   :input "[:cite @a @b [:pages \"3\"]]" :expect [:cite [:ref :a] [:ref :b] [:pages "3"]]}
  {:name "a-row-of-references-stands-in-place" :satisfy [:parser/bracket-place :parser/ref-at]
-  :input "see [@a @b]." :expect [:p "see " [:ref :a] [:ref :b] "."]}
+  :input "see [[@a] [@b]]." :expect [:p "see " [:ref :a] [:ref :b] "."]}
  {:name "a-bracket-of-references-in-medn-is-data" :satisfy [:parser/medn-content :parser/ref-at]
-  :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
+  :input "[:x [@a @b]]" :expect [:x [:ref :a [:ref :b]]]}
 
  ;; @parser/ref-error
  {:name "bracket-empty" :satisfy [:parser/ref-error]
@@ -129,7 +129,7 @@
  {:name "a-colon-then-a-space-is-punctuation" :satisfy [:parser/ref-at :parser/ref-punctuation]
   :input "Note @a: here" :expect [:p "Note " [:ref :a] ": here"]}
  {:name "a-name-an-edn-keyword-cannot-be-is-an-error" :satisfy [:parser/ref-at :parser/ref-error]
-  :input "x @a::b y" :expect [:p "x " [:error [:message _] "@a::b"] " y"]}
+  :input "x @a::b::c y" :expect [:p "x " [:error [:message _] "@a::b::c"] " y"]}
  {:name "a-name-that-starts-with-a-punctuation-character-is-text" :satisfy [:parser/ref-at]
   :input "see @-a and @_b" :expect [:p "see @-a and @_b"]}
 
@@ -214,4 +214,23 @@
   :input "[:cite @1st \"@2\" :3rd]" :expect [:cite [:ref :_1st] "@2" :3rd]}
  {:name "a-name-of-digits-with-no-edn-name-is-an-error" :satisfy [:parser/ref-error]
   :input "@1/" :expect [:error [:message _] "@1/"]}
-]
+
+ ;; @parser/ref-tag — a `t::` before a target gives `[:tag :t]`
+ {:name "tag-filter" :satisfy [:parser/ref-tag]
+  :input "see @fig::cat." :doc [:doc [:p "see " [:ref :cat [:tag :fig]] "."]]}
+ {:name "tag-filter-before-a-qualified-path" :satisfy [:parser/ref-tag]
+  :input "@n/x::doc/f.c" :doc [:doc [:p [:ref :doc/f.c [:tag :n/x]]]]}
+ {:name "tag-filter-in-a-ref-bracket" :satisfy [:parser/ref-tag :parser/ref-bracket]
+  :input "@[fig::a] and @[fig::x_ b def::1c]"
+  :doc [:doc [:p [:ref :a [:tag :fig]] " and " [:refs [:ref :x_ [:tag :fig]] [:ref :b] [:ref :_1c [:tag :def]]]]]}
+ {:name "tag-filter-before-what-is-glued" :satisfy [:parser/ref-tag :parser/bracket-glued]
+  :input "@fig::a[:pl]{it}" :doc [:doc [:p [:ref :a [:tag :fig] [:pl] "it"]]]}
+ {:name "tag-filter-in-medn" :satisfy [:parser/ref-tag :parser/medn-content]
+  :input "[:cite @fig::a]" :doc [:doc [:cite [:ref :a [:tag :fig]]]]}
+ {:name "tag-filter-without-a-target" :satisfy [:parser/ref-punctuation]
+  :input "see @fig:: here" :doc [:doc [:p "see " [:ref :fig] ":: here"]]}
+ {:name "tag-filter-on-no-name" :satisfy [:parser/ref-error]
+  :input "@[fig::-a] and @a/b/c::d" :doc [:doc [:p [:error [:message _] "@[fig::-a]"] " and " [:error [:message _] "@a/b/c::d"]]]}
+
+ {:name "tag-filter-as-written" :satisfy [:parser/ref-tag]
+  :input "@3d::m" :doc [:doc [:p [:ref :m [:tag :3d]]]]}]

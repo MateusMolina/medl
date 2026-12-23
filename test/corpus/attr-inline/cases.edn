@@ -1,5 +1,5 @@
 ;; @parser/medn-prose, @parser/medn-edn — `{{…}}` reads prose in medn, while strings and plain EDN stay literal.
-[{:name "symbol" :satisfy [:parser/medn-prose] :input "[:def [#a] [:symbol {{$S$}}]] A" :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
- {:name "quoted-literal" :satisfy [:parser/medn-edn] :input "[:def [#a] [:symbol \"$\\\\pi$\"]] A" :expect [:def [:id :a] [:symbol "$\\pi$"] [:h "A"]]}
- {:name "in-vector" :satisfy [:parser/medn-prose] :input "[:def [#a] [:pair [{{$x$}} {{$y$}}]]] A" :expect [:def [:id :a] [:pair [[:code [:lang :math] "x"] [:code [:lang :math] "y"]]] [:h "A"]]}
- {:name "bold-stays" :satisfy [:parser/medn-edn] :input "[:def [#a] [:title \"The **b** term\"]]" :expect [:def [:id :a] [:title "The **b** term"]]}]
+[{:name "symbol" :satisfy [:parser/medn-prose] :input "[:def ::a [:symbol {{$S$}}]] A" :expect [:def [:id :a] [:symbol [:code [:lang :math] "S"]] [:h "A"]]}
+ {:name "quoted-literal" :satisfy [:parser/medn-edn] :input "[:def ::a [:symbol \"$\\\\pi$\"]] A" :expect [:def [:id :a] [:symbol "$\\pi$"] [:h "A"]]}
+ {:name "in-vector" :satisfy [:parser/medn-prose] :input "[:def ::a [:pair [{{$x$}} {{$y$}}]]] A" :expect [:def [:id :a] [:pair [[:code [:lang :math] "x"] [:code [:lang :math] "y"]]] [:h "A"]]}
+ {:name "bold-stays" :satisfy [:parser/medn-edn] :input "[:def ::a [:title \"The **b** term\"]]" :expect [:def [:id :a] [:title "The **b** term"]]}]

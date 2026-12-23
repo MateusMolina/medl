@@ -87,10 +87,10 @@
   :files {"x.medl" "[:ref :nope]\n"}
   :steps [{:open "x.medl"}
           {:diagnostics "x.medl" :expect #{{:range [0 6 0 11] :severity 1}}}]}
- {:name "a-ref-with-two-targets-is-no-reference" :satisfy [:lsp/lsp-diagnostics]
-  :files {"x.medl" "[:def [#a]] A\n\nSee [:ref :a :nope].\n"}
+ {:name "the-target-of-a-ref-is-its-first-child" :satisfy [:lsp/lsp-diagnostics]
+  :files {"x.medl" "[:def [:id :a]] A\n\nSee [:ref :nope :a] and [:ref \"x\" :nope].\n"}
   :steps [{:open "x.medl"}
-          {:diagnostics "x.medl" :expect []}]}
+          {:diagnostics "x.medl" :expect #{{:range [2 10 2 15] :severity 1}}}]}
  {:name "dotted-id-and-dotted-name" :satisfy [:lsp/lsp-diagnostics :lsp/lsp-severity]
   :files {"x.medl" "[#a.b]\n\ntext\n" "notes.v2.medl" "text\n"}
   :steps [{:open "x.medl"}

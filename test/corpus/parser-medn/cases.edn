@@ -1,36 +1,34 @@
-;; @parser/medn-rules — EDN with [#id], {{…}} prose and @ references inside brackets.
-[;; @parser/medn-id — [#name] reads as [:id :name]
- {:name "id" :satisfy [:parser/medn-id]
-  :input "[:figure [#f]]" :doc [:doc [:figure [:id :f]]]}
- {:name "an-id-that-starts-with-a-digit" :satisfy [:parser/medn-id]
-  :input "[:x [#1st] [#_2] [:id :3]]" :expect [:x [:id :_1st] [:id :_2] [:id :3]]}
- {:name "id-with-whitespace" :satisfy [:parser/medn-id]
-  :input "[:figure [ #f ]]" :doc [:doc [:figure [:id :f]]]}
- {:name "id-inst" :satisfy [:parser/medn-id]
-  :input "[#inst]" :doc [:doc [:id :inst]]}
- {:name "inst-is-a-literal-when-given-a-form" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x [#inst \"2020-01-01\"]]" :doc [:doc [:x [#inst "2020-01-01"]]]}
- {:name "inst-in-block" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x #inst \"2020-01-01T00:00:00.000-00:00\"]" :expect [:x #inst "2020-01-01T00:00:00.000-00:00"]}
- {:name "uuid-is-a-literal" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"]" :expect [:x #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6"]}
- {:name "namespaced-is-a-tagged-literal" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x #geo/point [1 2]]" :expect [:x #geo/point [1 2]]}
- {:name "bare-hash-without-form-is-error" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
-  :input "[:x #f]" :doc [:doc [:error [:message _] "[:x #f]"]]}
- {:name "several-ids" :satisfy [:parser/medn-id]
-  :input "[:def [#token] [#tok]]" :expect [:def [:id :token] [:id :tok]]}
- {:name "with-the-other-items" :satisfy [:parser/medn-id]
-  :input "[:figure [#f] [:wide] \"Caption\" [:src \"x.png\"]]"
+;; @parser/medn-rules — EDN with ::id, {{…}} prose and @ references inside brackets.
+;; @parser/medn-content — a `::name` reads as [:id :name], beside the tag or on it
+[{:name "id" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:figure ::f]" :doc [:doc [:figure [:id :f]]]}
+ {:name "id-on-the-tag" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:figure::f [:wide]]" :doc [:doc [:figure [:id :f] [:wide]]]}
+ {:name "id-on-a-tag-with-a-namespace" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:n/x::r]" :doc [:doc [:n/x [:id :r]]]}
+ {:name "id-on-a-keyword-that-is-no-tag" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:x :a::b]" :doc [:doc [:x :a [:id :b]]]}
+ {:name "single-colon-stays-in-the-keyword" :satisfy [:parser/medn-edn]
+  :input "[:dc:title :a:b]" :doc [:doc [:dc:title :a:b]]}
+ {:name "ids-that-start-with-a-digit" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:x ::1st ::a.3 [:id :3]]" :expect [:x [:id :_1st] [:id :a._3] [:id :3]]}
+ {:name "several-ids" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:def::token ::tok]" :expect [:def [:id :token] [:id :tok]]}
+ {:name "id-with-the-other-items" :satisfy [:parser/medn-content :parser/id-at]
+  :input "[:figure ::f [:wide] \"Caption\" [:src \"x.png\"]]"
   :expect [:figure [:id :f] [:wide] "Caption" [:src "x.png"]]}
- {:name "id-in-a-child-block" :satisfy [:parser/medn-id]
-  :input "[:x [:k [#a]]]" :expect [:x [:k [:id :a]]]}
- {:name "id-excludes-symbolic-value" :satisfy [:parser/medn-id :parser/medn-edn]
-  :input "[:x [##Inf]]" :expect [:x [##Inf]]}
- {:name "id-excludes-discard" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
-  :input "[:x [#_]]" :doc [:doc [:error [:message _] "[:x [#_]]"]]}
- {:name "id-excludes-namespaced" :satisfy [:parser/medn-id :parser/parse-total :parser/parse-error]
-  :input "[:x [#a/b]]" :doc [:doc [:error [:message _] "[:x [#a/b]]"]]}
+ {:name "a-vector-that-starts-with-a-shorthand-is-its-block" :satisfy [:parser/medn-head]
+  :input "[:x [::a] [@r] {:k [@s 1]} [@[a b] [:pl]]]"
+  :doc [:doc [:x [:id :a] [:ref :r] {:k [:ref :s 1]} [:refs [:ref :a] [:ref :b] [:pl]]]]}
+ {:name "id-in-a-string-is-text" :satisfy [:parser/medn-content]
+  :input "[:x \"a ::b\" 1 ; ::c\n]" :doc [:doc [:x "a ::b" 1]]}
+ {:name "an-id-with-a-namespace-is-an-error" :satisfy [:parser/medn-content :parser/id-error]
+  :input "[:x ::a/b]" :doc [:doc [:x [:error [:message _] "::a/b"]]]}
+ {:name "tagged-literals" :satisfy [:parser/medn-edn]
+  :input "[:x [#inst \"2020-01-01\"] #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\" #geo/point [1 2] #js {:a 1} [##Inf]]"
+  :expect [:x [#inst "2020-01-01"] #uuid "f81d4fae-7dec-11d0-a765-00a0c91e6bf6" #geo/point [1 2] #js {:a 1} [##Inf]]}
+ {:name "bare-hash-without-form-is-error" :satisfy [:parser/parse-total :parser/parse-error]
+  :input "[:x [#f]]" :doc [:doc [:error [:message _] "[:x [#f]]"]]}
 
  ;; @parser/medn-prose — {{…}} directly in a vector or list enters prose and splices
  {:name "prose-math" :satisfy [:parser/medn-prose]
@@ -82,7 +80,7 @@
  {:name "reference-in-a-list" :satisfy [:parser/medn-content]
   :input "[:eval (f @x)]" :doc [:doc [:eval (f [:ref :x])]]}
  {:name "reference-in-a-vector" :satisfy [:parser/medn-content]
-  :input "[:x [@a @b]]" :expect [:x [[:ref :a] [:ref :b]]]}
+  :input "[:x [[@a] [@b]] (@a @b)]" :expect [:x [[:ref :a] [:ref :b]] ([:ref :a] [:ref :b])]}
  {:name "a-bracket-after-a-reference-is-an-item-of-its-own" :satisfy [:parser/medn-content]
   :input "[:x @a[:pl]]" :expect [:x [:ref :a] [:pl]]}
  {:name "inside-a-string" :satisfy [:parser/medn-content]
@@ -176,6 +174,4 @@
   :input "see [:x @[https://x.org/a;b]]" :expect [:p "see " [:x [:link [:href "https://x.org/a;b"]]]]}
  {:name "a-ref-bracket-in-a-block-holds-no-comment" :satisfy [:parser/partner-escaped :parser/ref-error]
   :input "a [:x @[b ; c]] d" :expect [:p "a " [:x [:error [:message _] "@[b ; c]"]] " d"]}
- {:name "an-id-with-a-digit-after-a-dot" :satisfy [:parser/medn-id]
-  :input "[:x [#1.2] [#a.3] [#-4] [#_5]]" :expect [:x [:id :_1._2] [:id :a._3] [:id :-4] [:id :_5]]}
 ]
