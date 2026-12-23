@@ -1,0 +1,157 @@
+name: Mutate
+
+# Runs the mutation suite (bb mutate) in parallel, one runner per file under
+# src/, and merges the EDN results into one artifact with a summary report
+# ready for /audit. Triggered by hand so normal pushes and pull requests stay
+# light.
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Space-separated source files to mutate (empty: every src/**/*.clj,cljc)"
+        required: false
+        default: ""
+      since:
+        description: "Optional git rev for --since (empty: mutate every form)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          INPUT_FILES: ${{ inputs.files }}
+        run: |
+          if [ -n "${INPUT_FILES// /}" ]; then
+            read -ra arr <<< "$INPUT_FILES"
+          else
+            mapfile -t arr < <(find src -type f \( -name '*.clj' -o -name '*.cljc' \) | LC_ALL=C sort)
+          fi
+          json=$(printf '%s\n' "${arr[@]}" | jq -R 'select(length > 0)' | jq -sc .)
+          echo "files=$json" >> "$GITHUB_OUTPUT"
+
+  mutate:
+    needs: discover
+    if: needs.discover.outputs.files != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJson(needs.discover.outputs.files) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      # the corpus holds highlighting cases, which run both editor grammars:
+      # without them the corpus fails before any mutant is run
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the highlighters' tools
+        run: |
+          npm ci --prefix test/medl/highlight
+          npm install -g tree-sitter-cli@0.27.0
+      - name: Mutate ${{ matrix.file }}
+        env:
+          FILE: ${{ matrix.file }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          mkdir -p target/mutate
+          slug=$(printf '%s' "$FILE" | tr '/.' '__')
+          args=(--jobs "$(nproc)" --edn "target/mutate/${slug}.edn")
+          if [ -n "$SINCE" ]; then
+            args+=(--since "$SINCE")
+          fi
+          printf 'File: %s\n' "$FILE" > "target/mutate/${slug}.txt"
+          bb mutate "${args[@]}" "$FILE" | tee -a "target/mutate/${slug}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutate-${{ strategy.job-index }}
+          path: target/mutate/*
+          retention-days: 7
+
+  report:
+    needs: mutate
+    if: ${{ !cancelled() && (needs.mutate.result == 'success' || needs.mutate.result == 'failure') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          bb: latest
+      - uses: actions/download-artifact@v4
+        with:
+          path: target/mutate-parts
+          pattern: mutate-*
+          merge-multiple: true
+      - name: Merge results and write summary
+        run: |
+          mkdir -p target/mutate
+          bb -e '
+            (require (quote [babashka.fs :as fs])
+                     (quote [clojure.edn :as edn])
+                     (quote [clojure.pprint :as pp])
+                     (quote [clojure.string :as str]))
+            (let [edns (sort (map str (fs/glob "target/mutate-parts" "*.edn")))
+                  all  (vec (mapcat #(edn/read-string (slurp %)) edns))
+                  txts (sort (map str (fs/glob "target/mutate-parts" "*.txt")))
+                  row  (fn [label xs]
+                         (let [f   (frequencies (map :outcome xs))
+                               t   (get f :timeout 0)
+                               k   (+ (get f :killed 0) t)
+                               r   (get f :reached 0)
+                               u   (get f :unreached 0)
+                               i   (get f :invalid 0)
+                               e   (get f :equivalent 0)
+                               s   (+ r u)
+                               pct (if (pos? (+ k s)) (format "%.1f%%" (* 100.0 (/ k (+ k s)))) "—")]
+                           (str "| " label " | " (count xs) " | " k " | " r " | " u " | " i " | " e " | " pct " |")))
+                  by-file (sort-by key (group-by :file all))
+                  section (fn [t]
+                            (let [lines (str/split-lines (str/trim (slurp t)))
+                                  file  (str/replace (first lines) #"^File:\s*" "")
+                                  score (second lines)
+                                  body  (str/join "\n" (rest lines))]
+                              ["<details>"
+                               (str "<summary><code>" file "</code> — " (or score "no output") "</summary>")
+                               ""
+                               "```"
+                               body
+                               "```"
+                               "</details>"
+                               ""]))
+                  summary (str/join "\n"
+                            (concat
+                              ["## Mutation summary"
+                               ""
+                               "| File | Total | Killed | Reached | Unreached | Invalid | Equivalent | Score |"
+                               "|---|---:|---:|---:|---:|---:|---:|---:|"]
+                              (map (fn [[f xs]] (row (str "`" f "`") xs)) by-file)
+                              [(row "**Total**" all)
+                               ""]
+                              (mapcat section txts)))]
+              (spit "target/mutate/mutants.edn" (with-out-str (pp/pprint all)))
+              (spit (System/getenv "GITHUB_STEP_SUMMARY") (str summary "\n") :append true))
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutants
+          path: target/mutate/mutants.edn
+          retention-days: 14
