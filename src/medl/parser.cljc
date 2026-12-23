@@ -245,11 +245,15 @@
 
 (defn- ref-start?
   "Is the `@` at `i` a reference, not part of a word (an e-mail address)? An
-  `@[` is read before this is asked (@parser/ref-glued)."
-  [^String s i]
+  `@[` is read before this is asked (@parser/ref-glued). `glue` is where the
+  block or the closing delimiter read last ends: a `_` there is no text, as no
+  block ends in one."
+  [^String s i glue]
   (or (zero? i)
       (let [p (nth s (dec i))]
-        (not (or (letter-or-digit? p) (#{\/ \. \_ \-} p))))))
+        (if (= p \_)
+          (= glue i)
+          (not (or (letter-or-digit? p) (#{\/ \. \-} p)))))))
 
 (defn- ref-block
   "`[:ref target]`, carrying where it was read from."
@@ -309,11 +313,11 @@
 
 (defn- ref-end
   "Index after the reference an `@` at `i` writes, as `inline` reads it but
-  without making it; nil when it writes none."
-  [^String s i]
+  without making it; nil when it writes none. `glue` as in `ref-start?`."
+  [^String s i glue]
   (cond
     (= \[ (char-at s (inc i))) (ref-bracket-end s (inc i))
-    (not (ref-start? s i)) nil
+    (not (ref-start? s i glue)) nil
     :else (when-let [nm (bare-name s i)] (+ i 1 (count nm)))))
 
 (defn- read-ref-bracket
@@ -450,7 +454,7 @@
                 (when-let [e (ref-bracket-end s (inc j))]
                   (recur e (dec-pending stack)))
                 (token-start? s j)
-                (if-let [e (ref-end s j)]
+                (if-let [e (ref-end s j -1)]
                   (recur e (dec-pending stack))
                   (recur (inc j) (dec-pending stack)))
                 :else (recur (token-end s j) (dec-pending stack)))
@@ -655,15 +659,15 @@
   @parser/partner-escaped, @parser/partner-spans, @parser/partner-refs):
   [end block?], `block?` when it is an inline block that a bracket or a `{…}`
   span right after it is glued to (@parser/glued); nil when `i` starts
-  none."
-  [^String s i]
+  none. `glue` as in `ref-start?`."
+  [^String s i glue]
   (case (nth s i)
     \\ (when (ascii-punct? (char-at s (inc i))) [(+ i 2) false])
     \` (if-let [e (code-span-end s i)] [e true] [(+ i (run-length s i \`)) false])
     \$ (if-let [k (math-close s i)] [(inc k) true] [(inc i) false])
     \{ (if-let [e (brace-span-end s i)] [e true] [(inc i) false])
     \[ (when-let [[e blk] (bracket-unit s i)] [e blk])
-    \@ (if-let [e (ref-end s i)] [e true] (when (= \[ (char-at s (inc i))) [(+ i 2) false]))
+    \@ (if-let [e (ref-end s i glue)] [e true] (when (= \[ (char-at s (inc i))) [(+ i 2) false]))
     \; (when-let [e (comment-end s i)] [e false])
     nil))
 
@@ -804,7 +808,7 @@
     (loop [i 0, glue -1, stack [], pairs {}, unclosed {}]
       (if (>= i n)
         {:pairs pairs :unclosed (mark-left unclosed stack)}
-        (if-let [[e blk] (prose-unit s i)]
+        (if-let [[e blk] (prose-unit s i glue)]
           (recur e (if blk e -1) stack pairs unclosed)
           (if-let [d (emph-at s i)]
             (let [w       (count d)
@@ -980,7 +984,7 @@
 
              ;; a link (@parser/ref-url) or a bare reference (@parser/ref-at)
              (= c \@)
-             (if (ref-start? s i)
+             (if (ref-start? s i glue)
                (if-let [[node e] (read-bare-ref s i pos)]
                  (let [[out e] (emit node e)]
                    (recur e out e))
@@ -1148,7 +1152,7 @@
             (recur text j (inc k) -1 ends))
 
           :else
-          (if-let [[e blk] (prose-unit text k)]
+          (if-let [[e blk] (prose-unit text k (if (contains? ends k) k -1))]
             (recur text j e (if blk e -1) ends)
             (recur text j (inc k) -1 ends)))))))
 
@@ -1362,7 +1366,7 @@
       (if (>= i n)
         out
         (let [c (nth s i)
-              [e blk] (when (not= c \{) (prose-unit s i))]
+              [e blk] (when (not= c \{) (prose-unit s i -1))]
           (if (and e (> e (inc i)) (not= c \\) (or blk (= c \[)))
             (recur e (if blk e -1) (conj out [i e]))
             (recur (or e (inc i)) (if blk e -1) out)))))))
