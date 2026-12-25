@@ -4,7 +4,7 @@ How medl's @specification, its @test[:pl] and its implementation stay in step.
 The @specification is the contract; everything else is checked against it.
 This document is not part of the @specification: its `:req` blocks are rules for the people, the agents and the checks of this repository.
 
-- Everything lands on `main` by a maintainer's decision (@approval), as a pull request or as a branch merged directly, and the @area[:pl] it touches decide what checks it (@checks).
+- Everything lands as a pull request that a maintainer merges (@approval), and the @area[:pl] it touches decide what checks it (@checks).
 - A **spec change** alters the contract, together with the @test[:pl] that show it.
 - An **unfold** turns the @requirement[:pl] it opened into code, @test[:pl] and @stamp[:pl], and hands back what the text does not settle as an @escalation.
 - A **fix** makes the code meet a @requirement it breaks.
@@ -33,7 +33,7 @@ They guide judgement; no tool checks them.
     A pattern over a file's path from the root: `*` matches within one segment, `?` one character, `**/` any number of whole segments, and a final `/**` everything below.
 
 [:def::change] Change
-    A pull request, or a branch merged directly, as it lands on `main`.
+    A pull request, as it lands on `main`.
     Its commits are drafts, and no rule reads its title, its description or its commit messages.
 
 [:def::specification] Specification
@@ -262,7 +262,6 @@ Without a @witness, a failing @test is a defect of the implementation.
 ::checks
 
 CI runs both checks on a pull request, on the result of merging it, so two sound changes cannot make an unsound `main` together.
-For a branch merged directly, whoever merges it runs them on that result, with `--base origin/main`, before pushing.
 The pre-commit hook runs the first one on the staged files.
 
 [:req::check-change]
