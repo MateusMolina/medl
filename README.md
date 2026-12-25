@@ -54,6 +54,8 @@ the command includes are in the `medl-licenses` folder beside it.
   your `PATH`. `medl parse doc.medl` prints the EDN, `medl analyze <folder>` the
   resolved documents of a folder, and `medl rename` and `medl remove` the edits
   that change them ([`spec/cli.medl`](spec/cli.medl)).
+  The macOS command is not notarized by Apple: if macOS blocks it, run
+  `xattr -d com.apple.quarantine medl` on it once.
 - **VS Code:** `code --install-extension medl-vscode-<platform>.vsix`:
   highlighting, diagnostics, navigation, completion, rename and equation previews.
 - **Another editor:** start the language server as `medl lsp` over stdio,
@@ -64,7 +66,7 @@ the command includes are in the `medl-licenses` folder beside it.
 
   ```clojure
   ;; deps.edn
-  {:deps {io.github.MateusMolina/medl {:git/tag "v0.1.0" :git/sha "<the tag's commit>"}}}
+  {:deps {io.github.MateusMolina/medl {:git/tag "v0.1.0" :git/sha "fca5fe14bf9e5e09302d5def115e14b055152b7c"}}}
   ```
 
 From a checkout, [babashka](https://babashka.org) runs the same command as
