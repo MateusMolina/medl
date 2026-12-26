@@ -5,9 +5,9 @@ medl is specification-driven: the specification comes first, and the tests and t
 ## Ways in
 ::ways
 
-We have little time to review, so there are two main ways in: work that a machine can check, and work that starts as an accepted issue.
-Typo and documentation fixes are welcome too.
-For anything else, please open an issue first: we may close a pull request that does not fit.
+Contributions are welcome, and these are the quickest for us to accept.
+So are fixes to typos and documentation: just open a pull request.
+Something else in mind? Open an issue first, so we can agree on it before you spend time on it.
 
 [:way::gap] Find a gap in the specification
     Open an issue with an input on which the specification is silent, or that two readings of it give two outputs for.

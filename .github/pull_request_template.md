@@ -1,6 +1,6 @@
 <!--
-We have little time to review. From outside, these are the pull requests we can
-take (https://medl.dev/contributing.html#ways):
+Thank you for contributing! These are the quickest for us to accept
+(https://medl.dev/contributing.html#ways):
 
 - it links an open issue labelled "open for contribution": write "Closes #123";
 - it only adds corpus cases under test/corpus/, and names each surviving mutant
@@ -13,6 +13,6 @@ take (https://medl.dev/contributing.html#ways):
   test/corpus/ that fail without it, and no other files (bb check-fix);
 - it fixes a typo or the documentation.
 
-For anything else, please open an issue first: we may close a pull request that
-does not fit.
+Something else in mind? Open an issue first, so we can agree on it before you
+spend time on it.
 -->

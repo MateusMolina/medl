@@ -20,9 +20,9 @@ binary; a tag `v*` publishes them as a GitHub Release.
 
 ## Ways in
 
-We have little time to review, so these are the pull requests we can take. Typo
-and documentation fixes are welcome too. For anything else, please open an issue
-first: we may close a pull request that does not fit.
+Contributions are welcome, and these are the quickest for us to accept. So are
+fixes to typos and documentation: just open a pull request. Something else in
+mind? Open an issue first, so we can agree on it before you spend time on it.
 
 | You bring | What to do | Checked by |
 |---|---|---|
