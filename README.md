@@ -8,8 +8,10 @@ extend it when you need it.
 > version 1.0. A new version may require changes to your documents.
 
 **Everything is a block.** A block is a vector: a keyword, its tag, then its
-children. Headings, lists and emphasis are shorthand for blocks you could write
-by hand, so these two lines compile to the same block:
+children. That is plain [EDN](https://github.com/edn-format/edn), Clojure's data
+notation, so any EDN reader can read what medl compiles to. Headings, lists and
+emphasis are shorthand for blocks you could write by hand, so these two lines
+compile to the same block:
 
 ```medl
 A token lasts **30 minutes**.

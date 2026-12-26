@@ -6,6 +6,7 @@
 
 [:principle::block] Everything is a block
     A block is a vector: a keyword, its tag, then its children.
+    That is plain @[https://github.com/edn-format/edn]{EDN}, Clojure's data notation, so any EDN reader can read what medl compiles to.
     A string child is text, a block child is a block of its own, and any other value is data for whatever knows the tag.
     Headings, lists and emphasis are shorthand for blocks you could write by hand, so the two lines below compile to the same block.
 
