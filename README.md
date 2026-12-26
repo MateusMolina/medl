@@ -56,8 +56,10 @@ the command includes are in the `medl-licenses` folder beside it.
   that change them ([`spec/cli.medl`](spec/cli.medl)).
   The macOS command is not notarized by Apple: if macOS blocks it, run
   `xattr -d com.apple.quarantine medl` on it once.
-- **VS Code:** `code --install-extension medl-vscode-<platform>.vsix`:
-  highlighting, diagnostics, navigation, completion, rename and equation previews.
+- **VS Code:** install
+  [medl](https://marketplace.visualstudio.com/items?itemName=medl.medl) from the
+  Marketplace, or run `code --install-extension medl.medl`: highlighting,
+  diagnostics, navigation, completion, rename and equation previews.
 - **Another editor:** start the language server as `medl lsp` over stdio,
   and highlight with the tree-sitter grammar in `tree-sitter-medl/`.
 - **Clojure:** depend on a release tag with the Clojure CLI, then

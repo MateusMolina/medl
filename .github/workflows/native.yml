@@ -106,7 +106,13 @@ jobs:
           if [ -f ../../target/medl.exe ]; then cp ../../target/medl.exe bin/; else cp ../../target/medl bin/; fi
           cp -R ../../target/medl-licenses bin/
           npm ci
-          npx --yes @vscode/vsce@3 package --target ${{ matrix.vscode }} -o "../../dist/medl-vscode-${{ matrix.platform }}.vsix"
+          # a release tag v1.2.3 gives the package its version, 1.2.3; any other
+          # build keeps package.json's. The file itself is not changed.
+          version=()
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            version=("${BASH_REMATCH[1]}" --no-update-package-json --no-git-tag-version)
+          fi
+          npx --yes @vscode/vsce@3 package ${version[@]+"${version[@]}"} --target ${{ matrix.vscode }} -o "../../dist/medl-vscode-${{ matrix.platform }}.vsix"
       - uses: actions/upload-artifact@v4
         with:
           name: medl-${{ matrix.platform }}
