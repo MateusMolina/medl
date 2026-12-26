@@ -71,8 +71,8 @@ A test is a case in `test/corpus/`: an input, the output expected, and the requi
 ## Unfold
 ::unfold
 
-An unfold turns the requirements added or changed since the last one into tests and implementation.
-Where the specification is silent or contradicts itself, it asks a person instead of guessing.
+In an unfold, an agent turns the requirements added or changed since the last one into tests and implementation.
+Where the specification is silent or contradicts itself, the agent does not guess: it records the question in `escalations/`, and a maintainer decides.
 
 Only maintainers run unfolds for now: no check can tell whether code does only what the tests ask, so each one needs a full review.
 Later, they may open to contributors who have built trust through changes a machine can check.
