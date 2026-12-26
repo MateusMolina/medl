@@ -25,8 +25,7 @@ A token lasts **30 minutes**.
 **One vocabulary for people and agents.** Agents drift: one writes _token_,
 another _session key_. In medl you define a concept once, with an id, and point
 at it with `@id` from any document of the folder. medl reports the references
-that name nothing. It checks references, not plain words: a term written without
-`@` can still drift.
+that name nothing.
 
 ```medl
 ;; glossary.medl

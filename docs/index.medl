@@ -20,7 +20,6 @@
     Agents drift: one writes _token_, another _session key_.
     In medl you define a concept once, with an id, and point at it with `@id` from any document of the folder.
     medl reports the references that name nothing, and a rename in your editor updates the others.
-    It checks references, not plain words: a term written without `@` can still drift.
 
     [:snippet [:run :analyze [:show "api.medl"]]]
         ```medl [:file "glossary.medl"]
