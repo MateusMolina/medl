@@ -10,8 +10,7 @@ extend it when you need it.
 **Everything is a block.** A block is a vector: a keyword, its tag, then its
 children. That is plain [EDN](https://github.com/edn-format/edn), Clojure's data
 notation, so any EDN reader can read what medl compiles to. Headings, lists and
-emphasis are shorthand for blocks you could write by hand, so these two lines
-compile to the same block:
+emphasis are shorthand for blocks: these two lines compile to the same one.
 
 ```medl
 A token lasts **30 minutes**.
@@ -24,10 +23,10 @@ A token lasts **30 minutes**.
 ```
 
 **One vocabulary for people and agents.** Agents drift: one writes _token_,
-another _session key_, a third invents a term of its own. In medl a concept is
-defined once, with an id, and every document points at it with `@id`. medl
-resolves each reference across the whole folder and reports the ones that name
-nothing, so a drifted term is an error instead of a quiet misunderstanding.
+another _session key_. In medl you define a concept once, with an id, and point
+at it with `@id` from any document of the folder. medl reports the references
+that name nothing. It checks references, not plain words: a term written without
+`@` can still drift.
 
 ```medl
 ;; glossary.medl
@@ -51,21 +50,19 @@ More use cases, a step-by-step introduction and a live editor are on
 
 ## Use it
 
-Each [release](https://github.com/MateusMolina/medl/releases) has the `medl`
-command for Linux x64, macOS (arm64 and x64) and Windows x64, and the VS Code
-extension with it inside. Nothing else needs installing. The licenses of what
-the command includes are in the `medl-licenses` folder beside it.
+For Linux x64, macOS (arm64 and x64) and Windows x64:
 
-- **The command line:** unpack `medl-<platform>.tar.gz` (`.zip` on Windows) onto
-  your `PATH`. `medl parse doc.medl` prints the EDN, `medl analyze <folder>` the
-  resolved documents of a folder, and `medl rename` and `medl remove` the edits
-  that change them ([`spec/cli.medl`](spec/cli.medl)).
-  The macOS command is not notarized by Apple: if macOS blocks it, run
-  `xattr -d com.apple.quarantine medl` on it once.
 - **VS Code:** install
   [medl](https://marketplace.visualstudio.com/items?itemName=medl.medl) from the
-  Marketplace, or run `code --install-extension medl.medl`: highlighting,
-  diagnostics, navigation, completion, rename and equation previews.
+  Marketplace, or run `code --install-extension medl.medl`. It includes the
+  `medl` command it needs.
+- **The command line:** download `medl-<platform>` from the
+  [latest release](https://github.com/MateusMolina/medl/releases/latest) and
+  unpack it onto your `PATH`. `medl parse doc.medl` prints a document as EDN, and
+  `medl analyze <folder>` a folder's documents with what each reference points
+  at. [`spec/cli.medl`](spec/cli.medl) has the rest.
+  If macOS blocks the command, which Apple has not notarized, run
+  `xattr -d com.apple.quarantine medl` once.
 - **Another editor:** start the language server as `medl lsp` over stdio,
   and highlight with the tree-sitter grammar in `tree-sitter-medl/`.
 - **Clojure:** depend on a release tag with the Clojure CLI, then
