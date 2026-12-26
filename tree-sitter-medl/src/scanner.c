@@ -1,5 +1,6 @@
 // External scanner for tree-sitter-medl: held blocks, restart continuation,
-// fixed emphasis delimiters (**, _, ~~), and code/math spans.
+// fixed emphasis delimiters (**, _, ~~), code/math spans, and the braces of a
+// `{…}` span.
 
 #include "tree_sitter/parser.h"
 
@@ -19,6 +20,7 @@ enum TokenType {
   CODE_WHOLE, CODE_FIRST, CODE_MID, CODE_LAST,
   MATH_WHOLE, MATH_FIRST, MATH_MID, MATH_LAST,
   COMMENT, COMMENT_NESTED,
+  BRACE_O, BRACE_GLUED, BRACE_C,
   ERROR_SENTINEL
 };
 
@@ -352,7 +354,9 @@ static bool continues(const Scanner *s, const int32_t *ln, int len, uint32_t pre
   }
 }
 
-static int read_text(Scanner *s, TSLexer *lexer, int n, bool medn) {
+// The text from the lexer on, in `s->buf` from `n`; `over` the lines that a
+// glued brace reads as one with it, up to a blank line or a fence.
+static int read_text(Scanner *s, TSLexer *lexer, int n, bool over) {
   uint32_t prev = s->text_ind;
   while (!lexer->eof(lexer) && n < BUF_MAX) {
     int32_t d = lexer->lookahead;
@@ -361,7 +365,8 @@ static int read_text(Scanner *s, TSLexer *lexer, int n, bool medn) {
       int len = read_line(lexer, s->line, LINE_MAX);
       int p;
       uint32_t ind = indent_of(s->line, len, &p);
-      if (!continues(s, s->line, len, prev, medn)) break;
+      if (!continues(s, s->line, len, prev, over)) break;
+      if (over && (p >= len || fence_at(s->line, len, p) || dollar_fence_at(s->line, len, p))) break;
       prev = ind;
       s->buf[n++] = '\n';
       for (int i = 0; i < len && n < BUF_MAX; i++) s->buf[n++] = s->line[i];
@@ -601,6 +606,18 @@ static bool emit(TSLexer *lexer, int symbol) {
   return true;
 }
 
+// A `{` opens a span when a `}` balances it (@parser/partner-braces) in its
+// text or, glued to a block, on a later line that no blank line or fence comes
+// before (@parser/bracket-lines, @parser/partner-break).
+static bool scan_brace(Scanner *s, TSLexer *lexer, bool glued) {
+  advance(lexer);
+  lexer->mark_end(lexer);
+  s->buf[0] = '{';
+  int n = read_text(s, lexer, 1, glued);
+  Text t = {s->buf, n};
+  return brace_end(&t, 0) >= 0 && emit(lexer, glued ? BRACE_GLUED : BRACE_O);
+}
+
 static bool scan_delimiter(Scanner *s, TSLexer *lexer, const bool *valid_symbols, int32_t c) {
   int w = (c == '_') ? 1 : 2;
   int open_sym  = (c == '*') ? STAR_O : (c == '_') ? US_O : TILDE_O;
@@ -833,6 +850,16 @@ bool tree_sitter_medl_external_scanner_scan(void *payload, TSLexer *lexer, const
            !(nested && lexer->lookahead == '}')) advance(lexer);
     lexer->mark_end(lexer);
     return emit(lexer, nested ? COMMENT_NESTED : COMMENT);
+  }
+
+  if (lexer->lookahead == '{' && (valid_symbols[BRACE_O] || valid_symbols[BRACE_GLUED])) {
+    return scan_brace(s, lexer, valid_symbols[BRACE_GLUED]);
+  }
+  // between the braces of a span every other brace is a span's too
+  if (lexer->lookahead == '}' && valid_symbols[BRACE_C]) {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    return emit(lexer, BRACE_C);
   }
 
   if (delimiter_valid(valid_symbols, lexer->lookahead)) {

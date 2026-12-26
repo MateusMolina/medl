@@ -78,4 +78,8 @@ b
 
  ;; the text of an opener whose bracket closes on a later line starts where the opener does
  {:name "an-opener-closing-on-a-later-line" :satisfy [:highlight/highlight-restart]
-  :input "a _b\n\n[:x\n  ::f] A cat" :ignore ["a _b"] :spans [[:tag ":x"] [:id "::f"] [:heading "A cat"]]}]
+  :input "a _b\n\n[:x\n  ::f] A cat" :ignore ["a _b"] :spans [[:tag ":x"] [:id "::f"] [:heading "A cat"]]}
+ {:name "a-string-left-open-in-a-bracket-before-a-paragraph" :satisfy [:highlight/highlight-restart]
+  :input "x [:a \"b\n\n_c_ and \"d\""
+  :ignore ["x [:a \"b"]
+  :spans [[:emphasis "_c_"]]}]
