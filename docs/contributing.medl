@@ -7,9 +7,9 @@ Two building blocks carry every change: a **spec** and an **unfold**.
 ## Ways in
 ::ways
 
-Maintainers have little time to review.
-So there are two ways in: work that a machine can check, and work that starts as an accepted issue.
-Any other pull request from outside is closed automatically, with a link back to this page.
+We have little time to review, so there are two main ways in: work that a machine can check, and work that starts as an accepted issue.
+Typo and documentation fixes are welcome too.
+For anything else, please open an issue first: we may close a pull request that does not fit.
 
 [:way::gap [:by :brainpower]] Find a gap in the specification
     Find an input on which the specification is silent, or that two readings of it give two outputs for, and open an issue with it: the input, the requirements it touches, and what each reading gives.

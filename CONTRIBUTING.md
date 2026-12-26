@@ -20,10 +20,9 @@ binary; a tag `v*` publishes them as a GitHub Release.
 
 ## Ways in
 
-Maintainers have little time to review, so a pull request from outside is
-either one a machine can check, or one that starts from an accepted issue. Any
-other is closed automatically (`.github/workflows/pr-gate.yml`) with a link
-back here.
+We have little time to review, so these are the pull requests we can take. Typo
+and documentation fixes are welcome too. For anything else, please open an issue
+first: we may close a pull request that does not fit.
 
 | You bring | What to do | Checked by |
 |---|---|---|
