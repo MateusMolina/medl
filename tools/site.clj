@@ -339,17 +339,32 @@
   [{:keys [out narrow]}]
   [:pre.edn [:code.w-wide (code-lines (hl/edn out))] [:code.w-narrow (code-lines (hl/edn narrow))]])
 
-(defn- snippet [ctx b]
-  (let [{:keys [files runs]} (run-snippet b)]
-    [:div.snippet
+(defn- snippet
+  "A snippet's source beside its output. On a narrow screen the two are tabs,
+  chosen by radio buttons that only CSS reads, except in the principle, which
+  asks the reader to compare them."
+  [ctx b]
+  (let [{:keys [files runs]} (run-snippet b)
+        tabs? (not (:compare? ctx))
+        group (str "snippet-" (swap! (:snippets ctx) inc))
+        tab   (fn [side label checked?]
+                (let [id (str group "-" side)]
+                  (list [:input {:type "radio" :name group :id id :class (str "tab-" side) :checked checked?}]
+                        [:label {:for id} label])))
+        command (fn [label] (str/join " " (take 2 (str/split label #" "))))]
+    [:div.snippet {:class (when tabs? "tabbed")}
+     (when tabs?
+       [:div.tabs {:role "radiogroup" :aria-label "Show"}
+        (tab "source" (if (next files) (str (count files) " files") (:file (first files))) true)
+        (tab "output" (str "$ " (command (:label (first runs)))) false)])
      [:div.pane
       (when (some #(str/includes? (:file %) "/") files)
         (list [:div.label "the folder"] [:pre.tree [:code (code-lines [[nil (tree (map :file files))]])]]))
       (for [{:keys [file text]} files]
-        (list [:div.label file] [:pre.medl [:code (code-lines (hl/medl text))]]))]
+        (list [:div.label {:class (when-not (next files) "only")} file] [:pre.medl [:code (code-lines (hl/medl text))]]))]
      [:div.pane
       (for [{:keys [label] :as run} runs]
-        (list [:div.label "$ " label] (edn-code run)))]]))
+        (list [:div.label {:class (when-not (next runs) "only")} "$ " label] (edn-code run)))]]))
 
 (defn- editor
   "The live editor, holding the text of the block's medl fence, and, until the
@@ -436,7 +451,7 @@
         :principle [:section.principle {:id (anchor-of ctx x)}
                     [:div.kicker "The principle"]
                     (heading ctx x 2)
-                    (render-kids ctx' (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
+                    (render-kids (assoc ctx' :compare? true) (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
         :way     [:section.way {:id (anchor-of ctx x)}
                   (when-let [by (kid x :by)]
                     [:div.kicker (str/capitalize (name (second by)))])
@@ -523,6 +538,17 @@ pre{background:var(--soft);padding:.8rem 1rem;border-radius:8px;overflow-x:auto;
 .tagline{font-size:1.25rem;color:var(--mute);max-width:42rem}
 .snippet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-top:1rem}
 @media (max-width:760px){.snippet{grid-template-columns:1fr}}
+.tabs{display:none}
+@media (max-width:760px){
+  .tabbed{gap:0!important}
+  .tabs{display:flex;gap:1.1rem;border-bottom:1px solid var(--line);margin-bottom:.25rem}
+  .tabs input{position:absolute;opacity:0;pointer-events:none}
+  .tabs label{font:12.5px ui-monospace,monospace;color:var(--mute);padding:.6rem .1rem;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+  .tabs input:checked+label{color:var(--fg);border-bottom-color:var(--accent)}
+  .tabs input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  .tabbed .label.only{display:none}
+  .tabbed:has(.tab-source:checked)>.pane:nth-of-type(3),.tabbed:has(.tab-output:checked)>.pane:nth-of-type(2){display:none}
+}
 .label{font:12px ui-monospace,monospace;color:var(--mute);margin-top:.5rem}
 .tool{margin:1rem 0} .tool p{margin:.2rem 0;color:var(--mute)}
 .cta a{display:inline-block;margin-top:.5rem;padding:.55rem 1.1rem;border-radius:8px;background:var(--accent);color:var(--bg);text-decoration:none;font-weight:600}
@@ -693,7 +719,8 @@ for (const e of document.querySelectorAll('.editor')) near.observe(e);"))
                             :diagrams? (boolean (or (find-block doc :component) (find-block doc :components)))
                             :menu    (find-block landing :menu)
                             :credit  (find-block landing :credit)
-                            :anchors (anchors doc) :chain [] :depth 1 :source s}
+                            :anchors (anchors doc) :chain [] :depth 1 :source s
+                            :snippets (atom 0)}
                       nav  (when (or (= s "docs/architecture.medl") (str/starts-with? s "spec/"))
                              (for [{:keys [path title]} (cons {:path "docs/architecture.medl" :title "overview"}
                                                               spec-pages)]
