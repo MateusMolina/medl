@@ -2,7 +2,12 @@
 
 [medl](https://medl.dev) is a specification language for people and agents:
 write almost like markdown and extend it when you need it. This extension
-supports `.medl` files in VS Code:
+supports `.medl` files in VS Code.
+
+> **Note:** medl is young: expect its syntax and specification to change a lot until
+> version 1.0. A new version may require changes to your documents.
+
+It gives you:
 
 - **Highlighting** of everything the parser reads.
 - **Diagnostics**, such as a reference that resolves to nothing.

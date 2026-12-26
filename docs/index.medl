@@ -208,6 +208,9 @@
 ## What you get
 ::tools
 
+medl is young: expect its syntax and specification to change **a lot** until version 1.0.
+A new version may require changes to your documents.
+
 [:tool::cli] The `medl` command
     `medl parse`, `medl analyze`, `medl rename` and `medl remove`: one binary for Linux, macOS and Windows, with nothing else to install.
 

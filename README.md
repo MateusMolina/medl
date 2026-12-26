@@ -3,6 +3,10 @@
 A specification language for people and agents: write almost like markdown and
 extend it when you need it.
 
+> [!NOTE]
+> medl is young: expect its syntax and specification to change a lot until
+> version 1.0. A new version may require changes to your documents.
+
 **Everything is a block.** A block is a vector: a keyword, its tag, then its
 children. Headings, lists and emphasis are shorthand for blocks you could write
 by hand, so these two lines compile to the same block:
