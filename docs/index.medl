@@ -6,8 +6,8 @@
 
 [:principle::block] Everything is a block
     A block is a vector: a keyword, its tag, then its children.
-    A string child is text, a block child is a block of its own, and any other value is data for whatever knows the tag.
-    Headings, lists and emphasis are shorthand for blocks you could write by hand, so the two lines below compile to the same block.
+    That is plain @[https://github.com/edn-format/edn]{EDN}, Clojure's data notation, so any EDN reader can read what medl compiles to.
+    Headings, lists and emphasis are shorthand for blocks: these two lines compile to the same one.
 
     [:snippet]
         ```medl
@@ -17,9 +17,9 @@
         ```
 
 [:usecase::vocabulary] One vocabulary for people and agents
-    Agents drift: one writes _token_, another _session key_, a third invents a term of its own.
-    In medl a concept is defined once, with an id, and every document points at it with `@id`.
-    medl resolves each reference across the whole folder and reports the ones that name nothing, so a drifted term is an error instead of a quiet misunderstanding, and a rename rewrites every use.
+    Agents drift: one writes _token_, another _session key_.
+    In medl you define a concept once, with an id, and point at it with `@id` from any document of the folder.
+    medl reports the references that name nothing, and a rename in your editor updates the others.
 
     [:snippet [:run :analyze [:show "api.medl"]]]
         ```medl [:file "glossary.medl"]
@@ -32,8 +32,8 @@
         ```
 
 [:usecase::blocks] Your own blocks, no plugin
-    A decision record, a requirement, a figure: any block is written as the EDN it is, in the middle of prose, and the parser keeps it as written.
-    Your tags are your schema, and the document is data that any EDN reader can query.
+    A decision record, a requirement, a figure: write any block as EDN, in the middle of prose.
+    medl keeps your tags and their data; what they mean is up to you.
 
     [:snippet]
         ```medl
@@ -43,8 +43,8 @@
         ```
 
 [:usecase::glue] Point at a phrase, not just a page
-    Glue a bracket to a phrase to name it, mark it or cite for it, as many brackets as it needs.
-    An agent can flag the one claim it could not verify, and a reviewer can answer exactly that claim, in words of their own.
+    Glue a bracket to a phrase to name it, mark it or cite a source.
+    An agent can flag the one claim it could not verify, and a reviewer can answer that claim.
 
     [:snippet [:run :analyze]]
         ```medl [:file "claims.medl"]
@@ -55,14 +55,13 @@
         ```
 
 [:usecase::components] Your components, your renderer
-    Name the parts of a page as blocks and let a small program turn them into HTML, slides or tickets.
-    The document is nested vectors, so a renderer is a function over them: short enough for an agent to write and for you to review.
-    This page is written that way; here is the source of the use case above, as the renderer of this site reads it.
+    A document is nested vectors, so a small program can turn it into HTML, slides or tickets.
+    This page is made that way. Part of its source:
 
     [:snippet]
         ```medl
         [:usecase::blocks] Your own blocks, no plugin
-            A decision record, a requirement, a figure: any block is written as the EDN it is.
+            A decision record, a requirement, a figure: write any block as EDN, in the middle of prose.
 
             [:snippet]
         ```
@@ -72,7 +71,8 @@
 
 [:step::prose] Write prose
     Headings, paragraphs, lists, emphasis, code and math are written as in markdown.
-    These are the only markdown notations medl reads: markdown's single stars, links, tables, quotes and images stay text; a link is written `@[https://…]` (step 2), and a block that has no notation is written as EDN (step 5).
+    Other markdown, such as single stars, links, tables, quotes and images, stays text.
+    A link is written `@[https://…]` (step 2), and any other block as EDN (step 5).
 
     [:snippet]
         ```medl
@@ -102,7 +102,7 @@
 
 [:step::folders] Work across a folder
     `medl analyze` reads every `.medl` file under a folder, and a reference looks near before far: in its own document first, then in the nearest documents that define it.
-    So `@token` in `api/routes.medl` finds the glossary one folder up, not the session token two folders away, while the session's own `@token` stays in its document.
+    So `@token` finds the glossary's token from `api/routes.medl`, and the session's own from `auth/session.medl`.
     `@glossary/token` names a document, and `@auth.session/token` the folders that lead to it.
 
     [:snippet [:run :analyze [:show "api/routes.medl"] [:show "auth/session.medl"]]]
@@ -123,7 +123,7 @@
 [:step::tags] Tell blocks apart by tag
     Blocks of different tags may share an id: a definition, a requirement and a figure can all be `login`.
     Write the tag before the id to say which one you mean: `@fig::login` is the figure, and a bare `@login` that fits two blocks is reported as ambiguous.
-    The tag filters while medl looks near before far, so `@fig::login` passes over the two `login` blocks beside it and finds the figure one folder up.
+    Here `@fig::login` skips the two `login` blocks beside it and finds the figure one folder up.
 
     [:snippet [:run :analyze [:show "auth/session.medl"]]]
         ```medl [:file "screens.medl"]
@@ -208,6 +208,9 @@
 ## What you get
 ::tools
 
+medl is young: expect its syntax and specification to change **a lot** until version 1.0.
+A new version may require changes to your documents.
+
 [:tool::cli] The `medl` command
     `medl parse`, `medl analyze`, `medl rename` and `medl remove`: one binary for Linux, macOS and Windows, with nothing else to install.
 
@@ -228,7 +231,7 @@
 ## The specification
 ::specification
 
-medl is specified in medl: each document below is a page of this site, rendered from its source.
+medl is specified in medl, and these pages are rendered from that source.
 @architecture{How the specification is organized} shows how they connect, and @contributing{Contributing} how to change them.
 
 [:pages]

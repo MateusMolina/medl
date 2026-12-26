@@ -1,7 +1,8 @@
 name: Publish VS Code extension
 
 # Publishes the VS Code extension packages of a GitHub Release, as they are, to
-# the Visual Studio Marketplace. Run it by hand with the release's tag, on main.
+# the Visual Studio Marketplace. release.yml starts it for each release; it can
+# also be run by hand with the release's tag, on main.
 # No token is stored: the publisher `medl` has a Trusted Publishing policy that
 # names this repository and this file, so renaming the file breaks it. The
 # Marketplace takes each version once per platform; a platform it already has is

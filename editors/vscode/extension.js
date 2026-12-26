@@ -173,8 +173,8 @@ function serverCommand(context, cfg) {
 
 // The commit this extension runs: the one packaging wrote to build.json, or,
 // running from the repository, its HEAD, "+dirty" when the extension or the
-// server source has uncommitted changes. The manifest's version stays a fixed
-// semver, which VS Code requires.
+// server source has uncommitted changes. The manifest's version says less: only
+// a release's packages take theirs from its tag.
 function buildInfo(context, src) {
   try {
     const built = JSON.parse(fs.readFileSync(path.join(context.extensionPath, "build.json"), "utf8"));
