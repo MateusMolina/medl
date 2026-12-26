@@ -449,14 +449,11 @@
                          (into [t attrs top [:figure.diagram [:pre.mermaid (diagram x)]]] more))))
         :components [:figure.diagram {:id (anchor-of ctx x)} [:pre.mermaid (flows-diagram ctx x)]]
         :principle [:section.principle {:id (anchor-of ctx x)}
-                    [:div.kicker "The principle"]
                     (heading ctx x 2)
                     (render-kids (assoc ctx' :compare? true) (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
         :way     [:section.way {:id (anchor-of ctx x)}
-                  (when-let [by (kid x :by)]
-                    [:div.kicker (str/capitalize (name (second by)))])
                   (heading ctx x 3)
-                  (render-kids ctx' (remove #(and (block? %) (#{:h :id :by} (tag %))) (kids x)) false)]
+                  (render-kids ctx' (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
         :step    [:section.step {:id (anchor-of ctx x)}
                   (heading ctx x 3)
                   (render-kids ctx' (remove #(and (block? %) (#{:h :id} (tag %))) (kids x)) false)]
@@ -558,7 +555,6 @@ pre{background:var(--soft);padding:.8rem 1rem;border-radius:8px;overflow-x:auto;
 .way{margin:1.25rem 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:12px}
 .way h3{margin:.35rem 0 .5rem}
 .way .cta a{margin-top:.25rem}
-.kicker{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
 main{counter-reset:step}
 .step h3::before{counter-increment:step;content:counter(step);display:inline-block;width:1.6rem;height:1.6rem;margin-right:.6rem;border-radius:50%;background:var(--accent);color:var(--bg);font-size:.9rem;line-height:1.6rem;text-align:center;vertical-align:.1em}
 .step{margin-top:2rem}
