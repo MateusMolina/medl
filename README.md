@@ -3,6 +3,10 @@
 A specification language for people and agents: write almost like markdown and
 extend it when you need it.
 
+> [!NOTE]
+> medl is young: expect its syntax and specification to change a lot until
+> version 1.0. A new version may require changes to your documents.
+
 **Everything is a block.** A block is a vector: a keyword, its tag, then its
 children. Headings, lists and emphasis are shorthand for blocks you could write
 by hand, so these two lines compile to the same block:
@@ -56,8 +60,10 @@ the command includes are in the `medl-licenses` folder beside it.
   that change them ([`spec/cli.medl`](spec/cli.medl)).
   The macOS command is not notarized by Apple: if macOS blocks it, run
   `xattr -d com.apple.quarantine medl` on it once.
-- **VS Code:** `code --install-extension medl-vscode-<platform>.vsix`:
-  highlighting, diagnostics, navigation, completion, rename and equation previews.
+- **VS Code:** install
+  [medl](https://marketplace.visualstudio.com/items?itemName=medl.medl) from the
+  Marketplace, or run `code --install-extension medl.medl`: highlighting,
+  diagnostics, navigation, completion, rename and equation previews.
 - **Another editor:** start the language server as `medl lsp` over stdio,
   and highlight with the tree-sitter grammar in `tree-sitter-medl/`.
 - **Clojure:** depend on a release tag with the Clojure CLI, then
