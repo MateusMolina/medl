@@ -98,6 +98,30 @@ The setup is in @[https://github.com/MateusMolina/medl/blob/main/CONTRIBUTING.md
 ## An honest note
 ::note
 
-I don't know yet how this workflow will work in a public repository, and I would like to find out.
+`medl` is part of an experiment on how to work with AI agents while being able to understand the system at a sufficient level of abstraction, in order to guarantee a sufficient level of dependability.
+
+What I mean by _sufficiency_ is better explained in @[https://blog.mmolina.me/posts/2026-12-25-what-is-left-of-software-engineering/]{my blog post on this topic}.
+It is my attempt to make sense of this new reality of Software Engineering.
+
+It is probably quite obvious that, besides this honest note, everything is written in "claude-speak" and is indeed made by AI agents.
+I do not want to hide this.
+It is a testament to how far AI agents have come in their capabilities.
+
+Most of my part of the work was suggesting notation, features based on my use cases, reviewing, probing and refining the components and their contracts: what I believe is the "engineering judgement" part.
+This took me many, many more rounds than I had expected.
+This repository is probably the fourth iteration.
+I am really glad I started it: I got to learn more about language design and functional programming along the way.
+
+It took so long not only because of the limitations of AI agents, but because of the classic case: even I did not know what I wanted.
+For that I needed to "get up to speed" on what the AI agent was telling me.
+Otherwise, I could not possibly know how strong the assumptions were that the AI agent was making in order to deliver the behavior I wanted.
+
+Strong assumptions limit the possible use cases of a tool.
+I have nothing against strong assumptions: it is totally valid to design tools and scripts this way, i.e., with only your needs or the need of a small community in mind.
+But for something like medl (or what I envision for it) it is not.
+I want a good abstraction that assumes just the minimum from the users and maximizes the universe of things they can do with the language.
+AI agents are not the best at it _at the moment_.
+If you are interested to know more, in the post I explain it a bit better.
 
 If you wish to collaborate on the methodology, write me at @[mailto:contact@mmolina.me]{contact@mmolina.me}.
+This is a highly interesting topic to me.
