@@ -11,8 +11,8 @@
  * external scanner (src/scanner.c) decides.
  *
  * The external scanner decides held blocks, line continuation for restart
- * (@highlight/highlight-restart), fixed emphasis delimiters (**, _, ~~), and
- * code/math spans.
+ * (@highlight/highlight-restart), fixed emphasis delimiters (**, _, ~~),
+ * code/math spans, and the braces of a `{…}` span.
  *
  * Validate with `tree-sitter generate`; the conformance corpus runs it
  * (test/corpus/highlight-*, bb test).
@@ -53,7 +53,8 @@ module.exports = grammar({
 
   extras: () => [],
 
-  // line structure, restart continuation, emphasis delimiters, code/math spans
+  // line structure, restart continuation, emphasis delimiters, code/math spans,
+  // the braces of a `{…}` span
   externals: $ => [
     $._held_start, $._held_line, $._held_end,
     $._star_o, $._star_c,
@@ -64,12 +65,11 @@ module.exports = grammar({
     $._code_whole, $._code_first, $._code_mid, $._code_last,
     $._math_whole, $._math_first, $._math_mid, $._math_last,
     $._comment, $._comment_nested,
+    $._brace_o, $._brace_glued, $._brace_c,
     $._error_sentinel,
   ],
 
   conflicts: $ => [
-    [$._atom, $.span],
-    [$._atom, $.glued_span],
     [$._atom, $.block_row],
     [$._medn_seq_item],
     [$._medn_map_item],
@@ -77,6 +77,7 @@ module.exports = grammar({
     [$.link],
     [$.reference],
     [$.bare_id],
+    [$.span],
     [$.strikethrough],
     [$.strong],
     [$.emphasis],
@@ -173,9 +174,11 @@ module.exports = grammar({
     emphasis: $ => glued($, $._us_o, $._inner, $._us_c),
     strikethrough: $ => glued($, $._tilde_o, $._inner, $._tilde_c),
 
-    // `{…}` inline span (@parser/inline-pairs): braces unclassed, supports glued items
-    span: $ => glued($, '{', optional($._nested_comment), repeat(choice(seq($._ws, optional($._nested_comment)), seq($._text_nl, optional($._nested_comment)), $._atom)), '}'),
-    glued_span: $ => seq('{', optional($._nested_comment), repeat(choice(seq($._ws, optional($._nested_comment)), seq($._text_nl, optional($._nested_comment)), $._atom)), '}'),
+    // `{…}` inline span (@parser/inline-pairs): braces unclassed, supports glued items. The
+    // scanner says which `{` opens one and which `}` ends it (@parser/partner-braces)
+    span: $ => glued($, $._brace_o, $._span_rest),
+    glued_span: $ => seq($._brace_glued, $._span_rest),
+    _span_rest: $ => seq(optional($._nested_comment), repeat(choice(seq($._ws, optional($._nested_comment)), seq($._text_nl, optional($._nested_comment)), $._atom)), $._brace_c),
 
     // a link (@parser/ref-url), in `@[…]`
     _link_raw: $ => seq('@[', optional($._mws), $.url_item, optional($._mws), ']'),
@@ -254,7 +257,8 @@ module.exports = grammar({
       $.data_vector, $.data_map, $.data_list, $.data_set,
       $.datum, alias($.word, $.datum), alias($.tag, $.datum)),
 
-    string: () => token(prec(2, /"([^"\\]|\\.)*"/)),
+    // no blank line stands in a string, as none stands in its bracket (@parser/partner-break)
+    string: () => token(prec(2, /"([^"\\\n]|\\[^\n]|\\?\n[ \t\r]*([^"\\\s]|\\[^\n]))*(\\?\n[ \t\r]*)?"/)),
     datum: () => token(prec(0, new RegExp('[^\\s,;()\\[\\]{}"@:]' + TOK + '*'))),
 
     data_vector: $ => prec.dynamic(1, seq('[', repeat($._medn_seq_item), ']')),

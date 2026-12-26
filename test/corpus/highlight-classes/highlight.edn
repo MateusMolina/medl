@@ -316,6 +316,12 @@
   :input "[:fig::f [:n 2]] Cap\n\nsee @fig::f here ::c [:cite @fig::f]"
   :spans [[:tag ":fig"] [:id "::f"] [:tag ":n"] [:data "2"] [:heading "Cap"] [:reference "@fig::f"] [:id "::c"]
           [:tag ":cite"] [:reference "@fig::f"]]}
+ {:name "glued-spans-end-at-their-own-brace" :satisfy [:highlight/highlight-class]
+  :input "@x{y} and {z}, _a_{b} or {c}"
+  :spans [[:reference "@x{y}"] [:emphasis "_a_{b}"]]}
+ {:name "fence-with-a-brace-below-a-glued-span" :satisfy [:highlight/highlight-class]
+  :input "`  `\n[:cta]{@[http]{Pos}}\n```clj\n]]}\n```\nI  t.\n"
+  :spans [[:code "`  `"] [:tag ":cta"] [:reference "@[http]{Pos}"] [:code "```clj\n]]}\n```"]]}
  {:name "bare-id-glued" :satisfy [:highlight/highlight-class]
   :input "_here_::here and _here_[::here]"
   :spans [[:emphasis "_here_"] [:id "::here"] [:emphasis "_here_["] [:id "::here"] [:emphasis "]"]]}

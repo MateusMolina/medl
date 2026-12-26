@@ -1311,78 +1311,12 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
-              "value": "{"
+              "type": "SYMBOL",
+              "name": "_brace_o"
             },
             {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "_nested_comment"
-                },
-                {
-                  "type": "BLANK"
-                }
-              ]
-            },
-            {
-              "type": "REPEAT",
-              "content": {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "SEQ",
-                    "members": [
-                      {
-                        "type": "SYMBOL",
-                        "name": "_ws"
-                      },
-                      {
-                        "type": "CHOICE",
-                        "members": [
-                          {
-                            "type": "SYMBOL",
-                            "name": "_nested_comment"
-                          },
-                          {
-                            "type": "BLANK"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "SEQ",
-                    "members": [
-                      {
-                        "type": "SYMBOL",
-                        "name": "_text_nl"
-                      },
-                      {
-                        "type": "CHOICE",
-                        "members": [
-                          {
-                            "type": "SYMBOL",
-                            "name": "_nested_comment"
-                          },
-                          {
-                            "type": "BLANK"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "SYMBOL",
-                    "name": "_atom"
-                  }
-                ]
-              }
-            },
-            {
-              "type": "STRING",
-              "value": "}"
+              "type": "SYMBOL",
+              "name": "_span_rest"
             }
           ]
         },
@@ -1393,78 +1327,12 @@
             "type": "SEQ",
             "members": [
               {
-                "type": "STRING",
-                "value": "{"
+                "type": "SYMBOL",
+                "name": "_brace_o"
               },
               {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "SYMBOL",
-                    "name": "_nested_comment"
-                  },
-                  {
-                    "type": "BLANK"
-                  }
-                ]
-              },
-              {
-                "type": "REPEAT",
-                "content": {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "SEQ",
-                      "members": [
-                        {
-                          "type": "SYMBOL",
-                          "name": "_ws"
-                        },
-                        {
-                          "type": "CHOICE",
-                          "members": [
-                            {
-                              "type": "SYMBOL",
-                              "name": "_nested_comment"
-                            },
-                            {
-                              "type": "BLANK"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "SEQ",
-                      "members": [
-                        {
-                          "type": "SYMBOL",
-                          "name": "_text_nl"
-                        },
-                        {
-                          "type": "CHOICE",
-                          "members": [
-                            {
-                              "type": "SYMBOL",
-                              "name": "_nested_comment"
-                            },
-                            {
-                              "type": "BLANK"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "_atom"
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "STRING",
-                "value": "}"
+                "type": "SYMBOL",
+                "name": "_span_rest"
               },
               {
                 "type": "SYMBOL",
@@ -1479,9 +1347,18 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "{"
+          "type": "SYMBOL",
+          "name": "_brace_glued"
         },
+        {
+          "type": "SYMBOL",
+          "name": "_span_rest"
+        }
+      ]
+    },
+    "_span_rest": {
+      "type": "SEQ",
+      "members": [
         {
           "type": "CHOICE",
           "members": [
@@ -1549,8 +1426,8 @@
           }
         },
         {
-          "type": "STRING",
-          "value": "}"
+          "type": "SYMBOL",
+          "name": "_brace_c"
         }
       ]
     },
@@ -2914,7 +2791,7 @@
         "value": 2,
         "content": {
           "type": "PATTERN",
-          "value": "\"([^\"\\\\]|\\\\.)*\""
+          "value": "\"([^\"\\\\\\n]|\\\\[^\\n]|\\\\?\\n[ \\t\\r]*([^\"\\\\\\s]|\\\\[^\\n]))*(\\\\?\\n[ \\t\\r]*)?\""
         }
       }
     },
@@ -3018,14 +2895,6 @@
   "conflicts": [
     [
       "_atom",
-      "span"
-    ],
-    [
-      "_atom",
-      "glued_span"
-    ],
-    [
-      "_atom",
       "block_row"
     ],
     [
@@ -3045,6 +2914,9 @@
     ],
     [
       "bare_id"
+    ],
+    [
+      "span"
     ],
     [
       "strikethrough"
@@ -3173,6 +3045,18 @@
     {
       "type": "SYMBOL",
       "name": "_comment_nested"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_brace_o"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_brace_glued"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_brace_c"
     },
     {
       "type": "SYMBOL",
